@@ -21,6 +21,8 @@ function Connect-GraphReadOnly {
         $parameters = @{ Scopes = $scopes; NoWelcome = $true; ErrorAction = 'Stop' }
         if (-not [string]::IsNullOrWhiteSpace($TenantId)) { $parameters.TenantId = $TenantId }
         Connect-MgGraph @parameters
+        # The tool opened this session itself, so -SignOut may end it.
+        $script:SessionOpened.Graph = $true
         $context = Get-MgContext
     }
 
@@ -49,5 +51,6 @@ function Connect-ExchangeReadOnly {
     }
     if ($existing.Count -eq 0) {
         Connect-ExchangeOnline -ShowBanner:$false -ErrorAction Stop
+        $script:SessionOpened.Exchange = $true
     }
 }

@@ -18,7 +18,7 @@ function Get-ExchangeSectionSet {
 
     $sections = [ordered]@{}
 
-    Invoke-StepNote -Message 'Reading Exchange Online organisation settings.'
+    Invoke-StepNote -Step ExchangeSettings
     $sections.exoAcceptedDomains = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-AcceptedDomain -ErrorAction Stop | ForEach-Object { [string]$_.DomainName }
     }
@@ -28,7 +28,7 @@ function Get-ExchangeSectionSet {
         [pscustomobject][ordered]@{ auditDisabled = ($config.AuditDisabled -eq $true) }
     }
 
-    Invoke-StepNote -Message 'Reading mailboxes.'
+    Invoke-StepNote -Step Mailboxes
     $sections.exoMailboxes = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-Mailbox -ResultSize Unlimited -ErrorAction Stop | ForEach-Object {
             [pscustomobject][ordered]@{
@@ -42,7 +42,7 @@ function Get-ExchangeSectionSet {
         }
     }
 
-    Invoke-StepNote -Message 'Reading inbox rules.'
+    Invoke-StepNote -Step InboxRules
     $sections.exoInboxRules = Invoke-CollectorStep -ScriptBlock {
         if ($sections.exoMailboxes.status -ne 'Ok') { throw 'Mailboxes could not be read, so inbox rules were not read.' }
         $rules = New-Object 'System.Collections.Generic.List[object]'
@@ -90,14 +90,14 @@ function Get-ExchangeSectionSet {
         }
     }
 
-    Invoke-StepNote -Message 'Reading mailbox audit settings.'
+    Invoke-StepNote -Step MailboxAudit
     $sections.exoAuditBypass = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-MailboxAuditBypassAssociation -ResultSize Unlimited -ErrorAction Stop |
             Where-Object { $_.AuditBypassEnabled -eq $true } |
             ForEach-Object { [string]$_.Name }
     }
 
-    Invoke-StepNote -Message 'Reading mail protection settings.'
+    Invoke-StepNote -Step MailProtection
     $sections.exoDkim = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-DkimSigningConfig -ErrorAction Stop | ForEach-Object {
             [pscustomobject][ordered]@{ domain = [string]$_.Domain; enabled = ($_.Enabled -eq $true) }

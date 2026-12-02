@@ -3,9 +3,16 @@
 # The functions are global on purpose, so that the module finds them in place of the real commands.
 
 function Install-CollectorStub {
+    # By default the stand-ins behave as if a session is open already, and a sign-in
+    # is an error. With -NotConnected there is no session until the stand-in for
+    # Connect- is called. That stand-in only sets a flag. Nobody signs in.
+    param([switch]$NotConnected)
+
     $global:M365StubCalls = New-Object 'System.Collections.Generic.List[object]'
+    $global:M365StubSession = @{ MayConnect = [bool]$NotConnected; Graph = (-not $NotConnected); Exchange = (-not $NotConnected) }
 
     function global:Get-MgContext {
+        if (-not $global:M365StubSession.Graph) { return $null }
         return [pscustomobject]@{
             TenantId = '00000000-0000-0000-0000-00000000aaaa'
             Scopes   = @('Directory.Read.All', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'AuditLog.Read.All')
@@ -13,14 +20,34 @@ function Install-CollectorStub {
     }
 
     function global:Connect-MgGraph {
-        throw 'The tests must never sign in to Microsoft Graph.'
+        param($Scopes, $TenantId, [switch]$NoWelcome)
+        if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Microsoft Graph.' }
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-MgGraph'; Scopes = @($Scopes) })
+        $global:M365StubSession.Graph = $true
     }
 
     function global:Connect-ExchangeOnline {
-        throw 'The tests must never sign in to Exchange Online.'
+        param([switch]$ShowBanner)
+        if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline' })
+        $global:M365StubSession.Exchange = $true
+    }
+
+    function global:Disconnect-MgGraph {
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Disconnect-MgGraph' })
+        $global:M365StubSession.Graph = $false
+        # The real command returns the context it ended. The tool must not pass it on.
+        return [pscustomobject]@{ TenantId = '00000000-0000-0000-0000-00000000aaaa' }
+    }
+
+    function global:Disconnect-ExchangeOnline {
+        param([switch]$Confirm)
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Disconnect-ExchangeOnline'; Confirm = [bool]$Confirm })
+        $global:M365StubSession.Exchange = $false
     }
 
     function global:Get-ConnectionInformation {
+        if (-not $global:M365StubSession.Exchange) { return }
         return [pscustomobject]@{ State = 'Connected' }
     }
 
@@ -203,7 +230,7 @@ function Install-CollectorStub {
 
 function Uninstall-CollectorStub {
     $names = @(
-        'Get-MgContext', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Get-ConnectionInformation', 'Invoke-MgGraphRequest',
+        'Get-MgContext', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Disconnect-MgGraph', 'Disconnect-ExchangeOnline', 'Get-ConnectionInformation', 'Invoke-MgGraphRequest',
         'Get-AcceptedDomain', 'Get-OrganizationConfig', 'Get-Mailbox', 'Get-InboxRule', 'Get-TransportRule',
         'Get-HostedOutboundSpamFilterPolicy', 'Get-MailboxAuditBypassAssociation', 'Get-DkimSigningConfig', 'Get-AntiPhishPolicy',
         'Resolve-DnsName'
@@ -214,4 +241,5 @@ function Uninstall-CollectorStub {
         }
     }
     Remove-Variable -Name M365StubCalls -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name M365StubSession -Scope Global -ErrorAction SilentlyContinue
 }

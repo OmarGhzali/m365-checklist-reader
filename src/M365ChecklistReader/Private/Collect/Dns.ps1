@@ -1,5 +1,28 @@
 # DNS reads for SPF, DKIM and DMARC. Public DNS lookups only.
 
+function Test-DnsServerName {
+    # True when the text is an IP address or a host name. Anything else is refused
+    # before it can reach Resolve-DnsName.
+    param([AllowEmptyString()][string]$Name)
+
+    $text = ([string]$Name).Trim()
+    if ($text -eq '' -or $text.Length -gt 253) {
+        return $false
+    }
+    if ($text -match '^[0-9.]+$') {
+        # Only digits and dots: it must be a full IPv4 address.
+        if ($text -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$') { return $false }
+        foreach ($part in $text.Split('.')) {
+            if ([int]$part -gt 255) { return $false }
+        }
+        return $true
+    }
+    if ($text -match ':') {
+        # IPv6: hexadecimal groups and colons, with at least two colons.
+        return ($text -match '^[0-9A-Fa-f:]{2,39}$' -and $text -match ':.*:')
+    }
+    return ($text -match '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$')
+}
 function Get-DnsTxtAnswer {
     # Looks up TXT records for a name. A name that does not exist is not an error.
     # Returns the TXT strings, the CNAME target if there is one, and an error text for a failed lookup.

@@ -45,7 +45,11 @@ function Get-M365ChecklistSnapshot {
         [string]$DnsServer
     )
 
-    Invoke-StepNote -Message 'Signing in to Microsoft Graph. A sign-in window may open.'
+    if (-not $SkipDns -and -not [string]::IsNullOrWhiteSpace($DnsServer) -and -not (Test-DnsServerName -Name $DnsServer)) {
+        throw 'The DNS server must be an IP address or a host name.'
+    }
+
+    Invoke-StepNote -Step GraphSignIn
     Connect-GraphReadOnly -TenantId $TenantId
     $sections = Get-GraphSectionSet -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns
 
@@ -56,13 +60,14 @@ function Get-M365ChecklistSnapshot {
     }
     else {
         try {
-            Invoke-StepNote -Message 'Signing in to Exchange Online. A sign-in window may open.'
+            Invoke-StepNote -Step ExchangeSignIn
             Connect-ExchangeReadOnly
             $exchangeSections = Get-ExchangeSectionSet
             foreach ($name in $exchangeSections.Keys) { $sections[$name] = $exchangeSections[$name] }
         }
         catch {
             $exchangeReason = "Exchange Online could not be reached. $(Get-FailureReason -ErrorRecord $_)"
+            Invoke-StepNote -Problem 'Exchange Online could not be reached, so the mail checks were not read.'
         }
     }
     if (-not [string]::IsNullOrWhiteSpace($exchangeReason)) {
@@ -75,7 +80,7 @@ function Get-M365ChecklistSnapshot {
         $sections.dns = [pscustomobject][ordered]@{ status = 'Skipped'; reason = 'DNS lookups were skipped with -SkipDns.'; data = $null }
     }
     else {
-        Invoke-StepNote -Message 'Looking up DNS records.'
+        Invoke-StepNote -Step Dns
         $dnsSections = Get-DnsSectionSet -DomainSection $sections.domains -DnsServer $DnsServer
         $sections.dns = $dnsSections.dns
     }

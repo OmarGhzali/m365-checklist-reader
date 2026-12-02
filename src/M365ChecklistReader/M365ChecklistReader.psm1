@@ -8,6 +8,10 @@ $script:ToolVersion = '0.2.0'
 $script:SnapshotSchemaVersion = 1
 # Tag on the information stream messages that say which step has started.
 $script:StepNoteTag = 'M365ChecklistReaderStep'
+# Tag on the messages that say part of the current step could not be read.
+$script:StepProblemTag = 'M365ChecklistReaderStepProblem'
+# Which sessions this tool opened itself. Only those are ended by -SignOut.
+$script:SessionOpened = @{ Graph = $false; Exchange = $false }
 
 # The Ui folder holds the desktop window. It is loaded last and has its own rules in the read-only scan.
 foreach ($folder in @('Private', 'Public', 'Ui')) {

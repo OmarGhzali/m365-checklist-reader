@@ -21,9 +21,13 @@ function Invoke-CollectorStep {
         }
     }
     catch {
+        $reason = Get-FailureReason -ErrorRecord $_
+        # Tell the caller now, in fixed words, so that the result is not a surprise later.
+        # Only the first sentence is used. It never holds text from the tenant.
+        Invoke-StepNote -Problem (($reason -split '(?<=\.)\s', 2)[0])
         return [pscustomobject][ordered]@{
             status = 'Unavailable'
-            reason = (Get-FailureReason -ErrorRecord $_)
+            reason = $reason
             data   = $null
         }
     }

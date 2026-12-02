@@ -26,6 +26,10 @@ Describe 'Reading a tenant through stand-ins' {
         $graphCalls.Count | Should -BeGreaterThan 15
         @($graphCalls | Where-Object { $_.Method -cne 'GET' }) | Should -HaveCount 0
     }
+    It 'neither signs in nor signs out when a session is open already' {
+        @($calls | Where-Object { $_.Command -match '^(Connect|Disconnect)-' }) | Should -HaveCount 0
+        @($summary.SignedOut) | Should -HaveCount 0
+    }
     It 'calls only Get- commands and the DNS lookup besides Microsoft Graph' {
         $others = @($calls | Where-Object { $_.Command -ne 'Invoke-MgGraphRequest' } | ForEach-Object { $_.Command } | Sort-Object -Unique)
         @($others | Where-Object { $_ -notmatch '^Get-' -and $_ -ne 'Resolve-DnsName' }) | Should -HaveCount 0
@@ -144,6 +148,42 @@ Describe 'Reading a tenant through stand-ins' {
         $steps | Should -Contain 'Evaluating the 24 checks.'
         # Step names are fixed text. They hold nothing that was read from the tenant.
         ($steps -join ' ') | Should -Not -Match '(?i)example\.(com|org|net)|@'
+        # The steps are the ones the plan names, in the same order.
+        $plan = @(& (Get-Module -Name M365ChecklistReader) { Get-StepPlan } | ForEach-Object { [string]$_.Text })
+        ($steps -join '|') | Should -Be ($plan -join '|')
+    }
+    It 'says on the information stream when part of a step could not be read' {
+        $notes = $null
+        Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue -InformationVariable notes | Out-Null
+        $problems = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStepProblem' } | ForEach-Object { [string]$_.MessageData })
+        $problems.Count | Should -BeGreaterThan 0
+        ($problems -join ' ') | Should -Match 'Permission was denied'
+        foreach ($pattern in (Get-TestTokenPattern)) {
+            ($problems -join ' ') | Should -Not -Match $pattern
+        }
+    }
+    It 'refuses <Server> as a DNS server before anything is read' -ForEach @(
+        @{ Server = '8.8.8.8; Remove-Item x' }
+        @{ Server = 'two words' }
+        @{ Server = '-Server' }
+        @{ Server = '999.1.1.1' }
+    ) {
+        $before = $global:M365StubCalls.Count
+        { Get-M365ChecklistSnapshot -DnsServer $Server -WarningAction SilentlyContinue } | Should -Throw
+        $global:M365StubCalls.Count | Should -Be $before
+    }
+    It 'accepts <Server> as a DNS server' -ForEach @(
+        @{ Server = '192.0.2.53' }
+        @{ Server = '2001:db8::53' }
+        @{ Server = 'dns.example.com' }
+    ) {
+        (& (Get-Module -Name M365ChecklistReader) { param($name) Test-DnsServerName -Name $name } $Server) | Should -BeTrue
+    }
+    It 'leaves a session alone when it was open already, even with -SignOut' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'run-keep-session'
+        $kept = Invoke-M365ChecklistReader -OutputPath $folder -SignOut -WarningAction SilentlyContinue
+        @($kept.SignedOut) | Should -HaveCount 0
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^Disconnect-' }) | Should -HaveCount 0
     }
     It 'marks Exchange Online and DNS as skipped when asked' {
         $skipped = Get-M365ChecklistSnapshot -SkipExchange -SkipDns -WarningAction SilentlyContinue
@@ -156,11 +196,101 @@ Describe 'Reading a tenant through stand-ins' {
     }
 }
 
+Describe 'Signing out of the sessions the tool opened' {
+    BeforeEach {
+        Install-CollectorStub -NotConnected
+    }
+    AfterEach {
+        # Clear what the module remembers about sessions, so that each test starts clean.
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false }
+        Uninstall-CollectorStub
+    }
+
+    It 'signs out of both services when it connected and -SignOut is given' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-both'
+        $summary = Invoke-M365ChecklistReader -OutputPath $folder -SignOut -WarningAction SilentlyContinue
+        $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
+        ($commands -join ',') | Should -Be 'Connect-MgGraph,Connect-ExchangeOnline,Disconnect-MgGraph,Disconnect-ExchangeOnline'
+        (@($summary.SignedOut) -join ',') | Should -Be 'Microsoft Graph,Exchange Online'
+        # Disconnect-ExchangeOnline must not stop to ask.
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Disconnect-ExchangeOnline' })[0].Confirm | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') | Should -BeTrue
+    }
+    It 'asks for read scopes only when it signs in' {
+        Get-M365ChecklistSnapshot -SkipExchange -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $connect = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-MgGraph' })
+        $connect | Should -HaveCount 1
+        @($connect[0].Scopes).Count | Should -BeGreaterThan 0
+        @($connect[0].Scopes | Where-Object { $_ -notmatch '\.Read(\.|$)' }) | Should -HaveCount 0
+    }
+    It 'stays signed in without -SignOut, as on the command line before' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-none'
+        $summary = Invoke-M365ChecklistReader -OutputPath $folder -WarningAction SilentlyContinue
+        @($summary.SignedOut) | Should -HaveCount 0
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^Disconnect-' }) | Should -HaveCount 0
+    }
+    It 'signs out of Microsoft Graph only when Exchange Online was skipped' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-graph'
+        $summary = Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SignOut -WarningAction SilentlyContinue
+        (@($summary.SignedOut) -join ',') | Should -Be 'Microsoft Graph'
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Disconnect-ExchangeOnline' }) | Should -HaveCount 0
+    }
+    It 'signs out when the read fails after the sign-in' {
+        # The stand-in fails as soon as the session is open, as a stopped read would.
+        function global:Get-MgContext {
+            if ($global:M365StubSession.Graph) { throw 'The read was stopped.' }
+            return $null
+        }
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-failed'
+        { Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -SignOut -WarningAction SilentlyContinue } | Should -Throw
+        $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
+        ($commands -join ',') | Should -Be 'Connect-MgGraph,Disconnect-MgGraph'
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') | Should -BeFalse
+    }
+    It 'signs out once only' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-once'
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -SignOut -WarningAction SilentlyContinue | Out-Null
+        $again = @(& (Get-Module -Name M365ChecklistReader) { Invoke-SessionSignOut })
+        $again | Should -HaveCount 0
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Disconnect-MgGraph' }) | Should -HaveCount 1
+    }
+}
+
+Describe 'The plan of steps' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+
+    It 'names 19 steps for a full read, and gives every step a different key and text' {
+        $plan = @(& $module { Get-StepPlan })
+        $plan | Should -HaveCount 19
+        @($plan | ForEach-Object { $_.Key } | Select-Object -Unique) | Should -HaveCount 19
+        @($plan | ForEach-Object { $_.Text } | Select-Object -Unique) | Should -HaveCount 19
+        (@($plan | Where-Object { $_.SignIn } | ForEach-Object { $_.Key }) -join ',') | Should -Be 'GraphSignIn,ExchangeSignIn'
+        $plan[-1].Key | Should -Be 'WriteReports'
+    }
+    It 'leaves out the steps of a part that is skipped' {
+        $plan = @(& $module { Get-StepPlan -SkipExchange -SkipDns })
+        @($plan | Where-Object { $_.Key -match 'Exchange|Mail|Inbox|Dns' }) | Should -HaveCount 0
+        @($plan | Where-Object { $_.SignIn }) | Should -HaveCount 1
+    }
+    It 'names three steps for a saved snapshot, and no sign-in' {
+        $plan = @(& $module { Get-StepPlan -FromSnapshot })
+        (@($plan | ForEach-Object { $_.Key }) -join ',') | Should -Be 'LoadSnapshot,Evaluate,WriteReports'
+        @($plan | Where-Object { $_.SignIn }) | Should -HaveCount 0
+    }
+    It 'refuses a step that is not in the list' {
+        { & $module { Invoke-StepNote -Step 'NoSuchStep' } } | Should -Throw
+    }
+}
+
 Describe 'Loading a snapshot file' {
-    It 'rejects a file that is not a snapshot' {
+    It 'rejects a file that is not a snapshot, and leaves no output folder behind' {
         $path = Join-Path -Path $TestDrive -ChildPath 'not-a-snapshot.json'
         Set-Content -LiteralPath $path -Value '{ "hello": "world" }' -Encoding UTF8
-        { Invoke-M365ChecklistReader -OutputPath (Join-Path -Path $TestDrive -ChildPath 'run-bad') -SnapshotPath $path } | Should -Throw
+        $folder = Join-Path -Path $TestDrive -ChildPath 'run-bad'
+        { Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $path } | Should -Throw
+        Test-Path -LiteralPath $folder | Should -BeFalse
     }
     It 'rejects a snapshot from another schema version' {
         $path = Join-Path -Path $TestDrive -ChildPath 'future.json'

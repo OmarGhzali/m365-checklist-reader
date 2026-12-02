@@ -50,6 +50,11 @@ function Invoke-M365ChecklistReader {
     .PARAMETER PassThru
     Return the results as objects as well as writing the files.
 
+    .PARAMETER SignOut
+    When the run ends, sign out of the Microsoft Graph and Exchange Online
+    sessions that this command opened itself. A session that was already there
+    is left alone. Signing out changes nothing in the tenant.
+
     .EXAMPLE
     Invoke-M365ChecklistReader -OutputPath .\output\example
 
@@ -68,9 +73,21 @@ function Invoke-M365ChecklistReader {
         [string]$DnsServer,
         [switch]$Html,
         [switch]$Force,
-        [switch]$PassThru
+        [switch]$PassThru,
+        [switch]$SignOut
     )
 
+    # A saved snapshot is loaded first, so that a file that is not a snapshot leaves
+    # no empty output folder behind.
+    $snapshot = $null
+    if (-not [string]::IsNullOrWhiteSpace($SnapshotPath)) {
+        Write-Verbose "Loading the snapshot from $SnapshotPath. Nothing is read from a tenant."
+        Invoke-StepNote -Step LoadSnapshot
+        $snapshot = Get-SnapshotFromFile -Path $SnapshotPath
+    }
+
+    # The output folder is made before anything is read from a tenant, so that a
+    # folder that cannot be made is found before the long read, not after it.
     if (-not (Test-Path -LiteralPath $OutputPath -PathType Container)) {
         New-Item -ItemType Directory -Path $OutputPath | Out-Null
     }
@@ -91,23 +108,27 @@ function Invoke-M365ChecklistReader {
         }
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($SnapshotPath)) {
-        Write-Verbose "Loading the snapshot from $SnapshotPath. Nothing is read from a tenant."
-        Invoke-StepNote -Message 'Loading the saved snapshot.'
-        $snapshot = Get-SnapshotFromFile -Path $SnapshotPath
-    }
-    else {
-        $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer
-        Invoke-StepNote -Message 'Saving the snapshot.'
+    $signedOut = @()
+    if ($null -eq $snapshot) {
+        try {
+            $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer
+        }
+        finally {
+            # Runs when the read ends, fails or is stopped.
+            if ($SignOut) {
+                $signedOut = @(Invoke-SessionSignOut)
+            }
+        }
+        Invoke-StepNote -Step SaveSnapshot
         $json = ConvertTo-Json -InputObject $live -Depth 30 -Compress
         Save-TextFile -Path $snapshotFile -Text $json -Force:$Force
         # Evaluate what was saved, so that a later run from the file gives the same answer.
         $snapshot = ConvertFrom-Json -InputObject $json
     }
 
-    Invoke-StepNote -Message 'Evaluating the 24 checks.'
+    Invoke-StepNote -Step Evaluate
     $results = @(Test-M365Checklist -Snapshot $snapshot)
-    Invoke-StepNote -Message 'Writing the results and the reports.'
+    Invoke-StepNote -Step WriteReports
 
     $resultDocument = [pscustomobject][ordered]@{
         schemaVersion = $script:SnapshotSchemaVersion
@@ -132,5 +153,6 @@ function Invoke-M365ChecklistReader {
     return [pscustomobject][ordered]@{
         OutputPath = $folder
         Summary    = @($summary)
+        SignedOut  = @($signedOut)
     }
 }
