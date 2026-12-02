@@ -273,6 +273,11 @@ function ConvertTo-HtmlReport {
     $html.Add('<html lang="en-GB">')
     $html.Add('<head>')
     $html.Add('<meta charset="utf-8" />')
+    # A second line of defence behind the escaping. The browser is told to load
+    # nothing and run nothing: no script, no picture, no font, no frame and no form.
+    # Only the style sheet in this file is allowed. The status shapes are drawn by
+    # SVG that is part of the page, which needs no permission.
+    $html.Add('<meta http-equiv="Content-Security-Policy" content="default-src ''none''; style-src ''unsafe-inline''; base-uri ''none''; form-action ''none''" />')
     $html.Add('<meta name="viewport" content="width=device-width, initial-scale=1" />')
     $html.Add('<meta name="robots" content="noindex" />')
     $html.Add("<title>Microsoft 365 checklist report: $(ConvertTo-HtmlText $model.TenantName)</title>")

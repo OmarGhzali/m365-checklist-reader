@@ -310,12 +310,27 @@ Describe 'The HTML report is one safe, well-formed file' {
             $allowed | Should -Contain $element.LocalName
             foreach ($attribute in $element.Attributes) {
                 $attribute.LocalName | Should -Not -Match '^(?i)on'
-                $attribute.LocalName | Should -BeIn @('lang', 'charset', 'name', 'content', 'class', 'id', 'href', 'scope', 'colspan', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'viewBox', 'width', 'height', 'd', 'fill-rule')
+                $attribute.LocalName | Should -BeIn @('lang', 'charset', 'name', 'http-equiv', 'content', 'class', 'id', 'href', 'scope', 'colspan', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'viewBox', 'width', 'height', 'd', 'fill-rule')
                 if ($attribute.LocalName -ne 'content') { $attribute.Value | Should -Not -Match '(?i)https?:|javascript:|data:|//' }
             }
         }
         $style = $document.SelectSingleNode('//style').InnerText
         $style | Should -Not -Match '(?i)url\(|@import|expression\(|https?:'
+    }
+    It 'tells the browser to load nothing and run nothing' {
+        foreach ($name in $reports.Keys) {
+            $document = Get-TestHtmlDocument -Html $reports[$name]
+            $policy = @($document.SelectNodes("//head/meta[@http-equiv='Content-Security-Policy']"))
+            $policy | Should -HaveCount 1
+            $policy[0].GetAttribute('content') | Should -BeExactly "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+            # It must come before the style sheet, or it does not apply to it.
+            $head = @($document.SelectSingleNode('//head').ChildNodes | ForEach-Object { $_.LocalName })
+            [array]::IndexOf($head, 'meta') | Should -BeLessThan ([array]::IndexOf($head, 'style'))
+            # Nothing in the page needs more than the policy gives.
+            @($document.SelectNodes('//*[@style]')) | Should -HaveCount 0
+            @($document.SelectNodes('//style')) | Should -HaveCount 1
+            @($document.SelectNodes('//img | //script | //link | //iframe | //object | //embed | //form | //base')) | Should -HaveCount 0
+        }
     }
     It 'links only to places that exist in the file, and names each place once' {
         foreach ($name in $reports.Keys) {
