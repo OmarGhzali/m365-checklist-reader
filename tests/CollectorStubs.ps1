@@ -12,9 +12,12 @@ function Install-CollectorStub {
     # already. -ConnectTenant is the tenant that a new Exchange Online sign-in lands
     # in. Both are the tenant of the Microsoft Graph stand-in unless given. An empty
     # value stands for a session that does not say which tenant it is for.
+    # With -NoOlderSignIn the stand-in for the Exchange Online sign-in has no
+    # DisableWAM switch, like a version of the module from before that switch.
     param(
         [switch]$NotConnected,
         [switch]$CancelExchange,
+        [switch]$NoOlderSignIn,
         [AllowEmptyString()][string]$ExchangeTenant = '00000000-0000-0000-0000-00000000aaaa',
         [AllowEmptyString()][string]$ConnectTenant = '00000000-0000-0000-0000-00000000aaaa'
     )
@@ -46,12 +49,21 @@ function Install-CollectorStub {
     }
 
     function global:Connect-ExchangeOnline {
-        param([switch]$ShowBanner, $UserPrincipalName)
+        param([switch]$ShowBanner, $UserPrincipalName, [switch]$DisableWAM)
         if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
-        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName })
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName; DisableWAM = [bool]$DisableWAM; Given = @($PSBoundParameters.Keys | Sort-Object) })
         if ($global:M365StubSession.CancelExchange) { throw (New-Object System.InvalidOperationException 'User canceled authentication.') }
         $global:M365StubSession.Exchange = $true
         $global:M365StubSession.ExchangeTenant = $global:M365StubSession.ConnectTenant
+    }
+    if ($NoOlderSignIn) {
+        function global:Connect-ExchangeOnline {
+            param([switch]$ShowBanner, $UserPrincipalName)
+            if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
+            $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName; DisableWAM = $false; Given = @($PSBoundParameters.Keys | Sort-Object) })
+            $global:M365StubSession.Exchange = $true
+            $global:M365StubSession.ExchangeTenant = $global:M365StubSession.ConnectTenant
+        }
     }
 
     function global:Disconnect-MgGraph {

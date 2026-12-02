@@ -129,6 +129,10 @@ function Get-ReportOptionText {
         $lines += "Sign-in logs: the last $([int]$options.signInLogDays) days, up to $([int]$options.maxSignIns) entries."
     }
     if ($options.skipExchange -eq $true) { $lines += 'Exchange Online: skipped by choice.' } else { $lines += 'Exchange Online: included.' }
+    if ($options.olderExchangeSignIn -eq $true -and $options.skipExchange -ne $true) {
+        if ($options.olderExchangeSignInAvailable -eq $true) { $lines += 'Exchange Online sign-in: the older sign-in window was asked for.' }
+        else { $lines += 'Exchange Online sign-in: the older sign-in window was asked for, but the installed module has no switch for it, so its usual sign-in was used.' }
+    }
     if ($options.skipDns -eq $true) { $lines += 'DNS lookups: skipped by choice.' } else { $lines += 'DNS lookups: included.' }
     if (-not [string]::IsNullOrWhiteSpace([string]$options.dnsServer)) { $lines += "DNS server asked: $($options.dnsServer)." }
     return $lines

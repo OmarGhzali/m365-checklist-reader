@@ -120,7 +120,7 @@ function Test-CheckC14 {
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
     if (-not (Test-SectionOk $dkimSection)) {
-        $evidence += 'The Exchange Online DKIM signing configuration was not read, so only DNS was checked.'
+        $evidence += "The Exchange Online DKIM signing configuration was not read, so only DNS was checked. $(Get-SectionReasonText $dkimSection)"
     }
 
     $detail = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2.'

@@ -4,6 +4,9 @@
 # that was read from a tenant.
 $script:StepList = @(
     @{ Key = 'GraphSignIn'; Part = 'Graph'; SignIn = $true; Text = 'Signing in to Microsoft Graph. A sign-in window may open.' }
+    # Both sign-ins come first, so that a sign-in that does not finish is known
+    # before the long read and not after it.
+    @{ Key = 'ExchangeSignIn'; Part = 'Exchange'; SignIn = $true; Text = 'Signing in to Exchange Online. A second sign-in window may open.' }
     @{ Key = 'Organisation'; Part = 'Graph'; SignIn = $false; Text = 'Reading the organisation and its domains.' }
     @{ Key = 'Users'; Part = 'Graph'; SignIn = $false; Text = 'Reading users.' }
     @{ Key = 'ServicePrincipals'; Part = 'Graph'; SignIn = $false; Text = 'Reading service principals.' }
@@ -12,7 +15,6 @@ $script:StepList = @(
     @{ Key = 'SignInPolicies'; Part = 'Graph'; SignIn = $false; Text = 'Reading sign-in policies.' }
     @{ Key = 'SignInLogs'; Part = 'Graph'; SignIn = $false; Text = 'Reading the registration report and sign-in logs.' }
     @{ Key = 'Applications'; Part = 'Graph'; SignIn = $false; Text = 'Reading applications and their permissions.' }
-    @{ Key = 'ExchangeSignIn'; Part = 'Exchange'; SignIn = $true; Text = 'Signing in to Exchange Online. A sign-in window may open.' }
     @{ Key = 'ExchangeSettings'; Part = 'Exchange'; SignIn = $false; Text = 'Reading Exchange Online organisation settings.' }
     @{ Key = 'Mailboxes'; Part = 'Exchange'; SignIn = $false; Text = 'Reading mailboxes.' }
     @{ Key = 'InboxRules'; Part = 'Exchange'; SignIn = $false; Text = 'Reading inbox rules.' }
@@ -57,9 +59,12 @@ function Invoke-StepNote {
     # stream with a tag. The app window reads the tagged messages to show progress.
     # On the command line the information stream is not shown unless it is asked
     # for, so nothing changes there.
+    # -Notice names something the person should know at once, by a fixed code. The
+    # app window shows a lasting notice for it. The code is never text from a tenant.
     param(
         [string]$Step,
-        [string]$Problem
+        [string]$Problem,
+        [string]$Notice
     )
 
     if (-not [string]::IsNullOrWhiteSpace($Step)) {
@@ -73,5 +78,8 @@ function Invoke-StepNote {
     if (-not [string]::IsNullOrWhiteSpace($Problem)) {
         Write-Verbose $Problem
         Write-Information -MessageData $Problem -Tags $script:StepProblemTag
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Notice)) {
+        Write-Information -MessageData $Notice -Tags $script:StepNoticeTag
     }
 }

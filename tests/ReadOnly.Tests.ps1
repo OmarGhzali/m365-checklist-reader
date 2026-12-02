@@ -343,3 +343,25 @@ Describe 'The Microsoft Graph request helper' {
         (Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Collect\Connect.ps1') -Raw) | Should -Match '\$script:GraphHost = Get-GraphHostName -Environment \(\[string\]\$context\.Environment\)'
     }
 }
+
+Describe 'The arguments of the two sign-ins' {
+    # The scan holds each sign-in to the form "Connect-... @parameters". This test
+    # holds what may be put into those parameters, so that a new argument to a
+    # sign-in is a visible change.
+    BeforeAll {
+        $connectText = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Collect\Connect.ps1') -Raw
+    }
+    It 'builds the parameters in two places only, with these names' {
+        $literal = @([regex]::Matches($connectText, '(?m)^\s*\$parameters = @\{(.*)\}\s*$') | ForEach-Object { (@([regex]::Matches($_.Groups[1].Value, '([A-Za-z]+) =') | ForEach-Object { $_.Groups[1].Value }) -join ',') })
+        ($literal -join '|') | Should -Be 'Scopes,NoWelcome,ContextScope,ErrorAction|ShowBanner,ErrorAction'
+        @([regex]::Matches($connectText, '\$parameters\s*=')).Count | Should -Be 2
+    }
+    It 'adds only the tenant to the first sign-in and only DisableWAM to the second' {
+        $added = @([regex]::Matches($connectText, '\$parameters\.([A-Za-z]+)\s*=\s*(\S+)') | ForEach-Object { "$($_.Groups[1].Value)=$($_.Groups[2].Value)" })
+        ($added -join '|') | Should -Be 'TenantId=$TenantId|DisableWAM=$true'
+        $connectText | Should -Not -Match '\$parameters\[|\$parameters\.Add\(|UserPrincipalName|Credential|AccessToken|Certificate|AppId|Organization'
+    }
+    It 'asks whether the module has the switch before it passes it' {
+        $connectText | Should -Match '(?s)if \(\$OlderSignIn\) \{\s+if \(Test-ExchangeOlderSignIn\) \{\s+\$parameters\.DisableWAM = \$true'
+    }
+}

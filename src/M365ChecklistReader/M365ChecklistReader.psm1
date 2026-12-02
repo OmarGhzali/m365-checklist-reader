@@ -10,6 +10,8 @@ $script:SnapshotSchemaVersion = 1
 $script:StepNoteTag = 'M365ChecklistReaderStep'
 # Tag on the messages that say part of the current step could not be read.
 $script:StepProblemTag = 'M365ChecklistReaderStepProblem'
+# Tag on the messages that name something the person should know at once.
+$script:StepNoticeTag = 'M365ChecklistReaderStepNotice'
 # Which sessions this tool opened itself. Only those are ended by -SignOut.
 $script:SessionOpened = @{ Graph = $false; Exchange = $false }
 # The Microsoft Graph host of the session. Set at sign-in. A next-page link is

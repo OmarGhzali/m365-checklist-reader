@@ -82,6 +82,20 @@ function Get-ExchangeTenantState {
     return $state
 }
 
+function Test-ExchangeOlderSignIn {
+    # Whether the installed ExchangeOnlineManagement module can be told to sign in
+    # with its older sign-in window. Newer versions of the module sign in through
+    # the Windows account broker (WAM) and have a DisableWAM switch to turn that off.
+    # Versions from before that have no such switch, and none is needed there.
+    param()
+
+    $command = Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue
+    if ($null -eq $command -or $null -eq $command.Parameters) {
+        return $false
+    }
+    return [bool]$command.Parameters.ContainsKey('DisableWAM')
+}
+
 function Connect-ExchangeReadOnly {
     # Uses the current Exchange Online session if there is one. Otherwise signs in.
     # What the session may do depends on the roles of the account. Use a read-only role.
@@ -96,17 +110,18 @@ function Connect-ExchangeReadOnly {
     # and nothing may be read from Exchange Online:
     #   ExchangeOtherTenant   : a session is for another tenant.
     #   ExchangeTenantUnknown : the tenant of a session could not be established.
-    param()
+    #
+    # -OlderSignIn asks the module for its older sign-in window. It is a thing to
+    # try when the usual sign-in window closes by itself. Nothing shows that it helps.
+    param([switch]$OlderSignIn)
 
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
         throw 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.'
     }
     $graphTenantId = ''
-    $account = ''
     $context = Get-MgContext
     if ($null -ne $context) {
         $graphTenantId = ([string]$context.TenantId).Trim()
-        $account = ([string]$context.Account).Trim()
     }
     if ($graphTenantId -eq '' -or $null -eq (Get-Command -Name 'Get-ConnectionInformation' -ErrorAction SilentlyContinue)) {
         return 'ExchangeTenantUnknown'
@@ -114,10 +129,17 @@ function Connect-ExchangeReadOnly {
 
     $state = Get-ExchangeTenantState -GraphTenantId $graphTenantId
     if ($state -eq 'None') {
+        # No account is named. The person chooses it in Microsoft's sign-in window,
+        # and the tenant is checked below, after the sign-in.
         $parameters = @{ ShowBanner = $false; ErrorAction = 'Stop' }
-        # Offer the account that signed in to Microsoft Graph, so that the second
-        # sign-in is less likely to be made with an account of another tenant.
-        if ($account -match '^[^@\s]+@[^@\s]+\.[^@\s]+$') { $parameters.UserPrincipalName = $account }
+        if ($OlderSignIn) {
+            if (Test-ExchangeOlderSignIn) {
+                $parameters.DisableWAM = $true
+            }
+            else {
+                Write-Warning 'This version of the ExchangeOnlineManagement module has no switch for the older sign-in window, so its usual sign-in is used.'
+            }
+        }
         Connect-ExchangeOnline @parameters
         # The tool opened this session itself, so it may end it.
         $script:SessionOpened.Exchange = $true

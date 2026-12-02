@@ -707,17 +707,31 @@ Describe 'Group C. Mail' {
         }
     }
 
-    Context 'Checks 16 to 18. A cancelled sign-in to Exchange Online' {
-        It 'says for check <_> that the sign-in was cancelled, from a snapshot in the old wording' -ForEach @('C16', 'C17', 'C18') {
+    Context 'Checks 14 and 16 to 18. A sign-in to Exchange Online that did not finish' {
+        It 'says for check <_> that the sign-in did not finish, in the new words, from a snapshot in the old wording' -ForEach @('C16', 'C17', 'C18') {
             $snapshot = Get-TestSnapshot
             foreach ($name in @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' })) {
                 $snapshot.sections.$name = [pscustomobject]@{ status = 'Skipped'; reason = 'Exchange Online could not be reached. The read failed. Message: User canceled authentication.'; data = $null }
             }
             $result = (Get-TestResult -Snapshot $snapshot -Id $_)[0]
             $result.Status | Should -Be 'NotAvailable'
-            $result.Detail | Should -Match 'The sign-in to Exchange Online was cancelled before it finished\. Run the read again and finish the second sign-in\.'
+            $result.Detail | Should -Match 'The sign-in to Exchange Online did not finish\. Microsoft''s sign-in window reported it as cancelled\.'
+            $result.Detail | Should -Match 'Run the read again\. If it happens again, choose another sign-in method'
+            $result.Detail | Should -Not -Match 'was cancelled before|finish the second sign-in'
             $result.Detail | Should -Not -Match 'could not be reached'
             $result.Detail | Should -Not -Match 'User canceled'
+        }
+        It 'says on check 14 why the signing configuration is missing, and what to try' {
+            $snapshot = Get-TestSnapshot
+            foreach ($name in @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' })) {
+                $snapshot.sections.$name = [pscustomobject]@{ status = 'Skipped'; reason = 'The sign-in to Exchange Online did not finish.'; data = $null; code = 'SignInCancelled'; serviceMessage = 'User canceled authentication.' }
+            }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C14')[0]
+            $line = @($result.Evidence | Where-Object { $_ -match 'DKIM signing configuration was not read' })
+            $line | Should -HaveCount 1
+            $line[0] | Should -Match 'so only DNS was checked\. The sign-in to Exchange Online did not finish\. Microsoft''s sign-in window reported it as cancelled\.'
+            $line[0] | Should -Match 'choose another sign-in method'
+            $line[0] | Should -Not -Match 'User canceled'
         }
         It 'says that the step was skipped when it was skipped by choice' {
             $snapshot = Get-TestSnapshot

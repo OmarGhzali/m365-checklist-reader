@@ -185,8 +185,10 @@ function Get-SectionProblem {
     $remedy = ''
     switch ($code) {
         'SignInCancelled' {
-            $plain = 'The sign-in to Exchange Online was cancelled before it finished.'
-            $remedy = 'Run the read again and finish the second sign-in.'
+            # The tool cannot know why. Microsoft's sign-in window reports the same
+            # thing when the person closes it and when it closes by itself.
+            $plain = 'The sign-in to Exchange Online did not finish. Microsoft''s sign-in window reported it as cancelled. That also happens when the window closes by itself, which has been seen with a passkey.'
+            $remedy = 'Run the read again. If it happens again, choose another sign-in method at the Exchange Online sign-in, if the account has one. Or try the older sign-in window: tick "Use the older sign-in window for Exchange Online" under Options in the app, or pass -OlderExchangeSignIn. That is something to try. It is not known to help.'
         }
         'Skipped' { $remedy = 'Run the read again without skipping this step.' }
         'ExchangeOtherTenant' {

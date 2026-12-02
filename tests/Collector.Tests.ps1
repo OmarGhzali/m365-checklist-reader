@@ -232,6 +232,8 @@ Describe 'Reading a tenant through stand-ins' {
         $steps = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStep' } | ForEach-Object { [string]$_.MessageData })
         $steps.Count | Should -BeGreaterThan 10
         $steps[0] | Should -Match '^Signing in to Microsoft Graph'
+        # Both sign-ins come before anything is read.
+        $steps[1] | Should -Match '^Signing in to Exchange Online'
         $steps | Should -Contain 'Reading users.'
         $steps | Should -Contain 'Reading mailboxes.'
         $steps | Should -Contain 'Looking up DNS records.'
@@ -346,7 +348,7 @@ Describe 'Signing out of the sessions the tool opened' {
     }
 }
 
-Describe 'A cancelled sign-in to Exchange Online' {
+Describe 'A sign-in to Exchange Online that does not finish' {
     BeforeAll {
         Install-CollectorStub -NotConnected -CancelExchange
         $notes = $null
@@ -358,24 +360,54 @@ Describe 'A cancelled sign-in to Exchange Online' {
         Uninstall-CollectorStub
     }
 
-    It 'records that the sign-in was cancelled, not that the service could not be reached' {
+    It 'records that the sign-in did not finish, not that the service could not be reached' {
         $section = $cancelled.sections.exoMailboxes
         $section.status | Should -Be 'Skipped'
         $section.code | Should -Be 'SignInCancelled'
-        $section.reason | Should -Match 'cancelled'
-        $section.reason | Should -Not -Match 'could not be reached'
+        $section.reason | Should -BeExactly 'The sign-in to Exchange Online did not finish.'
+        $section.serviceMessage | Should -Be 'User canceled authentication.'
     }
-    It 'says so while the read is running' {
+    It 'says so while the read is running, at once and before anything else is read' {
         $problems = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStepProblem' } | ForEach-Object { [string]$_.MessageData })
-        ($problems -join ' ') | Should -Match 'sign-in to Exchange Online was cancelled'
+        $problems[0] | Should -BeExactly 'The sign-in to Exchange Online did not finish, so the mail checks will not be read.'
+        $notice = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStepNotice' } | ForEach-Object { [string]$_.MessageData })
+        ($notice -join ',') | Should -Be 'SignInCancelled'
+        # The notice comes before the first step that reads data.
+        $order = @($notes | ForEach-Object { if ($_.Tags -contains 'M365ChecklistReaderStepNotice') { 'NOTICE' } elseif ($_.Tags -contains 'M365ChecklistReaderStep') { [string]$_.MessageData } })
+        [array]::IndexOf($order, 'NOTICE') | Should -BeLessThan ([array]::IndexOf($order, 'Reading the organisation and its domains.'))
+        [array]::IndexOf($order, 'NOTICE') | Should -BeGreaterThan -1
     }
-    It 'tells the reader of check <_> what happened and what to do' -ForEach @('C16', 'C17', 'C18') {
+    It 'never says that the person cancelled' {
+        $all = @($notes | ForEach-Object { [string]$_.MessageData }) + @($cancelledResults | ForEach-Object { [string]$_.Detail })
+        foreach ($format in @('Markdown', 'Html')) { $all += ConvertTo-M365ChecklistReport -Snapshot $cancelled -Result $cancelledResults -Format $format }
+        foreach ($text in $all) {
+            $text | Should -Not -Match '(?i)you cancell?ed|was cancell?ed|were cancell?ed|User canceled|finish the second sign-in'
+        }
+    }
+    It 'tells the reader of check <_> what happened and what to try, in order' -ForEach @('C16', 'C17', 'C18') {
         $id = $_
         $result = @($cancelledResults | Where-Object { $_.Id -eq $id })[0]
         $result.Status | Should -Be 'NotAvailable'
-        $result.Detail | Should -Match 'sign-in to Exchange Online was cancelled'
-        $result.Detail | Should -Match 'finish the second sign-in'
-        $result.Detail | Should -Not -Match 'User canceled'
+        $result.ReasonCode | Should -Be 'SignInCancelled'
+        $result.Detail | Should -Match 'The sign-in to Exchange Online did not finish\. Microsoft''s sign-in window reported it as cancelled\. That also happens when the window closes by itself, which has been seen with a passkey\.'
+        $again = $result.Detail.IndexOf('Run the read again.')
+        $method = $result.Detail.IndexOf('choose another sign-in method')
+        $older = $result.Detail.IndexOf('try the older sign-in window')
+        $again | Should -BeGreaterThan 0
+        $method | Should -BeGreaterThan $again
+        $older | Should -BeGreaterThan $method
+        $result.Detail | Should -Match '-OlderExchangeSignIn'
+        # Nothing is promised.
+        $result.Detail | Should -Match 'It is not known to help\.'
+    }
+    It 'says the same in both reports, with the checks it affects' {
+        foreach ($format in @('Markdown', 'Html')) {
+            $report = ConvertTo-M365ChecklistReport -Snapshot $cancelled -Result $cancelledResults -Format $format
+            $report | Should -Match 'Parts of the read that were missed'
+            $report | Should -Match 'reported it as cancelled'
+            $report | Should -Match 'choose another sign-in method'
+        }
+        (ConvertTo-M365ChecklistReport -Snapshot $cancelled -Result $cancelledResults -Format Markdown) | Should -Match 'This affects checks 14, 16, 17 and 18\.'
     }
     It 'still reads the rest of the tenant' {
         $cancelled.sections.users.status | Should -Be 'Ok'
@@ -445,16 +477,38 @@ Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
         # The tool opened this session itself, so it ends it, even without -SignOut.
         $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
         ($commands -join ',') | Should -Be 'Connect-MgGraph,Connect-ExchangeOnline,Disconnect-ExchangeOnline'
+        # The session was ended before anything was read from Microsoft Graph.
+        $all = @($global:M365StubCalls.ToArray() | ForEach-Object { $_.Command })
+        [array]::IndexOf($all, 'Disconnect-ExchangeOnline') | Should -BeLessThan ([array]::IndexOf($all, 'Invoke-MgGraphRequest'))
         $global:M365StubSession.Graph | Should -BeTrue
         @($summary.SignedOut) | Should -HaveCount 0
         $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
         $snapshot.sections.exoMailboxes.code | Should -Be 'ExchangeOtherTenant'
         $snapshot.sections.exoInboxRules.data | Should -BeNullOrEmpty
     }
-    It 'offers the Microsoft Graph account for the second sign-in' {
+    It 'names no account for the second sign-in, and passes nothing but the fixed arguments' {
         Install-CollectorStub -NotConnected
         Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue | Out-Null
-        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })[0].UserPrincipalName | Should -Be 'reader@example.com'
+        $call = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })
+        $call | Should -HaveCount 1
+        (@($call[0].Given) -join ',') | Should -Be 'ShowBanner'
+    }
+    It 'makes both sign-ins before it reads anything, and reads Exchange Online after the tenant was checked' {
+        Install-CollectorStub -NotConnected
+        Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $all = @($global:M365StubCalls.ToArray() | ForEach-Object { $_.Command })
+        ($all[0..1] -join ',') | Should -Be 'Connect-MgGraph,Connect-ExchangeOnline'
+        [array]::IndexOf($all, 'Connect-ExchangeOnline') | Should -BeLessThan ([array]::IndexOf($all, 'Invoke-MgGraphRequest'))
+        @(Get-TestExchangeCommand).Count | Should -BeGreaterThan 0
+    }
+    It 'refuses a session for another tenant with the new order too, before anything is read' {
+        Install-CollectorStub -ExchangeTenant $otherTenant
+        $notes = $null
+        Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue -InformationVariable notes | Out-Null
+        @(Get-TestExchangeCommand) | Should -HaveCount 0
+        $order = @($notes | ForEach-Object { if ($_.Tags -contains 'M365ChecklistReaderStepNotice') { "NOTICE:$($_.MessageData)" } elseif ($_.Tags -contains 'M365ChecklistReaderStep') { [string]$_.MessageData } })
+        [array]::IndexOf($order, 'NOTICE:ExchangeOtherTenant') | Should -Be 2
+        ($order -join '|') | Should -Not -Match 'Reading mailboxes'
     }
     It 'does not read when a session does not say which tenant it is for' {
         Install-CollectorStub -ExchangeTenant ''
@@ -462,6 +516,58 @@ Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
         @(Get-TestExchangeCommand) | Should -HaveCount 0
         $snapshot.sections.exoMailboxes.code | Should -Be 'ExchangeTenantUnknown'
         $snapshot.sections.exoMailboxes.reason | Should -Match 'could not tell which tenant'
+    }
+}
+
+Describe 'The older sign-in window for Exchange Online' {
+    AfterEach {
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false }
+        Uninstall-CollectorStub
+    }
+
+    It 'is not asked for unless the switch is given' {
+        Install-CollectorStub -NotConnected
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })[0].DisableWAM | Should -BeFalse
+        $snapshot.options.olderExchangeSignIn | Should -BeFalse
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) | Should -Not -Match 'older sign-in window'
+    }
+    It 'passes DisableWAM when the switch is given and the module has it, and records the choice' {
+        Install-CollectorStub -NotConnected
+        $folder = Join-Path -Path $TestDrive -ChildPath 'older-sign-in'
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -OlderExchangeSignIn -Html -WarningAction SilentlyContinue | Out-Null
+        $call = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })[0]
+        $call.DisableWAM | Should -BeTrue
+        (@($call.Given) -join ',') | Should -Be 'DisableWAM,ShowBanner'
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $snapshot.options.olderExchangeSignIn | Should -BeTrue
+        $snapshot.options.olderExchangeSignInAvailable | Should -BeTrue
+        $snapshot.sections.exoMailboxes.status | Should -Be 'Ok'
+        foreach ($name in @('report.md', 'report.html')) {
+            (Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath $name) -Raw) | Should -Match 'Exchange Online sign-in: the older sign-in window was asked for\.'
+        }
+    }
+    It 'carries on and says so when the module has no such switch' {
+        Install-CollectorStub -NotConnected -NoOlderSignIn
+        $warnings = $null
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -OlderExchangeSignIn -WarningVariable warnings -WarningAction SilentlyContinue
+        $call = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })
+        $call | Should -HaveCount 1
+        (@($call[0].Given) -join ',') | Should -Be 'ShowBanner'
+        (@($warnings | ForEach-Object { [string]$_ }) -join ' ') | Should -Match 'has no switch for the older sign-in window, so its usual sign-in is used'
+        $snapshot.sections.exoMailboxes.status | Should -Be 'Ok'
+        $snapshot.options.olderExchangeSignIn | Should -BeTrue
+        $snapshot.options.olderExchangeSignInAvailable | Should -BeFalse
+        $snapshot = ConvertTo-Json -InputObject $snapshot -Depth 30 | ConvertFrom-Json
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) | Should -Match 'the installed module has no switch for it, so its usual sign-in was used'
+    }
+    It 'does not sign in at all when a session for the tenant is open already' {
+        Install-CollectorStub
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -OlderExchangeSignIn -WarningAction SilentlyContinue
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^Connect-' }) | Should -HaveCount 0
+        $snapshot.sections.exoMailboxes.status | Should -Be 'Ok'
     }
 }
 
@@ -476,6 +582,8 @@ Describe 'The plan of steps' {
         @($plan | ForEach-Object { $_.Key } | Select-Object -Unique) | Should -HaveCount 19
         @($plan | ForEach-Object { $_.Text } | Select-Object -Unique) | Should -HaveCount 19
         (@($plan | Where-Object { $_.SignIn } | ForEach-Object { $_.Key }) -join ',') | Should -Be 'GraphSignIn,ExchangeSignIn'
+        # Both sign-ins come first, so that one that does not finish is known early.
+        (@($plan[0..2] | ForEach-Object { $_.Key }) -join ',') | Should -Be 'GraphSignIn,ExchangeSignIn,Organisation'
         $plan[-1].Key | Should -Be 'WriteReports'
     }
     It 'leaves out the steps of a part that is skipped' {

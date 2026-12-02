@@ -460,12 +460,14 @@ Describe 'What the reports say near the top' {
         $html | Should -Not -Match 'What to look at first'
         $html | Should -Match 'No check failed\. 13 still need a person to check\.'
     }
-    It 'says near the top which checks a cancelled sign-in affects, and how to get them' {
+    It 'says near the top which checks an unfinished sign-in affects, and what to try' {
         foreach ($text in @($partialHtml, $partialMarkdown)) {
             $text | Should -Match 'Parts of the read that were missed'
             $text | Should -Match 'Not read: Exchange Online settings\.'
-            $text | Should -Match 'The sign-in to Exchange Online was cancelled before it finished\.'
-            $text | Should -Match 'Run the read again and finish the second sign-in\.'
+            $text | Should -Match 'The sign-in to Exchange Online did not finish\.'
+            $text | Should -Match 'reported it as cancelled\. That also happens when the window closes by itself'
+            $text | Should -Match 'Run the read again\. If it happens again, choose another sign-in method'
+            $text | Should -Not -Match 'was cancelled before it finished|finish the second sign-in'
             $text.IndexOf('Parts of the read that were missed') | Should -BeLessThan $text.IndexOf('All 24 checks')
         }
         $partialMarkdown | Should -Match 'This affects checks 14, 16, 17 and 18\.'

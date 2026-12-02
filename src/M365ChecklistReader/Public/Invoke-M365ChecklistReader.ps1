@@ -41,6 +41,12 @@ function Invoke-M365ChecklistReader {
     .PARAMETER DnsServer
     A DNS server to ask, in place of the one this computer uses.
 
+    .PARAMETER OlderExchangeSignIn
+    Ask the ExchangeOnlineManagement module for its older sign-in window, by its
+    DisableWAM switch. Something to try when the Exchange Online sign-in window
+    closes by itself. It is not known to help. A module without that switch
+    signs in as usual, and a warning says so.
+
     .PARAMETER Html
     Also write report.html.
 
@@ -73,6 +79,7 @@ function Invoke-M365ChecklistReader {
         [ValidateRange(1, 30)][int]$SignInLogDays = 30,
         [ValidateRange(100, 100000)][int]$MaxSignIns = 5000,
         [string]$DnsServer,
+        [switch]$OlderExchangeSignIn,
         [switch]$Html,
         [switch]$Force,
         [switch]$PassThru,
@@ -127,7 +134,7 @@ function Invoke-M365ChecklistReader {
     $signedOut = @()
     if ($null -eq $snapshot) {
         try {
-            $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer
+            $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer -OlderExchangeSignIn:$OlderExchangeSignIn
         }
         finally {
             # Runs when the read ends, fails or is stopped.
