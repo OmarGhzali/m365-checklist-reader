@@ -10,7 +10,7 @@ Thank you for helping. A few rules keep this tool safe to run.
 4. **No tenant data.** Never commit output from a real tenant. Use made-up data in `tests/fixtures`. Use `example.com`, `example.net` or `example.org` for domains.
 5. **No secrets.** Do not select, store or print tokens, passwords or application secrets.
 6. **CIS numbers.** Do not add or change a CIS reference without a source. The numbers are related references, not a full mapping.
-7. **The app window.** Keep logic out of the window code where it can be tested: put it in `UiLogic.ps1` and test it. Every control needs a name that a screen reader can read. Do not show a status by colour alone. Take colours from Windows. The app must not install anything, call the network itself or collect usage data.
+7. **The app window.** Keep logic out of the window code where it can be tested: put it in `UiLogic.ps1` and test it. Every control needs a name that a screen reader can read. Do not show a status by colour alone. Name every colour once, in the palette block of `MainWindow.xaml` and in `Get-UiPalette`, and use it through its brush name. Add each new pair of colours to `Get-UiPalettePair`, so that its contrast is tested. Give an access key to each new button and box, and do not use a key twice on one screen. The app must not install anything, call the network itself or collect usage data.
 
 ## Before you open a pull request
 
@@ -27,7 +27,7 @@ Add or update tests for any check you change, with a passing and a failing examp
 - Plain, short sentences in British English.
 - Plain ASCII in every file. No long dashes or curly quotes.
 - No claims that the tool cannot back up.
-- The code targets PowerShell 7.2 or later, and must still load in Windows PowerShell 5.1.
+- The code must run in Windows PowerShell 5.1 and in PowerShell 7.2 or later.
 
 ## Security problems
 

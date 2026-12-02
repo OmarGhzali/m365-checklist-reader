@@ -36,7 +36,7 @@ Screenshots: none yet. Pictures of the start screen and the results screen will 
 
 1. Open the extracted folder.
 2. Double-click **Start-M365ChecklistReader.cmd**. Windows may show the name without `.cmd` at the end. Its type is "Windows Command Script".
-3. A small black window opens first, and then the app. Leave the black window open. It closes when you close the app.
+3. The app opens. A second window, named "Microsoft 365 Checklist Reader console", starts minimised on the taskbar. PowerShell runs in it, and the app needs it. Leave it alone. It closes when you close the app.
 
 Windows may ask before it runs the file:
 
@@ -47,28 +47,47 @@ Choose these only if you downloaded the ZIP from this repository yourself. You w
 
 The launcher starts PowerShell for this one run. It does not change the script setting of your PC or of your account.
 
+Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed and the Microsoft Graph module is found there and not in Windows PowerShell. The app says which one it runs in, under **Details** on the "Read a tenant" card or in the set-up steps. Install the modules from that same PowerShell.
+
 ### Step 3. Read a tenant, or open a saved snapshot
 
 The start screen has two main buttons.
 
 **Read a tenant** signs in and reads the settings. It takes a few minutes.
 
-1. Look at "Before you read a tenant". It says whether the two Microsoft modules are installed. If one is missing, the app shows the command to install it, with a **Copy command** button. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command, press Enter and answer Yes if asked. Then choose **Check again**.
-2. Set the options if you need to. You can skip Exchange Online or the DNS lookups, give a tenant ID, and change how many days of sign-in logs are read. An HTML report is written unless you untick it.
-3. Check the output folder. The app suggests a new dated folder in your Documents, such as `Documents\M365 Checklist Reader\2026-12-02 1430`. If your Documents folder is kept in OneDrive, the app says so, because files saved there are copied to OneDrive. Choose another folder if the output must stay on the PC.
-4. Choose **Read a tenant**. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. The app never sees, asks for or stores your password.
-5. The app shows which step is running and which steps have finished. **Cancel** stops the read. If a sign-in window is open, you must close that window yourself.
+1. Look at the line under the button. It says "Ready to read", or "Set-up needed".
+2. If set-up is needed, the screen shows "Set-up for reading a tenant", with the command to install each missing module and a **Copy** button beside it. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command, press Enter and answer Yes if asked. Then choose **Check again**. If only the Exchange Online module is missing, you can choose **Skip the mail checks** in place of installing it.
+3. Check "Where the report is saved". See [Where the report is saved](#where-the-report-is-saved).
+4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, leave out the HTML report, give a tenant ID, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
+5. Choose **Read a tenant**. If a box holds something that cannot be used, the app says so beside that box and reads nothing.
+6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. The app never sees, asks for or stores your password.
+7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. **Cancel** stops the read. If a sign-in window is open, you must close that window yourself.
+8. If you close the app during a read, it asks first. If you choose to stop, it stops the read, signs out and closes.
 
-**Open a saved snapshot** works offline. Nobody signs in and nothing is read from a tenant. Choose a `snapshot.json` file from an earlier output folder. The app evaluates it again and writes new results to the output folder.
+**Open a saved snapshot** works offline. Nobody signs in and nothing is read from a tenant. Choose a `snapshot.json` file from an earlier output folder. The app evaluates it again and writes new results to the folder shown under "Where the report is saved".
+
+### Where the report is saved
+
+The app suggests a new dated folder each time, such as `Documents\M365 Checklist Reader\2026-12-02 1430`.
+
+- If your Documents folder is kept in OneDrive, the app does not use it. It suggests a folder in your user folder, such as `C:\Users\you\M365 Checklist Reader\2026-12-02 1430`, and says so. Files saved in OneDrive are copied to OneDrive, and the report holds details of the tenant.
+- **Change...** opens a folder picker. **Type a path** lets you type or paste a folder.
+- If you choose a folder inside OneDrive yourself, the app warns you. It does not stop you.
+- The app looks only at the OneDrive folders that Windows names. It does not know about other sync or backup programs.
+- The folder is made before sign-in. If it cannot be made, the app says so before anything is read.
+- The app never replaces a report. If the folder already holds one, choose another folder.
 
 ### Step 4. Look at the results
 
-- The top of the screen counts the checks for each status. Each status is shown as words and a shape, not as a colour alone.
-- The list shows the 24 checks in groups A to D. Choose a check to see its detail, the evidence, the related CIS reference and any licence note.
-- **Show** filters the list by status.
-- **Open the HTML report** opens the report in your browser. The report is a file on your PC.
-- **Open the output folder** shows the files in File Explorer.
+- The sentence at the top sums up the results, worst first. For example: "9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check."
+- The tiles under it count the checks for each status. Choose a tile to show only those checks. **All** shows every check. A tile with no checks cannot be chosen.
+- Each status is shown as words and a shape, not as a colour alone.
+- The list shows the checks in groups A to D. Choose a check to see what it means, the evidence, how it is checked, the related CIS reference and any licence note. **Copy** copies the detail of that check as text.
+- **Open the report** opens the HTML report in your browser. The report is a file on your PC.
+- **Open the folder** shows the files in File Explorer.
 - **Start again** goes back to the start screen.
+
+After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the results screen. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. If you use the Microsoft Graph PowerShell module elsewhere on the PC with the same account, another PowerShell window may ask you to sign in again afterwards.
 
 **The output holds details of the tenant.** Store it privately. See [Output](#output).
 
@@ -78,16 +97,17 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 
 - Every control can be reached with the Tab key. Hold Alt to see the underlined letter of each button and box, then press that letter.
 - Enter starts **Read a tenant** on the start screen. Escape cancels a read.
-- The app takes its colours from Windows, so that it follows a high-contrast theme, and it follows the display scaling of Windows. The window can be resized. See [Limitations](#limitations) for what has not been tested yet.
+- On the results screen, the status tiles work as one group. Tab moves to the group, and the arrow keys move between the tiles. In the list, the arrow keys move between the checks, and typing a number jumps to that check.
+- When a message appears, the keyboard focus moves to it. When it is closed, the focus goes back.
+- The app has its own light colours. In a high-contrast theme it uses the colours of Windows in their place. It follows the display scaling of Windows. The window can be resized: in a narrow window, the list and the detail are placed one above the other. See [Limitations](#limitations) for what has not been tested yet.
 
 ### If the app does not start
 
 - **Nothing happens, or a window flashes and closes.** Extract the ZIP first. The app cannot run from inside the ZIP file.
 - **"The file tools\Start-M365ChecklistReaderApp.ps1 was not found."** The launcher was moved out of its folder. Keep all the extracted files together.
 - **A message says that scripts are blocked by policy.** Your organisation controls this setting. Ask your IT administrator. Do not try to work round it.
-- **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. If PowerShell 7 is installed, the app runs in PowerShell 7, and modules installed in Windows PowerShell are not seen there.
-- **Anything else.** The black window shows a message. Copy it when you report the problem, and leave out anything that names your tenant.
-
+- **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. Modules installed in PowerShell 7 are not seen by Windows PowerShell, and the other way round.
+- **Anything else.** A message box says why, and the console window stays open with the same message. Find it on the taskbar. Copy the message when you report the problem, and leave out anything that names your tenant.
 ### Starting the app from PowerShell
 
 ```powershell
@@ -95,7 +115,7 @@ Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
 Show-M365ChecklistReader
 ```
 
-This opens the same window.
+This opens the same window, in the PowerShell you typed the commands in.
 
 ## What it does
 
@@ -160,7 +180,7 @@ Check 4 can only be inferred. The tool looks for a cloud-only Global Administrat
 
 ## Prerequisites
 
-- PowerShell 7.2 or later is the target. The module also loads in Windows PowerShell 5.1.
+- Windows PowerShell 5.1, or PowerShell 7.2 or later. The app launcher uses Windows PowerShell 5.1 unless the Microsoft Graph module is found in PowerShell 7 only.
 - To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2 or later.
 - For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3 or later.
 - For checks 13 to 15: Windows, because the tool uses `Resolve-DnsName`.
@@ -191,7 +211,7 @@ For Exchange Online, the tool uses whatever the signed-in account may do. It cal
 Two things to know about sign-in:
 
 - The first time these scopes are used in a tenant, an administrator must consent to them. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. Remove it afterwards if you do not want to keep it.
-- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only.
+- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
 
 ## Licences
 
@@ -240,10 +260,11 @@ Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\exa
 | `-TenantId` | The tenant to sign in to. |
 | `-SignInLogDays` | Days of sign-in logs to read, 1 to 30. Default 30. The licence may keep fewer. |
 | `-MaxSignIns` | Stop reading sign-in logs after about this many entries. Default 5000. |
-| `-DnsServer` | A DNS server to ask, in place of the one this computer uses. |
+| `-DnsServer` | A DNS server to ask, in place of the one this computer uses. An IP address or a host name. Anything else is refused before sign-in. |
 | `-Html` | Also write `report.html`. |
 | `-Force` | Replace output files that already exist. |
 | `-PassThru` | Return the results as objects. |
+| `-SignOut` | When the read ends, sign out of the Microsoft Graph and Exchange Online sessions that this run opened. A session that was open before is left alone. The app always does this. |
 
 Other commands:
 
@@ -258,7 +279,7 @@ Other commands:
 
 While it works, the tool writes the name of each step to the information stream. Add `-InformationAction Continue` to see the steps, or `-Verbose` as before. The app window reads the same messages to show progress.
 
-When you have finished, close the sessions yourself:
+Without `-SignOut`, the tool leaves you signed in, as it did before. When you have finished, close the sessions yourself:
 
 ```powershell
 Disconnect-MgGraph
@@ -285,9 +306,10 @@ The tool never asks for, reads or stores a token, password or application secret
 - Microsoft Graph is called in one place, `Invoke-GraphGetRequest`, with `-Method GET` only.
 - Exchange Online is read with `Get-` cmdlets only.
 - The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer.
+- The tool can sign out. `Disconnect-MgGraph` and `Disconnect-ExchangeOnline -Confirm:$false` are called in one file, `Invoke-SessionSignOut.ps1`, in that exact form, and only for a session that the tool opened itself. Signing out ends the session in PowerShell. It changes nothing in the tenant. The scan fails if either command appears anywhere else or in another form.
 - A test reads the module source as a syntax tree. It fails if the source calls anything that is not a `Get-` command, a function of the module or a command on a short allowlist. It also fails for any Graph request that is not a literal GET, for write methods named anywhere, and for a Graph scope that is not a read scope. The allowlist is in `tests/ReadOnlyScan.ps1`.
 
-- The app window calls the same commands as the command line. It has no way of its own to reach a tenant. Its code is scanned with the same rules, and a few additions that are listed with their reasons in `tests/ReadOnlyScan.ps1`: loading the parts of Windows that draw the window, the file and folder pickers, copying an install command to the clipboard, and opening the output folder or `report.html`. The app can open only those two things. It never opens text that was read from a tenant.
+- The app window calls the same commands as the command line. It has no way of its own to reach a tenant. Its code is scanned with the same rules, and a few additions that are listed with their reasons in `tests/ReadOnlyScan.ps1`: loading the parts of Windows that draw the window, the file and folder pickers, the clipboard, and opening the output folder or `report.html`. The app can open only those two things. It never opens text that was read from a tenant. It writes to the clipboard only when you press a **Copy** button, and it never reads the clipboard.
 - The app does not install modules, does not change the script setting of the PC, and makes no network call of its own.
 
 This shows what the code asks for. It cannot control what the signed-in account is able to do. Use an account with read-only roles.
@@ -295,10 +317,12 @@ This shows what the code asks for. It cannot control what the signed-in account 
 ## Limitations
 
 - **Not yet run against a live tenant.** The tool was tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. Expect faults on first real use. Please report them.
-- **The app window has not yet been used for a real sign-in.** It was tested by opening saved snapshots. It has not been tested with a screen reader, in a high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
+- **The app window has not yet been used for a real sign-in.** It was tested by opening saved snapshots, and with a stand-in for a read. Progress during a real read, and signing out afterwards, have been tested with stand-ins only. It has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
 - The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
 - Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
-- The app does not sign out when it closes. Microsoft's modules may remember the account on the PC. To sign out, use `Disconnect-MgGraph` and `Disconnect-ExchangeOnline` in PowerShell.
+- Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. Microsoft's modules may share a remembered sign-in between PowerShell windows, so another window may ask you to sign in again.
+- If the app is stopped from outside, for example from Task Manager, it cannot sign out first. Its sessions end with it.
+- The app checks before sign-in that the output folder can be made. It cannot tell in advance whether Windows will refuse to write into a folder that exists already. If that happens, the read is lost and must be run again.
 - A snapshot is one moment. Settings can change the next minute.
 - Check 3: the tool cannot read every kind of partner access from inside the tenant. It reads cross-tenant partner settings and looks for role assignments held by principals outside the tenant. Confirm partner relationships in the Microsoft 365 admin centre.
 - Check 4: inferred only, as described above.
@@ -339,7 +363,8 @@ This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and
 - the read-only scan of the source;
 - output files with no token-like strings;
 - the collector, run against stand-ins that record every call;
-- the app window: its logic, the names that screen readers use, its colours, and opening a saved snapshot through the window code.
+- signing out: only when the tool connected, and never when a session was open already;
+- the app window: its logic, the names that screen readers use, the contrast of every pair of colours it uses, access keys that are not used twice on a screen, and opening a saved snapshot through the window code.
 
 ## Security
 
