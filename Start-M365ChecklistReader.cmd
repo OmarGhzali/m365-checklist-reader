@@ -19,10 +19,16 @@ if not exist "%APPSCRIPT%" (
     exit /b 1
 )
 
-if /i not "%~1"=="/minimised" (
-    start "Microsoft 365 Checklist Reader console" /min "%ComSpec%" /c ""%~f0" /minimised"
-    exit /b 0
-)
+rem The path of this file is handed on in a variable, and this line is outside any
+rem bracketed block, so that a folder name with a bracket, an ampersand, a percent
+rem sign or a caret in it still works. "Downloads\m365-checklist-reader-main (1)"
+rem is such a name.
+if /i "%~1"=="/minimised" goto minimised
+set "M365READER_SELF=%~f0"
+start "Microsoft 365 Checklist Reader console" /min "%ComSpec%" /c ""%%M365READER_SELF%%" /minimised"
+exit /b 0
+
+:minimised
 title Microsoft 365 Checklist Reader console
 
 set "PSEXE=powershell.exe"

@@ -50,7 +50,7 @@ The report:
 ### The app window
 
 - Microsoft 365 Checklist Reader, an app window for people who would rather not type commands. It reads a tenant, or opens a saved snapshot offline, and shows the 24 results.
-- `Start-M365ChecklistReader.cmd`, a launcher to double-click. It starts PowerShell for one run and changes no setting of the PC. Its console window starts minimised. It uses Windows PowerShell 5.1, and PowerShell 7 only when the Microsoft Graph module is found there alone.
+- `Start-M365ChecklistReader.cmd`, a launcher to double-click. It starts PowerShell for one run and changes no setting of the PC. Its console window starts minimised. It uses Windows PowerShell 5.1, and PowerShell 7 only when the Microsoft Graph module is found there alone. It starts from a folder whose name has brackets, an ampersand, a percent sign or a caret in it, such as `m365-checklist-reader-main (1)`.
 - `Show-M365ChecklistReader`, which opens the same window from PowerShell.
 - A start screen with the two actions side by side, a line that says whether the PC is ready to read a tenant, and the set-up steps when it is not. The app installs nothing itself.
 - A default folder for the report that is not inside OneDrive. If Documents is kept in OneDrive, the app suggests a folder in the user folder and says so.
