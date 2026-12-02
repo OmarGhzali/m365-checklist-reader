@@ -32,8 +32,11 @@ catch {
         [void][System.Windows.MessageBox]::Show($problem, 'Microsoft 365 Checklist Reader')
     }
     catch {
+        # Nobody has seen the reason. The launcher opens a console that can be seen.
         Write-Output 'A message box could not be shown.'
+        exit 1
     }
-    exit 1
+    # 10 tells the launcher that the person has seen the reason already.
+    exit 10
 }
 exit 0

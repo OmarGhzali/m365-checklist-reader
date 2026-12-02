@@ -1440,11 +1440,11 @@ Describe 'App window: the launcher' {
         Test-Path -LiteralPath $startScript -PathType Leaf | Should -BeTrue
     }
     It 'uses Windows PowerShell, and PowerShell 7 only when the Microsoft Graph module is found there alone' {
-        $default = $launcherText.IndexOf('set "PSEXE=powershell.exe"')
-        $lookFor7 = $launcherText.IndexOf('where pwsh.exe')
-        $checkWindows = $launcherText.IndexOf('powershell.exe -NoProfile -Command "%FINDGRAPH%"')
-        $checkSeven = $launcherText.IndexOf('pwsh.exe -NoProfile -Command "%FINDGRAPH%"')
-        $useSeven = $launcherText.IndexOf('set "PSEXE=pwsh.exe"')
+        $default = $launcherText.IndexOf('set "PSEXE=%PS5EXE%"')
+        $lookFor7 = $launcherText.IndexOf('if not exist "%PS7EXE%" goto run')
+        $checkWindows = $launcherText.IndexOf('"%PS5EXE%" -NoProfile -Command "%FINDGRAPH%"')
+        $checkSeven = $launcherText.IndexOf('"%PS7EXE%" -NoProfile -Command "%FINDGRAPH%"')
+        $useSeven = $launcherText.IndexOf('set "PSEXE=%PS7EXE%"')
         $run = $launcherText.IndexOf('"%PSEXE%" -NoProfile')
         $default | Should -BeGreaterThan 0
         $lookFor7 | Should -BeGreaterThan $default
@@ -1456,17 +1456,66 @@ Describe 'App window: the launcher' {
         # The check only looks for the module. It loads and installs nothing.
         $launcherText | Should -Match 'Get-Module -ListAvailable -Name Microsoft\.Graph\.Authentication'
     }
+    It 'starts every program by its full path, never by a bare name' {
+        # A bare name is looked for in the current folder first.
+        $launcherText | Should -Match 'set "PS5EXE=%SystemRoot%\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe"'
+        $launcherText | Should -Match 'set "PS7EXE=%ProgramFiles%\\PowerShell\\7\\pwsh\.exe"'
+        $launcherText | Should -Match 'set "CMDEXE=%SystemRoot%\\System32\\cmd\.exe"'
+        $code = @($launcherText -split "\r?\n" | Where-Object { $_ -notmatch '^\s*(rem|echo|set|title|if not exist|if /i|goto|:|setlocal|endlocal|exit|pause|@echo)\b' -and $_.Trim() -ne '' -and $_ -notmatch '^\s*:' })
+        foreach ($line in $code) {
+            $line | Should -Match '^(if (not )?errorlevel \d+ (if not errorlevel \d+ )?goto \w+|start "[^"]+" (/min )?"%CMDEXE%" |"%(PS5EXE|PS7EXE|PSEXE)%" )'
+        }
+        $launcherText | Should -Not -Match '(?im)^\s*(powershell|pwsh|where|cmd)(\.exe)?\s'
+        $launcherText | Should -Not -Match '(?i)%ComSpec%'
+        $launcherText | Should -Not -Match '(?im)^\s*call\b'
+    }
     It 'starts its console window minimised, after checking that the app files are there' {
-        $check = $launcherText.IndexOf('if not exist "%APPSCRIPT%"')
+        $check = $launcherText.IndexOf('if not exist "%APPSCRIPT%" goto missing')
         $again = $launcherText.IndexOf('start "Microsoft 365 Checklist Reader console" /min')
         $check | Should -BeGreaterThan 0
         $again | Should -BeGreaterThan $check
-        $launcherText | Should -Match '"%~f0" /minimised'
-        $launcherText | Should -Match 'if /i not "%~1"=="/minimised"'
+        $launcherText | Should -Match 'if /i "%~1"=="/minimised" goto minimised'
+        # The path of the launcher is handed on in a variable, not written into the command.
+        $launcherText | Should -Match 'set "M365READER_SELF=%~f0"'
+        $launcherText | Should -Match '/c ""%%M365READER_SELF%%" /minimised"'
+    }
+    It 'has no path inside a bracketed block' {
+        # A bracket in a folder name ends a block early. "main (1)" is such a name.
+        $launcherText | Should -Not -Match '(?m)\($'
+        $launcherText | Should -Not -Match '(?m)^\s*\)'
     }
     It 'keeps the console open with the message when the app stops because of a problem' {
-        $launcherText | Should -Match '(?s)if errorlevel 1 \(.*The app stopped because of a problem.*pause.*exit /b 1'
+        $launcherText | Should -Match '(?s)if not errorlevel 1 goto done.*:told.*The app stopped because of a problem.*pause.*exit /b 1'
         (Get-Content -LiteralPath $startScript -Raw) | Should -Match 'MessageBox'
+    }
+    It 'opens a console that can be seen when nobody has seen the reason yet' {
+        # The first console is minimised. A problem there must not be silent.
+        $text = Get-Content -LiteralPath $startScript -Raw
+        $text | Should -Match '(?s)MessageBox\]::Show\(.*catch \{.*exit 1\s+\}.*exit 10'
+        $skip = $launcherText.IndexOf('if errorlevel 10 if not errorlevel 11 goto told')
+        $visible = $launcherText.IndexOf('start "Microsoft 365 Checklist Reader could not start" "%CMDEXE%" /k')
+        $told = $launcherText.IndexOf(':told')
+        $skip | Should -BeGreaterThan 0
+        $visible | Should -BeGreaterThan $skip
+        $told | Should -BeGreaterThan $visible
+        $launcherText | Should -Not -Match 'start "Microsoft 365 Checklist Reader could not start" /min'
+        $launcherText | Should -Match 'It is minimised on the taskbar'
+    }
+    It 'runs the app script from a folder named <_>' -Skip:($NoWpf -or -not (Test-Path -LiteralPath (Join-Path -Path ([string]$env:SystemRoot) -ChildPath 'System32\cmd.exe'))) -ForEach @(
+        'plain', 'with space', 'a & b', 'main (1)', '100% ready!', 'caret ^ here', "it's", 'a,b;c=d'
+    ) {
+        # A copy of the launcher, with a stand-in for the app script that only writes
+        # a marker file. No window opens and nothing is read. The launcher is started
+        # the way a double-click starts it.
+        $folder = Join-Path -Path $TestDrive -ChildPath $_
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'tools') -Force | Out-Null
+        Copy-Item -LiteralPath $launcher -Destination $folder
+        $marker = Join-Path -Path $folder -ChildPath 'started.txt'
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'tools\Start-M365ChecklistReaderApp.ps1') -Value 'Set-Content -LiteralPath (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath ''started.txt'') -Value $PSScriptRoot; exit 0' -Encoding ASCII
+        Start-Process -FilePath (Join-Path -Path $folder -ChildPath 'Start-M365ChecklistReader.cmd') -WorkingDirectory $folder -WindowStyle Hidden
+        for ($try = 0; $try -lt 240 -and -not (Test-Path -LiteralPath $marker); $try++) { Start-Sleep -Milliseconds 250 }
+        Test-Path -LiteralPath $marker | Should -BeTrue
+        (Get-Content -LiteralPath $marker -Raw).Trim() | Should -Be (Join-Path -Path $folder -ChildPath 'tools')
     }
     It 'changes no setting of the computer or the user' {
         $launcherText | Should -Not -Match '(?i)Set-ExecutionPolicy|reg(\.exe)? add|setx|-Scope\s+(LocalMachine|CurrentUser)|runas|-Verb'
