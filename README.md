@@ -6,7 +6,7 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.0, not yet released. It has been tested against saved example data only. It has not yet been run against a live tenant. See [Limitations](#limitations).
+Status: version 0.2.0, not yet released. It has been run against one live tenant. The faults that run showed have been fixed, and the fixes were tested against saved example data only. See [Limitations](#limitations).
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -144,6 +144,8 @@ Each check gets exactly one status.
 | `Manual` | The tool cannot prove this. A person must check it. Any facts the tool could read are listed. |
 | `NotAvailable` | The data could not be read, for example because of a missing permission or licence, or a skipped step. The reason is given. |
 | `Error` | The check could not be evaluated because of a fault in the tool. Please report it. |
+
+These are the values in `results.json`. The reports and the app window show them in words: `Manual` is shown as "Manual check" and `NotAvailable` as "Not available". A `Pass` on a partly automated check is shown as "Pass: the part the tool can measure", with what a person must still confirm beside it.
 
 ## The 24 checks
 
@@ -295,7 +297,35 @@ Disconnect-ExchangeOnline -Confirm:$false
 | `report.md` | A readable report. |
 | `report.html` | The same report as one HTML file, with no scripts and nothing loaded from outside the file. Written with `-Html`. |
 
+### What the report holds
+
+The Markdown and HTML reports hold the same content, in this order.
+
+1. A line that says the report holds details of the tenant, and that a passing report does not mean the tenant is secure.
+2. The facts of the read: the tenant, the date and time in UTC, the account that made the read, the version of the tool, the options, and any step that was not read. A snapshot saved by an older version does not hold the account, so the report says "not recorded".
+3. The results in one sentence, the same sentence as in the app window, and the number of checks with each status.
+4. What to look at first: each failed check and each warning, with a next step.
+5. If part of the read was missed, a note that says which part, why, which checks it affects and how to get them.
+6. A table of all 24 checks. In the HTML report each row links to its check, and each check links back.
+7. The checks, group by group. Checks 9 to 11 share one table of applications. It gives each application's name, the start of its application ID, its publisher, its application permissions, its delegated permissions with who consented, and its last sign-in. Applications with broad access across the tenant and no recent sign-in come first. Applications with no permissions are in one line.
+8. Checks 19 to 24 as one sign-off table, with room to write who confirmed each one, the date and a note.
+
+The HTML report can be printed. It prints in black on white, and a status is told by its shape and its words.
+
+### Fields of a result
+
 Each result has these fields: `Id`, `Number`, `Group`, `GroupTitle`, `Title`, `Status`, `Evidence`, `Detail`, `CisReference`, `Licence`, `Automation` and `DataSource`.
+
+Version 0.2.0 adds these fields after them. No field was renamed or removed.
+
+| Field | Content |
+| --- | --- |
+| `StatusLabel` | The status in words, as the reports show it. |
+| `Finding` | What the tool found. The first part of `Detail`. |
+| `ToConfirm` | What a person must still confirm. The second part of `Detail`. It can be empty. |
+| `NextStep` | The first thing to do about a `Fail` or a `Warning`. Empty for other statuses. |
+| `ReasonCode` | For `NotAvailable`, a short code for the cause, such as `SignInCancelled`, `Licence`, `Permission`, `Skipped` or `StaleData`. |
+| `Data` | Structured data for the report, or nothing. Check 9 holds the rows of the application table in `Data.Applications`. Checks 9 to 11 hold their short summary lines in `Data.Summary`. |
 
 **The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
 
@@ -316,7 +346,10 @@ This shows what the code asks for. It cannot control what the signed-in account 
 
 ## Limitations
 
-- **Not yet run against a live tenant.** The tool was tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. Expect faults on first real use. Please report them.
+- **Run against one live tenant only.** That run showed faults in the report, which have been fixed. The fixes were tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. They have not yet been tried in a new read of a live tenant. Expect more faults. Please report them.
+- The tool knows a short list of Microsoft's own applications by their application IDs. An application that is not on the list is marked as Microsoft's only when Microsoft Graph says that a Microsoft tenant owns it.
+- Application sign-in activity is often out of date or empty in a tenant without Microsoft Entra ID P1 or P2. When the newest sign-in in the whole report is more than 30 days older than the read, check 10 is reported as `NotAvailable` and no application is called unused.
+- The printed HTML report was checked as a PDF made by one browser. Other browsers and printers may lay it out differently.
 - **The app window has not yet been used for a real sign-in.** It was tested by opening saved snapshots, and with a stand-in for a read. Progress during a real read, and signing out afterwards, have been tested with stand-ins only. It has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
 - The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
 - Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.

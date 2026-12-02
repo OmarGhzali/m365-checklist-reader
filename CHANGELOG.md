@@ -4,7 +4,36 @@ All notable changes to this tool are listed here.
 
 ## 0.2.0 (unreleased)
 
-No version has been released yet. This is the first version, with the app window. Not yet run against a live tenant.
+No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The changes made after that run are listed first.
+
+### After the first read of a live tenant
+
+Faults fixed:
+
+- A failed read no longer puts the raw answer of the service into the report. The report gives the cause in plain words. The service message is kept apart in the snapshot.
+- A cancelled sign-in to Exchange Online is reported as cancelled, with what to do, and no longer as "could not be reached".
+- Roles, application permissions and user consent policies are named. Where Microsoft Graph gives no name, the report says so and gives a short ID.
+- A role held by one of Microsoft's own services is listed apart and is not counted in check 2.
+- Permissions are listed once for each resource and are no longer cut off in the middle.
+- Two applications with the same name are told apart by the start of their application ID.
+- Lists are no longer cut at 25 entries.
+- Microsoft's own applications are marked as such, by application ID and not by name. The application that this tool signs in through is named.
+- Check 10 no longer calls applications unused when the sign-in activity report is out of date or empty. It is reported as `NotAvailable`, with the reason.
+- Check 6 names sign-in methods in plain words and says what the state of the move from the older settings means.
+- Checks are shown by number, and statuses in words: "Manual check" and "Not available".
+
+The report:
+
+- The facts of the read at the top: tenant, date and time in UTC, the account that made the read, tool version, options, and steps that were not read.
+- The results in one sentence, as in the app window, and a list of what to look at first, with a next step for each failed check and warning.
+- A note near the top when part of the read was missed: which part, why, which checks it affects and how to get them.
+- One table of applications for checks 9 to 11, with the broadest access and no recent sign-in first. Applications with no permissions are in one line.
+- Checks 19 to 24 as one sign-off table.
+- A pass on a partly automated check is shown as "Pass: the part the tool can measure", with what is still to confirm beside it. The status values in `results.json` are unchanged.
+- The HTML report uses the colours and status shapes of the app window. Rows of the summary link to the checks, and each check links back. It has a print style sheet. It is still one file with no scripts and nothing loaded from outside it.
+- Results have new fields: `StatusLabel`, `Finding`, `ToConfirm`, `NextStep`, `ReasonCode` and `Data`. No field was renamed or removed.
+- The snapshot records the account that made the read, the DNS server option, a code for each section that could not be read, and more detail on roles, permissions and application sign-ins. Older snapshots still open.
+- The app window shows the first 40 evidence lines of a check and says when there are more.
 
 ### The tool
 
@@ -37,4 +66,5 @@ No version has been released yet. This is the first version, with the app window
 - Pester 5 tests, including a scan of the source that fails if anything could change a tenant.
 - The scan allows the two sign-out commands in one file and one form only. For the app window it allows text to be put on the clipboard in one file, and never read.
 - Tests for the app window: its logic, the contrast of every pair of colours it uses, the names that screen readers use, and access keys that are not used twice on a screen.
+- Tests for the HTML report: it is well formed, it has no script, no event handler and nothing that loads a file, every link points to a place in the file, text from the tenant is escaped in the application table, and every pair of colours has enough contrast.
 - A GitHub Actions workflow that runs the parser check, PSScriptAnalyzer and Pester.
