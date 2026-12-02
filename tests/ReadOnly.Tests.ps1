@@ -11,8 +11,21 @@ Describe 'The module source is read-only' {
         $files.Count | Should -BeGreaterThan 10
     }
     It 'calls nothing outside the allowlists' {
-        $violations = @(Get-RepositoryReadOnlyViolation -SourceFolder (Get-TestSourceFolder))
+        $launcherScript = Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools\Start-M365ChecklistReaderApp.ps1'
+        $violations = @(Get-RepositoryReadOnlyViolation -SourceFolder (Get-TestSourceFolder) -LauncherScript $launcherScript)
         ($violations -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'holds the window code to the core rules as well, apart from the listed additions' {
+        # Without the additions, the window code must fail the scan. This shows that it is scanned.
+        $file = Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Ui\UiWindow.ps1'
+        $text = Get-Content -LiteralPath $file -Raw -Encoding UTF8
+        @(Get-ReadOnlyViolation -ScriptText $text -FileName 'UiWindow.ps1').Count | Should -BeGreaterThan 0
+        $uiFiles = @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Ui') -File -Filter '*.ps1')
+        $uiFiles.Count | Should -BeGreaterThan 3
+        foreach ($uiFile in $uiFiles) {
+            Get-ReadOnlyRuleSet -File $uiFile | Should -Be 'Ui'
+        }
+        Get-ReadOnlyRuleSet -File (Get-Item -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Common.ps1')) | Should -Be 'Core'
     }
     It 'calls Microsoft Graph in exactly one place' {
         $hits = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File -Include '*.ps1', '*.psm1' | Select-String -Pattern '^\s*[^#\s].*Invoke-MgGraphRequest\s+-' )
@@ -70,6 +83,58 @@ Describe 'The scanner catches what it should' {
     It 'accepts the one Graph GET request in its own file' {
         $violations = @(Get-ReadOnlyViolation -ScriptText 'Invoke-MgGraphRequest -Method GET -Uri $Uri' -FileName 'Invoke-GraphGetRequest.ps1')
         ($violations -join "`n") | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'The scanner holds the window code to its rules' {
+    It 'flags <Name>' -ForEach @(
+        @{ Name = 'a module being installed'; File = 'UiWindow.ps1'; Code = 'Install-Module Microsoft.Graph.Authentication -Scope CurrentUser' }
+        @{ Name = 'a program started outside the one allowed file'; File = 'UiWindow.ps1'; Code = 'Start-Process -FilePath $target' }
+        @{ Name = 'a program started with text from a result'; File = 'Open-UiLocalPath.ps1'; Code = 'Start-Process -FilePath $row.Title' }
+        @{ Name = 'a program started with arguments'; File = 'Open-UiLocalPath.ps1'; Code = 'Start-Process -FilePath $target -ArgumentList $text' }
+        @{ Name = 'a program started as administrator'; File = 'Open-UiLocalPath.ps1'; Code = 'Start-Process -FilePath $target -Verb RunAs' }
+        @{ Name = 'a file opened with Invoke-Item'; File = 'Open-UiLocalPath.ps1'; Code = 'Invoke-Item -Path $target' }
+        @{ Name = 'compiled source code'; File = 'Show-M365ChecklistReader.ps1'; Code = 'Add-Type -TypeDefinition $code' }
+        @{ Name = 'a library loaded from a path'; File = 'Show-M365ChecklistReader.ps1'; Code = 'Add-Type -Path $library' }
+        @{ Name = 'a part of Windows that is not on the list'; File = 'Show-M365ChecklistReader.ps1'; Code = 'Add-Type -AssemblyName System.Net.Http' }
+        @{ Name = 'a part of Windows loaded outside the allowed files'; File = 'UiWindow.ps1'; Code = 'Add-Type -AssemblyName PresentationFramework' }
+        @{ Name = 'another module being loaded'; File = 'UiRun.ps1'; Code = 'Import-Module -Name $other' }
+        @{ Name = 'the clipboard cmdlet'; File = 'UiWindow.ps1'; Code = 'Set-Clipboard -Value $text' }
+        @{ Name = 'a file written through .NET'; File = 'UiWindow.ps1'; Code = '[System.IO.File]::WriteAllText($p, $t)' }
+        @{ Name = 'a file removed'; File = 'UiWindow.ps1'; Code = 'Remove-Item -Path $p' }
+        @{ Name = 'a raw web request'; File = 'UiRun.ps1'; Code = 'Invoke-WebRequest -Uri $u' }
+        @{ Name = 'a web client'; File = 'UiRun.ps1'; Code = '[System.Net.WebClient]::new()' }
+        @{ Name = 'an Exchange cmdlet that changes a mailbox'; File = 'UiRun.ps1'; Code = 'Set-Mailbox -Identity a -ForwardingSmtpAddress b' }
+        @{ Name = 'a sign-out'; File = 'UiRun.ps1'; Code = 'Disconnect-MgGraph' }
+        @{ Name = 'a command held in a variable'; File = 'UiWindow.ps1'; Code = '& $command' }
+        @{ Name = 'an expression built from text'; File = 'UiWindow.ps1'; Code = 'Invoke-Expression $text' }
+        @{ Name = 'a function that is not named Verb-Ui...'; File = 'UiWindow.ps1'; Code = 'function Set-Mailbox { }' }
+        @{ Name = 'a Graph request'; File = 'UiRun.ps1'; Code = 'Invoke-MgGraphRequest -Method GET -Uri /v1.0/users' }
+    ) {
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet 'Ui')
+        $violations.Count | Should -BeGreaterThan 0
+    }
+    It 'accepts <Name>' -ForEach @(
+        @{ Name = 'the one way to open the output'; File = 'Open-UiLocalPath.ps1'; Code = 'Start-Process -FilePath $target' }
+        @{ Name = 'the parts of Windows that draw the window'; File = 'Show-M365ChecklistReader.ps1'; Code = 'Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms' }
+        @{ Name = 'this module loaded in the second runspace'; File = 'UiRun.ps1'; Code = 'Import-Module -Name $ManifestPath -ErrorAction Stop' }
+        @{ Name = 'this module loaded by the launcher script'; File = 'Start-M365ChecklistReaderApp.ps1'; Code = 'Import-Module -Name $manifest -Force' }
+        @{ Name = 'the window file being loaded'; File = 'UiWindow.ps1'; Code = '$window = [System.Windows.Markup.XamlReader]::Parse($markup)' }
+        @{ Name = 'a window function'; File = 'UiWindow.ps1'; Code = 'function Show-UiThing { Get-Date }' }
+    ) {
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet 'Ui')
+        ($violations -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'does not give the additions to the rest of the module' {
+        foreach ($code in @('Start-Process -FilePath $target', 'Add-Type -AssemblyName PresentationFramework', 'Import-Module -Name $ManifestPath -ErrorAction Stop', '[System.Windows.Clipboard]::SetText($t)', '[powershell]::Create()')) {
+            foreach ($file in @('Open-UiLocalPath.ps1', 'Show-M365ChecklistReader.ps1', 'UiRun.ps1', 'Graph.ps1')) {
+                @(Get-ReadOnlyViolation -ScriptText $code -FileName $file).Count | Should -BeGreaterThan 0
+            }
+        }
+    }
+    It 'keeps the list of additions short' {
+        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Import-Module,Split-Path,Start-Process,Write-Output'
+        @(Get-ReadOnlyUiAllowedType).Count | Should -BeLessThan 25
     }
 }
 

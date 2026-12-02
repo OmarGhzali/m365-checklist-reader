@@ -119,7 +119,7 @@ Describe 'Reports say what they are' {
 Describe 'Writing rules' {
     It 'uses plain ASCII in every source and test file' {
         $root = Get-TestRepositoryRoot
-        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' -and $_.Extension -in @('.ps1', '.psm1', '.psd1', '.md', '.yml', '.json') })
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' -and $_.Extension -in @('.ps1', '.psm1', '.psd1', '.md', '.yml', '.json', '.xaml', '.cmd') })
         $files.Count | Should -BeGreaterThan 10
         foreach ($file in $files) {
             $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
@@ -131,7 +131,7 @@ Describe 'Writing rules' {
     }
     It 'makes no claim the tool cannot back up' {
         $root = Get-TestRepositoryRoot
-        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|tests)[\\/]' -and $_.Extension -in @('.ps1', '.psm1', '.psd1', '.md') })
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|tests)[\\/]' -and $_.Extension -in @('.ps1', '.psm1', '.psd1', '.md', '.xaml', '.cmd') })
         foreach ($file in $files) {
             $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
             $text | Should -Not -Match '(?i)\b(compliant|compliance|certified|guarantee[sd]?|bulletproof|military.grade)\b'
