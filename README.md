@@ -17,7 +17,13 @@ There are two ways to use it. Both do the same work and write the same files.
 
 The app is called Microsoft 365 Checklist Reader. It runs on your own Windows PC. It sends nothing anywhere else: it makes no update check and reports no usage data. The only connections are the ones needed to read your tenant, made by Microsoft's own PowerShell modules.
 
-Screenshots: none yet. Pictures of the start screen and the results screen will be added here once the app has been run on a real tenant and looked over. Until then this note stands in for them. No made-up pictures are used.
+The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
+
+![The start screen of the app, with a button to read a tenant and a button to open a saved snapshot](docs/images/app-start.png)
+
+![The results screen of the app, with a count for each status, the list of checks and the detail of one check](docs/images/app-results.png)
+
+![The top of the HTML report, with the facts of the read, the summary and what to look at first](docs/images/report-top.png)
 
 ### What you need
 
@@ -108,6 +114,7 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 - **A message says that scripts are blocked by policy.** Your organisation controls this setting. Ask your IT administrator. Do not try to work round it.
 - **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. Modules installed in PowerShell 7 are not seen by Windows PowerShell, and the other way round.
 - **Anything else.** A message box says why, and the console window stays open with the same message. Find it on the taskbar. Copy the message when you report the problem, and leave out anything that names your tenant.
+
 ### Starting the app from PowerShell
 
 ```powershell
@@ -406,3 +413,5 @@ To report a security problem in this tool privately, see [SECURITY.md](SECURITY.
 ## Licence
 
 MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Nexa Core Security.
+
+This tool is not made, endorsed or supported by Microsoft. Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.
