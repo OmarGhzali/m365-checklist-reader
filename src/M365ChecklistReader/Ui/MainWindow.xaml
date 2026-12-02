@@ -700,17 +700,17 @@
     </Window.Resources>
 
     <!-- The icon in the title bar and on the taskbar: the mark of the app, drawn here.
-         It keeps its colour in high-contrast mode, as icons do. -->
+         Its colours come from the palette, like every other colour. -->
     <Window.Icon>
         <DrawingImage>
             <DrawingImage.Drawing>
                 <DrawingGroup>
-                    <GeometryDrawing Brush="{StaticResource Brush.Primary}">
+                    <GeometryDrawing Brush="{DynamicResource Brush.Primary}">
                         <GeometryDrawing.Geometry>
                             <RectangleGeometry Rect="0,0,32,32" RadiusX="7" RadiusY="7"/>
                         </GeometryDrawing.Geometry>
                     </GeometryDrawing>
-                    <GeometryDrawing Brush="{StaticResource Brush.OnPrimary}"
+                    <GeometryDrawing Brush="{DynamicResource Brush.OnPrimary}"
                                      Geometry="M6,17 L10,13 L14,17 L22,8 L26,12 L14,25 Z"/>
                 </DrawingGroup>
             </DrawingImage.Drawing>
