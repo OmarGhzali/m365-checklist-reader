@@ -183,13 +183,13 @@ function Invoke-UiRunTick {
             Add-UiRunStep -Text ([string]$record.MessageData)
         }
         elseif (@($record.Tags) -contains $script:StepProblemTag) {
-            Add-UiRunNote -Text (ConvertTo-SafeText -Text ([string]$record.MessageData) -MaxLength 300)
+            Add-UiRunNote -Text (ConvertTo-SafeMessage -Text ([string]$record.MessageData) -MaxLength 300)
         }
     }
     while ($run.WarningIndex -lt $streams.Warning.Count) {
         $record = $streams.Warning[$run.WarningIndex]
         $run.WarningIndex++
-        Add-UiRunNote -Text (ConvertTo-SafeText -Text ([string]$record.Message) -MaxLength 300)
+        Add-UiRunNote -Text (ConvertTo-SafeMessage -Text ([string]$record.Message) -MaxLength 300)
     }
     $control.RunElapsedText.Text = Get-UiElapsedText -Elapsed ((Get-Date) - $run.Started)
 

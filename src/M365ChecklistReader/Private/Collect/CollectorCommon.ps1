@@ -34,12 +34,12 @@ function Get-FailureInfo {
         $reason = 'A command needed for this read is not available in this session.'
     }
     if ($code -eq 'Failed' -and $own) {
-        return [pscustomobject]@{ Code = 'Dependent'; Reason = (ConvertTo-SafeText -Text $message); ServiceMessage = '' }
+        return [pscustomobject]@{ Code = 'Dependent'; Reason = (ConvertTo-SafeMessage -Text $message); ServiceMessage = '' }
     }
     return [pscustomobject]@{
         Code           = $code
         Reason         = $reason
-        ServiceMessage = (ConvertTo-SafeText -Text $message -MaxLength 240)
+        ServiceMessage = (ConvertTo-SafeMessage -Text $message -MaxLength 240)
     }
 }
 

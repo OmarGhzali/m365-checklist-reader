@@ -59,6 +59,135 @@ Describe 'Reports hold no tokens or secrets' {
     }
 }
 
+Describe 'The Markdown report makes no link out of text from the tenant' {
+    BeforeAll {
+        function Add-TestHostileText {
+            # Adds an address to every piece of text in the data of a snapshot that a
+            # report could show: names, addresses, descriptions and DNS records.
+            param($Node, [int]$Depth = 0)
+
+            if ($null -eq $Node -or $Depth -gt 12) { return }
+            if ($Node -is [array]) {
+                for ($index = 0; $index -lt $Node.Count; $index++) {
+                    if ($Node[$index] -is [string]) {
+                        if ($Node[$index] -match '\s|=') { $Node[$index] = "$($Node[$index]) https://evil.example/a www.evil.example" }
+                    }
+                    else { Add-TestHostileText -Node $Node[$index] -Depth ($Depth + 1) }
+                }
+                return
+            }
+            if ($Node -isnot [pscustomobject]) { return }
+            foreach ($property in @($Node.PSObject.Properties)) {
+                if ($property.Value -is [string]) {
+                    if ($property.Name -match '(?i)(displayName|^name$|upn$|PrincipalName|description|record|^resource$|roleName|publisher|ForwardingSmtpAddress|ForwardingAddress|RedirectTo|ForwardTo|Identity|^value$|^reason$|^error$|cname)' -and $property.Value -ne '') {
+                        $property.Value = "$($property.Value) https://evil.example/a www.evil.example"
+                    }
+                }
+                else { Add-TestHostileText -Node $property.Value -Depth ($Depth + 1) }
+            }
+        }
+        $reports = @{}
+        foreach ($name in @('good-tenant', 'poor-tenant')) {
+            $snapshot = Get-TestSnapshot -Name $name
+            Add-TestHostileText -Node $snapshot.sections
+            $snapshot.tenant.displayName = "$($snapshot.tenant.displayName) https://evil.example/a www.evil.example"
+            $snapshot.tenant.defaultDomain = 'www.evil.example'
+            $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue 'https://evil.example/a' -Force
+            $snapshot.options | Add-Member -NotePropertyName dnsServer -NotePropertyValue 'www.evil.example' -Force
+            $results = @(Test-M365Checklist -Snapshot $snapshot)
+            $reports[$name] = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+        }
+    }
+
+    It 'has no address that a viewer would turn into a link, in the <_> report' -ForEach @('good-tenant', 'poor-tenant') {
+        $markdown = $reports[$_]
+        # The hostile text did reach the report, many times over, and in many places.
+        @([regex]::Matches($markdown, 'evil\.example')).Count | Should -BeGreaterThan 40
+        $markdown | Should -Not -Match '(?i)[a-z][a-z0-9+.-]*://'
+        $markdown | Should -Not -Match '(?i)(?<![a-z0-9])www\.'
+        $markdown | Should -Match 'https\\\[:\\\]//evil\.example/a'
+        $markdown | Should -Match 'www\\\[\.\\\]evil\.example'
+        # No Markdown link or picture, and no address in angle brackets.
+        $markdown | Should -Not -Match '(?<!\\)\]\('
+        $markdown | Should -Not -Match '(?<!\\)<[a-z]'
+    }
+    It 'reaches the places a reader trusts most' {
+        $markdown = $reports['poor-tenant']
+        $markdown | Should -Match '(?m)^- Tenant: Example Supplies Ltd https\\\[:\\\]//evil'
+        $markdown | Should -Match '(?m)^- Default domain: www\\\[\.\\\]evil'
+        $markdown | Should -Match '(?m)^- Read by: https\\\[:\\\]//evil'
+        $markdown | Should -Match 'DNS server asked: www\\\[\.\\\]evil'
+        $markdown | Should -Match '(?m)^\| Old Mail Migration https\\\[:\\\]//evil'
+    }
+    It 'changes <Text> to <Expected>' -ForEach @(
+        @{ Text = 'Sign in at https://evil.example/login'; Expected = 'Sign in at https\[:\]//evil.example/login' }
+        @{ Text = 'HTTP://EVIL.EXAMPLE'; Expected = 'HTTP\[:\]//EVIL.EXAMPLE' }
+        @{ Text = 'ftp://evil.example and ms-word:ofe|u|https://evil.example/a.docx'; Expected = 'ftp\[:\]//evil.example and ms-word:ofe\|u\|https\[:\]//evil.example/a.docx' }
+        @{ Text = 'go to www.evil.example now'; Expected = 'go to www\[.\]evil.example now' }
+        @{ Text = '(www.evil.example)'; Expected = '(www\[.\]evil.example)' }
+        @{ Text = '<https://evil.example>'; Expected = '\<https\[:\]//evil.example\>' }
+        @{ Text = '[here](https://evil.example)'; Expected = '\[here\](https\[:\]//evil.example)' }
+    ) {
+        $module = Get-Module -Name M365ChecklistReader
+        & $module { param($text) ConvertTo-MarkdownText -Text $text } $Text | Should -BeExactly $Expected
+    }
+    It 'leaves <Text> as it is' -ForEach @(
+        @{ Text = 'v=spf1 include:spf.protection.outlook.com ip4:192.0.2.0/24 -all' }
+        @{ Text = 'v=DMARC1; p=quarantine; pct=50; rua=mailto:dmarc@example.org' }
+        @{ Text = 'v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A' }
+        @{ Text = 'Cara Example (cara@example.org)' }
+        @{ Text = 'selector1-example-org.domainkey.contoso.onmicrosoft.com' }
+        @{ Text = 'Ratio 1:2. Awww.fine. C:/Users is a path.' }
+    ) {
+        $module = Get-Module -Name M365ChecklistReader
+        & $module { param($text) ConvertTo-MarkdownText -Text $text } $Text | Should -BeExactly ($Text -replace '_', '\_')
+    }
+}
+
+Describe 'Names from the tenant are shown as they are' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $token = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL2dyYXBoLm1pY3Jvc29mdC5jb20ifQ.c2lnbmF0dXJlLXBhcnQtb2YtYS1mYWtlLXRva2Vu'
+    }
+
+    It 'keeps the name <_>' -ForEach @('Password: reset portal', 'secret=PayrollSync', 'Client_Secret: rotation helper', 'code=red alerts', 'Token: service desk', 'pwd: vault sync') {
+        $name = $_
+        & $module { param($text) ConvertTo-SafeText -Text $text } $name | Should -BeExactly $name
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.displayName -eq 'Old Mail Migration' })[0].displayName = $name
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        (ConvertTo-Json -InputObject $results -Depth 10) | Should -Match ([regex]::Escape($name))
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html) | Should -Match ([regex]::Escape($name))
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown).Replace('\_', '_') | Should -Match ([regex]::Escape($name))
+    }
+    It 'still removes a real token shape from a name' {
+        & $module { param($text) ConvertTo-SafeText -Text $text } "App $token" | Should -BeExactly 'App [removed]'
+        & $module { param($text) ConvertTo-SafeText -Text $text } "App Bearer abcDEF123456.xyz" | Should -BeExactly 'App [removed]'
+    }
+    It 'cleans <Text> in an error message' -ForEach @(
+        @{ Text = 'Authorization: Basic dXNlcjpwYXNzd29yZA== was refused'; Expected = 'Authorization: [removed] was refused'; Gone = 'dXNlcjpwYXNzd29yZA' }
+        @{ Text = 'Authorization: Bearer abcDEF123456.xyz was refused'; Expected = 'Authorization: [removed] was refused'; Gone = 'abcDEF123456' }
+        @{ Text = 'GET https://account.blob.core.windows.net/a?sv=1&sig=abc%2Fdef%3D&se=2 failed'; Expected = 'GET https://account.blob.core.windows.net/a?sv=1&sig=[removed]&se=2 failed'; Gone = 'abc%2Fdef' }
+        @{ Text = 'Redirect to https://localhost/?code=0.AAA-bbb_ccc&state=7 failed'; Expected = 'Redirect to https://localhost/?code=[removed]&state=7 failed'; Gone = '0.AAA-bbb' }
+        @{ Text = 'password=hunter2 client_secret: abcDEF123456~x pwd=letmein'; Expected = 'password [removed] client_secret [removed] pwd [removed]'; Gone = 'hunter2|abcDEF|letmein' }
+    ) {
+        $clean = & $module { param($text) ConvertTo-SafeMessage -Text $text } $Text
+        $clean | Should -BeExactly $Expected
+        $clean | Should -Not -Match $Gone
+    }
+    It 'leaves the plain words of an error message alone' {
+        foreach ($text in @('Error code: 403 Forbidden', 'Basic authentication is blocked for this tenant.', 'The signature of the request is not valid.')) {
+            & $module { param($text) ConvertTo-SafeMessage -Text $text } $text | Should -BeExactly $text
+        }
+    }
+    It 'cleans the message of a failed read as an error message' {
+        $record = New-Object System.Management.Automation.ErrorRecord ((New-Object System.InvalidOperationException 'Request failed. Authorization: Basic dXNlcjpwYXNzd29yZA== client_secret=abcDEF123456'), 'x', 'NotSpecified', $null)
+        $info = & $module { param($record) Get-FailureInfo -ErrorRecord $record } $record
+        $info.ServiceMessage | Should -Not -Match 'dXNlcjpwYXNzd29yZA|abcDEF123456'
+        $info.ServiceMessage | Should -Match 'Request failed\.'
+    }
+}
+
 Describe 'Reports escape text that comes from the tenant' {
     BeforeAll {
         $tainted = Get-TestTaintedSnapshot

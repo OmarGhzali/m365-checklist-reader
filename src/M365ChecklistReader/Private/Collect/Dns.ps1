@@ -51,7 +51,7 @@ function Get-DnsTxtAnswer {
         }
         if ($message -match '(?i)DNS name does not exist|DNS_ERROR_RCODE_NAME_ERROR|no records? found|DNS_INFO_NO_RECORDS') { $notFound = $true }
         if (-not $notFound) {
-            $errorText = ConvertTo-SafeText -Text $message -MaxLength 200
+            $errorText = ConvertTo-SafeMessage -Text $message -MaxLength 200
         }
     }
 

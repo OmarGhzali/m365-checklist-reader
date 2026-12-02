@@ -13,12 +13,23 @@ $script:StatusMeaning = [ordered]@{
 
 function ConvertTo-MarkdownText {
     # Escapes characters that Markdown would treat as formatting.
+    #
+    # It also stops a viewer from turning text into a link. GitHub and most other
+    # viewers make a link of anything that starts with a scheme and '://', or with
+    # 'www.', even when it is not written as a link. A name read from the tenant
+    # could so put a link that says "sign in here" into a report that the reader
+    # trusts. The colon after the scheme, and the dot after www, are put in square
+    # brackets: https[:]//example.org and www[.]example.org. The address can still
+    # be read, and no viewer makes a link of it. SPF, DKIM and DMARC records are
+    # not changed by this, apart from an address with '://' inside one.
     param([AllowNull()][AllowEmptyString()][string]$Text)
 
     if ([string]::IsNullOrEmpty($Text)) {
         return ''
     }
     $clean = ConvertTo-SafeText -Text $Text
+    $clean = [regex]::Replace($clean, '(?i)(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*):(?=//)', '$1[:]')
+    $clean = [regex]::Replace($clean, '(?i)(?<![a-z0-9])www\.(?=\S)', 'www[.]')
     return [regex]::Replace($clean, '([\\`*_{}\[\]<>|#])', '\$1')
 }
 

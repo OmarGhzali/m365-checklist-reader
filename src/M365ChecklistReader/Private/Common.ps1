@@ -46,7 +46,11 @@ function Test-SectionOk {
 }
 
 function ConvertTo-SafeText {
-    # Removes anything that looks like a token or secret, and flattens line breaks.
+    # For names and facts read from the tenant, such as the name of an application.
+    # Removes the two shapes that only a real token has: a JSON Web Token, and the
+    # word Bearer followed by a long value. Flattens line breaks. Nothing else is
+    # changed, so that a reviewer sees the name of the thing under review as it is.
+    # An application called 'Password: reset portal' keeps its name.
     param(
         [AllowNull()][AllowEmptyString()][string]$Text,
         [int]$MaxLength = 0
@@ -57,8 +61,31 @@ function ConvertTo-SafeText {
     }
     $clean = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?', '[removed]'
     $clean = $clean -replace '(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}', '[removed]'
-    $clean = $clean -replace '(?i)(client_secret|access_token|refresh_token|id_token|password|secret)\s*[=:]\s*\S+', '$1 [removed]'
     $clean = $clean -replace '[\r\n\t]+', ' '
+    if ($MaxLength -gt 0 -and $clean.Length -gt $MaxLength) {
+        $clean = $clean.Substring(0, $MaxLength) + '...'
+    }
+    return $clean
+}
+
+function ConvertTo-SafeMessage {
+    # For error text and messages from a service. These are not names that anyone
+    # reviews, so the cleaning is wider. As well as the token shapes above, it
+    # removes the value after an Authorization header, and the value after a word
+    # that usually comes before a secret, such as password= or client_secret:.
+    # In an address it removes the value of sig= and of code=.
+    param(
+        [AllowNull()][AllowEmptyString()][string]$Text,
+        [int]$MaxLength = 0
+    )
+
+    if ([string]::IsNullOrEmpty($Text)) {
+        return ''
+    }
+    $clean = $Text -replace '(?i)(authorization\s*[:=]\s*)(basic|bearer|negotiate|ntlm|digest)\s+\S+', '$1[removed]'
+    $clean = ConvertTo-SafeText -Text $clean
+    $clean = $clean -replace '(?i)\b(client_secret|client_assertion|access_token|refresh_token|id_token|password|passwd|pwd|secret|api[_-]?key)\s*[=:]\s*\S+', '$1 [removed]'
+    $clean = $clean -replace '(?i)(?<![A-Za-z0-9_])(sig|code)=[^\s&]+', '$1=[removed]'
     if ($MaxLength -gt 0 -and $clean.Length -gt $MaxLength) {
         $clean = $clean.Substring(0, $MaxLength) + '...'
     }
@@ -153,7 +180,8 @@ function Get-SectionProblem {
     }
 
     # Older snapshots put the service's text after 'Service message:' or 'Message:'.
-    $plain = ([regex]::Replace($reason, '(?s)\s*\b(Service message|Message):.*$', '')).Trim()
+    # What is left may still be the words of a service, so it is cleaned as a message.
+    $plain = ConvertTo-SafeMessage -Text ([regex]::Replace($reason, '(?s)\s*\b(Service message|Message):.*$', '')).Trim()
     $remedy = ''
     switch ($code) {
         'SignInCancelled' {

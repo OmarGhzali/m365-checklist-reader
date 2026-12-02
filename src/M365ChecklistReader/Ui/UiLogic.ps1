@@ -803,7 +803,7 @@ function ConvertTo-UiErrorMessage {
         [ValidateSet('Read', 'Snapshot', 'Open', 'Other')][string]$Context = 'Other'
     )
 
-    $detail = ConvertTo-SafeText -Text $Message -MaxLength 2000
+    $detail = ConvertTo-SafeMessage -Text $Message -MaxLength 2000
     $kind = 'Unknown'
     $action = @()
     $title = 'Something went wrong'

@@ -15,7 +15,7 @@ function Invoke-SessionSignOut {
             $ended.Add('Microsoft Graph')
         }
         catch {
-            Write-Warning "Microsoft Graph could not be signed out. $(ConvertTo-SafeText -Text $_.Exception.Message -MaxLength 240)"
+            Write-Warning "Microsoft Graph could not be signed out. $(ConvertTo-SafeMessage -Text $_.Exception.Message -MaxLength 240)"
         }
     }
     if ($script:SessionOpened.Exchange) {
@@ -25,7 +25,7 @@ function Invoke-SessionSignOut {
             $ended.Add('Exchange Online')
         }
         catch {
-            Write-Warning "Exchange Online could not be signed out. $(ConvertTo-SafeText -Text $_.Exception.Message -MaxLength 240)"
+            Write-Warning "Exchange Online could not be signed out. $(ConvertTo-SafeMessage -Text $_.Exception.Message -MaxLength 240)"
         }
     }
     return $ended.ToArray()
