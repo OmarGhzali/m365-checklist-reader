@@ -117,10 +117,16 @@ Describe 'Reading a tenant through stand-ins' {
         (Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath 'report.html') -Raw) | Should -Match '<dt>Read by</dt><dd>reader@example\.com</dd>'
     }
     It 'stores a date for each kind of application sign-in' {
+        # PowerShell 7 turns a date in JSON into a date object, so each value is written back as text first.
+        $asText = {
+            param($Value)
+            if ($Value -is [datetime]) { return $Value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture) }
+            return [string]$Value
+        }
         $entry = @($snapshot.sections.servicePrincipalSignInActivity.data)[0]
-        $entry.lastSignInDateTime | Should -Be '2026-11-25T06:00:00Z'
-        $entry.delegatedClientSignInDateTime | Should -Be '2026-11-20T06:00:00Z'
-        $entry.applicationClientSignInDateTime | Should -Be '2026-11-25T06:00:00Z'
+        (& $asText $entry.lastSignInDateTime) | Should -Be '2026-11-25T06:00:00Z'
+        (& $asText $entry.delegatedClientSignInDateTime) | Should -Be '2026-11-20T06:00:00Z'
+        (& $asText $entry.applicationClientSignInDateTime) | Should -Be '2026-11-25T06:00:00Z'
         $entry.applicationResourceSignInDateTime | Should -BeNullOrEmpty
     }
     It 'stores no secret, hint or token in any output file' {
