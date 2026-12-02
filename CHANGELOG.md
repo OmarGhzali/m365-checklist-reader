@@ -6,6 +6,19 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The changes made after that run are listed first.
 
+### After a review before release
+
+- Exchange Online is read only when its session is for the same tenant as the Microsoft Graph session. Before, a session that was open for another tenant was reused, and its mailboxes could be written into the wrong report. If the tenants differ, or cannot be established, nothing is read from Exchange Online, and the report says so with a next step.
+- The Markdown report makes no link out of an address in text from the tenant. `https://` is written as `https[:]//` and `www.` as `www[.]`.
+- Names from the tenant are shown as they are. Before, a name such as "Password: reset portal" lost part of its text to the cleaning of secrets. That wider cleaning is now used for error text only, where it also covers an `Authorization` header with `Basic`, and `sig=` and `code=` in an address.
+- The run stops when the output folder holds a `report.html` that it would not write, with or without `-Force`. The app shows "Open the report" only when this run wrote the report. Before, a report from an earlier run could be offered beside new results.
+- The launcher starts Windows PowerShell and cmd by their full paths. It uses PowerShell 7 only from its usual place under Program Files. When PowerShell cannot run the app, a console that can be seen says so.
+- The HTML report carries a Content-Security-Policy that allows its own style sheet and nothing else.
+- A next-page link from Microsoft Graph is followed only on the Graph host of the session, and not when its path has a `..` part.
+- The read-only scan is stricter. It lists every command by name, checks every type and method the source uses, and holds the Graph request, the DNS lookup and the file commands to one exact form each. It fails when the source uses a command, type or construct that is not on its lists. It is a guard for reviewers, not a proof.
+- The example data uses `contoso` and `fabrikam` for made-up tenant names.
+- The documents say that DNS lookups go to this computer's DNS server, or the one named, and not through Microsoft's modules.
+
 ### After the first read of a live tenant
 
 Faults fixed:
@@ -63,7 +76,7 @@ The report:
 
 ### Tests and checks
 
-- Pester 5 tests, including a scan of the source that fails if anything could change a tenant.
+- Pester 5 tests, including a scan of the source. The scan fails when the source uses a command, type, method or construct that is not on its lists.
 - The scan allows the two sign-out commands in one file and one form only. For the app window it allows text to be put on the clipboard in one file, and never read.
 - Tests for the app window: its logic, the contrast of every pair of colours it uses, the names that screen readers use, and access keys that are not used twice on a screen.
 - Tests for the HTML report: it is well formed, it has no script, no event handler and nothing that loads a file, every link points to a place in the file, text from the tenant is escaped in the application table, and every pair of colours has enough contrast.

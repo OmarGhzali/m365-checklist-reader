@@ -15,7 +15,7 @@ There are two ways to use it. Both do the same work and write the same files.
 
 ## Use the app
 
-The app is called Microsoft 365 Checklist Reader. It runs on your own Windows PC. It sends nothing anywhere else: it makes no update check and reports no usage data. The only connections are the ones needed to read your tenant, made by Microsoft's own PowerShell modules.
+The app is called Microsoft 365 Checklist Reader. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
 
 The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
 
@@ -53,7 +53,7 @@ Choose these only if you downloaded the ZIP from this repository yourself. You w
 
 The launcher starts PowerShell for this one run. It does not change the script setting of your PC or of your account.
 
-Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed and the Microsoft Graph module is found there and not in Windows PowerShell. The app says which one it runs in, under **Details** on the "Read a tenant" card or in the set-up steps. Install the modules from that same PowerShell.
+Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed in its usual place, `C:\Program Files\PowerShell\7`, and the Microsoft Graph module is found there and not in Windows PowerShell. The launcher starts each program by its full path and does not search for one. The app says which one it runs in, under **Details** on the "Read a tenant" card or in the set-up steps. Install the modules from that same PowerShell.
 
 ### Step 3. Read a tenant, or open a saved snapshot
 
@@ -113,6 +113,8 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 - **"The file tools\Start-M365ChecklistReaderApp.ps1 was not found."** The launcher was moved out of its folder. Keep all the extracted files together.
 - **A message says that scripts are blocked by policy.** Your organisation controls this setting. Ask your IT administrator. Do not try to work round it.
 - **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. Modules installed in PowerShell 7 are not seen by Windows PowerShell, and the other way round.
+- **Nothing happens, and the folder has an unusual name.** Windows changes some folder names before the launcher starts, so the launcher cannot put this right. A name with a word between two percent signs, such as `%TEMP%`, is one. Move the extracted folder to a place with a plain name, such as `C:\Tools\m365-checklist-reader`. Names with spaces, brackets, `&`, `^`, `!`, `'`, `,`, `;`, `=` or a single `%` were tested and work.
+- **A console window says "Microsoft 365 Checklist Reader could not start".** PowerShell could not run the app, and the app could not show a message box. The reason is in the other console window, which is minimised on the taskbar.
 - **Anything else.** A message box says why, and the console window stays open with the same message. Find it on the taskbar. Copy the message when you report the problem, and leave out anything that names your tenant.
 
 ### Starting the app from PowerShell
@@ -189,7 +191,7 @@ Check 4 can only be inferred. The tool looks for a cloud-only Global Administrat
 
 ## Prerequisites
 
-- Windows PowerShell 5.1, or PowerShell 7.2 or later. The app launcher uses Windows PowerShell 5.1 unless the Microsoft Graph module is found in PowerShell 7 only.
+- Windows PowerShell 5.1, or PowerShell 7.2 or later. The app launcher uses Windows PowerShell 5.1 unless the Microsoft Graph module is found only in a PowerShell 7 that is installed in its usual place.
 - To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2 or later.
 - For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3 or later.
 - For checks 13 to 15: Windows, because the tool uses `Resolve-DnsName`.
@@ -271,7 +273,7 @@ Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\exa
 | `-MaxSignIns` | Stop reading sign-in logs after about this many entries. Default 5000. |
 | `-DnsServer` | A DNS server to ask, in place of the one this computer uses. An IP address or a host name. Anything else is refused before sign-in. |
 | `-Html` | Also write `report.html`. |
-| `-Force` | Replace output files that already exist. |
+| `-Force` | Replace output files that already exist. A file that this run would not write, such as an older `report.html` when `-Html` is not given, is never replaced or removed: the run stops and asks for another folder. |
 | `-PassThru` | Return the results as objects. |
 | `-SignOut` | When the read ends, sign out of the Microsoft Graph and Exchange Online sessions that this run opened. A session that was open before is left alone. The app always does this. |
 
@@ -336,18 +338,31 @@ Version 0.2.0 adds these fields after them. No field was renamed or removed.
 
 **The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
 
-The tool never asks for, reads or stores a token, password or application secret. For application credentials it keeps only the name, type and end date. Error messages are cleaned of anything that looks like a token before they are stored.
+The tool never asks for, reads or stores a token, password or application secret. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
+
+- Names and facts read from the tenant, such as the name of an application, lose only two shapes: a JSON Web Token, and the word `Bearer` followed by a long value. Each is replaced by `[removed]`. Nothing else in a name is changed, so an application called "Password: reset portal" is shown under that name.
+- Error text and messages from a service are cleaned further. The value after an `Authorization` header is removed. So is the value after `password`, `pwd`, `secret`, `client_secret`, `client_assertion`, `access_token`, `refresh_token`, `id_token` or `api_key`, when it is followed by `=` or `:`. In an address, the values of `sig=` and `code=` are removed.
+
+This is pattern matching. It cannot know every shape a secret may take. Read a snapshot before you share it.
+
+In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. An email address is left as it is, and some viewers make a link of it that opens a new message.
 
 ## How read-only is kept
 
-- Microsoft Graph is called in one place, `Invoke-GraphGetRequest`, with `-Method GET` only.
-- Exchange Online is read with `Get-` cmdlets only.
+- Microsoft Graph is called in one place, `Invoke-GraphGetRequest`, with `-Method GET` only. A next-page link is followed only on the Microsoft Graph host of the session.
+- Exchange Online is read with `Get-` cmdlets only, and only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so.
+- DNS records are looked up with `Resolve-DnsName`, for the verified domains of the tenant only. This is the one connection that does not go through Microsoft's modules. It goes to the DNS server that this computer uses, or the one you name.
 - The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer.
 - The tool can sign out. `Disconnect-MgGraph` and `Disconnect-ExchangeOnline -Confirm:$false` are called in one file, `Invoke-SessionSignOut.ps1`, in that exact form, and only for a session that the tool opened itself. Signing out ends the session in PowerShell. It changes nothing in the tenant. The scan fails if either command appears anywhere else or in another form.
-- A test reads the module source as a syntax tree. It fails if the source calls anything that is not a `Get-` command, a function of the module or a command on a short allowlist. It also fails for any Graph request that is not a literal GET, for write methods named anywhere, and for a Graph scope that is not a read scope. The allowlist is in `tests/ReadOnlyScan.ps1`.
+- A test, the scan, reads the module source as a syntax tree. It fails when the source uses a command, a type, a method or a construct that is not on its lists. The lists are in `tests/ReadOnlyScan.ps1`.
+  - Every command is listed by name. There is no rule for all `Get-` commands. The Graph request, the DNS lookup, the two sign-ins and the file commands must each be written in one exact form, in one named file.
+  - Every type that the source names is checked, and so is the member used after `::`. Every method called on a value must be on a list of names, and its name must be written out.
+  - Sending output to a file with `>`, `$ExecutionContext`, a drive variable such as `$function:`, a path on another computer, and a class definition are all refused.
+  - A Graph scope that is not a read scope fails a separate test.
+- The scan is a guard for reviewers. It is not a proof. It reads the source as text and cannot follow a value while the tool runs. It does not read Microsoft's modules. Someone who wants to hide a change from it may still find a way, so a change to the lists, or to the scan, deserves a careful review.
 
 - The app window calls the same commands as the command line. It has no way of its own to reach a tenant. Its code is scanned with the same rules, and a few additions that are listed with their reasons in `tests/ReadOnlyScan.ps1`: loading the parts of Windows that draw the window, the file and folder pickers, the clipboard, and opening the output folder or `report.html`. The app can open only those two things. It never opens text that was read from a tenant. It writes to the clipboard only when you press a **Copy** button, and it never reads the clipboard.
-- The app does not install modules, does not change the script setting of the PC, and makes no network call of its own.
+- The app does not install modules and does not change the script setting of the PC. The window code makes no connection of its own. The only connections are the ones listed above: Microsoft's modules, and the DNS lookups.
 
 This shows what the code asks for. It cannot control what the signed-in account is able to do. Use an account with read-only roles.
 
@@ -356,6 +371,9 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - **Run against one live tenant only.** That run was made through the app window. It showed faults in the report, which have been fixed. The fixes were tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. They have not yet been tried in a new read of a live tenant. Expect more faults. Please report them.
 - The tool knows a short list of Microsoft's own applications by their application IDs. An application that is not on the list is marked as Microsoft's only when Microsoft Graph says that a Microsoft tenant owns it.
 - Application sign-in activity is often out of date or empty in a tenant without Microsoft Entra ID P1 or P2. When the newest sign-in in the whole report is more than 30 days older than the read, check 10 is reported as `NotAvailable` and no application is called unused.
+- Microsoft's modules may keep their own temporary or cache files outside the output folder, for example for sign-in. The tool does not control that and does not remove them.
+- Exchange Online is read only when the tool can see that its session is for the same tenant as the Microsoft Graph session. This was tested with stand-ins. With a real session it depends on what `Get-ConnectionInformation` reports, which has not been tried.
+- If the output folder holds a `report.html` or a `snapshot.json` that the run would not write, the run stops and asks for another folder. The tool removes no file.
 - The printed HTML report was checked as a PDF made by one browser. Other browsers and printers may lay it out differently.
 - **The app window has been used for one real read.** In that read the sign-in to Microsoft Graph worked and the reports were written. The sign-in to Exchange Online was cancelled, so reading Exchange Online through the app has not been tried on a live tenant. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
 - The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
