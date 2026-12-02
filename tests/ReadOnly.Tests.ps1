@@ -73,12 +73,104 @@ Describe 'The scanner catches what it should' {
         $violations.Count | Should -BeGreaterThan 0
     }
     It 'accepts <Name>' -ForEach @(
-        @{ Name = 'an Exchange Get- cmdlet'; Code = 'Get-Mailbox -ResultSize Unlimited | ForEach-Object { $_.Name }' }
-        @{ Name = 'a DNS lookup'; Code = 'Resolve-DnsName -Name example.com -Type TXT' }
-        @{ Name = 'a local folder'; Code = 'New-Item -ItemType Directory -Path $p | Out-Null' }
+        @{ Name = 'an Exchange Get- cmdlet'; File = 'Exchange.ps1'; Code = 'Get-Mailbox -ResultSize Unlimited | ForEach-Object { $_.Name }' }
+        @{ Name = 'the DNS lookup'; File = 'Dns.ps1'; Code = 'Resolve-DnsName @parameters' }
+        @{ Name = 'a local folder'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'New-Item -ItemType Directory -Path $OutputPath | Out-Null' }
+        @{ Name = 'a list'; File = 'Example.ps1'; Code = "`$list = New-Object 'System.Collections.Generic.List[string]'; `$list.Add('a')" }
+        @{ Name = 'text work on data already read'; File = 'Example.ps1'; Code = 'if ([string]::IsNullOrWhiteSpace($a)) { $b = [regex]::Replace($a.Trim(), "x", "y") }' }
+        @{ Name = 'a field chosen by name'; File = 'Example.ps1'; Code = '$value = [string]$entry.$field' }
     ) {
-        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName 'Example.ps1')
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File)
         ($violations -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'flags a way round the lists: <Name>' -ForEach @(
+        # Each of these got past an earlier version of the scan.
+        @{ Name = 'text run through $ExecutionContext'; Code = '$ExecutionContext.InvokeCommand.InvokeScript($text)' }
+        @{ Name = 'a script block made from text'; Code = '$block = $ExecutionContext.InvokeCommand.NewScriptBlock($text)' }
+        @{ Name = 'a script block made from text by its type'; Code = '$block = [scriptblock]::Create($text)' }
+        @{ Name = 'a script block run by its method'; Code = '$block.Invoke()' }
+        @{ Name = 'a method that loads from an address'; Code = '([xml]''<a/>'').Load(''https://example.com/a'')' }
+        @{ Name = 'a method that loads from an address, on a variable'; Code = '$document.Load($address)' }
+        @{ Name = 'a type reached through text'; Code = '([type]''System.Net.Sockets.TcpClient'')::new()' }
+        @{ Name = 'a type reached with -as'; Code = '$t = ''System.Net.Sockets.TcpClient'' -as [type]' }
+        @{ Name = 'a type made from a hashtable'; Code = '$client = [System.Net.Mail.SmtpClient]@{ Host = ''a'' }' }
+        @{ Name = 'a type as the type of a variable'; Code = '[System.Net.Sockets.TcpClient]$client = $null' }
+        @{ Name = 'a type as the type of a parameter'; Code = 'function Get-Thing { param([System.Xml.XmlDocument]$Document) $Document }' }
+        @{ Name = 'a member of an allowed type that is not listed'; Code = '$j = [string]::Join(",", $a)' }
+        @{ Name = 'output sent to a file'; Code = '$data > $path' }
+        @{ Name = 'output sent to a share on another computer'; Code = '$data > \\host\share\x' }
+        @{ Name = 'output added to a file'; Code = 'Get-MgContext >> out.txt' }
+        @{ Name = 'a file read from a share on another computer'; Code = 'Get-Content -LiteralPath ''\\host\share\x''' }
+        @{ Name = 'a file read outside the one allowed file'; Code = 'Get-Content -LiteralPath $Path -Raw -Encoding UTF8' }
+        @{ Name = 'the clipboard read by a Get- command'; Code = 'Get-Clipboard' }
+        @{ Name = 'a password asked for'; Code = 'Get-Credential' }
+        @{ Name = 'a Graph cmdlet that reads, outside the one request helper'; Code = 'Get-MgUser -All' }
+        @{ Name = 'a Get- command that is not listed'; Code = 'Get-Process' }
+        @{ Name = 'a DNS lookup with its own arguments'; Code = 'Resolve-DnsName -Name example.com -Type TXT' }
+        @{ Name = 'a DNS lookup outside its file'; File = 'Graph.ps1'; Code = 'Resolve-DnsName @parameters' }
+        @{ Name = 'a web client hidden after the list type'; Code = 'New-Object ''System.Collections.Generic.List[string]'' | Out-Null; New-Object Net.Sockets.TcpClient' }
+        @{ Name = 'an object made with arguments after the list type'; Code = 'New-Object ''System.Collections.Generic.List[string]'' -ArgumentList $a' }
+        @{ Name = 'an object whose type is named after a comment'; Code = 'New-Object System.Xml.XmlDocument # ''System.Collections.Generic.List[string]''' }
+        @{ Name = 'a method whose name is held in a variable'; Code = '$o.$m()' }
+        @{ Name = 'a static method whose name is held in a variable'; Code = '[string]::$m($a)' }
+        @{ Name = 'a method reached through ForEach-Object'; Code = '$a | ForEach-Object -MemberName Load -ArgumentList $u' }
+        @{ Name = 'a method reached through ForEach-Object by position'; Code = '$a | ForEach-Object Delete' }
+        @{ Name = 'a folder made on another computer'; Code = 'New-Item -ItemType Directory -Path \\host\share\x' }
+        @{ Name = 'a folder made outside the one allowed form'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'New-Item -ItemType Directory -Path $OutputPath -Force' }
+        @{ Name = 'a file written to another computer'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath ''\\host\share\x'' -Value $Text -Encoding UTF8' }
+        @{ Name = 'a file written in another form'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath $Path -Value $Text -Encoding UTF8 -Stream Zone.Identifier' }
+        @{ Name = 'a path on another computer in a string'; Code = '$p = "\\host\share\x"' }
+        @{ Name = 'a command replaced through the function drive'; Code = '${function:Get-Mailbox} = { }' }
+        @{ Name = 'the environment being read by the module'; Code = '$a = $env:USERPROFILE' }
+        @{ Name = 'a class'; Code = 'class Thing { [void] Run() { } }' }
+    ) {
+        $name = 'Example.ps1'
+        if ($File) { $name = $File }
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $name)
+        $violations.Count | Should -BeGreaterThan 0
+    }
+    It 'flags a Graph request that is not in the one exact form: <Code>' -ForEach @(
+        @{ Code = 'Invoke-MgGraphRequest -Method:POST GET -Uri $Uri -OutputType PSObject -ErrorAction Stop' }
+        @{ Code = 'Invoke-MgGraphRequest -Method GET @extra' }
+        @{ Code = 'Invoke-MgGraphRequest -Method GET -Uri $Uri -OutputType PSObject -ErrorAction Stop @extra' }
+        @{ Code = 'Invoke-MgGraphRequest -Method GET -Uri $Uri -OutputFilePath $p' }
+        @{ Code = 'Invoke-MgGraphRequest -Method GET -Uri $Uri -OutputType PSObject -ErrorAction Stop -Body $b' }
+        @{ Code = 'Invoke-MgGraphRequest -Method GET -Uri $other -OutputType PSObject -ErrorAction Stop' }
+        @{ Code = 'Invoke-MgGraphRequest -Method GET -Uri $Uri' }
+        @{ Code = 'Invoke-MgGraphRequest -Uri $Uri -Method GET -OutputType PSObject -ErrorAction Stop -Method POST' }
+    ) {
+        # In the file that may call Microsoft Graph, so that only the form is at fault.
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName 'Invoke-GraphGetRequest.ps1')
+        $violations.Count | Should -BeGreaterThan 0
+    }
+    It 'has no rule for a whole family of command names' {
+        $rules = Get-ReadOnlyCommandRule
+        foreach ($name in $rules.Keys) { $name | Should -Match '^[A-Za-z]+-[A-Za-z]+$' }
+        $rules.ContainsKey('Get-Mailbox') | Should -BeTrue
+        @($rules.Keys | Where-Object { $_ -match '^(Set|New|Remove|Update|Add|Enable|Disable|Start|Stop|Send|Invoke)-' } | Sort-Object) -join ',' | Should -Be 'Invoke-MgGraphRequest,New-Item,New-Object,Set-Content'
+        foreach ($name in @('Invoke-MgGraphRequest', 'New-Item', 'New-Object', 'Set-Content', 'Resolve-DnsName', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Get-Content', 'Get-ChildItem', 'Get-Command')) {
+            $rules[$name].Pattern | Should -Match '^\^.*\$$'
+        }
+    }
+    It 'lists every command that the source calls, and no other' {
+        # A rule for a command that is no longer used would be a door left open.
+        $functionNames = @()
+        $used = @{}
+        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -eq '.ps1' -or $_.Extension -eq '.psm1' })
+        $files += Get-Item -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools\Start-M365ChecklistReaderApp.ps1')
+        foreach ($file in $files) { $functionNames += @(Get-SourceFunctionName -ScriptText (Get-Content -LiteralPath $file.FullName -Raw)) }
+        foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+            foreach ($command in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+                $name = $command.GetCommandName()
+                if ($name -and $functionNames -notcontains $name) { $used[$name] = $true }
+            }
+        }
+        $listed = @((Get-ReadOnlyCommandRule).Keys) + @((Get-ReadOnlyUiCommandRule).Keys) + @((Get-ReadOnlySessionCommandRule).Keys) | Sort-Object -Unique
+        (@($listed | Where-Object { -not $used.ContainsKey($_) }) -join ', ') | Should -BeNullOrEmpty
+        (@($used.Keys | Where-Object { $listed -notcontains $_ }) -join ', ') | Should -BeNullOrEmpty
     }
     It 'flags <Name>' -ForEach @(
         @{ Name = 'a sign-out outside its own file'; File = 'Connect.ps1'; Code = 'Disconnect-MgGraph' }
@@ -108,7 +200,7 @@ Describe 'The scanner catches what it should' {
         @($hits | Where-Object { $_.Path -notmatch 'Invoke-SessionSignOut\.ps1$' }) | Should -HaveCount 0
     }
     It 'accepts the one Graph GET request in its own file' {
-        $violations = @(Get-ReadOnlyViolation -ScriptText 'Invoke-MgGraphRequest -Method GET -Uri $Uri' -FileName 'Invoke-GraphGetRequest.ps1')
+        $violations = @(Get-ReadOnlyViolation -ScriptText 'return Invoke-MgGraphRequest -Method GET -Uri $Uri -OutputType PSObject -ErrorAction Stop' -FileName 'Invoke-GraphGetRequest.ps1')
         ($violations -join "`n") | Should -BeNullOrEmpty
     }
 }
@@ -140,6 +232,25 @@ Describe 'The scanner holds the window code to its rules' {
         @{ Name = 'an expression built from text'; File = 'UiWindow.ps1'; Code = 'Invoke-Expression $text' }
         @{ Name = 'a function that is not named Verb-Ui...'; File = 'UiWindow.ps1'; Code = 'function Set-Mailbox { }' }
         @{ Name = 'a Graph request'; File = 'UiRun.ps1'; Code = 'Invoke-MgGraphRequest -Method GET -Uri /v1.0/users' }
+        # Each of the next ones got past an earlier version of the scan.
+        @{ Name = 'text run in a new runspace'; File = 'UiRun.ps1'; Code = '[powershell]::Create().AddScript($t)' }
+        @{ Name = 'text run in the second runspace'; File = 'UiRun.ps1'; Code = '$shell.AddScript($t)' }
+        @{ Name = 'a command added to the second runspace'; File = 'UiRun.ps1'; Code = '$shell.AddCommand(''Set-Mailbox'')' }
+        @{ Name = 'a command added to a new runspace'; File = 'UiRun.ps1'; Code = '[powershell]::Create().AddCommand(''Set-Mailbox'')' }
+        @{ Name = 'a runspace made outside its file'; File = 'UiWindow.ps1'; Code = '$shell = [powershell]::Create()' }
+        @{ Name = 'a runspace made with arguments'; File = 'UiRun.ps1'; Code = '$shell = [powershell]::Create($state)' }
+        @{ Name = 'the fixed worker script added outside its file'; File = 'UiWindow.ps1'; Code = '$shell.AddScript($script:UiWorkerScript.ToString())' }
+        @{ Name = 'window markup from another source'; File = 'UiWindow.ps1'; Code = '$window = [System.Windows.Markup.XamlReader]::Parse($other)' }
+        @{ Name = 'window markup loaded from a stream'; File = 'UiWindow.ps1'; Code = '$window = [System.Windows.Markup.XamlReader]::Load($stream)' }
+        @{ Name = 'window markup parsed outside the window file'; File = 'UiLogic.ps1'; Code = '$window = [System.Windows.Markup.XamlReader]::Parse($markup)' }
+        @{ Name = 'an environment variable set through .NET'; File = 'UiLogic.ps1'; Code = '[System.Environment]::SetEnvironmentVariable(''PATH'', $p)' }
+        @{ Name = 'an environment variable set'; File = 'UiLogic.ps1'; Code = '$env:PSModulePath = $p' }
+        @{ Name = 'the program ended through .NET'; File = 'UiLogic.ps1'; Code = '[System.Environment]::Exit(1)' }
+        @{ Name = 'a file read in another form'; File = 'UiLogic.ps1'; Code = 'Get-Content -Path $anything' }
+        @{ Name = 'a folder listed in another form'; File = 'UiLogic.ps1'; Code = 'Get-ChildItem -Path $anything -Recurse' }
+        @{ Name = 'a module looked for by a name from outside'; File = 'UiLogic.ps1'; Code = 'Get-Module -Name $name' }
+        @{ Name = 'a method that is not listed'; File = 'UiWindow.ps1'; Code = '$control.Navigate($address)' }
+        @{ Name = 'output sent to a file'; File = 'UiWindow.ps1'; Code = '$text > $path' }
     ) {
         $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet 'Ui')
         $violations.Count | Should -BeGreaterThan 0
@@ -152,6 +263,8 @@ Describe 'The scanner holds the window code to its rules' {
         @{ Name = 'the window file being loaded'; File = 'UiWindow.ps1'; Code = '$window = [System.Windows.Markup.XamlReader]::Parse($markup)' }
         @{ Name = 'a window function'; File = 'UiWindow.ps1'; Code = 'function Show-UiThing { Get-Date }' }
         @{ Name = 'text put on the clipboard'; File = 'UiWindow.ps1'; Code = '[System.Windows.Clipboard]::SetText($Text)' }
+        @{ Name = 'the second runspace in its exact form'; File = 'UiRun.ps1'; Code = '$runspace = [runspacefactory]::CreateRunspace(); $runspace.Open(); $shell = [powershell]::Create(); [void]$shell.AddScript($script:UiWorkerScript.ToString()).AddArgument($manifest).AddArgument($Parameter); $handle = $shell.BeginInvoke()' }
+        @{ Name = 'the environment being read'; File = 'UiLogic.ps1'; Code = '$a = [string]$env:USERPROFILE; $b = [System.Environment]::GetFolderPath(''MyDocuments'')' }
     ) {
         $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet 'Ui')
         ($violations -join "`n") | Should -BeNullOrEmpty
@@ -164,8 +277,8 @@ Describe 'The scanner holds the window code to its rules' {
         }
     }
     It 'keeps the list of additions short' {
-        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Import-Module,Split-Path,Start-Process,Write-Output'
-        @(Get-ReadOnlyUiAllowedType).Count | Should -BeLessThan 25
+        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Get-ChildItem,Get-Content,Get-Date,Get-Module,Import-Module,Split-Path,Start-Process,Write-Output'
+        @((Get-ReadOnlyUiStaticRule).Keys).Count | Should -BeLessThan 25
     }
 }
 
