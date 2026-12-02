@@ -1,14 +1,210 @@
 # Logic for the app window that needs no window. Everything here can be tested
-# without WPF: paths, prerequisites, options, view rows, filters and messages.
+# without WPF: colours, paths, prerequisites, options, steps, view rows and messages.
+
+function Get-UiPalette {
+    # The colours of the light theme, by brush name. MainWindow.xaml holds the same
+    # values in its palette block, and a test compares the two. A dark theme would be
+    # one more list like this one.
+    param()
+
+    return [ordered]@{
+        'Brush.Paper'               = '#F6F7F5'
+        'Brush.Raised'              = '#FFFFFF'
+        'Brush.Ink'                 = '#16202A'
+        'Brush.InkMuted'            = '#5C6B78'
+        'Brush.Rule'                = '#C9D0D6'
+        'Brush.ControlBorder'       = '#5C6B78'
+        'Brush.Primary'             = '#8E1F2F'
+        'Brush.PrimaryDeep'         = '#6E1624'
+        'Brush.OnPrimary'           = '#FFFFFF'
+        'Brush.Accent'              = '#6E1624'
+        'Brush.Focus'               = '#0B6E8A'
+        'Brush.Hover'               = '#F6F7F5'
+        'Brush.Pressed'             = '#E9ECEA'
+        'Brush.Selected'            = '#EEF0ED'
+        'Brush.DisabledFill'        = '#ECEEED'
+        'Brush.DisabledText'        = '#5C6B78'
+        'Brush.Status.Pass'         = '#1D5FA3'
+        'Brush.Status.Warning'      = '#8A5A00'
+        'Brush.Status.Fail'         = '#96470F'
+        'Brush.Status.Manual'       = '#0B6E8A'
+        'Brush.Status.NotAvailable' = '#5C6B78'
+        'Brush.Status.Error'        = '#6E1624'
+        'Brush.Tint.Pass'           = '#EBF1F7'
+        'Brush.Tint.Warning'        = '#F4F0E8'
+        'Brush.Tint.Fail'           = '#F6EEE9'
+        'Brush.Tint.Manual'         = '#E9F2F4'
+        'Brush.Tint.NotAvailable'   = '#F0F2F3'
+        'Brush.Tint.Error'          = '#F2EAEB'
+    }
+}
+
+function Get-UiHighContrastMap {
+    # In high-contrast mode Windows chooses every colour. This says which colour of
+    # Windows stands in for each brush. There are no tints: text and backgrounds use
+    # the window colours only, borders use the text colour, and a status is told by
+    # its shape and its words.
+    param()
+
+    $map = [ordered]@{}
+    foreach ($name in (Get-UiPalette).Keys) {
+        if ($name -match '^Brush\.(Paper|Raised|Hover|Pressed|Selected|DisabledFill)$' -or $name -like 'Brush.Tint.*') {
+            $map[$name] = 'Window'
+        }
+        elseif ($name -match '^Brush\.(Primary|PrimaryDeep)$') {
+            $map[$name] = 'Highlight'
+        }
+        elseif ($name -eq 'Brush.OnPrimary') {
+            $map[$name] = 'HighlightText'
+        }
+        elseif ($name -eq 'Brush.Accent') {
+            $map[$name] = 'HotTrack'
+        }
+        elseif ($name -eq 'Brush.DisabledText') {
+            $map[$name] = 'GrayText'
+        }
+        else {
+            $map[$name] = 'WindowText'
+        }
+    }
+    return $map
+}
+
+function Get-UiContrastRatio {
+    # The WCAG contrast ratio of two colours written as #RRGGBB.
+    param(
+        [Parameter(Mandatory = $true)][string]$Foreground,
+        [Parameter(Mandatory = $true)][string]$Background
+    )
+
+    $light = foreach ($colour in @($Foreground, $Background)) {
+        $sum = 0.0
+        $weight = @(0.2126, 0.7152, 0.0722)
+        for ($index = 0; $index -lt 3; $index++) {
+            $value = [int]("0x" + $colour.Substring(1 + (2 * $index), 2)) / 255.0
+            if ($value -le 0.03928) { $value = $value / 12.92 } else { $value = [System.Math]::Pow((($value + 0.055) / 1.055), 2.4) }
+            $sum += $weight[$index] * $value
+        }
+        $sum
+    }
+    $high = [System.Math]::Max($light[0], $light[1])
+    $low = [System.Math]::Min($light[0], $light[1])
+    return [System.Math]::Round((($high + 0.05) / ($low + 0.05)), 2)
+}
+
+function Get-UiPalettePair {
+    # Every pair of colours the window puts together, with the least contrast it must
+    # have: 4.5 to 1 for text, 3 to 1 for the focus ring and for the borders that show
+    # where a control is. A test fails when a pair falls short.
+    param()
+
+    $pair = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected', 'Brush.Pressed')) {
+        $pair.Add(@('Brush.Ink', $surface, 4.5, 'Text'))
+        $pair.Add(@('Brush.InkMuted', $surface, 4.5, 'Secondary text'))
+        $pair.Add(@('Brush.Accent', $surface, 4.5, 'Quiet button text'))
+    }
+    $pair.Add(@('Brush.OnPrimary', 'Brush.Primary', 4.5, 'Primary button text'))
+    $pair.Add(@('Brush.OnPrimary', 'Brush.PrimaryDeep', 4.5, 'Primary button text, hover and pressed'))
+    $pair.Add(@('Brush.DisabledText', 'Brush.DisabledFill', 4.5, 'Disabled button text'))
+    $pair.Add(@('Brush.DisabledText', 'Brush.Paper', 4.5, 'Tile with no checks'))
+    foreach ($status in @('Pass', 'Warning', 'Fail', 'Manual', 'NotAvailable', 'Error')) {
+        $pair.Add(@("Brush.Status.$status", 'Brush.Raised', 4.5, 'Status words and shape'))
+        $pair.Add(@("Brush.Status.$status", 'Brush.Paper', 4.5, 'Status words and shape, row under the pointer'))
+        $pair.Add(@("Brush.Status.$status", 'Brush.Selected', 4.5, 'Status words and shape, selected row or tile'))
+        $pair.Add(@("Brush.Status.$status", "Brush.Tint.$status", 4.5, 'Status tag'))
+    }
+    foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected')) {
+        $pair.Add(@('Brush.Focus', $surface, 3.0, 'Focus ring'))
+    }
+    foreach ($surface in @('Brush.Paper', 'Brush.Raised')) {
+        $pair.Add(@('Brush.ControlBorder', $surface, 3.0, 'Border of a button, a box or a tile'))
+        $pair.Add(@('Brush.Primary', $surface, 3.0, 'Primary button, progress bar and selected-row bar'))
+    }
+
+    $palette = Get-UiPalette
+    foreach ($item in $pair) {
+        [pscustomobject][ordered]@{
+            Foreground = [string]$item[0]
+            Background = [string]$item[1]
+            Minimum    = [double]$item[2]
+            Use        = [string]$item[3]
+            Ratio      = (Get-UiContrastRatio -Foreground $palette[[string]$item[0]] -Background $palette[[string]$item[1]])
+        }
+    }
+}
+function Get-UiShape {
+    # The shapes the window draws, as path data in a box of 16 by 16.
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    switch ($Name) {
+        'tick' { return 'M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z' }
+        'cross' { return 'M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z' }
+        'triangle' { return 'F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z' }
+        'ring' { return 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z' }
+        'dash' { return 'M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z' }
+        'diamond' { return 'F0 M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z' }
+        'info' { return 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M7.2,7 L8.8,7 L8.8,12 L7.2,12 Z M7.2,4 L8.8,4 L8.8,5.7 L7.2,5.7 Z' }
+        'arc' { return 'M8,1 A7,7 0 1 1 1,8 L3.2,8 A4.8,4.8 0 1 0 8,3.2 Z' }
+        'circle' { return 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,2.3 A5.7,5.7 0 1 0 8,13.7 A5.7,5.7 0 1 0 8,2.3 Z' }
+        default { throw "Unknown shape '$Name'." }
+    }
+}
+
+function Get-UiLayout {
+    # How the screens are arranged for a window of the given size.
+    # Narrow: the two action cards, and the list and the detail, go one above the other.
+    # Short: the start screen is tightened, so that both actions stay in view.
+    param(
+        [Parameter(Mandatory = $true)][double]$Width,
+        [Parameter(Mandatory = $true)][double]$Height
+    )
+
+    $short = ($Height -lt 560)
+    $start = 'Wide'
+    # In a short window the cards stay side by side. One above the other would push
+    # the second action out of view.
+    if ($Width -lt 720 -and -not $short) { $start = 'Narrow' }
+    $result = 'Wide'
+    if ($Width -lt 760) { $result = 'Narrow' }
+    return [pscustomobject][ordered]@{
+        Start  = $start
+        Short  = $short
+        Result = $result
+    }
+}
 
 function Get-UiDocumentFolder {
     # The Documents folder of the person who runs the app.
     return [System.Environment]::GetFolderPath('MyDocuments')
 }
 
+function Get-UiDefaultOutputRoot {
+    # The folder that holds the dated report folders. It is the Documents folder,
+    # unless a sync client copies Documents to the cloud. Then it is the profile
+    # folder, which stays on this computer.
+    param(
+        [string]$DocumentFolder = (Get-UiDocumentFolder),
+        [string]$UserProfile = [string]$env:USERPROFILE,
+        [string[]]$SyncRoot = @($env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer)
+    )
+
+    $redirected = (Test-UiSyncedPath -Path $DocumentFolder -SyncRoot $SyncRoot)
+    if ([string]::IsNullOrWhiteSpace($DocumentFolder)) { $redirected = $true }
+    if ($redirected -and [string]::IsNullOrWhiteSpace($UserProfile)) {
+        # There is nowhere better. The window still warns that the folder is synced.
+        return [pscustomobject][ordered]@{ Root = $DocumentFolder; Redirected = $false }
+    }
+    if ($redirected) {
+        return [pscustomobject][ordered]@{ Root = $UserProfile; Redirected = $true }
+    }
+    return [pscustomobject][ordered]@{ Root = $DocumentFolder; Redirected = $false }
+}
+
 function Get-UiDefaultOutputPath {
     # A new dated folder, for example Documents\M365 Checklist Reader\2026-12-02 1430.
-    # If that folder exists already, a number is added, so that nothing is replaced.
+    # If that folder exists already and holds something, a number is added, so that
+    # nothing is replaced. An empty folder, left by a read that did not finish, is used again.
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [datetime]$Now = (Get-Date)
@@ -19,11 +215,21 @@ function Get-UiDefaultOutputPath {
     $first = Join-Path -Path $parent -ChildPath $stamp
     $path = $first
     $number = 2
-    while (Test-Path -LiteralPath $path) {
+    while ((Test-Path -LiteralPath $path) -and -not (Test-UiEmptyFolder -Path $path)) {
         $path = "$first ($number)"
         $number++
     }
     return $path
+}
+
+function Test-UiEmptyFolder {
+    # True when the path is a folder with nothing in it.
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        return $false
+    }
+    return (@(Get-ChildItem -LiteralPath $Path -Force | Select-Object -First 1).Count -eq 0)
 }
 
 function Test-UiSyncedPath {
@@ -121,6 +327,59 @@ function Get-UiMissingPrerequisite {
     }
 }
 
+function Get-UiReadyState {
+    # What the start screen says about the set-up: ready, or what is needed.
+    param(
+        [object[]]$Prerequisite,
+        [switch]$SkipExchange,
+        [string]$ShellName = (Get-UiShellName),
+        [string]$ShellVersion = [string]$PSVersionTable.PSVersion
+    )
+
+    $all = @(Get-ItemList $Prerequisite)
+    $missing = @(Get-UiMissingPrerequisite -Prerequisite $all -SkipExchange:$SkipExchange)
+    $graphReady = (@($all | Where-Object { $_.Key -eq 'Graph' -and $_.Ready }).Count -gt 0)
+    $exchangeReady = (@($all | Where-Object { $_.Key -eq 'Exchange' -and $_.Ready }).Count -gt 0)
+
+    $detail = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($row in $all) {
+        if ($row.Found) { $detail.Add("$($row.Name): version $($row.Version).") } else { $detail.Add("$($row.Name): not found.") }
+    }
+    $detail.Add("This app is running in $ShellName $ShellVersion.")
+
+    $state = 'Ready'
+    $text = 'Ready to read'
+    $intro = ''
+    $offerSkip = $false
+    if ($missing.Count -gt 0) {
+        $state = 'SetupNeeded'
+        $text = 'Set-up needed. The steps are below.'
+        if ($graphReady) {
+            $intro = 'The mail checks, 16 to 18, need one more PowerShell module from Microsoft. Install it, or skip the mail checks and read the rest of the tenant.'
+            $offerSkip = $true
+        }
+        elseif ($missing.Count -eq 1) {
+            $intro = 'Reading a tenant needs a PowerShell module from Microsoft. Opening a saved snapshot does not.'
+        }
+        else {
+            $intro = 'Reading a tenant needs two PowerShell modules from Microsoft. Opening a saved snapshot needs neither.'
+        }
+    }
+    elseif ($SkipExchange -and -not $exchangeReady) {
+        $text = 'Ready to read. The mail checks, 16 to 18, will be skipped.'
+    }
+
+    return [pscustomobject][ordered]@{
+        State       = $state
+        Text        = $text
+        Intro       = $intro
+        OfferSkip   = $offerSkip
+        Missing     = @($missing | ForEach-Object { $_.Key })
+        InstallHelp = "This app does not install anything. Open $ShellName from the Start menu, paste the command and press Enter. Then choose 'Check again'."
+        Detail      = ($detail.ToArray() -join "`n")
+    }
+}
+
 function Get-UiMissingModuleMessage {
     # Plain words for the person, when a module is missing.
     param(
@@ -129,77 +388,91 @@ function Get-UiMissingModuleMessage {
     )
 
     $names = @(Get-ItemList $Missing | ForEach-Object { $_.Name })
-    $advice = "The app does not install anything. Open $ShellName from the Start menu, paste the command shown under 'Before you read a tenant' and press Enter. Then choose 'Check again'."
+    $advice = "The app does not install anything. Open $ShellName from the Start menu, paste the command shown under 'Set-up for reading a tenant' and press Enter. Then choose 'Check again'."
+    $action = @('CheckAgain')
     if ($names -contains 'ExchangeOnlineManagement' -and $names -notcontains 'Microsoft.Graph.Authentication') {
-        $advice = "$advice Or tick 'Skip Exchange Online' to read the tenant without the mail checks."
+        $advice = "$advice Or skip the mail checks and read the rest of the tenant."
+        $action = @('CheckAgain', 'SkipMail')
     }
     return [pscustomobject][ordered]@{
         Kind   = 'MissingModule'
+        Level  = 'Warning'
         Title  = 'A PowerShell module is needed first'
         Advice = "Missing: $($names -join ', '). $advice"
         Detail = ''
+        Action = $action
     }
 }
 
 function ConvertTo-UiRunParameter {
     # Checks the options on the start screen and turns them into the parameters of
-    # Invoke-M365ChecklistReader. Returns a problem in plain words when an option is wrong.
+    # Invoke-M365ChecklistReader. Returns each problem in plain words, with the field
+    # it belongs to. It never adds -Force: the app does not replace files.
     param(
         [AllowEmptyString()][string]$OutputPath,
         [AllowEmptyString()][string]$SnapshotPath,
         [AllowEmptyString()][string]$TenantId,
         [AllowEmptyString()][string]$SignInLogDays,
+        [AllowEmptyString()][string]$MaxSignIns,
+        [AllowEmptyString()][string]$DnsServer,
         [switch]$SkipExchange,
         [switch]$SkipDns,
         [switch]$Html
     )
 
-    $problem = ''
-    $field = ''
+    $issue = New-Object 'System.Collections.Generic.List[object]'
     $folder = ([string]$OutputPath).Trim().Trim('"')
     $tenant = ([string]$TenantId).Trim()
     $daysText = ([string]$SignInLogDays).Trim()
+    $maxText = ([string]$MaxSignIns).Trim()
+    $server = ([string]$DnsServer).Trim()
     $days = 30
+    $max = 5000
     $fromSnapshot = -not [string]::IsNullOrWhiteSpace($SnapshotPath)
 
     if ([string]::IsNullOrWhiteSpace($folder)) {
-        $problem = 'Choose an output folder.'
-        $field = 'OutputPath'
+        $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = 'Choose a folder to save the report in.' })
     }
     elseif ($folder -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)' -or $folder -match '[<>"|?*]' -or $folder.Substring(2) -match ':') {
-        $problem = 'The output folder must be a full path, such as C:\Users\you\Documents\M365 Checklist Reader. It must not hold any of these characters: < > " | ? *'
-        $field = 'OutputPath'
+        $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = 'The folder must be a full path, such as C:\Users\you\Documents\M365 Checklist Reader. It must not hold any of these characters: < > " | ? *' })
     }
-    elseif (-not $fromSnapshot -and $tenant -ne '' -and $tenant -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$') {
-        $problem = 'The tenant ID must be an ID such as 00000000-0000-0000-0000-000000000000, or a domain name such as example.com. Leave it empty to choose the tenant when you sign in.'
-        $field = 'TenantId'
-    }
-    elseif (-not $fromSnapshot) {
-        if ($daysText -eq '') { $daysText = '30' }
-        if ($daysText -notmatch '^[0-9]{1,2}$' -or [int]$daysText -lt 1 -or [int]$daysText -gt 30) {
-            $problem = 'Days of sign-in logs must be a whole number from 1 to 30.'
-            $field = 'SignInLogDays'
-        }
-        else {
-            $days = [int]$daysText
-        }
-    }
-
-    if ($problem -eq '') {
+    else {
         $planned = @('results.json', 'report.md')
         if (-not $fromSnapshot) { $planned += 'snapshot.json' }
         if ($Html) { $planned += 'report.html' }
         foreach ($name in $planned) {
             if (Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath $name)) {
-                $problem = "The output folder already holds a file named $name. The app does not replace files. Choose a new or empty folder."
-                $field = 'OutputPath'
+                $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = "This folder already holds a file named $name. The app does not replace files. Choose a new or empty folder." })
                 break
             }
         }
     }
 
+    if (-not $fromSnapshot) {
+        if ($tenant -ne '' -and $tenant -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$') {
+            $issue.Add([pscustomobject]@{ Field = 'TenantId'; Problem = 'Type an ID such as 00000000-0000-0000-0000-000000000000, or a domain name such as example.com. Or leave it empty.' })
+        }
+        if ($daysText -eq '') { $daysText = '30' }
+        if ($daysText -notmatch '^[0-9]{1,2}$' -or [int]$daysText -lt 1 -or [int]$daysText -gt 30) {
+            $issue.Add([pscustomobject]@{ Field = 'SignInLogDays'; Problem = 'Type a whole number from 1 to 30.' })
+        }
+        else {
+            $days = [int]$daysText
+        }
+        if ($maxText -eq '') { $maxText = '5000' }
+        if ($maxText -notmatch '^[0-9]{1,6}$' -or [int]$maxText -lt 100 -or [int]$maxText -gt 100000) {
+            $issue.Add([pscustomobject]@{ Field = 'MaxSignIns'; Problem = 'Type a whole number from 100 to 100000.' })
+        }
+        else {
+            $max = [int]$maxText
+        }
+        if ($server -ne '' -and -not $SkipDns -and -not (Test-DnsServerName -Name $server)) {
+            $issue.Add([pscustomobject]@{ Field = 'DnsServer'; Problem = 'Type an IP address such as 192.0.2.53, or a host name such as dns.example.com. Or leave it empty.' })
+        }
+    }
+
     $parameter = @{}
-    if ($problem -eq '') {
+    if ($issue.Count -eq 0) {
         $parameter.OutputPath = $folder
         if ($Html) { $parameter.Html = $true }
         if ($fromSnapshot) {
@@ -210,76 +483,95 @@ function ConvertTo-UiRunParameter {
             if ($SkipDns) { $parameter.SkipDns = $true }
             if ($tenant -ne '') { $parameter.TenantId = $tenant }
             $parameter.SignInLogDays = $days
+            $parameter.MaxSignIns = $max
+            if ($server -ne '' -and -not $SkipDns) { $parameter.DnsServer = $server }
+            # The app signs out of the sessions it opened when the read ends.
+            $parameter.SignOut = $true
         }
     }
 
+    $first = $null
+    if ($issue.Count -gt 0) { $first = $issue[0] }
     return [pscustomobject][ordered]@{
-        Valid     = ($problem -eq '')
-        Problem   = $problem
-        Field     = $field
+        Valid     = ($issue.Count -eq 0)
+        Problem   = $(if ($null -ne $first) { [string]$first.Problem } else { '' })
+        Field     = $(if ($null -ne $first) { [string]$first.Field } else { '' })
+        Issue     = $issue.ToArray()
         Parameter = $parameter
     }
 }
 
+function Get-UiOptionSummary {
+    # One line that names the options that differ from the defaults. It is shown
+    # next to the closed 'Options' heading.
+    param(
+        [AllowEmptyString()][string]$TenantId,
+        [AllowEmptyString()][string]$SignInLogDays,
+        [AllowEmptyString()][string]$MaxSignIns,
+        [AllowEmptyString()][string]$DnsServer,
+        [switch]$SkipExchange,
+        [switch]$SkipDns,
+        [switch]$Html
+    )
+
+    $part = New-Object 'System.Collections.Generic.List[string]'
+    if ($SkipExchange) { $part.Add('Skipping Exchange Online') }
+    if ($SkipDns) { $part.Add('Skipping DNS lookups') }
+    if (-not $Html) { $part.Add('No HTML report') }
+    if (([string]$TenantId).Trim() -ne '') { $part.Add('Tenant chosen') }
+    $days = ([string]$SignInLogDays).Trim()
+    if ($days -ne '' -and $days -ne '30') { $part.Add("$days days of sign-in logs") }
+    $max = ([string]$MaxSignIns).Trim()
+    if ($max -ne '' -and $max -ne '5000') { $part.Add("At most $max sign-in entries") }
+    if (([string]$DnsServer).Trim() -ne '' -and -not $SkipDns) { $part.Add('Own DNS server') }
+    if ($part.Count -eq 0) {
+        return 'Standard settings'
+    }
+    return ($part.ToArray() -join '. ')
+}
+
 function Get-UiStatusStyle {
     # How one status is shown: words, a shape and a colour. The shape and the words
-    # carry the meaning. The colour only repeats it.
-    # Each colour has a contrast of at least 4.5 to 1 on white. A test checks this.
+    # carry the meaning. The colour only repeats it, and comes from the palette.
     param([Parameter(Mandatory = $true)][string]$Status)
 
     switch ($Status) {
-        'Pass' {
-            $style = @{ Label = 'Pass'; ShapeName = 'tick'; Colour = '#1B6B2F'; Shape = 'M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z' }
-        }
-        'Fail' {
-            $style = @{ Label = 'Fail'; ShapeName = 'cross'; Colour = '#A4262C'; Shape = 'M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z' }
-        }
-        'Warning' {
-            $style = @{ Label = 'Warning'; ShapeName = 'triangle'; Colour = '#8A4B00'; Shape = 'F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z' }
-        }
-        'Manual' {
-            $style = @{ Label = 'Manual check'; ShapeName = 'ring'; Colour = '#0B5CAD'; Shape = 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z' }
-        }
-        'NotAvailable' {
-            $style = @{ Label = 'Not available'; ShapeName = 'dash'; Colour = '#5A5A5A'; Shape = 'M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z' }
-        }
-        'Error' {
-            $style = @{ Label = 'Error'; ShapeName = 'diamond'; Colour = '#6B2FA0'; Shape = 'F0 M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z' }
-        }
-        default {
-            $style = @{ Label = $Status; ShapeName = 'dash'; Colour = '#5A5A5A'; Shape = 'M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z' }
-        }
+        'Pass' { $style = @{ Label = 'Pass'; ShapeName = 'tick' } }
+        'Fail' { $style = @{ Label = 'Fail'; ShapeName = 'cross' } }
+        'Warning' { $style = @{ Label = 'Warning'; ShapeName = 'triangle' } }
+        'Manual' { $style = @{ Label = 'Manual check'; ShapeName = 'ring' } }
+        'NotAvailable' { $style = @{ Label = 'Not available'; ShapeName = 'dash' } }
+        'Error' { $style = @{ Label = 'Error'; ShapeName = 'diamond' } }
+        default { $style = @{ Label = $Status; ShapeName = 'dash' } }
     }
+    $brush = "Brush.Status.$Status"
+    $palette = Get-UiPalette
+    if (-not $palette.Contains($brush)) { $brush = 'Brush.Status.NotAvailable' }
     return [pscustomobject][ordered]@{
         Status    = $Status
         Label     = [string]$style.Label
         ShapeName = [string]$style.ShapeName
-        Shape     = [string]$style.Shape
-        Colour    = [string]$style.Colour
+        Shape     = (Get-UiShape -Name ([string]$style.ShapeName))
+        Brush     = $brush
+        Colour    = [string]$palette[$brush]
     }
 }
 
 function ConvertTo-UiResultRow {
     # Turns the results into the rows the results list shows.
-    # In high-contrast mode no colour is used, so that Windows chooses the colours.
-    param(
-        [object[]]$Result,
-        [switch]$HighContrast
-    )
+    param([object[]]$Result)
 
     foreach ($item in @(Get-ItemList $Result)) {
         $style = Get-UiStatusStyle -Status ([string]$item.Status)
         $evidence = @(Get-ItemList $item.Evidence | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-        if ($evidence.Count -gt 0) {
-            $evidenceText = (@($evidence | ForEach-Object { "- $_" }) -join "`r`n")
+        $cis = ([string]$item.CisReference).Trim()
+        if ($cis -match '^(?i)none\.?$') { $cis = '' }
+        $licence = ([string]$item.Licence).Trim()
+        if ($licence -match '^(?i)none\.?$') { $licence = '' }
+        $method = [string]$item.Automation
+        if (-not [string]::IsNullOrWhiteSpace([string]$item.DataSource)) {
+            $method = "$method. Data source: $($item.DataSource)"
         }
-        else {
-            $evidenceText = 'None recorded.'
-        }
-        $cis = [string]$item.CisReference
-        if ([string]::IsNullOrWhiteSpace($cis)) { $cis = 'None.' }
-        $licence = [string]$item.Licence
-        if ([string]::IsNullOrWhiteSpace($licence)) { $licence = 'None.' }
         $listTitle = "$($item.Number). $($item.Title)"
 
         [pscustomobject][ordered]@{
@@ -289,55 +581,97 @@ function ConvertTo-UiResultRow {
             GroupHeading   = "$($item.Group). $($item.GroupTitle)"
             Title          = [string]$item.Title
             ListTitle      = $listTitle
+            SearchText     = $listTitle
             Status         = [string]$item.Status
             StatusLabel    = $style.Label
             Shape          = $style.Shape
             ShapeName      = $style.ShapeName
-            Colour         = $style.Colour
-            UseColour      = (-not $HighContrast)
+            Muted          = $false
             Detail         = [string]$item.Detail
-            EvidenceText   = $evidenceText
+            Evidence       = $evidence
             CisReference   = $cis
             Licence        = $licence
-            Automation     = [string]$item.Automation
-            DataSource     = [string]$item.DataSource
+            Method         = $method
             AccessibleName = "Check $listTitle Status: $($style.Label)."
         }
     }
 }
 
-function Get-UiSummaryCount {
-    # One row for each status, in the order the reports use, with the number of checks.
-    param(
-        [object[]]$Result,
-        [switch]$HighContrast
-    )
+function Get-UiSummaryTile {
+    # The tiles above the list. Each one counts the checks with one status and, when
+    # chosen, shows only those checks. The first tile shows every check. A tile with
+    # no checks cannot be chosen.
+    param([object[]]$Result)
 
     $all = @(Get-ItemList $Result)
+    [pscustomobject][ordered]@{
+        Status         = 'All'
+        StatusLabel    = 'All'
+        Shape          = ''
+        Count          = $all.Count
+        Muted          = $false
+        Enabled        = $true
+        AccessibleName = "All checks: $($all.Count)"
+    }
     foreach ($status in $script:StatusOrder) {
         $style = Get-UiStatusStyle -Status $status
         $count = @($all | Where-Object { [string]$_.Status -eq $status }).Count
+        $noun = 'checks'
+        if ($count -eq 1) { $noun = 'check' }
         [pscustomobject][ordered]@{
             Status         = $status
             StatusLabel    = $style.Label
             Shape          = $style.Shape
-            Colour         = $style.Colour
-            UseColour      = (-not $HighContrast)
             Count          = $count
-            AccessibleName = "$($style.Label): $count"
+            Muted          = ($count -eq 0)
+            Enabled        = ($count -gt 0)
+            AccessibleName = "$($style.Label): $count $noun"
         }
     }
 }
 
-function Get-UiFilterOption {
-    # The choices of the status filter. The first one shows every check.
+function Get-UiSummarySentence {
+    # The results in one sentence, worst first. It never says that a tenant is secure.
     param([object[]]$Result)
 
     $all = @(Get-ItemList $Result)
-    [pscustomobject][ordered]@{ Status = 'All'; Label = "All statuses ($($all.Count))" }
-    foreach ($row in @(Get-UiSummaryCount -Result $all)) {
-        [pscustomobject][ordered]@{ Status = $row.Status; Label = "$($row.StatusLabel) ($($row.Count))" }
+    $count = @{}
+    foreach ($status in $script:StatusOrder) {
+        $count[$status] = @($all | Where-Object { [string]$_.Status -eq $status }).Count
     }
+    $fail = [int]$count['Fail']
+    $part = New-Object 'System.Collections.Generic.List[string]'
+    if ($fail -eq 1) { $part.Add('1 check failed') }
+    elseif ($fail -gt 1) { $part.Add("$fail checks failed") }
+
+    $wording = [ordered]@{
+        Warning      = @('needs a look', 'need a look')
+        Error        = @('ended in an error', 'ended in an error')
+        NotAvailable = @('could not be read', 'could not be read')
+        Manual       = @('needs a person to check', 'need a person to check')
+    }
+    foreach ($status in $wording.Keys) {
+        $number = [int]$count[$status]
+        if ($number -eq 0) { continue }
+        $words = $wording[$status][1]
+        if ($number -eq 1) { $words = $wording[$status][0] }
+        if ($fail -eq 0 -and $status -eq 'Manual') { $words = "still $words" }
+        $part.Add("$number $words")
+    }
+
+    $lead = ''
+    if ($fail -eq 0) {
+        $lead = 'No check failed.'
+        if ($part.Count -eq 0) {
+            if ($all.Count -eq 0) { return 'There are no results.' }
+            return "$lead All $($all.Count) checks passed."
+        }
+    }
+    $text = [string]$part[0]
+    if ($part.Count -gt 1) {
+        $text = (@($part.GetRange(0, $part.Count - 1)) -join ', ') + ' and ' + $part[$part.Count - 1]
+    }
+    return ("$lead $text.").Trim()
 }
 
 function Get-UiFilteredRow {
@@ -352,6 +686,25 @@ function Get-UiFilteredRow {
             $item
         }
     }
+}
+
+function Get-UiDetailCopyText {
+    # The detail of one check as plain text, for the 'Copy' button. It is the text
+    # that is on the screen already.
+    param([Parameter(Mandatory = $true)]$Row)
+
+    $line = New-Object 'System.Collections.Generic.List[string]'
+    $line.Add([string]$Row.ListTitle)
+    $line.Add("Status: $($Row.StatusLabel)")
+    $line.Add('')
+    $line.Add([string]$Row.Detail)
+    $evidence = @(Get-ItemList $Row.Evidence)
+    if ($evidence.Count -gt 0) {
+        $line.Add('')
+        $line.Add('Evidence:')
+        foreach ($item in $evidence) { $line.Add("- $item") }
+    }
+    return ($line.ToArray() -join "`r`n")
 }
 
 function Get-UiResultDocument {
@@ -371,6 +724,7 @@ function Get-UiResultDocument {
 
 function Get-UiResultHeading {
     # One line that says which tenant the results are for, and when it was read.
+    # It is shown at the right of the header.
     param($Document)
 
     $name = ''
@@ -390,6 +744,92 @@ function Get-UiResultHeading {
     if ($domain -ne '') { $name = "$name ($domain)" }
     if ($when -eq '') { $when = 'date not recorded' }
     return "$name. Read on $when."
+}
+
+function Get-UiSignedOutText {
+    # Says which sessions the app has ended. Nothing, when it ended none.
+    param([string[]]$Service)
+
+    $names = @(@($Service) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($names.Count -eq 0) {
+        return ''
+    }
+    return "You have been signed out of $($names -join ' and ') in this app."
+}
+
+function Get-UiStepRow {
+    # The steps of a run as the rows of the list on the running screen.
+    # Finished steps have a tick. The step in progress has an open ring, which turns
+    # when Windows allows animation. Steps to come are muted. A step that could not
+    # read everything, or that was passed over, says so.
+    param(
+        [object[]]$Plan,
+        [int]$CurrentIndex = -1,
+        [hashtable]$Note = @{},
+        [int[]]$NotRun = @(),
+        [switch]$Finished,
+        [switch]$Animate
+    )
+
+    $steps = @(Get-ItemList $Plan)
+    for ($index = 0; $index -lt $steps.Count; $index++) {
+        $text = [string]$steps[$index].Text
+        $noteText = ''
+        if ($Note.ContainsKey($index)) { $noteText = [string]$Note[$index] }
+        $state = 'Pending'
+        if ($NotRun -contains $index) { $state = 'NotRun' }
+        elseif ($index -lt $CurrentIndex -or $Finished) { $state = 'Done' }
+        elseif ($index -eq $CurrentIndex) { $state = 'Current' }
+        if ($state -eq 'Done' -and $noteText -ne '') { $state = 'Problem' }
+        if ($state -eq 'NotRun' -and $noteText -eq '') { $noteText = 'Not read.' }
+
+        switch ($state) {
+            'Done' { $shape = 'tick'; $said = 'Finished.' }
+            'Current' { $shape = 'arc'; $said = 'In progress.' }
+            'Problem' { $shape = 'triangle'; $said = 'Finished, with a note.' }
+            'NotRun' { $shape = 'dash'; $said = 'Passed over.' }
+            default { $shape = 'circle'; $said = 'Not started.' }
+        }
+        [pscustomobject][ordered]@{
+            Index          = $index
+            Text           = $text
+            State          = $state
+            Shape          = (Get-UiShape -Name $shape)
+            Note           = $noteText
+            Animate        = ($state -eq 'Current' -and [bool]$Animate)
+            AccessibleName = ("Step $($index + 1) of $($steps.Count). $text $said $noteText").Trim()
+        }
+    }
+}
+
+function Test-UiSignInExpected {
+    # True while the card about the sign-in window should be shown: from the start of
+    # a read until the first step that reads data has finished, and again whenever a
+    # sign-in step is in progress.
+    param(
+        [object[]]$Plan,
+        [int]$CurrentIndex = -1
+    )
+
+    $steps = @(Get-ItemList $Plan)
+    if (@($steps | Where-Object { $_.SignIn }).Count -eq 0) {
+        return $false
+    }
+    if ($CurrentIndex -lt 0) {
+        return $true
+    }
+    if ($CurrentIndex -ge $steps.Count) {
+        return $false
+    }
+    if ($steps[$CurrentIndex].SignIn) {
+        return $true
+    }
+    # Still on the first step that reads data: the sign-in may only just have ended.
+    $dataBefore = 0
+    for ($index = 0; $index -lt $CurrentIndex; $index++) {
+        if (-not $steps[$index].SignIn) { $dataBefore++ }
+    }
+    return ($dataBefore -eq 0)
 }
 
 function Get-UiErrorText {
@@ -429,6 +869,7 @@ function Get-UiErrorText {
 function ConvertTo-UiErrorMessage {
     # Turns a failure into plain words: what happened and what to do next.
     # The technical message is kept for the Details box, cleaned of anything token-like.
+    # Action names the buttons the message offers.
     param(
         [AllowEmptyString()][string]$Message,
         [ValidateSet('Read', 'Snapshot', 'Open', 'Other')][string]$Context = 'Other'
@@ -436,33 +877,38 @@ function ConvertTo-UiErrorMessage {
 
     $detail = ConvertTo-SafeText -Text $Message -MaxLength 2000
     $kind = 'Unknown'
+    $action = @()
     $title = 'Something went wrong'
     $advice = 'Try again. If it happens again, report it to the person who gave you this app. Open Technical details below and copy the text, but leave out anything that names your tenant.'
 
     if ($Message -match '(?i)not valid JSON|is not a snapshot|schema version|snapshot file .* was not found|holds no results|results file .* was not found') {
         $kind = 'SnapshotNotValid'
+        $action = @('ChooseFile')
         $title = 'That file is not a snapshot this app can read'
-        $advice = 'Choose the file named snapshot.json from an output folder that this tool wrote. A results.json file or a report cannot be opened here. A snapshot from a newer version of the tool needs that version.'
+        $advice = 'Choose the file named snapshot.json from a folder that this tool saved a report in. A results.json file or a report cannot be opened here. A snapshot from a newer version of the tool needs that version.'
     }
     elseif ($Message -match '(?i)already exists') {
         $kind = 'OutputFolder'
-        $title = 'The output folder already holds output files'
-        $advice = 'The app does not replace files. Choose a new or empty output folder, then try again.'
+        $action = @('ChangeFolder')
+        $title = 'The folder already holds a report'
+        $advice = 'The app does not replace files. Choose a new or empty folder, then try again.'
     }
     elseif ($Message -match '(?i)Access to the path|UnauthorizedAccessException|could not find a part of the path|PathTooLong|path is too long|not enough space|disk is full|illegal characters in path|cannot find drive|drive .* does not exist|network path was not found|read-only') {
         $kind = 'OutputFolder'
-        $title = 'The output folder cannot be written to'
-        $advice = 'Choose another output folder, for example one inside your Documents folder, then try again. Check that the folder is not read-only and that the disk is not full.'
+        $action = @('ChangeFolder')
+        $title = 'The report cannot be saved in that folder'
+        $advice = 'Choose another folder, then try again. Check that the folder is not read-only and that the disk is not full. Nothing was read from the tenant.'
     }
     elseif ($Message -match '(?i)module is needed|Connect-MgGraph.* is not recognized|Connect-ExchangeOnline.* is not recognized|could not load file or assembly|module .* could not be loaded|was not loaded because no valid module') {
         $kind = 'MissingModule'
+        $action = @('CheckAgain')
         $title = 'A PowerShell module is needed first'
-        $advice = "Look under 'Before you read a tenant' on the start screen. Install the module with the command shown there, then choose 'Check again'. If the module is installed but will not load, close the app and open it again."
+        $advice = "Look at 'Set-up for reading a tenant' on the start screen. Install the module with the command shown there, then choose 'Check again'. If the module is installed but will not load, close the app and open it again."
     }
     elseif ($Message -match '(?i)current Microsoft Graph session is for tenant') {
         $kind = 'OtherTenant'
         $title = 'You are already signed in to another tenant'
-        $advice = 'Close the app and open it again, then sign in to the tenant you want to read. Or clear the Tenant ID box to read the tenant you are signed in to.'
+        $advice = "Close the app and open it again, then sign in to the tenant you want to read. Or clear 'Tenant ID or domain' under Options to read the tenant you are signed in to."
     }
     elseif ($Message -match '(?i)AADSTS65001|AADSTS65004|AADSTS90094|AADSTS50105|AADSTS500113|admin approval|admin consent|need[s]? consent|has not consented|Authorization_RequestDenied|Insufficient privileges|Forbidden|AccessDenied|Access is denied|not authorized|isn''t authorized|\b403\b') {
         $kind = 'MissingPermission'
@@ -482,14 +928,31 @@ function ConvertTo-UiErrorMessage {
     elseif ($Context -eq 'Open') {
         $kind = 'OpenFailed'
         $title = 'The file or folder could not be opened'
-        $advice = 'Open the output folder yourself in File Explorer. Its path is shown on the results screen.'
+        $advice = 'Open the folder yourself in File Explorer. Its path is shown at the foot of the results screen.'
     }
 
     return [pscustomobject][ordered]@{
         Kind   = $kind
+        Level  = 'Error'
         Title  = $title
         Advice = $advice
         Detail = $detail
+        Action = $action
+    }
+}
+
+function Get-UiMessageAction {
+    # The words on a button that a message offers.
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    switch ($Name) {
+        'ChooseFile' { return 'Choose another file' }
+        'ChangeFolder' { return 'Change folder' }
+        'CheckAgain' { return 'Check again' }
+        'SkipMail' { return 'Skip the mail checks' }
+        'StopAndClose' { return 'Stop the read and close' }
+        'KeepReading' { return 'Keep reading' }
+        default { throw "Unknown action '$Name'." }
     }
 }
 

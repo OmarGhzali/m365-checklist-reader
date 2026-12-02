@@ -28,12 +28,17 @@ function Initialize-UiWindow {
         Screen            = 'Start'
         Prerequisite      = @()
         DefaultOutputPath = ''
+        DefaultRedirected = $false
         OutputPath        = ''
         Row               = @()
         Result            = @()
         Run               = $null
         Runspace          = $null
         Timer             = $null
+        ThemeHandler      = $null
+        HighContrast      = $false
+        ReturnFocus       = $null
+        CloseWhenStopped  = $false
     }
 
     # Keep the window inside the screen. At 200% scaling a small screen has less room than the window asks for.
@@ -42,10 +47,12 @@ function Initialize-UiWindow {
     if ($window.Height -gt $area.Height) { $window.Height = [System.Math]::Max($window.MinHeight, $area.Height) }
 
     $control.VersionText.Text = "Version $($script:ToolVersion). This app makes no update check and sends no usage data."
-    $control.InstallHelp.Text = "This app does not install anything. To install a module, open $(Get-UiShellName) from the Start menu, paste the command and press Enter. Then choose 'Check again'."
 
     Add-UiHandler
+    Show-UiTheme
+    Show-UiLayout
     Show-UiPrerequisite
+    Show-UiOptionSummary
     Show-UiStart
     return $window
 }
@@ -55,30 +62,160 @@ function Add-UiHandler {
     # its own errors, so that a fault is shown in plain words and the window stays open.
     param()
 
-    $control = $script:UiState.Control
+    $state = $script:UiState
+    $control = $state.Control
 
     $control.ReadButton.Add_Click({ try { Invoke-UiReadTenant } catch { Show-UiError -ErrorObject $_ -Context Read } })
     $control.SnapshotButton.Add_Click({ try { Invoke-UiOpenSnapshot } catch { Show-UiError -ErrorObject $_ -Context Snapshot } })
-    $control.CheckAgainButton.Add_Click({ try { Show-UiPrerequisite } catch { Show-UiError -ErrorObject $_ } })
+    $control.CheckAgainButton.Add_Click({ try { Show-UiPrerequisite -Announce } catch { Show-UiError -ErrorObject $_ } })
+    $control.SkipExchangeButton.Add_Click({ try { Invoke-UiMessageAction -Name SkipMail } catch { Show-UiError -ErrorObject $_ } })
     $control.GraphCopyButton.Add_Click({ try { Copy-UiInstallCommand -Key Graph } catch { Show-UiError -ErrorObject $_ } })
     $control.ExchangeCopyButton.Add_Click({ try { Copy-UiInstallCommand -Key Exchange } catch { Show-UiError -ErrorObject $_ } })
     $control.BrowseButton.Add_Click({ try { Select-UiOutputFolder } catch { Show-UiError -ErrorObject $_ } })
-    $control.OutputFolderBox.Add_TextChanged({ try { Show-UiSyncNote } catch { Show-UiError -ErrorObject $_ } })
+    $control.EditFolderButton.Add_Click({ try { Show-UiFolderEditor } catch { Show-UiError -ErrorObject $_ } })
+    $control.OutputFolderBox.Add_TextChanged({ try { Show-UiOutputFolder } catch { Show-UiError -ErrorObject $_ } })
+
+    $control.SkipExchangeBox.Add_Click({ try { Show-UiOptionSummary; Show-UiReadyState } catch { Show-UiError -ErrorObject $_ } })
+    $control.SkipDnsBox.Add_Click({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field DnsServer } catch { Show-UiError -ErrorObject $_ } })
+    $control.HtmlBox.Add_Click({ try { Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
+    $control.TenantIdBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field TenantId } catch { Show-UiError -ErrorObject $_ } })
+    $control.SignInDaysBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field SignInLogDays } catch { Show-UiError -ErrorObject $_ } })
+    $control.MaxSignInsBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field MaxSignIns } catch { Show-UiError -ErrorObject $_ } })
+    $control.DnsServerBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field DnsServer } catch { Show-UiError -ErrorObject $_ } })
+
     $control.MessageCloseButton.Add_Click({ try { Hide-UiMessage } catch { Show-UiError -ErrorObject $_ } })
+    $control.MessageAction1.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction1.Tag) } catch { Show-UiError -ErrorObject $_ } })
+    $control.MessageAction2.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction2.Tag) } catch { Show-UiError -ErrorObject $_ } })
     $control.CancelButton.Add_Click({ try { Invoke-UiCancel } catch { Show-UiError -ErrorObject $_ } })
-    $control.FilterBox.Add_SelectionChanged({ try { Show-UiResultList } catch { Show-UiError -ErrorObject $_ } })
+
+    foreach ($tile in @(Get-UiTile)) {
+        $tile.Add_Checked({ try { Show-UiResultList } catch { Show-UiError -ErrorObject $_ } })
+    }
+    # The arrow keys move between the tiles, as they do in a group of radio buttons.
+    $control.TilePanel.Add_PreviewKeyDown({
+            try {
+                $step = 0
+                switch ([string]$args[1].Key) {
+                    'Left' { $step = -1 }
+                    'Up' { $step = -1 }
+                    'Right' { $step = 1 }
+                    'Down' { $step = 1 }
+                }
+                if ($step -ne 0) {
+                    Select-UiTile -Step $step
+                    $args[1].Handled = $true
+                }
+            }
+            catch { Show-UiError -ErrorObject $_ }
+        })
+    $control.TilePanel.Add_GotKeyboardFocus({ try { Show-UiFocusedTile } catch { Show-UiError -ErrorObject $_ } })
     $control.ResultList.Add_SelectionChanged({ try { Show-UiResultDetail } catch { Show-UiError -ErrorObject $_ } })
+    $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
     $control.OpenFolderButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item Folder } catch { Show-UiError -ErrorObject $_ -Context Open } })
-    $control.StartAgainButton.Add_Click({ try { Show-UiStart } catch { Show-UiError -ErrorObject $_ } })
+    $control.StartAgainButton.Add_Click({ try { Hide-UiMessage; Show-UiStart } catch { Show-UiError -ErrorObject $_ } })
 
     $timer = [System.Windows.Threading.DispatcherTimer]::new()
     $timer.Interval = [timespan]::FromMilliseconds(200)
     $timer.Add_Tick({ try { Invoke-UiRunTick } catch { Close-UiRun; Show-UiScreen -Name Start; Show-UiError -ErrorObject $_ } })
-    $script:UiState.Timer = $timer
+    $state.Timer = $timer
 
-    $script:UiState.Window.Add_Loaded({ try { Show-UiScreen -Name $script:UiState.Screen } catch { Show-UiError -ErrorObject $_ } })
-    $script:UiState.Window.Add_Closed({ Close-UiSession })
+    $window = $state.Window
+    $window.Add_Loaded({
+            try {
+                Show-UiLayout
+                Show-UiScreen -Name $script:UiState.Screen
+                # The launcher's console is minimised, so the app window must come to the front itself.
+                $script:UiState.Window.Topmost = $true
+                [void]$script:UiState.Window.Activate()
+                $script:UiState.Window.Topmost = $false
+            }
+            catch { Show-UiError -ErrorObject $_ }
+        })
+    $window.Add_SizeChanged({ try { Show-UiLayout } catch { Show-UiError -ErrorObject $_ } })
+    # Closing the window during a read asks first, in the window itself.
+    $window.Add_Closing({
+            try {
+                if (-not (Invoke-UiCloseRequest)) { $args[1].Cancel = $true }
+            }
+            catch { Show-UiError -ErrorObject $_ }
+        })
+    $window.Add_Closed({ Close-UiSession })
+
+    # Windows says when high-contrast mode is switched on or off.
+    $state.ThemeHandler = [System.ComponentModel.PropertyChangedEventHandler] {
+        try {
+            if ($null -ne $script:UiState -and [string]$args[1].PropertyName -eq 'HighContrast') { Show-UiTheme }
+        }
+        catch { Write-Verbose "The colours could not be changed. $($_.Exception.Message)" }
+    }
+    [System.Windows.SystemParameters]::add_StaticPropertyChanged($state.ThemeHandler)
+}
+
+function Show-UiTheme {
+    # Applies the colours. The light palette is in MainWindow.xaml. In high-contrast
+    # mode every brush is replaced with a colour that Windows chooses, so that the
+    # theme of the person is respected. -HighContrast forces one or the other.
+    param([bool]$HighContrast = [bool][System.Windows.SystemParameters]::HighContrast)
+
+    $state = $script:UiState
+    $resource = $state.Window.Resources
+    $map = Get-UiHighContrastMap
+    $system = @{
+        Window        = [System.Windows.SystemColors]::WindowBrush
+        WindowText    = [System.Windows.SystemColors]::WindowTextBrush
+        Highlight     = [System.Windows.SystemColors]::HighlightBrush
+        HighlightText = [System.Windows.SystemColors]::HighlightTextBrush
+        HotTrack      = [System.Windows.SystemColors]::HotTrackBrush
+        GrayText      = [System.Windows.SystemColors]::GrayTextBrush
+    }
+    $light = $state.LightBrush
+    if ($null -eq $light) {
+        # Keep the brushes of the light palette, to put them back later.
+        $light = @{}
+        foreach ($name in $map.Keys) { $light[$name] = $resource[$name] }
+        $state.LightBrush = $light
+    }
+    foreach ($name in $map.Keys) {
+        if ($HighContrast) {
+            $resource[$name] = $system[[string]$map[$name]]
+        }
+        else {
+            $resource[$name] = $light[$name]
+        }
+    }
+    $state.HighContrast = $HighContrast
+}
+
+function Show-UiLayout {
+    # Arranges the screens for the size of the window. See Get-UiLayout.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    $window = $state.Window
+    $width = $window.ActualWidth
+    $height = $window.ActualHeight
+    if ($width -le 0) { $width = $window.Width }
+    if ($height -le 0) { $height = $window.Height }
+    $layout = Get-UiLayout -Width $width -Height $height
+
+    $control.StartPanel.Tag = [string]$layout.Start
+    $control.ResultPanel.Tag = [string]$layout.Result
+    if ($layout.Short) {
+        $control.TrustGrid.Tag = 'Short'
+        $control.TrustGrid.Columns = 3
+        $control.StartTitle.FontSize = 20
+        $control.StartLede.Visibility = 'Collapsed'
+        $control.StartColumn.Margin = '24,14,24,16'
+    }
+    else {
+        $control.TrustGrid.Tag = 'Tall'
+        $control.TrustGrid.Columns = $(if ($layout.Start -eq 'Narrow') { 1 } else { 3 })
+        $control.StartTitle.FontSize = 24
+        $control.StartLede.Visibility = 'Visible'
+        $control.StartColumn.Margin = '24,24,24,24'
+    }
 }
 
 function Show-UiScreen {
@@ -91,91 +228,159 @@ function Show-UiScreen {
         if ($key -eq $Name) { $map[$key].Visibility = 'Visible' } else { $map[$key].Visibility = 'Collapsed' }
     }
     $script:UiState.Screen = $Name
+    if ($Name -ne 'Result') {
+        $control.HeaderContext.Text = ''
+    }
+    # A message is as wide as the column of the screen it sits above.
+    if ($Name -eq 'Result') { $control.MessagePanel.MaxWidth = 100000 } else { $control.MessagePanel.MaxWidth = 760 }
 
-    $focus = @{ Start = $control.ReadButton; Run = $control.CancelButton; Result = $control.ResultList }
+    # A screen that has just been shown must be laid out before it can take the focus.
+    $script:UiState.Window.UpdateLayout()
+    # On the results screen the focus starts on the summary, so that a screen reader
+    # reads it. Tab then goes to the tiles and the list.
+    $focus = @{ Start = $control.ReadButton; Run = $control.CancelButton; Result = $control.ResultSummary }
     [void]$focus[$Name].Focus()
 }
 
 function Show-UiStart {
-    # Goes to the start screen. A new dated output folder is suggested, unless the
-    # person has typed a folder of their own that has not been used yet.
-    param()
-
-    $state = $script:UiState
-    $box = $state.Control.OutputFolderBox
-    $current = ([string]$box.Text).Trim()
-    if ($current -eq '' -or $current -eq $state.DefaultOutputPath -or $current -eq $state.OutputPath) {
-        $state.DefaultOutputPath = Get-UiDefaultOutputPath -Root (Get-UiDocumentFolder)
-        $box.Text = $state.DefaultOutputPath
-    }
-    $state.Control.CopyNote.Visibility = 'Collapsed'
-    Show-UiSyncNote
-    Show-UiScreen -Name Start
-}
-
-function Show-UiSyncNote {
-    # Warns when the chosen folder is copied to OneDrive.
-    param()
-
-    $control = $script:UiState.Control
-    if (Test-UiSyncedPath -Path ([string]$control.OutputFolderBox.Text)) {
-        $control.SyncNote.Visibility = 'Visible'
-    }
-    else {
-        $control.SyncNote.Visibility = 'Collapsed'
-    }
-}
-
-function Show-UiPrerequisite {
-    # Looks for the two Microsoft modules and shows what was found.
+    # Goes to the start screen. A new dated folder is suggested, unless the person
+    # has chosen a folder of their own that has not been used yet.
     param()
 
     $state = $script:UiState
     $control = $state.Control
-    $state.Prerequisite = @(Get-UiPrerequisite)
+    $box = $control.OutputFolderBox
+    $current = ([string]$box.Text).Trim()
+    if ($current -eq '' -or $current -eq $state.DefaultOutputPath -or $current -eq $state.OutputPath) {
+        $root = Get-UiDefaultOutputRoot
+        $state.DefaultRedirected = [bool]$root.Redirected
+        $state.DefaultOutputPath = Get-UiDefaultOutputPath -Root ([string]$root.Root)
+        $box.Text = $state.DefaultOutputPath
+        $control.EditFolderPanel.Visibility = 'Collapsed'
+    }
+    $control.CopyNote.Visibility = 'Collapsed'
+    Show-UiOutputFolder
+    $control.StartPanel.ScrollToTop()
+    Show-UiScreen -Name Start
+}
+
+function Show-UiOutputFolder {
+    # Shows the chosen folder, and warns when it is copied to OneDrive.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    $path = ([string]$control.OutputFolderBox.Text).Trim()
+    $control.OutputFolderText.Text = $path
+    Hide-UiFieldProblem -Field OutputPath
+
+    $synced = (Test-UiSyncedPath -Path $path)
+    $wasShown = ($control.SyncNote.Visibility -eq 'Visible')
+    $control.SyncNote.Visibility = $(if ($synced) { 'Visible' } else { 'Collapsed' })
+    if ($synced -and -not $wasShown) { Send-UiLiveNote -Element $control.SyncText }
+    $showDefaultNote = ($state.DefaultRedirected -and $path -eq $state.DefaultOutputPath -and -not $synced)
+    $control.DefaultFolderNote.Visibility = $(if ($showDefaultNote) { 'Visible' } else { 'Collapsed' })
+}
+
+function Show-UiFolderEditor {
+    # Shows the box in which a folder path can be typed.
+    param()
+
+    $control = $script:UiState.Control
+    $control.EditFolderPanel.Visibility = 'Visible'
+    [void]$control.OutputFolderBox.Focus()
+    $control.OutputFolderBox.SelectAll()
+}
+
+function Show-UiPrerequisite {
+    # Looks for the two Microsoft modules and shows what was found.
+    param([switch]$Announce)
+
+    $script:UiState.Prerequisite = @(Get-UiPrerequisite)
+    Show-UiReadyState -Announce:$Announce
+}
+
+function Show-UiReadyState {
+    # Fills the line about the set-up on the 'Read a tenant' card, and the card with the set-up steps, from what was found last.
+    param([switch]$Announce)
+
+    $state = $script:UiState
+    $control = $state.Control
+    $skipExchange = ($control.SkipExchangeBox.IsChecked -eq $true)
+    $readiness = Get-UiReadyState -Prerequisite $state.Prerequisite -SkipExchange:$skipExchange
+
+    $needed = ($readiness.State -eq 'SetupNeeded')
+    $shape = 'tick'
+    if ($needed) { $shape = 'triangle' }
+    $control.ReadyShape.DataContext = [pscustomobject]@{ State = [string]$readiness.State; Shape = (Get-UiShape -Name $shape) }
+    $control.ReadyText.Text = [string]$readiness.Text
+    $control.SetupIntro.Text = [string]$readiness.Intro
+    $control.InstallHelp.Text = [string]$readiness.InstallHelp
+    $control.ModuleDetailText.Text = [string]$readiness.Detail
+    $control.SetupPanel.Visibility = $(if ($needed) { 'Visible' } else { 'Collapsed' })
+    $control.ModuleDetailExpander.Visibility = $(if ($needed) { 'Collapsed' } else { 'Visible' })
+    $control.SkipExchangeButton.Visibility = $(if ($readiness.OfferSkip) { 'Visible' } else { 'Collapsed' })
+
     foreach ($row in $state.Prerequisite) {
         $control["$($row.Key)ModuleStatus"].Text = $row.StatusText
         $control["$($row.Key)InstallCommand"].Text = $row.InstallCommand
-        if ($row.Ready) {
-            $control["$($row.Key)InstallPanel"].Visibility = 'Collapsed'
-        }
-        else {
-            $control["$($row.Key)InstallPanel"].Visibility = 'Visible'
-        }
-    }
-    if (@($state.Prerequisite | Where-Object { -not $_.Ready }).Count -eq 0) {
-        $control.InstallHelp.Visibility = 'Collapsed'
-    }
-    else {
-        $control.InstallHelp.Visibility = 'Visible'
+        $show = (@($readiness.Missing) -contains $row.Key)
+        $control["$($row.Key)InstallPanel"].Visibility = $(if ($show) { 'Visible' } else { 'Collapsed' })
     }
     $control.CopyNote.Visibility = 'Collapsed'
+    if ($Announce) {
+        Send-UiLiveNote -Element $control.ReadyText
+    }
+}
+
+function Copy-UiText {
+    # Puts text on the clipboard, when the person presses a 'Copy' button. This is the
+    # only place where the app writes to the clipboard. It copies either an install
+    # command, which is fixed text, or the detail of one check, which is on the
+    # screen already. It never copies without a button press.
+    param([Parameter(Mandatory = $true)][string]$Text)
+
+    [System.Windows.Clipboard]::SetText($Text)
 }
 
 function Copy-UiInstallCommand {
-    # Puts the install command of one module on the clipboard. The text is fixed by
-    # the app. Nothing that was read from a tenant is ever copied here.
+    # Copies the install command of one module.
     param([Parameter(Mandatory = $true)][ValidateSet('Graph', 'Exchange')][string]$Key)
 
     $row = @($script:UiState.Prerequisite | Where-Object { $_.Key -eq $Key })[0]
     if ($null -eq $row) {
         return
     }
-    [System.Windows.Clipboard]::SetText([string]$row.InstallCommand)
+    Copy-UiText -Text ([string]$row.InstallCommand)
     $note = $script:UiState.Control.CopyNote
     $note.Text = "Copied the command for $($row.Name). Paste it into $(Get-UiShellName) and press Enter."
     $note.Visibility = 'Visible'
     Send-UiLiveNote -Element $note
 }
 
-function Select-UiOutputFolder {
-    # Lets the person choose the output folder.
+function Copy-UiDetail {
+    # Copies the detail and the evidence of the check that is shown.
     param()
 
-    $box = $script:UiState.Control.OutputFolderBox
+    $control = $script:UiState.Control
+    $row = $control.ResultList.SelectedItem
+    if ($null -eq $row) {
+        return
+    }
+    Copy-UiText -Text (Get-UiDetailCopyText -Row $row)
+    $control.CopyDetailNote.Visibility = 'Visible'
+    Send-UiLiveNote -Element $control.CopyDetailNote
+}
+
+function Select-UiOutputFolder {
+    # Lets the person choose the folder the report is saved in.
+    param()
+
+    $control = $script:UiState.Control
+    $box = $control.OutputFolderBox
     $dialog = [System.Windows.Forms.FolderBrowserDialog]::new()
     try {
-        $dialog.Description = 'Choose the folder to save the output in. It will hold details of the tenant.'
+        $dialog.Description = 'Choose the folder to save the report in. The report names administrators, mailboxes and apps.'
         $dialog.ShowNewFolderButton = $true
         $start = ([string]$box.Text).Trim()
         while ($start -ne '' -and -not (Test-Path -LiteralPath $start -PathType Container)) {
@@ -189,6 +394,7 @@ function Select-UiOutputFolder {
     finally {
         $dialog.Dispose()
     }
+    [void]$control.BrowseButton.Focus()
 }
 
 function Select-UiSnapshotFile {
@@ -205,27 +411,51 @@ function Select-UiSnapshotFile {
 }
 
 function Show-UiMessage {
-    # Shows a message at the top of the window: what happened and what to do next.
+    # Shows a message above the current screen: what happened and what to do next.
+    # The keyboard focus goes to its title, and comes back when the message is closed.
     param(
-        [Parameter(Mandatory = $true)]$Message
+        [Parameter(Mandatory = $true)]$Message,
+        [switch]$KeepFocus
     )
 
-    $control = $script:UiState.Control
+    $state = $script:UiState
+    $control = $state.Control
+    $level = 'Error'
+    if ($null -ne $Message.PSObject.Properties['Level'] -and -not [string]::IsNullOrWhiteSpace([string]$Message.Level)) { $level = [string]$Message.Level }
+    $shape = @{ Error = 'diamond'; Warning = 'triangle'; Info = 'info' }[$level]
+    $control.MessagePanel.DataContext = [pscustomobject]@{ Level = $level; Shape = (Get-UiShape -Name $shape) }
+
     $control.MessageTitle.Text = [string]$Message.Title
     $control.MessageAdvice.Text = [string]$Message.Advice
     $control.MessageDetailText.Text = [string]$Message.Detail
     $control.MessageDetailExpander.IsExpanded = $false
-    if ([string]::IsNullOrWhiteSpace([string]$Message.Detail)) {
-        $control.MessageDetailExpander.Visibility = 'Collapsed'
+    $control.MessageDetailExpander.Visibility = $(if ([string]::IsNullOrWhiteSpace([string]$Message.Detail)) { 'Collapsed' } else { 'Visible' })
+
+    $action = @()
+    if ($null -ne $Message.PSObject.Properties['Action']) { $action = @(Get-ItemList $Message.Action) }
+    $button = @($control.MessageAction1, $control.MessageAction2)
+    for ($index = 0; $index -lt $button.Count; $index++) {
+        if ($index -lt $action.Count) {
+            $button[$index].Tag = [string]$action[$index]
+            $button[$index].Content = Get-UiMessageAction -Name ([string]$action[$index])
+            $button[$index].Visibility = 'Visible'
+        }
+        else {
+            $button[$index].Visibility = 'Collapsed'
+        }
     }
-    else {
-        $control.MessageDetailExpander.Visibility = 'Visible'
+    $control.MessageActionPanel.Visibility = $(if ($action.Count -gt 0) { 'Visible' } else { 'Collapsed' })
+
+    if ($control.MessagePanel.Visibility -ne 'Visible') {
+        $state.ReturnFocus = [System.Windows.Input.Keyboard]::FocusedElement
     }
     $control.MessagePanel.Visibility = 'Visible'
     # A screen reader reads the title and the advice together.
     [System.Windows.Automation.AutomationProperties]::SetName($control.MessageTitle, "$($Message.Title). $($Message.Advice)")
     Send-UiLiveNote -Element $control.MessageTitle
-    [void]$control.MessageTitle.Focus()
+    if (-not $KeepFocus) {
+        [void]$control.MessageTitle.Focus()
+    }
 }
 
 function Send-UiLiveNote {
@@ -244,13 +474,63 @@ function Send-UiLiveNote {
 }
 
 function Hide-UiMessage {
-    param()
+    # Closes the message. The focus goes back to where it was, or to the main
+    # control of the screen.
+    param([switch]$KeepFocus)
 
-    $control = $script:UiState.Control
+    $state = $script:UiState
+    $control = $state.Control
     $wasOpen = ($control.MessagePanel.Visibility -eq 'Visible')
     $control.MessagePanel.Visibility = 'Collapsed'
-    if ($wasOpen) {
-        Show-UiScreen -Name $script:UiState.Screen
+    $back = $state.ReturnFocus
+    $state.ReturnFocus = $null
+    if (-not $wasOpen -or $KeepFocus) {
+        return
+    }
+    $usable = ($null -ne $back -and $null -ne $back.PSObject.Properties['IsVisible'] -and $back.IsVisible -and $back.IsEnabled)
+    if ($usable) {
+        [void]$back.Focus()
+    }
+    else {
+        Show-UiScreen -Name $state.Screen
+    }
+}
+
+function Invoke-UiMessageAction {
+    # Does what a button on a message offers.
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    $control = $script:UiState.Control
+    switch ($Name) {
+        'ChooseFile' {
+            Hide-UiMessage -KeepFocus
+            Invoke-UiOpenSnapshot
+        }
+        'ChangeFolder' {
+            Hide-UiMessage -KeepFocus
+            Select-UiOutputFolder
+        }
+        'CheckAgain' {
+            Hide-UiMessage -KeepFocus
+            Show-UiPrerequisite -Announce
+            [void]$control.ReadButton.Focus()
+        }
+        'SkipMail' {
+            $control.SkipExchangeBox.IsChecked = $true
+            Hide-UiMessage -KeepFocus
+            Show-UiOptionSummary
+            Show-UiReadyState -Announce
+            [void]$control.ReadButton.Focus()
+        }
+        'StopAndClose' {
+            Hide-UiMessage -KeepFocus
+            $script:UiState.CloseWhenStopped = $true
+            Invoke-UiCancel
+        }
+        'KeepReading' {
+            Hide-UiMessage
+        }
+        default { throw "Unknown action '$Name'." }
     }
 }
 
@@ -276,6 +556,8 @@ function Get-UiRunOption {
         SnapshotPath  = $SnapshotPath
         TenantId      = [string]$control.TenantIdBox.Text
         SignInLogDays = [string]$control.SignInDaysBox.Text
+        MaxSignIns    = [string]$control.MaxSignInsBox.Text
+        DnsServer     = [string]$control.DnsServerBox.Text
         SkipExchange  = ($control.SkipExchangeBox.IsChecked -eq $true)
         SkipDns       = ($control.SkipDnsBox.IsChecked -eq $true)
         Html          = ($control.HtmlBox.IsChecked -eq $true)
@@ -283,29 +565,93 @@ function Get-UiRunOption {
     return ConvertTo-UiRunParameter @option
 }
 
+function Get-UiFieldControl {
+    # The box and the problem line of one field on the start screen.
+    param([Parameter(Mandatory = $true)][string]$Field)
+
+    $control = $script:UiState.Control
+    switch ($Field) {
+        'OutputPath' { return @{ Box = $control.OutputFolderBox; Problem = $control.OutputFolderError; InOptions = $false } }
+        'TenantId' { return @{ Box = $control.TenantIdBox; Problem = $control.TenantIdError; InOptions = $true } }
+        'SignInLogDays' { return @{ Box = $control.SignInDaysBox; Problem = $control.SignInDaysError; InOptions = $true } }
+        'MaxSignIns' { return @{ Box = $control.MaxSignInsBox; Problem = $control.MaxSignInsError; InOptions = $true } }
+        'DnsServer' { return @{ Box = $control.DnsServerBox; Problem = $control.DnsServerError; InOptions = $true } }
+    }
+}
+
+function Hide-UiFieldProblem {
+    # Takes away the problem line of one field, for example when its text changes.
+    param([Parameter(Mandatory = $true)][string]$Field)
+
+    $part = Get-UiFieldControl -Field $Field
+    if ($null -ne $part) {
+        $part.Problem.Visibility = 'Collapsed'
+        $part.Problem.Text = ''
+    }
+}
+
 function Show-UiOptionProblem {
-    # Says which option is wrong and puts the focus on it.
+    # Shows each problem next to its field, opens the part of the screen that holds
+    # the first one and puts the focus on it.
     param([Parameter(Mandatory = $true)]$Option)
 
-    Show-UiMessage -Message ([pscustomobject]@{ Title = 'Check the options'; Advice = [string]$Option.Problem; Detail = '' })
     $control = $script:UiState.Control
-    $map = @{ OutputPath = $control.OutputFolderBox; TenantId = $control.TenantIdBox; SignInLogDays = $control.SignInDaysBox }
-    if ($map.ContainsKey([string]$Option.Field)) {
-        [void]$map[[string]$Option.Field].Focus()
+    $first = $null
+    foreach ($issue in @(Get-ItemList $Option.Issue)) {
+        $part = Get-UiFieldControl -Field ([string]$issue.Field)
+        if ($null -eq $part) { continue }
+        $part.Problem.Text = [string]$issue.Problem
+        $part.Problem.Visibility = 'Visible'
+        if ($part.InOptions) { $control.OptionsExpander.IsExpanded = $true } else { $control.EditFolderPanel.Visibility = 'Visible' }
+        if ($null -eq $first) { $first = $part }
     }
+    Show-UiMessage -KeepFocus -Message ([pscustomobject]@{
+            Level  = 'Warning'
+            Title  = 'Check the settings'
+            Advice = "$($Option.Problem) The problem is shown next to the field."
+            Detail = ''
+        })
+    if ($null -ne $first) {
+        $script:UiState.Window.UpdateLayout()
+        [void]$first.Box.Focus()
+        # The problem line sits under the box. Showing it shows the box as well.
+        $first.Problem.BringIntoView()
+        Send-UiLiveNote -Element $first.Problem
+    }
+}
+
+function Show-UiOptionSummary {
+    # Says, next to the 'Options' heading, which options differ from the defaults.
+    param()
+
+    $control = $script:UiState.Control
+    $option = @{
+        TenantId      = [string]$control.TenantIdBox.Text
+        SignInLogDays = [string]$control.SignInDaysBox.Text
+        MaxSignIns    = [string]$control.MaxSignInsBox.Text
+        DnsServer     = [string]$control.DnsServerBox.Text
+        SkipExchange  = ($control.SkipExchangeBox.IsChecked -eq $true)
+        SkipDns       = ($control.SkipDnsBox.IsChecked -eq $true)
+        Html          = ($control.HtmlBox.IsChecked -eq $true)
+    }
+    $summary = Get-UiOptionSummary @option
+    $control.OptionSummaryText.Text = $summary
+    [System.Windows.Automation.AutomationProperties]::SetName($control.OptionsExpander, "Options. $summary.")
 }
 
 function Invoke-UiReadTenant {
     # The 'Read a tenant' button. Checks the modules and the options, then starts the read.
     param()
 
-    Hide-UiMessage
+    $state = $script:UiState
+    Hide-UiMessage -KeepFocus
     Show-UiPrerequisite
-    $skipExchange = ($script:UiState.Control.SkipExchangeBox.IsChecked -eq $true)
-    $missing = @(Get-UiMissingPrerequisite -Prerequisite $script:UiState.Prerequisite -SkipExchange:$skipExchange)
+    $skipExchange = ($state.Control.SkipExchangeBox.IsChecked -eq $true)
+    $missing = @(Get-UiMissingPrerequisite -Prerequisite $state.Prerequisite -SkipExchange:$skipExchange)
     if ($missing.Count -gt 0) {
         Show-UiMessage -Message (Get-UiMissingModuleMessage -Missing $missing)
-        $script:UiState.Control.PrerequisiteIntro.BringIntoView()
+        # The steps are on the start screen. Make sure they are in view.
+        $state.Control.SetupPanel.BringIntoView()
         return
     }
 
@@ -321,11 +667,12 @@ function Invoke-UiOpenSnapshot {
     # The 'Open a saved snapshot' button. Works offline. Nobody signs in.
     param([string]$Path = '')
 
-    Hide-UiMessage
+    Hide-UiMessage -KeepFocus
     if ([string]::IsNullOrWhiteSpace($Path)) {
         $Path = [string](Select-UiSnapshotFile)
     }
     if ([string]::IsNullOrWhiteSpace($Path)) {
+        [void]$script:UiState.Control.SnapshotButton.Focus()
         return
     }
     $option = Get-UiRunOption -SnapshotPath $Path
@@ -336,39 +683,103 @@ function Invoke-UiOpenSnapshot {
     Invoke-UiRun -Mode Snapshot -Parameter $option.Parameter
 }
 
+function Get-UiTile {
+    # The filter tiles, in the order they are shown.
+    param()
+
+    $control = $script:UiState.Control
+    return @($control.TileAll, $control.TileFail, $control.TileWarning, $control.TileError, $control.TileNotAvailable, $control.TileManual, $control.TilePass)
+}
+
+function Select-UiTile {
+    # Moves the choice to the next or the previous tile that can be chosen.
+    param([Parameter(Mandatory = $true)][int]$Step)
+
+    $tile = @(Get-UiTile | Where-Object { $_.IsEnabled })
+    if ($tile.Count -eq 0) {
+        return
+    }
+    $at = 0
+    for ($index = 0; $index -lt $tile.Count; $index++) {
+        if ($tile[$index].IsChecked -eq $true) { $at = $index }
+    }
+    $next = ($at + $Step + $tile.Count) % $tile.Count
+    $tile[$next].IsChecked = $true
+    [void]$tile[$next].Focus()
+}
+
+function Show-UiFocusedTile {
+    # Only the chosen tile is a stop for the Tab key, as in a group of radio buttons.
+    # Focus that lands on the group itself moves to the chosen tile.
+    param()
+
+    $chosen = $null
+    foreach ($tile in @(Get-UiTile)) {
+        $tile.IsTabStop = ($tile.IsChecked -eq $true)
+        if ($tile.IsChecked -eq $true) { $chosen = $tile }
+    }
+    if ($null -ne $chosen -and $script:UiState.Control.TilePanel.IsKeyboardFocused) {
+        [void]$chosen.Focus()
+    }
+}
+
 function Show-UiResult {
     # Loads the results the tool has just written and shows the results screen.
-    param([Parameter(Mandatory = $true)][string]$OutputPath)
+    param(
+        [Parameter(Mandatory = $true)][string]$OutputPath,
+        [string[]]$SignedOut = @()
+    )
 
     $state = $script:UiState
     $control = $state.Control
     $document = Get-UiResultDocument -OutputPath $OutputPath
-    $highContrast = [bool][System.Windows.SystemParameters]::HighContrast
 
     $state.OutputPath = $OutputPath
     $state.Result = @(Get-ItemList $document.results)
-    $state.Row = @(ConvertTo-UiResultRow -Result $state.Result -HighContrast:$highContrast)
+    $state.Row = @(ConvertTo-UiResultRow -Result $state.Result)
 
-    $control.ResultHeading.Text = Get-UiResultHeading -Document $document
-    $control.SummaryList.ItemsSource = @(Get-UiSummaryCount -Result $state.Result -HighContrast:$highContrast)
-    $control.OutputPathText.Text = "Output folder: $OutputPath"
-    $control.OpenReportButton.IsEnabled = (Test-Path -LiteralPath (Join-Path -Path $OutputPath -ChildPath 'report.html') -PathType Leaf)
+    $control.ResultSummary.Text = Get-UiSummarySentence -Result $state.Result
+    $control.OutputPathText.Text = "Saved to $OutputPath"
+    $signedOutText = Get-UiSignedOutText -Service $SignedOut
+    $control.SignedOutNote.Text = $signedOutText
+    $control.SignedOutNote.Visibility = $(if ($signedOutText -eq '') { 'Collapsed' } else { 'Visible' })
 
-    $control.FilterBox.ItemsSource = @(Get-UiFilterOption -Result $state.Result)
-    $control.FilterBox.SelectedIndex = 0
-    Show-UiResultList
+    # With no HTML report, opening the folder is the main action.
+    $hasReport = (Test-Path -LiteralPath (Join-Path -Path $OutputPath -ChildPath 'report.html') -PathType Leaf)
+    $control.OpenReportButton.Visibility = $(if ($hasReport) { 'Visible' } else { 'Collapsed' })
+    $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Secondary' } else { 'Button.Primary' }))
+
+    $tile = @(Get-UiTile)
+    $data = @(Get-UiSummaryTile -Result $state.Result)
+    for ($index = 0; $index -lt $tile.Count; $index++) {
+        $tile[$index].DataContext = $data[$index]
+        $tile[$index].IsEnabled = [bool]$data[$index].Enabled
+    }
+    if ($control.TileAll.IsChecked -eq $true) {
+        Show-UiResultList
+    }
+    else {
+        # Choosing the tile fills the list.
+        $control.TileAll.IsChecked = $true
+    }
+    Show-UiFocusedTile
     Show-UiScreen -Name Result
+    $control.HeaderContext.Text = Get-UiResultHeading -Document $document
+    $control.ResultPanel.ScrollToTop()
 }
 
 function Show-UiResultList {
-    # Fills the list with the checks that match the status filter, in groups A to D.
+    # Fills the list with the checks that match the chosen tile, in groups A to D.
     param()
 
     $state = $script:UiState
     $control = $state.Control
     $status = 'All'
-    if ($null -ne $control.FilterBox.SelectedItem) {
-        $status = [string]$control.FilterBox.SelectedItem.Status
+    foreach ($tile in @(Get-UiTile)) {
+        $tile.IsTabStop = ($tile.IsChecked -eq $true)
+        if ($tile.IsChecked -eq $true -and $null -ne $tile.DataContext) {
+            $status = [string]$tile.DataContext.Status
+        }
     }
     $rows = @(Get-UiFilteredRow -Row $state.Row -Status $status)
 
@@ -390,11 +801,12 @@ function Show-UiResultList {
 }
 
 function Show-UiResultDetail {
-    # Shows the check that is selected in the list.
+    # Shows the check that is selected in the list. A part with nothing to say is left out.
     param()
 
     $control = $script:UiState.Control
     $row = $control.ResultList.SelectedItem
+    $control.CopyDetailNote.Visibility = 'Collapsed'
     if ($null -eq $row) {
         $control.DetailPanel.Visibility = 'Hidden'
         return
@@ -403,24 +815,48 @@ function Show-UiResultDetail {
     $control.DetailTitle.Text = [string]$row.ListTitle
     $control.DetailStatus.Content = $row
     $control.DetailText.Text = [string]$row.Detail
-    $control.DetailEvidence.Text = [string]$row.EvidenceText
+    $evidence = @(Get-ItemList $row.Evidence)
+    $control.DetailEvidenceList.ItemsSource = $evidence
+    $control.DetailEvidenceSection.Visibility = $(if ($evidence.Count -gt 0) { 'Visible' } else { 'Collapsed' })
+    $control.DetailMethod.Text = [string]$row.Method
     $control.DetailCis.Text = [string]$row.CisReference
+    $control.DetailCisSection.Visibility = $(if ([string]$row.CisReference -ne '') { 'Visible' } else { 'Collapsed' })
     $control.DetailLicence.Text = [string]$row.Licence
-    $method = [string]$row.Automation
-    if (-not [string]::IsNullOrWhiteSpace([string]$row.DataSource)) {
-        $method = "$method. Data source: $($row.DataSource)"
-    }
-    $control.DetailMethod.Text = $method
+    $control.DetailLicenceSection.Visibility = $(if ([string]$row.Licence -ne '') { 'Visible' } else { 'Collapsed' })
     $control.DetailScroll.ScrollToTop()
 }
 
+function Invoke-UiCloseRequest {
+    # Runs when the window is asked to close. Returns true when it may close.
+    # During a read it asks first, in the window itself, and then stops the read.
+    param()
+
+    $state = $script:UiState
+    if ($null -eq $state -or $null -eq $state.Run) {
+        return $true
+    }
+    if (-not $state.CloseWhenStopped) {
+        Show-UiMessage -Message ([pscustomobject]@{
+                Level  = 'Warning'
+                Title  = 'A read is still going. Stop it and close?'
+                Advice = 'Nothing has been saved yet. Stopping changes nothing in the tenant. If you have signed in, this app signs you out.'
+                Detail = ''
+                Action = @('StopAndClose', 'KeepReading')
+            })
+    }
+    return $false
+}
+
 function Close-UiSession {
-    # Runs when the window closes. Stops the timer and any read that is still going.
+    # Runs when the window has closed. Stops the timer and any read that is still going.
     param()
 
     $state = $script:UiState
     if ($null -eq $state) {
         return
+    }
+    if ($null -ne $state.ThemeHandler) {
+        [System.Windows.SystemParameters]::remove_StaticPropertyChanged($state.ThemeHandler)
     }
     if ($null -ne $state.Timer) {
         $state.Timer.Stop()

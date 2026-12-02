@@ -13,6 +13,9 @@ function Show-M365ChecklistReader {
     Sign-in happens in Microsoft's own window. The app never sees a password or
     a token.
 
+    When a read ends, or the window is closed during a read, the app signs out
+    of the Microsoft Graph and Exchange Online sessions that it opened.
+
     The window needs Windows. The command returns when the window is closed.
     Most people start it by double-clicking Start-M365ChecklistReader.cmd.
 

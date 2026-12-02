@@ -1,6 +1,6 @@
 # Tests of the app window. Most of them test the logic in UiLogic.ps1, which needs no
 # window. The window file itself is checked as XML, and loaded where WPF is available.
-# No tenant is contacted and nobody signs in.
+# No tenant is contacted and nobody signs in. No test presses 'Read a tenant'.
 
 BeforeDiscovery {
     # WPF exists on Windows only. $IsWindows does not exist in Windows PowerShell 5.1.
@@ -20,6 +20,10 @@ BeforeAll {
         return @(Get-ChildItem -LiteralPath (Get-TestRepositoryRoot) -Recurse -File -Filter '*.xaml' | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' })
     }
 
+    function Get-TestXamlText {
+        return (Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw -Encoding UTF8)
+    }
+
     function Get-TestXamlDocument {
         $document = New-Object System.Xml.XmlDocument
         $document.Load((Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml'))
@@ -32,8 +36,20 @@ BeforeAll {
         return [string]$Element.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml')
     }
 
+    function Get-TestXamlPalette {
+        # The colours in the palette block of the window file, by brush name.
+        $text = Get-TestXamlText
+        $block = [regex]::Match($text, '(?s)<!-- Palette: start -->(.*?)<!-- Palette: end -->')
+        $palette = [ordered]@{}
+        foreach ($match in [regex]::Matches($block.Groups[1].Value, '<SolidColorBrush x:Key="([^"]+)" Color="([^"]+)"/>')) {
+            $palette[$match.Groups[1].Value] = $match.Groups[2].Value
+        }
+        return $palette
+    }
+
     function Get-TestContrastRatio {
-        # The WCAG contrast ratio of two colours written as #RRGGBB.
+        # The WCAG contrast ratio of two colours written as #RRGGBB. It is worked out
+        # here a second time, so that the test does not lean on the code it tests.
         param([string]$First, [string]$Second)
 
         $luminance = foreach ($colour in @($First, $Second)) {
@@ -75,8 +91,130 @@ BeforeAll {
     }
 }
 
+Describe 'App window: colours' {
+    BeforeAll {
+        $palette = & $module { Get-UiPalette }
+        $xamlPalette = Get-TestXamlPalette
+        $xamlText = Get-TestXamlText
+        $pairs = @(& $module { Get-UiPalettePair })
+    }
+
+    It 'holds the same palette in the window file and in the code' {
+        $xamlPalette.Count | Should -BeGreaterThan 20
+        (@($xamlPalette.Keys) -join ',') | Should -Be (@($palette.Keys) -join ',')
+        foreach ($name in $palette.Keys) {
+            $xamlPalette[$name] | Should -BeExactly $palette[$name]
+            $palette[$name] | Should -Match '^#[0-9A-F]{6}$'
+        }
+    }
+    It 'uses the colours of the design: paper, ink, garnet and the six status colours' {
+        $palette['Brush.Paper'] | Should -Be '#F6F7F5'
+        $palette['Brush.Raised'] | Should -Be '#FFFFFF'
+        $palette['Brush.Ink'] | Should -Be '#16202A'
+        $palette['Brush.InkMuted'] | Should -Be '#5C6B78'
+        $palette['Brush.Rule'] | Should -Be '#C9D0D6'
+        $palette['Brush.Primary'] | Should -Be '#8E1F2F'
+        $palette['Brush.PrimaryDeep'] | Should -Be '#6E1624'
+        $palette['Brush.Focus'] | Should -Be '#0B6E8A'
+        $palette['Brush.Status.Pass'] | Should -Be '#1D5FA3'
+        $palette['Brush.Status.Warning'] | Should -Be '#8A5A00'
+        $palette['Brush.Status.Fail'] | Should -Be '#96470F'
+        $palette['Brush.Status.Manual'] | Should -Be '#0B6E8A'
+        $palette['Brush.Status.NotAvailable'] | Should -Be '#5C6B78'
+        $palette['Brush.Status.Error'] | Should -Be '#6E1624'
+    }
+    It 'names no colour outside the palette block' {
+        $rest = [regex]::Replace($xamlText, '(?s)<!-- Palette: start -->.*?<!-- Palette: end -->', '')
+        @([regex]::Matches($rest, '#[0-9A-Fa-f]{3,8}\b') | ForEach-Object { $_.Value }) | Should -HaveCount 0
+        $named = [regex]::Matches($rest, '(?i)\b(Background|Foreground|Fill|Stroke|BorderBrush|Color)="(?!\{|Transparent")[^"]*"')
+        (@($named | ForEach-Object { $_.Value }) -join ', ') | Should -BeNullOrEmpty
+        foreach ($file in @(Get-ChildItem -LiteralPath (Get-TestUiFolder) -File -Filter '*.ps1' | Where-Object { $_.Name -ne 'UiLogic.ps1' })) {
+            (Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8) | Should -Not -Match '#[0-9A-Fa-f]{6}\b'
+        }
+    }
+    It 'reaches every brush by name, so that a theme can replace it' {
+        $xamlText | Should -Not -Match '\{StaticResource Brush\.'
+        $used = @([regex]::Matches($xamlText, '\{DynamicResource (Brush\.[A-Za-z.]+)\}') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+        $used.Count | Should -BeGreaterThan 15
+        foreach ($name in $used) {
+            @($palette.Keys) | Should -Contain $name
+        }
+        $xamlText | Should -Not -Match 'SystemColors\.'
+    }
+    It 'works out contrast with a sound sum' {
+        (& $module { Get-UiContrastRatio -Foreground '#000000' -Background '#FFFFFF' }) | Should -Be 21
+        (& $module { Get-UiContrastRatio -Foreground '#767676' -Background '#FFFFFF' }) | Should -Be 4.54
+        [Math]::Round((Get-TestContrastRatio -First '#767676' -Second '#FFFFFF'), 2) | Should -Be 4.54
+    }
+    It 'lists the pairs of colours the window puts together' {
+        $pairs.Count | Should -BeGreaterThan 40
+        foreach ($pair in $pairs) {
+            @($palette.Keys) | Should -Contain $pair.Foreground
+            @($palette.Keys) | Should -Contain $pair.Background
+            $pair.Minimum | Should -BeIn @(3.0, 4.5)
+            # The ratio in the list is the one this test works out itself.
+            [Math]::Abs($pair.Ratio - (Get-TestContrastRatio -First $palette[$pair.Foreground] -Second $palette[$pair.Background])) | Should -BeLessThan 0.01
+        }
+        @($pairs | Where-Object { $_.Foreground -eq 'Brush.Focus' -and $_.Minimum -eq 3.0 }).Count | Should -BeGreaterThan 2
+        @($pairs | Where-Object { $_.Foreground -like 'Brush.Status.*' }).Count | Should -Be 24
+    }
+    It 'gives every pair enough contrast: 4.5 to 1 for text, 3 to 1 for the focus ring and control borders' {
+        $short = @($pairs | Where-Object { $_.Ratio -lt $_.Minimum } | ForEach-Object { "$($_.Foreground) on $($_.Background): $($_.Ratio), needs $($_.Minimum)" })
+        ($short -join '; ') | Should -BeNullOrEmpty
+    }
+    It 'has a colour of Windows for every brush in high-contrast mode' {
+        $map = & $module { Get-UiHighContrastMap }
+        (@($map.Keys) -join ',') | Should -Be (@($palette.Keys) -join ',')
+        foreach ($name in $map.Keys) {
+            $map[$name] | Should -BeIn @('Window', 'WindowText', 'Highlight', 'HighlightText', 'HotTrack', 'GrayText')
+        }
+        # Backgrounds use the window colour and text uses the text colour, so that they can never be the same.
+        $map['Brush.Paper'] | Should -Be 'Window'
+        $map['Brush.Raised'] | Should -Be 'Window'
+        $map['Brush.Ink'] | Should -Be 'WindowText'
+        $map['Brush.Focus'] | Should -Be 'WindowText'
+        $map['Brush.Primary'] | Should -Be 'Highlight'
+        $map['Brush.OnPrimary'] | Should -Be 'HighlightText'
+        @($map.Keys | Where-Object { $_ -like 'Brush.Status.*' -and $map[$_] -ne 'WindowText' }) | Should -HaveCount 0
+        @($map.Keys | Where-Object { $_ -like 'Brush.Tint.*' -and $map[$_] -ne 'Window' }) | Should -HaveCount 0
+    }
+    It 'shows <_> as words and a shape, not as colour alone' -ForEach @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') {
+        $style = & $module { param($status) Get-UiStatusStyle -Status $status } $_
+        $style.Label | Should -Not -BeNullOrEmpty
+        $style.ShapeName | Should -Not -BeNullOrEmpty
+        $style.Shape | Should -Match '^(F0 )?M[0-9.,]+ '
+        $style.Brush | Should -Be "Brush.Status.$_"
+        $style.Colour | Should -Be $palette["Brush.Status.$_"]
+    }
+    It 'uses a different shape and different words for each status' {
+        $styles = @(foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) { & $module { param($status) Get-UiStatusStyle -Status $status } $status })
+        @($styles | ForEach-Object { $_.Shape } | Select-Object -Unique) | Should -HaveCount 6
+        @($styles | ForEach-Object { $_.ShapeName } | Select-Object -Unique) | Should -HaveCount 6
+        @($styles | ForEach-Object { $_.Label } | Select-Object -Unique) | Should -HaveCount 6
+    }
+    It 'refuses a shape it does not know' {
+        { & $module { Get-UiShape -Name 'star' } } | Should -Throw
+    }
+}
+
+Describe 'App window: layout' {
+    It 'arranges a window of <Width> by <Height> as start <Start>, results <Result>, short <Short>' -ForEach @(
+        @{ Width = 1000; Height = 680; Start = 'Wide'; Result = 'Wide'; Short = $false }
+        @{ Width = 800; Height = 600; Start = 'Wide'; Result = 'Wide'; Short = $false }
+        @{ Width = 640; Height = 900; Start = 'Narrow'; Result = 'Narrow'; Short = $false }
+        @{ Width = 740; Height = 700; Start = 'Wide'; Result = 'Narrow'; Short = $false }
+        # In a short window the two actions stay side by side, so that both stay in view.
+        @{ Width = 640; Height = 420; Start = 'Wide'; Result = 'Narrow'; Short = $true }
+    ) {
+        $layout = & $module { param($w, $h) Get-UiLayout -Width $w -Height $h } $Width $Height
+        $layout.Start | Should -Be $Start
+        $layout.Result | Should -Be $Result
+        $layout.Short | Should -Be $Short
+    }
+}
+
 Describe 'App window: output folder' {
-    It 'suggests a dated folder under the given Documents folder' {
+    It 'suggests a dated folder under the given folder' {
         $now = [datetime]::new(2026, 12, 2, 14, 30, 0)
         $path = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
         $path | Should -Be (Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'M365 Checklist Reader') -ChildPath '2026-12-02 1430')
@@ -86,19 +224,51 @@ Describe 'App window: output folder' {
         $path = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
         Test-Path -LiteralPath $path | Should -BeFalse
     }
-    It 'adds a number when the folder exists already' {
+    It 'adds a number when the folder exists already and holds something' {
         $now = [datetime]::new(2026, 12, 3, 8, 0, 0)
         $first = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
         New-Item -ItemType Directory -Path $first | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $first -ChildPath 'results.json') -Value '{}'
         $second = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
         $second | Should -Be "$first (2)"
         New-Item -ItemType Directory -Path $second | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $second -ChildPath 'notes.txt') -Value 'x'
         $third = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
         $third | Should -Be "$first (3)"
+    }
+    It 'uses an empty folder again, such as one left by a read that did not finish' {
+        $now = [datetime]::new(2026, 12, 4, 8, 0, 0)
+        $first = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
+        New-Item -ItemType Directory -Path $first | Out-Null
+        $second = & $module { param($root, $now) Get-UiDefaultOutputPath -Root $root -Now $now } $TestDrive $now
+        $second | Should -Be $first
     }
     It 'uses the Documents folder of the person' {
         $folder = & $module { Get-UiDocumentFolder }
         $folder | Should -Be ([Environment]::GetFolderPath('MyDocuments'))
+    }
+    It 'saves in Documents when Documents is not synced' {
+        $root = & $module { Get-UiDefaultOutputRoot -DocumentFolder 'C:\Users\a\Documents' -UserProfile 'C:\Users\a' -SyncRoot @('C:\Users\a\OneDrive', '', $null) }
+        $root.Root | Should -Be 'C:\Users\a\Documents'
+        $root.Redirected | Should -BeFalse
+    }
+    It 'saves in the profile folder when Documents is inside OneDrive' {
+        $root = & $module { Get-UiDefaultOutputRoot -DocumentFolder 'C:\Users\a\OneDrive\Documents' -UserProfile 'C:\Users\a' -SyncRoot @('C:\Users\a\OneDrive') }
+        $root.Root | Should -Be 'C:\Users\a'
+        $root.Redirected | Should -BeTrue
+        $path = & $module { param($root) Get-UiDefaultOutputPath -Root $root -Now ([datetime]::new(2026, 12, 2, 14, 30, 0)) } $root.Root
+        $path | Should -Be 'C:\Users\a\M365 Checklist Reader\2026-12-02 1430'
+        (& $module { param($path) Test-UiSyncedPath -Path $path -SyncRoot @('C:\Users\a\OneDrive') } $path) | Should -BeFalse
+    }
+    It 'saves in the profile folder when Documents is inside a business OneDrive' {
+        $root = & $module { Get-UiDefaultOutputRoot -DocumentFolder 'D:\Sync\OneDrive - Example Ltd\Documents' -UserProfile 'C:\Users\a' -SyncRoot @($null, 'D:\Sync\OneDrive - Example Ltd', '') }
+        $root.Root | Should -Be 'C:\Users\a'
+        $root.Redirected | Should -BeTrue
+    }
+    It 'keeps Documents when there is no profile folder to use instead' {
+        $root = & $module { Get-UiDefaultOutputRoot -DocumentFolder 'C:\Users\a\OneDrive\Documents' -UserProfile '' -SyncRoot @('C:\Users\a\OneDrive') }
+        $root.Root | Should -Be 'C:\Users\a\OneDrive\Documents'
+        $root.Redirected | Should -BeFalse
     }
     It 'says <Expected> for the synced-folder question on <Path>' -ForEach @(
         @{ Path = 'C:\Users\a\OneDrive\Documents\M365 Checklist Reader\x'; Expected = $true }
@@ -121,6 +291,7 @@ Describe 'App window: prerequisites' {
             [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' }
         )
         $graphOnly = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.25.0' })
+        $exchangeOnly = @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' })
         $oldGraph = @(
             [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'1.28.0' }
             [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' }
@@ -172,14 +343,62 @@ Describe 'App window: prerequisites' {
         $missing = @(& $module { param($list) $rows = @(Get-UiPrerequisite -AvailableModule $list); Get-UiMissingPrerequisite -Prerequisite $rows -SkipExchange } $graphOnly)
         $missing | Should -HaveCount 0
     }
-    It 'explains a missing module in plain words, and offers to skip Exchange Online when that is the only gap' {
+    It 'says in a few words that it is ready when both modules are installed' {
+        $ready = & $module { param($list) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule $list) -ShellName 'Windows PowerShell' -ShellVersion '5.1' } $both
+        $ready.State | Should -Be 'Ready'
+        $ready.Text | Should -Be 'Ready to read'
+        $ready.Intro | Should -BeNullOrEmpty
+        $ready.OfferSkip | Should -BeFalse
+        @($ready.Missing) | Should -HaveCount 0
+    }
+    It 'asks for set-up when both modules are missing, and does not offer to skip the mail checks' {
+        $ready = & $module { Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule @()) -ShellName 'Windows PowerShell' -ShellVersion '5.1' }
+        $ready.State | Should -Be 'SetupNeeded'
+        $ready.Text | Should -Be 'Set-up needed. The steps are below.'
+        $ready.Intro | Should -Match 'two PowerShell modules'
+        $ready.Intro | Should -Match 'saved snapshot'
+        $ready.OfferSkip | Should -BeFalse
+        (@($ready.Missing) -join ',') | Should -Be 'Graph,Exchange'
+    }
+    It 'asks for one module when only Microsoft.Graph.Authentication is missing' {
+        $ready = & $module { param($list) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule $list) } $exchangeOnly
+        $ready.State | Should -Be 'SetupNeeded'
+        $ready.OfferSkip | Should -BeFalse
+        (@($ready.Missing) -join ',') | Should -Be 'Graph'
+    }
+    It 'offers to skip the mail checks when only ExchangeOnlineManagement is missing' {
+        $ready = & $module { param($list) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule $list) } $graphOnly
+        $ready.State | Should -Be 'SetupNeeded'
+        $ready.OfferSkip | Should -BeTrue
+        (@($ready.Missing) -join ',') | Should -Be 'Exchange'
+        $skipped = & $module { param($list) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule $list) -SkipExchange } $graphOnly
+        $skipped.State | Should -Be 'Ready'
+        $skipped.Text | Should -Match 'mail checks, 16 to 18, will be skipped'
+    }
+    It 'says which PowerShell the app runs in, and gives the install hint for the same one' {
+        foreach ($shell in @('Windows PowerShell', 'PowerShell 7')) {
+            $ready = & $module { param($shell) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule @()) -ShellName $shell -ShellVersion '9.9' } $shell
+            $ready.Detail | Should -Match ([regex]::Escape("This app is running in $shell 9.9."))
+            $ready.Detail | Should -Match 'Microsoft\.Graph\.Authentication: not found\.'
+            $ready.InstallHelp | Should -Match ([regex]::Escape("Open $shell from the Start menu"))
+            $ready.InstallHelp | Should -Match 'does not install anything'
+        }
+    }
+    It 'explains a missing module in plain words, and offers to skip the mail checks when that is the only gap' {
         $message = & $module { param($list) $rows = @(Get-UiPrerequisite -AvailableModule $list); Get-UiMissingModuleMessage -Missing @(Get-UiMissingPrerequisite -Prerequisite $rows) -ShellName 'Windows PowerShell' } $graphOnly
         $message.Kind | Should -Be 'MissingModule'
+        $message.Level | Should -Be 'Warning'
         $message.Title | Should -Not -BeNullOrEmpty
         $message.Advice | Should -Match 'ExchangeOnlineManagement'
         $message.Advice | Should -Match 'does not install anything'
-        $message.Advice | Should -Match 'Skip Exchange Online'
+        $message.Advice | Should -Match 'skip the mail checks'
         $message.Advice | Should -Match 'Windows PowerShell'
+        $message.Advice | Should -Match 'Set-up for reading a tenant'
+        (@($message.Action) -join ',') | Should -Be 'CheckAgain,SkipMail'
+    }
+    It 'does not offer to skip the mail checks when Microsoft.Graph.Authentication is missing' {
+        $message = & $module { $rows = @(Get-UiPrerequisite -AvailableModule @()); Get-UiMissingModuleMessage -Missing @(Get-UiMissingPrerequisite -Prerequisite $rows) }
+        (@($message.Action) -join ',') | Should -Be 'CheckAgain'
     }
     It 'names the PowerShell that the module must be installed from' {
         (& $module { Get-UiShellName -Edition 'Core' }) | Should -Be 'PowerShell 7'
@@ -197,30 +416,46 @@ Describe 'App window: options' {
     }
 
     It 'builds the parameters for reading a tenant' {
-        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -TenantId ' example.com ' -SignInLogDays '7' -SkipExchange -Html } $folder
+        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -TenantId ' example.com ' -SignInLogDays '7' -MaxSignIns '2000' -DnsServer ' 192.0.2.53 ' -SkipExchange -Html } $folder
         $option.Valid | Should -BeTrue
         $option.Problem | Should -BeNullOrEmpty
+        @($option.Issue) | Should -HaveCount 0
         $option.Parameter.OutputPath | Should -Be $folder
         $option.Parameter.TenantId | Should -Be 'example.com'
         $option.Parameter.SignInLogDays | Should -Be 7
+        $option.Parameter.MaxSignIns | Should -Be 2000
+        $option.Parameter.DnsServer | Should -Be '192.0.2.53'
         $option.Parameter.SkipExchange | Should -BeTrue
         $option.Parameter.Html | Should -BeTrue
         $option.Parameter.ContainsKey('SkipDns') | Should -BeFalse
         $option.Parameter.ContainsKey('SnapshotPath') | Should -BeFalse
     }
-    It 'uses 30 days and no tenant ID when those boxes are empty' {
-        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -TenantId '' -SignInLogDays '' } $folder
+    It 'uses 30 days, 5000 entries, no tenant ID and no DNS server when those boxes are empty' {
+        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -TenantId '' -SignInLogDays '' -MaxSignIns '' -DnsServer '' } $folder
         $option.Valid | Should -BeTrue
         $option.Parameter.SignInLogDays | Should -Be 30
+        $option.Parameter.MaxSignIns | Should -Be 5000
         $option.Parameter.ContainsKey('TenantId') | Should -BeFalse
+        $option.Parameter.ContainsKey('DnsServer') | Should -BeFalse
         $option.Parameter.ContainsKey('Html') | Should -BeFalse
     }
+    It 'asks the tool to sign out after a read, of the sessions the tool opened' {
+        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder } $folder
+        $option.Parameter.SignOut | Should -BeTrue
+    }
     It 'builds the parameters for a saved snapshot, with nothing that belongs to a live read' {
-        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -SnapshotPath 'C:\data\snapshot.json' -TenantId 'not used' -SignInLogDays 'not used' -SkipExchange -SkipDns -Html } $folder
+        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -SnapshotPath 'C:\data\snapshot.json' -TenantId 'not used' -SignInLogDays 'not used' -MaxSignIns 'not used' -DnsServer 'not used' -SkipExchange -SkipDns -Html } $folder
         $option.Valid | Should -BeTrue
         $option.Parameter.SnapshotPath | Should -Be 'C:\data\snapshot.json'
         $option.Parameter.Html | Should -BeTrue
         (@($option.Parameter.Keys | Sort-Object) -join ',') | Should -Be 'Html,OutputPath,SnapshotPath'
+    }
+    It 'gives the tool only parameters that the tool has' {
+        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -TenantId 'example.com' -DnsServer '192.0.2.53' -SkipExchange -Html } $folder
+        $known = @((Get-Command -Name Invoke-M365ChecklistReader).Parameters.Keys)
+        foreach ($key in $option.Parameter.Keys) {
+            $known | Should -Contain $key
+        }
     }
     It 'never asks the tool to replace files' {
         $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -Html } $folder
@@ -239,6 +474,55 @@ Describe 'App window: options' {
         $option.Field | Should -Be 'SignInLogDays'
         $option.Problem | Should -Match '1 to 30'
         $option.Parameter.Count | Should -Be 0
+    }
+    It 'refuses <Entries> as the most sign-in entries' -ForEach @(
+        @{ Entries = '99' }
+        @{ Entries = '100001' }
+        @{ Entries = '1e3' }
+        @{ Entries = 'many' }
+        @{ Entries = '-500' }
+        @{ Entries = '5000; Remove-Item x' }
+    ) {
+        $option = & $module { param($folder, $entries) ConvertTo-UiRunParameter -OutputPath $folder -MaxSignIns $entries } $folder $Entries
+        $option.Valid | Should -BeFalse
+        $option.Field | Should -Be 'MaxSignIns'
+        $option.Problem | Should -Match '100 to 100000'
+        $option.Parameter.Count | Should -Be 0
+    }
+    It 'accepts <Entries> as the most sign-in entries' -ForEach @(
+        @{ Entries = '100' }
+        @{ Entries = '100000' }
+    ) {
+        $option = & $module { param($folder, $entries) ConvertTo-UiRunParameter -OutputPath $folder -MaxSignIns $entries } $folder $Entries
+        $option.Valid | Should -BeTrue
+        $option.Parameter.MaxSignIns | Should -Be ([int]$Entries)
+    }
+    It 'accepts <Server> as a DNS server' -ForEach @(
+        @{ Server = '8.8.8.8' }
+        @{ Server = '2001:db8::53' }
+        @{ Server = 'dns.example.com' }
+    ) {
+        $option = & $module { param($folder, $server) ConvertTo-UiRunParameter -OutputPath $folder -DnsServer $server } $folder $Server
+        $option.Valid | Should -BeTrue
+        $option.Parameter.DnsServer | Should -Be $Server
+    }
+    It 'refuses <Server> as a DNS server' -ForEach @(
+        @{ Server = '999.1.1.1' }
+        @{ Server = 'a b' }
+        @{ Server = '-Server' }
+        @{ Server = '8.8.8.8; Remove-Item x' }
+        @{ Server = 'dns.example.com/x' }
+        @{ Server = '$(whoami)' }
+    ) {
+        $option = & $module { param($folder, $server) ConvertTo-UiRunParameter -OutputPath $folder -DnsServer $server } $folder $Server
+        $option.Valid | Should -BeFalse
+        $option.Field | Should -Be 'DnsServer'
+        $option.Parameter.Count | Should -Be 0
+    }
+    It 'does not pass a DNS server on when the DNS lookups are skipped' {
+        $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -DnsServer '192.0.2.53' -SkipDns } $folder
+        $option.Valid | Should -BeTrue
+        $option.Parameter.ContainsKey('DnsServer') | Should -BeFalse
     }
     It 'accepts <Tenant> as a tenant ID' -ForEach @(
         @{ Tenant = '11111111-2222-3333-4444-555555555555' }
@@ -288,6 +572,87 @@ Describe 'App window: options' {
         $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -SignInLogDays '30' } $other
         $option.Valid | Should -BeTrue
     }
+    It 'names every field that has a problem, so that each can be marked' {
+        $option = & $module { ConvertTo-UiRunParameter -OutputPath '' -TenantId 'two words' -SignInLogDays '0' -MaxSignIns '1' -DnsServer 'a b' }
+        $option.Valid | Should -BeFalse
+        (@($option.Issue | ForEach-Object { $_.Field }) -join ',') | Should -Be 'OutputPath,TenantId,SignInLogDays,MaxSignIns,DnsServer'
+        $option.Field | Should -Be 'OutputPath'
+        foreach ($issue in @($option.Issue)) {
+            $issue.Problem | Should -Not -BeNullOrEmpty
+        }
+    }
+    It 'sums up the options in one line' {
+        (& $module { Get-UiOptionSummary -SignInLogDays '30' -MaxSignIns '5000' -Html }) | Should -Be 'Standard settings'
+        (& $module { Get-UiOptionSummary -SignInLogDays '' -MaxSignIns '' -Html }) | Should -Be 'Standard settings'
+        (& $module { Get-UiOptionSummary -SignInLogDays '7' -MaxSignIns '5000' -SkipExchange -Html }) | Should -Be 'Skipping Exchange Online. 7 days of sign-in logs'
+        (& $module { Get-UiOptionSummary -SignInLogDays '30' -MaxSignIns '200' -TenantId 'example.com' -DnsServer '192.0.2.53' }) | Should -Be 'No HTML report. Tenant chosen. At most 200 sign-in entries. Own DNS server'
+        # The line names the kind of setting only. It never repeats what was typed in the tenant box.
+        (& $module { Get-UiOptionSummary -TenantId 'example.com' -Html }) | Should -Not -Match 'example'
+    }
+}
+
+Describe 'App window: steps of a run' {
+    BeforeAll {
+        $plan = @(& $module { Get-StepPlan })
+        $snapshotPlan = @(& $module { Get-StepPlan -FromSnapshot })
+    }
+
+    It 'shows every step of the plan before the run starts, none of them started' {
+        $rows = @(& $module { param($plan) Get-UiStepRow -Plan $plan } $plan)
+        $rows | Should -HaveCount $plan.Count
+        @($rows | Where-Object { $_.State -ne 'Pending' }) | Should -HaveCount 0
+        $rows[0].Text | Should -Be $plan[0].Text
+        $rows[0].AccessibleName | Should -Match "^Step 1 of $($plan.Count)\. "
+    }
+    It 'marks the steps as finished, in progress and to come' {
+        $rows = @(& $module { param($plan) Get-UiStepRow -Plan $plan -CurrentIndex 3 } $plan)
+        (@($rows | Select-Object -First 5 | ForEach-Object { $_.State }) -join ',') | Should -Be 'Done,Done,Done,Current,Pending'
+        $rows[3].AccessibleName | Should -Match "^Step 4 of $($plan.Count)\. .* In progress\."
+        @($rows | ForEach-Object { $_.Shape } | Select-Object -Unique).Count | Should -Be 3
+    }
+    It 'says so when a step could not read everything, and when a step was passed over' {
+        $rows = @(& $module { param($plan) Get-UiStepRow -Plan $plan -CurrentIndex 4 -Note @{ 1 = 'Permission was denied.' } -NotRun @(2) } $plan)
+        $rows[1].State | Should -Be 'Problem'
+        $rows[1].Note | Should -Be 'Permission was denied.'
+        $rows[1].AccessibleName | Should -Match 'Permission was denied\.'
+        $rows[2].State | Should -Be 'NotRun'
+        $rows[2].Note | Should -Be 'Not read.'
+        $rows[3].State | Should -Be 'Done'
+        $rows[3].Note | Should -BeNullOrEmpty
+        @($rows | ForEach-Object { $_.Shape } | Select-Object -Unique).Count | Should -Be 5
+    }
+    It 'marks every step as finished at the end, apart from the ones passed over' {
+        $rows = @(& $module { param($plan) Get-UiStepRow -Plan $plan -CurrentIndex 99 -NotRun @(5) -Finished } $plan)
+        @($rows | Where-Object { $_.State -eq 'Done' }) | Should -HaveCount ($plan.Count - 1)
+        $rows[5].State | Should -Be 'NotRun'
+    }
+    It 'turns the mark of the step in progress only when Windows allows animation' {
+        $still = @(& $module { param($plan) Get-UiStepRow -Plan $plan -CurrentIndex 2 } $plan)
+        @($still | Where-Object { $_.Animate }) | Should -HaveCount 0
+        $moving = @(& $module { param($plan) Get-UiStepRow -Plan $plan -CurrentIndex 2 -Animate } $plan)
+        (@($moving | Where-Object { $_.Animate } | ForEach-Object { $_.Index }) -join ',') | Should -Be '2'
+    }
+    It 'shows the note about the sign-in window only while a sign-in may be open' {
+        $exchange = [array]::IndexOf(@($plan | ForEach-Object { $_.Key }), 'ExchangeSignIn')
+        $exchange | Should -BeGreaterThan 2
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex -1 } $plan) | Should -BeTrue
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 0 } $plan) | Should -BeTrue
+        # The first step that reads data: the sign-in may only just have ended.
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 1 } $plan) | Should -BeTrue
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 2 } $plan) | Should -BeFalse
+        (& $module { param($plan, $index) Test-UiSignInExpected -Plan $plan -CurrentIndex $index } $plan $exchange) | Should -BeTrue
+        (& $module { param($plan, $index) Test-UiSignInExpected -Plan $plan -CurrentIndex $index } $plan ($exchange + 1)) | Should -BeFalse
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 99 } $plan) | Should -BeFalse
+    }
+    It 'never shows the note about the sign-in window for a saved snapshot' {
+        foreach ($index in @(-1, 0, 1, 2)) {
+            (& $module { param($plan, $index) Test-UiSignInExpected -Plan $plan -CurrentIndex $index } $snapshotPlan $index) | Should -BeFalse
+        }
+    }
+    It 'shows time so far in words' {
+        (& $module { Get-UiElapsedText -Elapsed ([timespan]::FromSeconds(42)) }) | Should -Be 'Time so far: 42 s'
+        (& $module { Get-UiElapsedText -Elapsed ([timespan]::FromSeconds(135)) }) | Should -Be 'Time so far: 2 min 15 s'
+    }
 }
 
 Describe 'App window: results as rows' {
@@ -296,7 +661,16 @@ Describe 'App window: results as rows' {
         $poorResults = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant'))
         $goodRows = @(& $module { param($results) ConvertTo-UiResultRow -Result $results } $goodResults)
         $poorRows = @(& $module { param($results) ConvertTo-UiResultRow -Result $results } $poorResults)
-        $statuses = @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')
+
+        function Get-TestMadeResult {
+            # Results made up for a test: one for each status named.
+            param([string[]]$Status)
+            $number = 0
+            foreach ($item in $Status) {
+                $number++
+                [pscustomobject]@{ Id = "A$number"; Number = $number; Group = 'A'; GroupTitle = 'Accounts'; Title = 'A title.'; Status = $item; Evidence = @(); Detail = 'A detail.'; CisReference = ''; Licence = ''; Automation = 'Manual'; DataSource = '' }
+            }
+        }
     }
 
     It 'makes one row for each of the 24 checks, in checklist order' {
@@ -314,15 +688,14 @@ Describe 'App window: results as rows' {
         @($goodRows | Where-Object { $_.Group -eq 'A' }) | Should -HaveCount 8
         @($goodRows | Where-Object { $_.Group -eq 'D' }) | Should -HaveCount 6
     }
-    It 'gives every row what the detail view shows' {
+    It 'gives every row what the list and the detail view show' {
         foreach ($row in @($goodRows) + @($poorRows)) {
             $row.ListTitle | Should -Match '^\d+\. \S'
+            $row.SearchText | Should -Be $row.ListTitle
             $row.StatusLabel | Should -Not -BeNullOrEmpty
             $row.Shape | Should -Not -BeNullOrEmpty
             $row.Detail | Should -Not -BeNullOrEmpty
-            $row.EvidenceText | Should -Not -BeNullOrEmpty
-            $row.CisReference | Should -Not -BeNullOrEmpty
-            $row.Licence | Should -Not -BeNullOrEmpty
+            $row.Method | Should -Not -BeNullOrEmpty
             $row.AccessibleName | Should -Match ([regex]::Escape($row.StatusLabel))
             $row.AccessibleName | Should -Match ([regex]::Escape($row.Title))
         }
@@ -333,32 +706,71 @@ Describe 'App window: results as rows' {
         $row.Title | Should -BeExactly $result.Title
         $row.Detail | Should -BeExactly $result.Detail
         $row.Status | Should -BeExactly $result.Status
-        foreach ($line in @($result.Evidence)) {
-            $row.EvidenceText | Should -Match ([regex]::Escape($line))
+        (@($row.Evidence) -join "`n") | Should -BeExactly (@($result.Evidence) -join "`n")
+    }
+    It 'leaves a part empty when a result has no evidence, CIS reference or licence note, so that the part is hidden' {
+        $bare = @(Get-TestMadeResult -Status 'Manual')[0]
+        $row = @(& $module { param($result) ConvertTo-UiResultRow -Result @($result) } $bare)[0]
+        @($row.Evidence) | Should -HaveCount 0
+        $row.CisReference | Should -BeNullOrEmpty
+        $row.Licence | Should -BeNullOrEmpty
+        $none = @(Get-TestMadeResult -Status 'Manual')[0]
+        $none.CisReference = 'None.'
+        $none.Licence = 'none'
+        $row = @(& $module { param($result) ConvertTo-UiResultRow -Result @($result) } $none)[0]
+        $row.CisReference | Should -BeNullOrEmpty
+        $row.Licence | Should -BeNullOrEmpty
+    }
+    It 'sums up the good example as: <Expected>' -ForEach @(
+        @{ Expected = 'No check failed. 13 still need a person to check.' }
+    ) {
+        (& $module { param($results) Get-UiSummarySentence -Result $results } $goodResults) | Should -BeExactly $Expected
+    }
+    It 'sums up the poor example worst first' {
+        (& $module { param($results) Get-UiSummarySentence -Result $results } $poorResults) | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
+    }
+    It 'sums up <Status> as: <Expected>' -ForEach @(
+        @{ Status = @('Fail'); Expected = '1 check failed.' }
+        @{ Status = @('Fail', 'Warning'); Expected = '1 check failed and 1 needs a look.' }
+        @{ Status = @('Fail', 'Fail', 'Manual', 'Pass'); Expected = '2 checks failed and 1 needs a person to check.' }
+        @{ Status = @('Warning', 'Warning', 'Pass'); Expected = 'No check failed. 2 need a look.' }
+        @{ Status = @('Error', 'NotAvailable', 'Manual'); Expected = 'No check failed. 1 ended in an error, 1 could not be read and 1 still needs a person to check.' }
+        @{ Status = @('Pass', 'Pass'); Expected = 'No check failed. All 2 checks passed.' }
+        @{ Status = @(); Expected = 'There are no results.' }
+    ) {
+        $made = @(Get-TestMadeResult -Status $Status)
+        (& $module { param($results) Get-UiSummarySentence -Result $results } $made) | Should -BeExactly $Expected
+    }
+    It 'never says that a tenant is secure' {
+        $sentences = @(
+            (& $module { param($results) Get-UiSummarySentence -Result $results } $goodResults)
+            (& $module { param($results) Get-UiSummarySentence -Result $results } $poorResults)
+            (& $module { param($results) Get-UiSummarySentence -Result $results } @(Get-TestMadeResult -Status @('Pass', 'Pass')))
+        )
+        foreach ($sentence in $sentences) {
+            $sentence | Should -Not -Match '(?i)secure|safe|protected|healthy|good|compliant|no problems|nothing to do'
         }
     }
-    It 'says so when a result has no evidence, CIS reference or licence note' {
-        $bare = [pscustomobject]@{ Id = 'A1'; Number = 1; Group = 'A'; GroupTitle = 'Accounts'; Title = 'A title.'; Status = 'Manual'; Evidence = @(); Detail = 'A detail.'; CisReference = ''; Licence = ''; Automation = 'Manual'; DataSource = '' }
-        $row = @(& $module { param($result) ConvertTo-UiResultRow -Result @($result) } $bare)[0]
-        $row.EvidenceText | Should -Be 'None recorded.'
-        $row.CisReference | Should -Be 'None.'
-        $row.Licence | Should -Be 'None.'
+    It 'makes a tile for all checks and one for each status, worst first' {
+        $tiles = @(& $module { param($results) Get-UiSummaryTile -Result $results } $poorResults)
+        (@($tiles | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'All=24,Fail=9,Warning=6,Error=0,NotAvailable=1,Manual=8,Pass=0'
+        $tiles[0].StatusLabel | Should -Be 'All'
+        $tiles[0].AccessibleName | Should -Be 'All checks: 24'
+        $tiles[1].AccessibleName | Should -Be 'Fail: 9 checks'
+        $tiles[4].AccessibleName | Should -Be 'Not available: 1 check'
+        (@($tiles | Select-Object -Skip 1 | ForEach-Object { $_.Count }) | Measure-Object -Sum).Sum | Should -Be 24
     }
     It 'counts the good example as 11 Pass and 13 Manual' {
-        $summary = @(& $module { param($results) Get-UiSummaryCount -Result $results } $goodResults)
-        $summary | Should -HaveCount 6
-        (@($summary | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=13,Pass=11'
+        $tiles = @(& $module { param($results) Get-UiSummaryTile -Result $results } $goodResults)
+        (@($tiles | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=13,Pass=11'
     }
-    It 'counts the poor example as 9 Fail, 6 Warning, 8 Manual and 1 NotAvailable' {
-        $summary = @(& $module { param($results) Get-UiSummaryCount -Result $results } $poorResults)
-        (@($summary | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Fail=9,Warning=6,Error=0,NotAvailable=1,Manual=8,Pass=0'
-        (@($summary | ForEach-Object { $_.Count }) | Measure-Object -Sum).Sum | Should -Be 24
-    }
-    It 'gives every summary row words and a number for a screen reader' {
-        $summary = @(& $module { param($results) Get-UiSummaryCount -Result $results } $poorResults)
-        foreach ($row in $summary) {
-            $row.AccessibleName | Should -Be "$($row.StatusLabel): $($row.Count)"
+    It 'does not let a tile with no checks be chosen' {
+        $tiles = @(& $module { param($results) Get-UiSummaryTile -Result $results } $poorResults)
+        foreach ($tile in $tiles) {
+            $tile.Enabled | Should -Be ($tile.Count -gt 0)
+            $tile.Muted | Should -Be ($tile.Count -eq 0)
         }
+        (@($tiles | Where-Object { -not $_.Enabled } | ForEach-Object { $_.Status }) -join ',') | Should -Be 'Error,Pass'
     }
     It 'filters the rows by <Status>' -ForEach @(
         @{ Status = 'Fail'; Count = 9 }
@@ -381,42 +793,17 @@ Describe 'App window: results as rows' {
         $numbers = @($rows | ForEach-Object { $_.Number })
         ($numbers -join ',') | Should -Be (@($numbers | Sort-Object) -join ',')
     }
-    It 'offers a filter choice for all checks and for each status, with counts' {
-        $options = @(& $module { param($results) Get-UiFilterOption -Result $results } $poorResults)
-        $options | Should -HaveCount 7
-        $options[0].Status | Should -Be 'All'
-        $options[0].Label | Should -Be 'All statuses (24)'
-        @($options | Where-Object { $_.Status -eq 'Fail' })[0].Label | Should -Be 'Fail (9)'
-    }
-    It 'shows <_> as words and a shape, not as colour alone' -ForEach @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') {
-        $style = & $module { param($status) Get-UiStatusStyle -Status $status } $_
-        $style.Label | Should -Not -BeNullOrEmpty
-        $style.ShapeName | Should -Not -BeNullOrEmpty
-        $style.Shape | Should -Match '^(F0 )?M[0-9.,]+ '
-        $style.Colour | Should -Match '^#[0-9A-F]{6}$'
-    }
-    It 'uses a different shape and different words for each status' {
-        $styles = @(foreach ($status in $statuses) { & $module { param($status) Get-UiStatusStyle -Status $status } $status })
-        @($styles | ForEach-Object { $_.Shape } | Select-Object -Unique) | Should -HaveCount 6
-        @($styles | ForEach-Object { $_.ShapeName } | Select-Object -Unique) | Should -HaveCount 6
-        @($styles | ForEach-Object { $_.Label } | Select-Object -Unique) | Should -HaveCount 6
-    }
-    It 'uses status colours with a contrast of at least 4.5 to 1 on white' {
-        foreach ($status in $statuses) {
-            $style = & $module { param($status) Get-UiStatusStyle -Status $status } $status
-            Get-TestContrastRatio -First $style.Colour -Second '#FFFFFF' | Should -BeGreaterThan 4.5
+    It 'copies the detail of a check as the text that is on the screen' {
+        $row = @($poorRows | Where-Object { @($_.Evidence).Count -gt 1 })[0]
+        $text = & $module { param($row) Get-UiDetailCopyText -Row $row } $row
+        $lines = @($text -split "`r`n")
+        $lines[0] | Should -BeExactly $row.ListTitle
+        $lines[1] | Should -BeExactly "Status: $($row.StatusLabel)"
+        $text | Should -Match ([regex]::Escape($row.Detail))
+        foreach ($item in @($row.Evidence)) {
+            $lines | Should -Contain "- $item"
         }
-    }
-    It 'checks contrast with a sound sum' {
-        [Math]::Round((Get-TestContrastRatio -First '#000000' -Second '#FFFFFF'), 1) | Should -Be 21
-        [Math]::Round((Get-TestContrastRatio -First '#767676' -Second '#FFFFFF'), 2) | Should -Be 4.54
-    }
-    It 'uses no colour of its own in high-contrast mode' {
-        $rows = @(& $module { param($results) ConvertTo-UiResultRow -Result $results -HighContrast } $poorResults)
-        @($rows | Where-Object { $_.UseColour }) | Should -HaveCount 0
-        @($poorRows | Where-Object { -not $_.UseColour }) | Should -HaveCount 0
-        $summary = @(& $module { param($results) Get-UiSummaryCount -Result $results -HighContrast } $poorResults)
-        @($summary | Where-Object { $_.UseColour }) | Should -HaveCount 0
+        $lines.Count | Should -Be (6 + @($row.Evidence).Count)
     }
     It 'says which tenant the results are for and when it was read' {
         $document = [pscustomobject]@{ collectedAt = '2026-11-30T09:00:00Z'; tenant = [pscustomobject]@{ displayName = 'Example Trading Ltd'; defaultDomain = 'example.com' } }
@@ -426,6 +813,11 @@ Describe 'App window: results as rows' {
     It 'does not fail when the tenant or the date is missing' {
         $heading = & $module { Get-UiResultHeading -Document ([pscustomobject]@{ results = @() }) }
         $heading | Should -Match 'not recorded'
+    }
+    It 'says which sessions the app has signed out of, and nothing when it signed out of none' {
+        (& $module { Get-UiSignedOutText -Service @('Microsoft Graph', 'Exchange Online') }) | Should -BeExactly 'You have been signed out of Microsoft Graph and Exchange Online in this app.'
+        (& $module { Get-UiSignedOutText -Service @('Microsoft Graph') }) | Should -BeExactly 'You have been signed out of Microsoft Graph in this app.'
+        (& $module { Get-UiSignedOutText -Service @() }) | Should -BeNullOrEmpty
     }
     It 'loads the results file that the tool wrote' {
         $folder = Join-Path -Path $TestDrive -ChildPath 'rows-output'
@@ -444,7 +836,7 @@ Describe 'App window: results as rows' {
     }
 }
 
-Describe 'App window: errors in plain words' {
+Describe 'App window: messages in plain words' {
     It 'explains <Kind> for: <Message>' -ForEach @(
         @{ Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
         @{ Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.' }
@@ -467,10 +859,35 @@ Describe 'App window: errors in plain words' {
     ) {
         $result = & $module { param($message) ConvertTo-UiErrorMessage -Message $message -Context Read } $Message
         $result.Kind | Should -Be $Kind
+        $result.Level | Should -Be 'Error'
         $result.Title | Should -Not -BeNullOrEmpty
         $result.Advice | Should -Not -BeNullOrEmpty
         $result.Title | Should -Not -Match '(?i)exception|stack|0x[0-9a-f]{4}'
         $result.Advice | Should -Not -Match '(?i)exception|stack trace'
+    }
+    It 'offers <Action> for: <Message>' -ForEach @(
+        @{ Action = 'ChooseFile'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
+        @{ Action = 'ChangeFolder'; Message = "Access to the path 'C:\Windows\output' is denied." }
+        @{ Action = 'ChangeFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
+        @{ Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
+        @{ Action = ''; Message = 'A task was canceled.' }
+        @{ Action = ''; Message = 'Object reference not set to an instance of an object.' }
+    ) {
+        $result = & $module { param($message) ConvertTo-UiErrorMessage -Message $message -Context Read } $Message
+        (@($result.Action) -join ',') | Should -Be $Action
+    }
+    It 'has words for the button <Name>' -ForEach @(
+        @{ Name = 'ChooseFile'; Words = 'Choose another file' }
+        @{ Name = 'ChangeFolder'; Words = 'Change folder' }
+        @{ Name = 'CheckAgain'; Words = 'Check again' }
+        @{ Name = 'SkipMail'; Words = 'Skip the mail checks' }
+        @{ Name = 'StopAndClose'; Words = 'Stop the read and close' }
+        @{ Name = 'KeepReading'; Words = 'Keep reading' }
+    ) {
+        (& $module { param($name) Get-UiMessageAction -Name $name } $Name) | Should -BeExactly $Words
+    }
+    It 'refuses a button it does not know' {
+        { & $module { Get-UiMessageAction -Name 'DeleteEverything' } } | Should -Throw
     }
     It 'says what to do when a file cannot be opened' {
         $result = & $module { ConvertTo-UiErrorMessage -Message 'The HTML report was not found in C:\out.' -Context Open }
@@ -508,10 +925,6 @@ Describe 'App window: errors in plain words' {
         $text = & $module { param($exception) Get-UiErrorText -ErrorObject $exception } $outer
         $text | Should -Be 'The real reason.'
     }
-    It 'shows time so far in words' {
-        (& $module { Get-UiElapsedText -Elapsed ([timespan]::FromSeconds(42)) }) | Should -Be 'Time so far: 42 s'
-        (& $module { Get-UiElapsedText -Elapsed ([timespan]::FromSeconds(135)) }) | Should -Be 'Time so far: 2 min 15 s'
-    }
 }
 
 Describe 'App window: opening the output' {
@@ -543,16 +956,28 @@ Describe 'App window: opening the output' {
         { & $module { param($folder, $item) Get-UiOpenTarget -OutputFolder $folder -Item $item } $openFolder $item } | Should -Throw
         { & $module { param($folder, $item) Open-UiLocalPath -OutputFolder $folder -Item $item } $openFolder $item } | Should -Throw
     }
-    It 'starts another program in one place only, and copies to the clipboard in one place only' {
+    It 'starts another program in one place only' {
         $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -in @('.ps1', '.psm1') })
         $starts = @($files | Select-String -Pattern '^\s*Start-Process\b')
         $starts | Should -HaveCount 1
         $starts[0].Line.Trim() | Should -BeExactly 'Start-Process -FilePath $target'
         $starts[0].Path | Should -Match 'Open-UiLocalPath\.ps1$'
         @($files | Select-String -Pattern 'Invoke-Item|\bii\b|explorer\.exe|cmd\.exe|ShellExecute|Diagnostics\.Process') | Should -HaveCount 0
-        $copies = @($files | Select-String -CaseSensitive -Pattern '\[System\.Windows\.Clipboard\]|Set-Clipboard|clip\.exe')
+    }
+    It 'writes to the clipboard in one place only, and never reads it' {
+        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -in @('.ps1', '.psm1') })
+        $copies = @($files | Select-String -CaseSensitive -Pattern '\[System\.Windows\.Clipboard\]|\[Windows\.Clipboard\]|Set-Clipboard|Get-Clipboard|clip\.exe')
         $copies | Should -HaveCount 1
-        $copies[0].Line.Trim() | Should -BeExactly '[System.Windows.Clipboard]::SetText([string]$row.InstallCommand)'
+        $copies[0].Line.Trim() | Should -BeExactly '[System.Windows.Clipboard]::SetText($Text)'
+        $copies[0].Path | Should -Match 'UiWindow\.ps1$'
+        # The one line is inside Copy-UiText. Only two functions call that, each for a 'Copy' button.
+        $tokens = $null
+        $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($copies[0].Path, [ref]$tokens, [ref]$errors)
+        $functions = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+        (@($functions | Where-Object { $_.Extent.Text -match '\[System\.Windows\.Clipboard\]' } | ForEach-Object { $_.Name }) -join ',') | Should -Be 'Copy-UiText'
+        $callers = @($functions | Where-Object { $_.Name -ne 'Copy-UiText' -and $_.Extent.Text -match '\bCopy-UiText\b' } | ForEach-Object { $_.Name } | Sort-Object)
+        ($callers -join ',') | Should -Be 'Copy-UiDetail,Copy-UiInstallCommand'
     }
 }
 
@@ -564,7 +989,14 @@ Describe 'App window: the window file' {
         $interactive = @('Button', 'ToggleButton', 'RepeatButton', 'CheckBox', 'RadioButton', 'TextBox', 'PasswordBox', 'RichTextBox', 'ComboBox', 'ListBox', 'ListView', 'TreeView', 'DataGrid', 'TabControl', 'Expander', 'Slider', 'ProgressBar', 'DatePicker', 'Hyperlink', 'Menu', 'MenuItem')
         $controls = @($elements | Where-Object { $interactive -contains $_.LocalName })
         $labels = @($elements | Where-Object { $_.LocalName -eq 'Label' })
-        $xamlText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw -Encoding UTF8
+        $xamlText = Get-TestXamlText
+
+        function Get-TestScreenText {
+            # All the fixed words on one screen.
+            param([string]$ScreenName)
+            $screen = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $ScreenName })[0]
+            return (@($screen.SelectNodes('.//*') | ForEach-Object { $_.GetAttribute('Text'); $_.GetAttribute('Content'); $_.GetAttribute('Header') } | Where-Object { $_ -and $_ -notmatch '^\{' }) -join ' ')
+        }
     }
 
     It 'has at least one window file, and every one parses as XML' {
@@ -624,17 +1056,30 @@ Describe 'App window: the window file' {
     }
     It 'gives every named control a different name' {
         $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })
-        $names.Count | Should -BeGreaterThan 30
-        @($names | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name }) | Should -HaveCount 0
+        $names.Count | Should -BeGreaterThan 60
+        # A name inside a template or a row may be used again in another template.
+        $outside = @($elements | Where-Object { @($_.SelectNodes('ancestor::*[local-name()="ControlTemplate" or local-name()="DataTemplate"]')).Count -eq 0 } | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })
+        @($outside | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name }) | Should -HaveCount 0
     }
     It 'has the controls the app needs' {
         $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ })
-        foreach ($name in @('ReadButton', 'SnapshotButton', 'CheckAgainButton', 'GraphCopyButton', 'ExchangeCopyButton', 'SkipExchangeBox', 'SkipDnsBox', 'HtmlBox', 'TenantIdBox', 'SignInDaysBox', 'OutputFolderBox', 'BrowseButton', 'CancelButton', 'RunStepText', 'RunLogList', 'SummaryList', 'FilterBox', 'ResultList', 'DetailText', 'DetailEvidence', 'DetailCis', 'DetailLicence', 'OpenReportButton', 'OpenFolderButton', 'StartAgainButton', 'MessageTitle', 'MessageAdvice', 'MessageDetailExpander', 'MessageDetailText')) {
+        $needed = @(
+            'HeaderContext'
+            'MessagePanel', 'MessageTitle', 'MessageAdvice', 'MessageAction1', 'MessageAction2', 'MessageDetailExpander', 'MessageDetailText', 'MessageCloseButton'
+            'StartPanel', 'ReadButton', 'ReadyText', 'SetupPanel', 'GraphInstallCommand', 'GraphCopyButton', 'ExchangeInstallCommand', 'ExchangeCopyButton', 'CheckAgainButton', 'SkipExchangeButton'
+            'SnapshotButton', 'OutputFolderText', 'DefaultFolderNote', 'BrowseButton', 'EditFolderButton', 'OutputFolderBox', 'OutputFolderError', 'SyncNote'
+            'OptionsExpander', 'OptionSummaryText', 'SkipExchangeBox', 'SkipDnsBox', 'HtmlBox', 'TenantIdBox', 'TenantIdError', 'SignInDaysBox', 'SignInDaysError', 'MaxSignInsBox', 'MaxSignInsError', 'DnsServerBox', 'DnsServerError', 'VersionText'
+            'RunPanel', 'RunTitle', 'SignInCard', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
+            'ResultPanel', 'ResultSummary', 'TilePanel', 'TileAll', 'TileFail', 'TileWarning', 'TileError', 'TileNotAvailable', 'TileManual', 'TilePass'
+            'ResultList', 'EmptyListNote', 'DetailTitle', 'DetailStatus', 'CopyDetailButton', 'DetailText', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCisSection', 'DetailCis', 'DetailLicenceSection', 'DetailLicence'
+            'OpenReportButton', 'OpenFolderButton', 'StartAgainButton', 'OutputPathText', 'SignedOutNote'
+        )
+        foreach ($name in $needed) {
             $names | Should -Contain $name
         }
     }
     It 'gives every interactive control an accessible name' {
-        $controls.Count | Should -BeGreaterThan 20
+        $controls.Count | Should -BeGreaterThan 30
         $unnamed = @(
             foreach ($control in $controls) {
                 $name = Get-TestXamlName -Element $control
@@ -643,7 +1088,10 @@ Describe 'App window: the window file' {
                 $text = ''
                 if ($control.LocalName -in @('Button', 'ToggleButton', 'RepeatButton', 'CheckBox', 'RadioButton')) { $text = $control.GetAttribute('Content') }
                 if ($control.LocalName -eq 'Expander') { $text = $control.GetAttribute('Header') }
-                $hasText = (-not [string]::IsNullOrWhiteSpace($text) -and $text -notmatch '^\{')
+                $hasText = (-not [string]::IsNullOrWhiteSpace($text))
+                # Words held in an AccessText inside the control, which is how an access key is given to a wrapped label.
+                $inner = @($control.SelectNodes('.//*[local-name()="AccessText"]') | Where-Object { -not [string]::IsNullOrWhiteSpace($_.GetAttribute('Text')) })
+                if ($inner.Count -gt 0) { $hasText = $true }
                 $hasLabel = $false
                 if ($name) {
                     $target = "{Binding ElementName=$name}"
@@ -658,14 +1106,18 @@ Describe 'App window: the window file' {
     }
     It 'points every label at a control that exists' {
         $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })
-        $labels.Count | Should -BeGreaterThan 5
+        $labels.Count | Should -BeGreaterThan 6
         foreach ($label in $labels) {
             $label.GetAttribute('Target') | Should -Match '^\{Binding ElementName=([A-Za-z0-9_]+)\}$'
             $names | Should -Contain ($label.GetAttribute('Target') -replace '^\{Binding ElementName=|\}$', '')
         }
     }
-    It 'gives the results list a name for each row that a screen reader can read' {
-        $xamlText | Should -Match '<Setter Property="AutomationProperties.Name" Value="\{Binding AccessibleName\}"/>'
+    It 'gives the rows of both lists, and the tiles, a name that a screen reader can read' {
+        ([regex]::Matches($xamlText, '<Setter Property="AutomationProperties.Name" Value="\{Binding AccessibleName\}"/>')).Count | Should -Be 2
+        foreach ($tile in @($elements | Where-Object { (Get-TestXamlName -Element $_) -like 'Tile*' -and $_.LocalName -eq 'RadioButton' })) {
+            $tile.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
+        }
+        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 7
     }
     It 'uses each access key once on the <_>' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
         $screenName = $_
@@ -674,7 +1126,9 @@ Describe 'App window: the window file' {
         $screen | Should -Not -BeNullOrEmpty
         $keys = @(
             foreach ($element in @($screen.SelectNodes('.//*')) + @($message.SelectNodes('.//*'))) {
-                foreach ($attributeName in @('Content', 'Header')) {
+                $attributeNames = @('Content', 'Header')
+                if ($element.LocalName -eq 'AccessText') { $attributeNames = @('Text') }
+                foreach ($attributeName in $attributeNames) {
                     $text = [string]$element.GetAttribute($attributeName)
                     $match = [regex]::Match(($text -replace '__', ''), '_(\w)')
                     if ($match.Success) { $match.Groups[1].Value.ToUpperInvariant() }
@@ -682,33 +1136,53 @@ Describe 'App window: the window file' {
             }
         )
         $keys.Count | Should -BeGreaterThan 1
-        @($keys | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name }) | Should -HaveCount 0
+        (@($keys | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name }) -join ',') | Should -BeNullOrEmpty
+    }
+    It 'gives an access key to every button and box on the start screen that is always shown' {
+        $text = Get-TestScreenText -ScreenName 'StartPanel'
+        foreach ($words in @('_Read a tenant', '_Open a saved snapshot...', '_Change...', '_Type a path', 'Check _again', 'Tenant _ID or domain', 'Days of sign-in _logs to read', '_Maximum sign-in entries to read', 'DNS _server')) {
+            $text | Should -Match ([regex]::Escape($words))
+        }
+        foreach ($words in @('O_ptions', 'Skip _Exchange Online', 'Skip _DNS lookups', 'Also write an _HTML report')) {
+            @($elements | Where-Object { $_.LocalName -eq 'AccessText' -and $_.GetAttribute('Text') -eq $words }) | Should -HaveCount 1
+        }
     }
     It 'has a default button on the start screen and a cancel button on the running screen' {
         (@($elements | Where-Object { $_.GetAttribute('IsDefault') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'ReadButton'
         (@($elements | Where-Object { $_.GetAttribute('IsCancel') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'CancelButton'
     }
-    It 'takes its colours from Windows, apart from the white behind a status' {
-        $fixed = @([regex]::Matches($xamlText, '(?i)"#[0-9a-f]{3,8}"') | ForEach-Object { $_.Value })
-        ($fixed -join ',') | Should -Be '"#FFFFFF"'
-        $named = [regex]::Matches($xamlText, '(?i)(Background|Foreground|Fill|Stroke|BorderBrush)="(?!\{|Transparent")[^"]*"')
-        @($named | ForEach-Object { $_.Value }) | Should -HaveCount 0
-        $xamlText | Should -Match 'SystemColors\.WindowBrushKey'
-        $xamlText | Should -Match 'SystemColors\.WindowTextBrushKey'
+    It 'says in the header that the app is read-only' {
+        @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Read-only' }) | Should -HaveCount 1
+        @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Microsoft 365 Checklist Reader' }) | Should -HaveCount 1
     }
-    It 'tells the person that the output holds tenant details, on the start screen and on the results screen' {
+    It 'tells the person to keep the report private, on the start screen and on the results screen' {
         foreach ($screenName in @('StartPanel', 'ResultPanel')) {
-            $screen = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0]
-            $texts = @($screen.SelectNodes('.//*') | ForEach-Object { $_.GetAttribute('Text') }) -join ' '
-            $texts | Should -Match 'The output holds details of the tenant'
-            $texts | Should -Match 'Store it privately'
+            $text = Get-TestScreenText -ScreenName $screenName
+            $text | Should -Match 'The report names administrators, mailboxes and apps'
+            $text | Should -Match 'Keep it private'
+            $text | Should -Match 'A passing report does not mean that (a|the) tenant is secure'
         }
     }
-    It 'says that it only reads, and that a sign-in window must be closed by the person' {
-        $texts = @($elements | ForEach-Object { $_.GetAttribute('Text') }) -join ' '
-        $texts | Should -Match 'It only reads'
-        $texts | Should -Match 'never sees, asks for or stores your password'
-        $texts | Should -Match 'you must close that window yourself'
+    It 'says that it only reads, that it never sees the password, and that a sign-in window must be closed by the person' {
+        $start = Get-TestScreenText -ScreenName 'StartPanel'
+        $start | Should -Match 'Only reads'
+        $start | Should -Match 'Nothing in the tenant is created, changed or removed'
+        $start | Should -Match 'never sees or stores your password'
+        $start | Should -Match 'Nothing is sent anywhere else'
+        $start | Should -Match 'Works offline, with no sign-in'
+        $run = Get-TestScreenText -ScreenName 'RunPanel'
+        $run | Should -Match 'You sign in to Microsoft, not to this app'
+        $run | Should -Match 'look behind this window or on the taskbar'
+        $run | Should -Match 'you must close that window yourself'
+    }
+    It 'tells a screen reader about a new step, a new message and a field problem' {
+        foreach ($name in @('RunStepText', 'ReadyText', 'OutputFolderError', 'TenantIdError', 'SignInDaysError', 'MaxSignInsError', 'DnsServerError')) {
+            $element = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $name })[0]
+            $element.GetAttribute('AutomationProperties.LiveSetting') | Should -Be 'Polite'
+        }
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessageTitle' })[0].GetAttribute('AutomationProperties.LiveSetting') | Should -Be 'Assertive'
+        # The time so far changes every second. It must not be read out each time.
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunElapsedText' })[0].GetAttribute('AutomationProperties.LiveSetting') | Should -BeNullOrEmpty
     }
     It 'uses plain words: no long dashes, no promises' {
         $xamlText | Should -Not -Match '[^\x00-\x7F]'
@@ -737,7 +1211,12 @@ Describe 'App window: the window code' {
             @($names | Where-Object { $_ -match '^(Install|Update|Save|Uninstall)-(Module|Script|Package|PSResource)$|^Set-ExecutionPolicy$|^Set-PSRepository$' }) | Should -HaveCount 0
         }
     }
-    It 'opens a saved snapshot and lists the 24 results' -Skip:$NoWpf {
+    It 'signs out only through the tool, never in the window code' {
+        foreach ($file in @(Get-ChildItem -LiteralPath (Get-TestUiFolder) -File -Filter '*.ps1')) {
+            (Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8) | Should -Not -Match '(?m)^\s*(Disconnect|Connect)-'
+        }
+    }
+    It 'opens a saved snapshot, lists the 24 results and filters them with a tile' -Skip:$NoWpf {
         $output = Join-Path -Path $TestDrive -ChildPath 'window-output'
         $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
         $script = {
@@ -752,10 +1231,13 @@ Describe 'App window: the window code' {
                     $state = $script:UiState
                     $control = $state.Control
                     $startFocus = [bool]$control.ReadButton.IsDefault
+                    $suggested = [string]$control.OutputFolderBox.Text
                     $control.OutputFolderBox.Text = $OutputFolder
                     # The same function the 'Open a saved snapshot' button calls, once a file is chosen.
                     Invoke-UiOpenSnapshot -Path $Snapshot
                     $startedOffThread = ($state.Screen -eq 'Run' -and $null -ne $state.Run)
+                    $stepsShown = @($control.RunStepList.ItemsSource).Count
+                    $signInCard = [string]$control.SignInCard.Visibility
                     $deadline = (Get-Date).AddSeconds(120)
                     while ($state.Screen -ne 'Result' -and $control.MessagePanel.Visibility -ne 'Visible' -and (Get-Date) -lt $deadline) {
                         # Let the window's thread do its work, as it does when the window is open.
@@ -765,21 +1247,34 @@ Describe 'App window: the window code' {
                         [System.Windows.Threading.Dispatcher]::PushFrame($frame)
                         Start-Sleep -Milliseconds 50
                     }
-                    $control.FilterBox.SelectedIndex = 1
-                    $filtered = $control.ResultList.Items.Count
-                    $control.FilterBox.SelectedIndex = 0
+                    $allRows = $control.ResultList.Items.Count
+                    $tiles = (@(Get-UiTile | ForEach-Object { "$($_.DataContext.Status)=$($_.DataContext.Count):$([int][bool]$_.IsEnabled)" }) -join ',')
+                    $control.TileFail.IsChecked = $true
+                    $failRows = $control.ResultList.Items.Count
+                    $failOnly = (@($control.ResultList.Items | Where-Object { $_.Status -ne 'Fail' }).Count -eq 0)
+                    $failSelected = [string]$control.DetailTitle.Text
+                    $control.TileAll.IsChecked = $true
                     [pscustomobject]@{
                         Title            = [string]$window.Title
                         DefaultButton    = $startFocus
+                        Suggested        = $suggested
                         StartedOffThread = $startedOffThread
+                        StepsShown       = $stepsShown
+                        SignInCard       = $signInCard
                         Screen           = [string]$state.Screen
                         Message          = "$($control.MessageTitle.Text) $($control.MessageDetailText.Text)"
-                        Rows             = $control.ResultList.Items.Count
-                        FilteredRows     = $filtered
-                        Summary          = (@($control.SummaryList.ItemsSource | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',')
+                        Rows             = $allRows
+                        RowsAgain        = $control.ResultList.Items.Count
+                        Tiles            = $tiles
+                        FailRows         = $failRows
+                        FailOnly         = $failOnly
+                        FailSelected     = $failSelected
+                        Summary          = [string]$control.ResultSummary.Text
                         Selected         = [string]$control.DetailTitle.Text
-                        Heading          = [string]$control.ResultHeading.Text
-                        ReportButton     = [bool]$control.OpenReportButton.IsEnabled
+                        Heading          = [string]$control.HeaderContext.Text
+                        ReportButton     = [string]$control.OpenReportButton.Visibility
+                        SavedTo          = [string]$control.OutputPathText.Text
+                        SignedOutNote    = [string]$control.SignedOutNote.Visibility
                         OutputPath       = [string]$state.OutputPath
                     }
                 }
@@ -794,18 +1289,121 @@ Describe 'App window: the window code' {
         $result | Should -HaveCount 1
         $result[0].Message.Trim() | Should -BeNullOrEmpty
         $result[0].Title | Should -Be 'Microsoft 365 Checklist Reader'
+        $result[0].DefaultButton | Should -BeTrue
+        $result[0].Suggested | Should -Match 'M365 Checklist Reader\\\d{4}-\d{2}-\d{2} \d{4}'
         $result[0].StartedOffThread | Should -BeTrue
+        $result[0].StepsShown | Should -Be 3
+        $result[0].SignInCard | Should -Be 'Collapsed'
         $result[0].Screen | Should -Be 'Result'
         $result[0].Rows | Should -Be 24
-        $result[0].FilteredRows | Should -Be 9
-        $result[0].Summary | Should -Be 'Fail=9,Warning=6,Error=0,NotAvailable=1,Manual=8,Pass=0'
+        $result[0].RowsAgain | Should -Be 24
+        $result[0].Tiles | Should -Be 'All=24:1,Fail=9:1,Warning=6:1,Error=0:0,NotAvailable=1:1,Manual=8:1,Pass=0:0'
+        $result[0].FailRows | Should -Be 9
+        $result[0].FailOnly | Should -BeTrue
+        $result[0].FailSelected | Should -Match '^\d+\. '
+        $result[0].Summary | Should -Be '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
         $result[0].Selected | Should -Match '^1\. '
         $result[0].Heading | Should -Match 'Example Supplies Ltd'
-        $result[0].ReportButton | Should -BeTrue
+        $result[0].ReportButton | Should -Be 'Visible'
+        $result[0].SavedTo | Should -Be "Saved to $($result[0].OutputPath)"
+        # Nobody signed in, so there is nothing to sign out of.
+        $result[0].SignedOutNote | Should -Be 'Collapsed'
         foreach ($name in @('results.json', 'report.md', 'report.html')) {
             Test-Path -LiteralPath (Join-Path -Path $output -ChildPath $name) | Should -BeTrue
         }
         Test-Path -LiteralPath (Join-Path -Path $output -ChildPath 'snapshot.json') | Should -BeFalse
+    }
+    It 'shows a message with a way forward when the file is not a snapshot, and leaves no folder behind' -Skip:$NoWpf {
+        $output = Join-Path -Path $TestDrive -ChildPath 'window-bad-output'
+        $bad = Join-Path -Path $TestDrive -ChildPath 'window-not-a-snapshot.json'
+        Set-Content -LiteralPath $bad -Value '{ "hello": "world" }' -Encoding UTF8
+        $script = {
+            param($Manifest, $Snapshot, $OutputFolder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Snapshot, $OutputFolder)
+                $window = Initialize-UiWindow
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $control.OutputFolderBox.Text = $OutputFolder
+                    Invoke-UiOpenSnapshot -Path $Snapshot
+                    $deadline = (Get-Date).AddSeconds(120)
+                    while ($state.Screen -ne 'Result' -and $control.MessagePanel.Visibility -ne 'Visible' -and (Get-Date) -lt $deadline) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                    [pscustomobject]@{
+                        Screen  = [string]$state.Screen
+                        Message = [string]$control.MessagePanel.Visibility
+                        Title   = [string]$control.MessageTitle.Text
+                        Advice  = [string]$control.MessageAdvice.Text
+                        Action  = [string]$control.MessageAction1.Content
+                        Action1 = [string]$control.MessageAction1.Visibility
+                        Action2 = [string]$control.MessageAction2.Visibility
+                        Detail  = [string]$control.MessageDetailText.Text
+                    }
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+            } $Snapshot $OutputFolder
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $bad, $output))
+        $result | Should -HaveCount 1
+        $result[0].Screen | Should -Be 'Start'
+        $result[0].Message | Should -Be 'Visible'
+        $result[0].Title | Should -Be 'That file is not a snapshot this app can read'
+        $result[0].Advice | Should -Match 'snapshot\.json'
+        $result[0].Action | Should -Be 'Choose another file'
+        $result[0].Action1 | Should -Be 'Visible'
+        $result[0].Action2 | Should -Be 'Collapsed'
+        $result[0].Detail | Should -Match 'not a snapshot'
+        Test-Path -LiteralPath $output | Should -BeFalse
+    }
+    It 'takes its colours from Windows in high-contrast mode, and puts its own back afterwards' -Skip:$NoWpf {
+        $script = {
+            param($Manifest)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                $window = Initialize-UiWindow
+                try {
+                    $resource = $window.Resources
+                    Show-UiTheme -HighContrast $true
+                    $high = @(
+                        foreach ($name in (Get-UiHighContrastMap).Keys) {
+                            $wanted = [System.Windows.SystemColors].GetProperty("$((Get-UiHighContrastMap)[$name])Brush").GetValue($null, $null)
+                            if (-not [object]::ReferenceEquals($resource[$name], $wanted)) { $name }
+                        }
+                    )
+                    Show-UiTheme -HighContrast $false
+                    $light = @(
+                        foreach ($name in (Get-UiPalette).Keys) {
+                            if ([string]$resource[$name].Color -ne ('#FF' + (Get-UiPalette)[$name].Substring(1))) { $name }
+                        }
+                    )
+                    [pscustomobject]@{ NotFromWindows = ($high -join ','); NotPutBack = ($light -join ',') }
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+            }
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest)))
+        $result | Should -HaveCount 1
+        $result[0].NotFromWindows | Should -BeNullOrEmpty
+        $result[0].NotPutBack | Should -BeNullOrEmpty
     }
 }
 
@@ -822,20 +1420,48 @@ Describe 'App window: the launcher' {
         $launcherText | Should -Match 'tools\\Start-M365ChecklistReaderApp\.ps1'
         Test-Path -LiteralPath $startScript -PathType Leaf | Should -BeTrue
     }
-    It 'uses PowerShell 7 if it is there, and Windows PowerShell if not' {
-        $launcherText | Should -Match 'set "PSEXE=powershell\.exe"'
-        $launcherText | Should -Match 'where pwsh\.exe'
-        $launcherText | Should -Match 'set "PSEXE=pwsh\.exe"'
+    It 'uses Windows PowerShell, and PowerShell 7 only when the Microsoft Graph module is found there alone' {
+        $default = $launcherText.IndexOf('set "PSEXE=powershell.exe"')
+        $lookFor7 = $launcherText.IndexOf('where pwsh.exe')
+        $checkWindows = $launcherText.IndexOf('powershell.exe -NoProfile -Command "%FINDGRAPH%"')
+        $checkSeven = $launcherText.IndexOf('pwsh.exe -NoProfile -Command "%FINDGRAPH%"')
+        $useSeven = $launcherText.IndexOf('set "PSEXE=pwsh.exe"')
+        $run = $launcherText.IndexOf('"%PSEXE%" -NoProfile')
+        $default | Should -BeGreaterThan 0
+        $lookFor7 | Should -BeGreaterThan $default
+        $checkWindows | Should -BeGreaterThan $lookFor7
+        $checkSeven | Should -BeGreaterThan $checkWindows
+        $useSeven | Should -BeGreaterThan $checkSeven
+        $run | Should -BeGreaterThan $useSeven
+        ([regex]::Matches($launcherText, 'set "PSEXE=')).Count | Should -Be 2
+        # The check only looks for the module. It loads and installs nothing.
+        $launcherText | Should -Match 'Get-Module -ListAvailable -Name Microsoft\.Graph\.Authentication'
+    }
+    It 'starts its console window minimised, after checking that the app files are there' {
+        $check = $launcherText.IndexOf('if not exist "%APPSCRIPT%"')
+        $again = $launcherText.IndexOf('start "Microsoft 365 Checklist Reader console" /min')
+        $check | Should -BeGreaterThan 0
+        $again | Should -BeGreaterThan $check
+        $launcherText | Should -Match '"%~f0" /minimised'
+        $launcherText | Should -Match 'if /i not "%~1"=="/minimised"'
+    }
+    It 'keeps the console open with the message when the app stops because of a problem' {
+        $launcherText | Should -Match '(?s)if errorlevel 1 \(.*The app stopped because of a problem.*pause.*exit /b 1'
+        (Get-Content -LiteralPath $startScript -Raw) | Should -Match 'MessageBox'
     }
     It 'changes no setting of the computer or the user' {
         $launcherText | Should -Not -Match '(?i)Set-ExecutionPolicy|reg(\.exe)? add|setx|-Scope\s+(LocalMachine|CurrentUser)|runas|-Verb'
-        $launcherText | Should -Not -Match '(?i)https?:|curl|bitsadmin|Invoke-WebRequest|Install-Module'
+        $launcherText | Should -Not -Match '(?i)https?:|curl|bitsadmin|Invoke-WebRequest|Install-Module|Import-Module'
         $launcherText | Should -Not -Match '[^\x00-\x7F]'
     }
     It 'opens the same window as the module command' {
         $text = Get-Content -LiteralPath $startScript -Raw
         $text | Should -Match '(?m)^\s*Show-M365ChecklistReader\s*$'
         (Get-Command -Module M365ChecklistReader).Name | Should -Contain 'Show-M365ChecklistReader'
+    }
+    It 'brings the window to the front when it opens, because the console is minimised' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw
+        $text | Should -Match '\.Activate\(\)'
     }
     It 'refuses to open the window on a thread that WPF cannot use' -Skip:$NoWpf {
         $shell = [powershell]::Create()

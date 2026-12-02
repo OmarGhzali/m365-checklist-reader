@@ -3,408 +3,1394 @@
         Title="Microsoft 365 Checklist Reader"
         Width="1000" Height="680" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterScreen"
-        FontSize="14"
-        UseLayoutRounding="True"
-        Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-        Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}">
+        FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Background="{DynamicResource Brush.Paper}"
+        Foreground="{DynamicResource Brush.Ink}">
     <!--
         The window of the app. It is loaded at run time and holds no code.
-        Colours come from Windows, so that high-contrast mode is respected. The only
-        fixed colours are the status colours, and they are switched off in
-        high-contrast mode. Every status is shown as words and a shape as well.
+
+        Colours: every colour is a named brush, used by its name. The palette below is
+        the one place in this file where colour values are written. Get-UiPalette holds
+        the same values as data, and a test compares the two. In high-contrast mode the
+        code puts the colours of Windows in place of every brush. A dark theme would be
+        one more set of the same brushes.
+
+        Every status is shown as words and a shape. Colour only repeats it.
     -->
     <Window.Resources>
+        <!-- Palette: start -->
+        <SolidColorBrush x:Key="Brush.Paper" Color="#F6F7F5"/>
+        <SolidColorBrush x:Key="Brush.Raised" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Brush.Ink" Color="#16202A"/>
+        <SolidColorBrush x:Key="Brush.InkMuted" Color="#5C6B78"/>
+        <SolidColorBrush x:Key="Brush.Rule" Color="#C9D0D6"/>
+        <SolidColorBrush x:Key="Brush.ControlBorder" Color="#5C6B78"/>
+        <SolidColorBrush x:Key="Brush.Primary" Color="#8E1F2F"/>
+        <SolidColorBrush x:Key="Brush.PrimaryDeep" Color="#6E1624"/>
+        <SolidColorBrush x:Key="Brush.OnPrimary" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Brush.Accent" Color="#6E1624"/>
+        <SolidColorBrush x:Key="Brush.Focus" Color="#0B6E8A"/>
+        <SolidColorBrush x:Key="Brush.Hover" Color="#F6F7F5"/>
+        <SolidColorBrush x:Key="Brush.Pressed" Color="#E9ECEA"/>
+        <SolidColorBrush x:Key="Brush.Selected" Color="#EEF0ED"/>
+        <SolidColorBrush x:Key="Brush.DisabledFill" Color="#ECEEED"/>
+        <SolidColorBrush x:Key="Brush.DisabledText" Color="#5C6B78"/>
+        <SolidColorBrush x:Key="Brush.Status.Pass" Color="#1D5FA3"/>
+        <SolidColorBrush x:Key="Brush.Status.Warning" Color="#8A5A00"/>
+        <SolidColorBrush x:Key="Brush.Status.Fail" Color="#96470F"/>
+        <SolidColorBrush x:Key="Brush.Status.Manual" Color="#0B6E8A"/>
+        <SolidColorBrush x:Key="Brush.Status.NotAvailable" Color="#5C6B78"/>
+        <SolidColorBrush x:Key="Brush.Status.Error" Color="#6E1624"/>
+        <SolidColorBrush x:Key="Brush.Tint.Pass" Color="#EBF1F7"/>
+        <SolidColorBrush x:Key="Brush.Tint.Warning" Color="#F4F0E8"/>
+        <SolidColorBrush x:Key="Brush.Tint.Fail" Color="#F6EEE9"/>
+        <SolidColorBrush x:Key="Brush.Tint.Manual" Color="#E9F2F4"/>
+        <SolidColorBrush x:Key="Brush.Tint.NotAvailable" Color="#F0F2F3"/>
+        <SolidColorBrush x:Key="Brush.Tint.Error" Color="#F2EAEB"/>
+        <!-- Palette: end -->
+
+        <!-- Shapes that only this file uses. The shapes of statuses and steps come from Get-UiShape. -->
+        <Geometry x:Key="Shape.Eye">F0 M1,8 C3,4.2 5.5,3 8,3 C10.5,3 13,4.2 15,8 C13,11.8 10.5,13 8,13 C5.5,13 3,11.8 1,8 Z M8,5.4 A2.6,2.6 0 1 0 8,10.6 A2.6,2.6 0 1 0 8,5.4 Z</Geometry>
+        <Geometry x:Key="Shape.Person">M8,1.5 A3,3 0 1 0 8,7.5 A3,3 0 1 0 8,1.5 Z M2.5,15 C2.5,11 5,9 8,9 C11,9 13.5,11 13.5,15 Z</Geometry>
+        <Geometry x:Key="Shape.Computer">F0 M1.5,2.5 L14.5,2.5 L14.5,11.5 L1.5,11.5 Z M3,4 L3,10 L13,10 L13,4 Z M5,13.5 L11,13.5 L11,15 L5,15 Z M7,11.5 L9,11.5 L9,13.5 L7,13.5 Z</Geometry>
+        <Geometry x:Key="Shape.Lock">F0 M3,7 L13,7 L13,15 L3,15 Z M4.5,7 L4.5,5 A3.5,3.5 0 0 1 11.5,5 L11.5,7 L10,7 L10,5 A2,2 0 0 0 6,5 L6,7 Z</Geometry>
+        <Geometry x:Key="Shape.Chevron">M3,5 L8,10 L13,5 L14.2,6.2 L8,12.4 L1.8,6.2 Z</Geometry>
+        <Geometry x:Key="Shape.Close">M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z</Geometry>
+        <Geometry x:Key="Shape.Tick">M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z</Geometry>
+        <Geometry x:Key="Shape.Triangle">F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z</Geometry>
+        <Geometry x:Key="Shape.Info">F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M7.2,7 L8.8,7 L8.8,12 L7.2,12 Z M7.2,4 L8.8,4 L8.8,5.7 L7.2,5.7 Z</Geometry>
+
+        <!-- Keyboard focus: a 2px ring in the focus colour, 2px away from the control. -->
         <Style x:Key="FocusRing">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Rectangle Margin="-3" StrokeThickness="2" RadiusX="2" RadiusY="2" SnapsToDevicePixels="True"
-                                   Stroke="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
+                        <Rectangle Margin="-4" StrokeThickness="2" RadiusX="7" RadiusY="7" SnapsToDevicePixels="True"
+                                   Stroke="{DynamicResource Brush.Focus}"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- The same ring, drawn inside, for rows of a list, which a ring outside would clip. -->
         <Style x:Key="FocusRingInside">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Rectangle Margin="1" StrokeThickness="2" SnapsToDevicePixels="True"
-                                   Stroke="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
+                        <Rectangle Margin="1" StrokeThickness="2" RadiusX="4" RadiusY="4" SnapsToDevicePixels="True"
+                                   Stroke="{DynamicResource Brush.Focus}"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-            <Setter Property="Padding" Value="14,6"/>
-            <Setter Property="MinHeight" Value="34"/>
-            <Setter Property="MinWidth" Value="90"/>
-            <Setter Property="Margin" Value="0,0,10,8"/>
-        </Style>
-        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-            <Setter Property="Margin" Value="0,5,0,5"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-            <Setter Property="Padding" Value="4,4"/>
-            <Setter Property="MinHeight" Value="32"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-            <Setter Property="MinHeight" Value="32"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-        </Style>
-        <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
-            <Setter Property="Padding" Value="0,6,0,3"/>
-        </Style>
-        <Style TargetType="GroupBox" BasedOn="{StaticResource {x:Type GroupBox}}">
-            <Setter Property="Padding" Value="10,8,10,8"/>
-            <Setter Property="Margin" Value="0,0,0,14"/>
-        </Style>
-        <Style x:Key="Heading" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="22"/>
+        <!-- Text -->
+        <Style x:Key="Text.Title" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
-        <Style x:Key="Body" TargetType="TextBlock">
+        <Style x:Key="Text.Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
-        <!-- A read-only box for text the person may want to select and copy. -->
-        <Style x:Key="ReadOnlyText" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Style x:Key="Text.Body" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="20"/>
+        </Style>
+        <Style x:Key="Text.Muted" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="18"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}"/>
+        </Style>
+        <Style x:Key="Text.Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,14,0,4"/>
+        </Style>
+        <!-- A problem with one field, shown next to the field. -->
+        <Style x:Key="Text.FieldError" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error}"/>
+        </Style>
+        <!-- The label of a field. -->
+        <Style x:Key="FieldLabel" TargetType="Label">
+            <Setter Property="Padding" Value="0,12,0,4"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+        </Style>
+
+        <!-- Cards -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Brush.Raised}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="20,16,20,16"/>
+        </Style>
+
+        <!-- Buttons. The plain button is the secondary one. -->
+        <ControlTemplate x:Key="Template.Button" TargetType="Button">
+            <Border CornerRadius="4" SnapsToDevicePixels="True"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"
+                                  Margin="{TemplateBinding Padding}"/>
+            </Border>
+        </ControlTemplate>
+        <Style x:Key="Button.Secondary" TargetType="Button">
+            <Setter Property="Template" Value="{StaticResource Template.Button}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Raised}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.ControlBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,0,16,1"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="MinWidth" Value="88"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Hover}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Pressed}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Brush.DisabledFill}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}"/>
+        <Style x:Key="Button.Primary" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+            <Setter Property="Background" Value="{DynamicResource Brush.Primary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="20,0,20,1"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryDeep}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryDeep}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryDeep}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Brush.DisabledFill}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- A quiet button, for low-emphasis actions. It reads as a link. -->
+        <Style x:Key="Button.Quiet" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,0,10,1"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Selected}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Pressed}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="BorderBrush" Value="Transparent"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- A square button that holds only a shape. It must be given an accessible name. -->
+        <Style x:Key="Button.Icon" TargetType="Button" BasedOn="{StaticResource Button.Quiet}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="36"/>
+        </Style>
+
+        <!-- Text boxes -->
+        <Style TargetType="TextBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Raised}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.ControlBorder}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Focus}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,0,8,0"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Chrome" CornerRadius="4" SnapsToDevicePixels="True"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Brush.Focus}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.DisabledFill}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A command to copy, in a mono box. -->
+        <Style x:Key="TextBox.Command" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="8,7,8,7"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Paper}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+        <!-- Text that can be selected and copied, with no box round it. -->
+        <Style x:Key="TextBox.Plain" TargetType="TextBox">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Padding" Value="0,2"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Focus}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="-2,0,-2,0"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
-        <!-- A status, shown as a shape and words. Colour is added outside high-contrast mode. -->
-        <DataTemplate x:Key="StatusPill">
-            <Border x:Name="PillBorder" CornerRadius="3" BorderThickness="1" Padding="6,2" HorizontalAlignment="Left"
-                    Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-                    BorderBrush="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}">
-                <StackPanel Orientation="Horizontal">
-                    <Path x:Name="PillShape" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
-                          Data="{Binding Shape}"
-                          Fill="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
-                    <TextBlock x:Name="PillText" Text="{Binding StatusLabel}" FontWeight="SemiBold" VerticalAlignment="Center"
-                               Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
-                </StackPanel>
-            </Border>
+        <!-- Check boxes -->
+        <Style TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="Margin" Value="0,6,0,6"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="Box" Grid.Column="0" Width="20" Height="20" CornerRadius="3" VerticalAlignment="Top"
+                                    Background="{DynamicResource Brush.Raised}"
+                                    BorderBrush="{DynamicResource Brush.ControlBorder}" BorderThickness="1">
+                                <Path x:Name="Mark" Width="12" Height="12" Stretch="Uniform" Visibility="Collapsed"
+                                      Data="{StaticResource Shape.Tick}" Fill="{DynamicResource Brush.OnPrimary}"/>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Top" RecognizesAccessKey="True"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Brush.Primary}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Brush.Primary}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Expanders: a quiet header with a chevron. -->
+        <Style x:Key="ExpanderHeader" TargetType="ToggleButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Chrome" CornerRadius="4" Background="Transparent" Padding="6,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path x:Name="Arrow" Width="12" Height="12" Stretch="Uniform" Margin="0,1,8,0" VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5"
+                                      Data="{StaticResource Shape.Chevron}" Fill="{DynamicResource Brush.Ink}">
+                                    <Path.RenderTransform>
+                                        <RotateTransform Angle="-90"/>
+                                    </Path.RenderTransform>
+                                </Path>
+                                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="0"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.Selected}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Expander">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                            <ToggleButton x:Name="HeaderSite" Style="{StaticResource ExpanderHeader}"
+                                          Content="{TemplateBinding Header}"
+                                          AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                            <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" Margin="0,8,0,0"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Scroll bars: a slim rounded thumb. -->
+        <Style x:Key="ScrollBar.Page" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ScrollBar.Thumb" TargetType="Thumb">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Grip" CornerRadius="3" Margin="3" Background="{DynamicResource Brush.InkMuted}"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Brush.Ink}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="ScrollBar.Vertical" TargetType="ScrollBar">
+            <Grid Background="Transparent">
+                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollBar.Page}" Command="ScrollBar.PageUpCommand" AutomationProperties.Name="Page up"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource ScrollBar.Thumb}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollBar.Page}" Command="ScrollBar.PageDownCommand" AutomationProperties.Name="Page down"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
+        <ControlTemplate x:Key="ScrollBar.Horizontal" TargetType="ScrollBar">
+            <Grid Background="Transparent">
+                <Track x:Name="PART_Track">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollBar.Page}" Command="ScrollBar.PageLeftCommand" AutomationProperties.Name="Page left"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource ScrollBar.Thumb}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollBar.Page}" Command="ScrollBar.PageRightCommand" AutomationProperties.Name="Page right"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="MinWidth" Value="12"/>
+            <Setter Property="Template" Value="{StaticResource ScrollBar.Vertical}"/>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="12"/>
+                    <Setter Property="MinHeight" Value="12"/>
+                    <Setter Property="Template" Value="{StaticResource ScrollBar.Horizontal}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The progress bar -->
+        <Style TargetType="ProgressBar">
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" CornerRadius="4" Background="{DynamicResource Brush.Paper}"
+                                    BorderBrush="{DynamicResource Brush.ControlBorder}" BorderThickness="1"/>
+                            <Border x:Name="PART_Indicator" CornerRadius="4" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Brush.Primary}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A status as a shape and its words. Used in the list and on the filter tiles. -->
+        <DataTemplate x:Key="StatusMark">
+            <StackPanel Orientation="Horizontal">
+                <Path x:Name="Mark" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,1,6,0"
+                      Data="{Binding Shape}" Fill="{DynamicResource Brush.Ink}"/>
+                <TextBlock x:Name="Word" Text="{Binding StatusLabel}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Brush.Ink}"/>
+            </StackPanel>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding UseColour}" Value="True">
-                    <Setter TargetName="PillBorder" Property="Background" Value="#FFFFFF"/>
-                    <Setter TargetName="PillBorder" Property="BorderBrush" Value="{Binding Colour}"/>
-                    <Setter TargetName="PillShape" Property="Fill" Value="{Binding Colour}"/>
-                    <Setter TargetName="PillText" Property="Foreground" Value="{Binding Colour}"/>
+                <DataTrigger Binding="{Binding Status}" Value="All">
+                    <Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Pass">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.Status.Pass}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Status.Pass}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Warning">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.Status.Warning}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Status.Warning}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Fail">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.Status.Fail}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Status.Fail}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Manual">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.Status.Manual}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Status.Manual}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="NotAvailable">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.Status.NotAvailable}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Status.NotAvailable}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Error">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.Status.Error}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Status.Error}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Muted}" Value="True">
+                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Brush.DisabledText}"/>
+                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- A status as a tag, with a tint behind it. Used in the detail of a check. -->
+        <DataTemplate x:Key="StatusTag">
+            <Border x:Name="Tag" CornerRadius="4" BorderThickness="1" Padding="8,3,10,4" HorizontalAlignment="Left"
+                    Background="{DynamicResource Brush.Raised}" BorderBrush="{DynamicResource Brush.ControlBorder}">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StatusMark}"/>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Pass">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource Brush.Tint.Pass}"/>
+                    <Setter TargetName="Tag" Property="BorderBrush" Value="{DynamicResource Brush.Status.Pass}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Warning">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource Brush.Tint.Warning}"/>
+                    <Setter TargetName="Tag" Property="BorderBrush" Value="{DynamicResource Brush.Status.Warning}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Fail">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource Brush.Tint.Fail}"/>
+                    <Setter TargetName="Tag" Property="BorderBrush" Value="{DynamicResource Brush.Status.Fail}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Manual">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource Brush.Tint.Manual}"/>
+                    <Setter TargetName="Tag" Property="BorderBrush" Value="{DynamicResource Brush.Status.Manual}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="NotAvailable">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource Brush.Tint.NotAvailable}"/>
+                    <Setter TargetName="Tag" Property="BorderBrush" Value="{DynamicResource Brush.Status.NotAvailable}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Error">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource Brush.Tint.Error}"/>
+                    <Setter TargetName="Tag" Property="BorderBrush" Value="{DynamicResource Brush.Status.Error}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Lists -->
+        <Style TargetType="ListBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Raised}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <Border CornerRadius="6" SnapsToDevicePixels="True"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer Focusable="False" Padding="4">
+                                <ItemsPresenter/>
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A row. Selected: a bar at the left, a tint and a heavier title. Never colour alone. -->
+        <Style x:Key="ListRow" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="12,7,8,7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid>
+                            <Border x:Name="Back" CornerRadius="4" Background="Transparent"/>
+                            <Border x:Name="Bar" Width="3" CornerRadius="1.5" HorizontalAlignment="Left" Margin="3,6,0,6" Visibility="Collapsed"
+                                    Background="{DynamicResource Brush.Primary}"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.Hover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.Selected}"/>
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A row of the list of steps. It shows no selection. -->
+        <Style x:Key="StepRow" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border Background="Transparent" Padding="12,6,8,6">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A filter tile. The tiles act as one group of radio buttons. Selected: a thicker border and a filled marker. -->
+        <Style x:Key="Tile" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Raised}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.ControlBorder}"/>
+            <Setter Property="GroupName" Value="StatusFilter"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border x:Name="Chrome" CornerRadius="6" BorderThickness="1" SnapsToDevicePixels="True"
+                                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"/>
+                            <Grid Margin="10,7,10,5">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Row="0" Grid.ColumnSpan="2" Content="{Binding}" ContentTemplate="{StaticResource StatusMark}"/>
+                                <TextBlock x:Name="Number" Grid.Row="1" Grid.Column="0" Text="{Binding Count}" FontSize="24" FontWeight="SemiBold"/>
+                                <Grid Grid.Row="1" Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Ring" StrokeThickness="1.5" Stroke="{DynamicResource Brush.ControlBorder}"/>
+                                    <Ellipse x:Name="Dot" Margin="3.5" Visibility="Collapsed" Fill="{DynamicResource Brush.Ink}"/>
+                                </Grid>
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.Hover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderThickness" Value="2"/>
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Brush.Ink}"/>
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.Selected}"/>
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Brush.Ink}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.Paper}"/>
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Brush.Rule}"/>
+                                <Setter TargetName="Ring" Property="Visibility" Value="Hidden"/>
+                                <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- One of the three points on the start screen. -->
+        <Style x:Key="TrustShape" TargetType="Path">
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,1,10,0"/>
+            <Setter Property="Fill" Value="{DynamicResource Brush.Accent}"/>
+        </Style>
+        <!-- The second line of a point. It is left out in a short window. -->
+        <Style x:Key="TrustLine" TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, ElementName=TrustGrid}" Value="Short">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Messages: what went wrong and what to do next. -->
-        <Border x:Name="MessagePanel" Grid.Row="0" Visibility="Collapsed" Padding="16,12,16,6" BorderThickness="0,0,0,2"
-                Background="{DynamicResource {x:Static SystemColors.InfoBrushKey}}"
-                BorderBrush="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}"
-                TextElement.Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}">
+        <!-- Header -->
+        <Border Grid.Row="0" Padding="24,10,24,11" BorderThickness="0,0,0,1"
+                Background="{DynamicResource Brush.Raised}" BorderBrush="{DynamicResource Brush.Rule}">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Ellipse Grid.Column="0" Width="10" Height="10" Margin="0,2,10,0" VerticalAlignment="Center" Fill="{DynamicResource Brush.Primary}"/>
+                <TextBlock Grid.Column="1" Text="Microsoft 365 Checklist Reader" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Margin="12,2,0,0" Padding="8,1,8,2" CornerRadius="10" BorderThickness="1" VerticalAlignment="Center"
+                        BorderBrush="{DynamicResource Brush.InkMuted}">
+                    <TextBlock Text="Read-only" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.InkMuted}"/>
+                </Border>
+                <TextBlock x:Name="HeaderContext" Grid.Column="3" Margin="24,2,0,0" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.InkMuted}"/>
+            </Grid>
+        </Border>
+
+        <!-- A message: what happened and what to do next. It sits above the current screen. -->
+        <Border x:Name="MessagePanel" Grid.Row="1" Visibility="Collapsed" Margin="24,16,24,0" CornerRadius="6" BorderThickness="1"
+                Background="{DynamicResource Brush.Raised}" BorderBrush="{DynamicResource Brush.Rule}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                    <TextBlock x:Name="MessageTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4"
-                               Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
-                               AutomationProperties.LiveSetting="Assertive"/>
-                    <TextBlock x:Name="MessageAdvice" Style="{StaticResource Body}"/>
-                    <Expander x:Name="MessageDetailExpander" Header="Technical details" Margin="0,0,0,6"
-                              Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}">
-                        <TextBox x:Name="MessageDetailText" Style="{StaticResource ReadOnlyText}" Margin="22,4,0,0" MaxHeight="120"
-                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas"
-                                 Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}"
+                <Border Grid.Column="0" Width="4" CornerRadius="5,0,0,5">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource Brush.Status.Error}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                    <Setter Property="Background" Value="{DynamicResource Brush.Status.Warning}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Info">
+                                    <Setter Property="Background" Value="{DynamicResource Brush.Status.Manual}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+                <Path Grid.Column="1" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" Margin="14,14,0,0" Data="{Binding Shape}">
+                    <Path.Style>
+                        <Style TargetType="Path">
+                            <Setter Property="Fill" Value="{DynamicResource Brush.Status.Error}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Warning}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Info">
+                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Manual}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Path.Style>
+                </Path>
+                <StackPanel Grid.Column="2" Margin="12,11,8,10">
+                    <TextBlock x:Name="MessageTitle" Style="{StaticResource Text.Section}" Focusable="True"
+                               FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.LiveSetting="Assertive"/>
+                    <TextBlock x:Name="MessageAdvice" Style="{StaticResource Text.Body}" Margin="0,4,0,0"/>
+                    <WrapPanel x:Name="MessageActionPanel" Margin="0,10,0,0">
+                        <Button x:Name="MessageAction1" Margin="0,0,8,4" Visibility="Collapsed" Content="Action"/>
+                        <Button x:Name="MessageAction2" Margin="0,0,8,4" Visibility="Collapsed" Content="Action"/>
+                    </WrapPanel>
+                    <Expander x:Name="MessageDetailExpander" Margin="-6,2,0,0" Header="Technical details" AutomationProperties.Name="Technical details">
+                        <TextBox x:Name="MessageDetailText" Style="{StaticResource TextBox.Plain}" Margin="26,0,0,4" MaxHeight="96"
+                                 FontFamily="Consolas" FontSize="13" VerticalScrollBarVisibility="Auto"
                                  AutomationProperties.Name="Technical details"/>
                     </Expander>
                 </StackPanel>
-                <Button x:Name="MessageCloseButton" Grid.Column="1" VerticalAlignment="Top" Margin="0" Content="Close _message"/>
+                <Button x:Name="MessageCloseButton" Grid.Column="3" Style="{StaticResource Button.Icon}" VerticalAlignment="Top" Margin="0,6,6,0"
+                        AutomationProperties.Name="Close this message" ToolTip="Close this message">
+                    <Path Width="12" Height="12" Stretch="Uniform" Data="{StaticResource Shape.Close}"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
             </Grid>
         </Border>
 
         <!-- Start screen -->
-        <Grid x:Name="StartPanel" Grid.Row="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="20,16,20,4" MaxWidth="900" HorizontalAlignment="Left">
-                <TextBlock Style="{StaticResource Heading}" Text="Microsoft 365 Checklist Reader"/>
-                <TextBlock Style="{StaticResource Body}"
-                           Text="This app reads the settings of a Microsoft 365 tenant and reports them against a 24-point checklist. It only reads. It never creates, changes or removes anything in the tenant."/>
-                <TextBlock Style="{StaticResource Body}"
-                           Text="You sign in through Microsoft's own sign-in window. This app never sees, asks for or stores your password. It runs on this computer and sends nothing anywhere else."/>
-                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,14"
-                           Text="A passing report does not mean that a tenant is secure. Many checks still need a person to decide."/>
+        <ScrollViewer x:Name="StartPanel" Grid.Row="2" Tag="Wide" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel x:Name="StartColumn" Margin="24,24,24,24" MaxWidth="760">
+                <TextBlock x:Name="StartTitle" Style="{StaticResource Text.Title}" Text="Check a Microsoft 365 tenant against the 24-point checklist"/>
+                <TextBlock x:Name="StartLede" Style="{StaticResource Text.Muted}" FontSize="14" LineHeight="20" Margin="0,6,0,0"
+                           Text="Read the settings of a tenant, or open a snapshot saved earlier, and see a result for each check."/>
 
-                <GroupBox Header="Before you read a tenant">
-                    <StackPanel>
-                        <TextBlock x:Name="PrerequisiteIntro" Style="{StaticResource Body}"
-                                   Text="Reading a tenant needs two PowerShell modules from Microsoft. Opening a saved snapshot needs neither."/>
-
-                        <TextBlock FontWeight="SemiBold" Text="Microsoft.Graph.Authentication"/>
-                        <TextBlock x:Name="GraphModuleStatus" Style="{StaticResource Body}"/>
-                        <Grid x:Name="GraphInstallPanel" Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="GraphInstallCommand" Grid.Column="0" IsReadOnly="True" FontFamily="Consolas" Margin="0,0,10,8"
-                                     AutomationProperties.Name="Install command for Microsoft.Graph.Authentication"/>
-                            <Button x:Name="GraphCopyButton" Grid.Column="1" Content="Copy command"
-                                    AutomationProperties.Name="Copy command for Microsoft.Graph.Authentication"/>
-                        </Grid>
-
-                        <TextBlock FontWeight="SemiBold" Text="ExchangeOnlineManagement"/>
-                        <TextBlock x:Name="ExchangeModuleStatus" Style="{StaticResource Body}"/>
-                        <Grid x:Name="ExchangeInstallPanel" Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="ExchangeInstallCommand" Grid.Column="0" IsReadOnly="True" FontFamily="Consolas" Margin="0,0,10,8"
-                                     AutomationProperties.Name="Install command for ExchangeOnlineManagement"/>
-                            <Button x:Name="ExchangeCopyButton" Grid.Column="1" Content="Copy command"
-                                    AutomationProperties.Name="Copy command for ExchangeOnlineManagement"/>
-                        </Grid>
-
-                        <TextBlock x:Name="InstallHelp" Style="{StaticResource Body}"/>
-                        <TextBlock x:Name="CopyNote" Style="{StaticResource Body}" Visibility="Collapsed" FontWeight="SemiBold"
-                                   AutomationProperties.LiveSetting="Polite" Text="Copied."/>
-                        <Button x:Name="CheckAgainButton" HorizontalAlignment="Left" Margin="0" Content="_Check again"/>
-                    </StackPanel>
-                </GroupBox>
-
-                <GroupBox Header="Options">
-                    <StackPanel>
-                        <CheckBox x:Name="SkipExchangeBox" Content="Skip _Exchange Online. Checks 16 to 18 are then not read."/>
-                        <CheckBox x:Name="SkipDnsBox" Content="Skip _DNS lookups. Checks 13 to 15 are then not read."/>
-                        <CheckBox x:Name="HtmlBox" IsChecked="True" Content="Also write an _HTML report."/>
-                        <Label x:Name="TenantIdLabel" Target="{Binding ElementName=TenantIdBox}" Content="_Tenant ID or domain. Leave empty to choose when you sign in."/>
-                        <TextBox x:Name="TenantIdBox" MaxWidth="460" HorizontalAlignment="Left" Width="460" MaxLength="253"/>
-                        <Label x:Name="SignInDaysLabel" Target="{Binding ElementName=SignInDaysBox}" Content="Days of sign-in _logs to read, from 1 to 30."/>
-                        <TextBox x:Name="SignInDaysBox" Width="80" HorizontalAlignment="Left" MaxLength="2" Text="30"/>
-                    </StackPanel>
-                </GroupBox>
-
-                <GroupBox Header="Where to save the output">
-                    <StackPanel>
-                        <Label x:Name="OutputFolderLabel" Target="{Binding ElementName=OutputFolderBox}" Content="Output _folder. It is created if it does not exist."/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="OutputFolderBox" Grid.Column="0" Margin="0,0,10,8"/>
-                            <Button x:Name="BrowseButton" Grid.Column="1" Content="_Browse..."
-                                    AutomationProperties.Name="Browse for the output folder"/>
-                        </Grid>
-                        <TextBlock Style="{StaticResource Body}"
-                                   Text="The output holds details of the tenant, such as the names of administrators and mailboxes. Store it privately."/>
-                        <TextBlock x:Name="SyncNote" Style="{StaticResource Body}" Visibility="Collapsed" FontWeight="SemiBold"
-                                   Text="This folder is inside OneDrive. Files saved here are copied to OneDrive. Choose another folder if the output must stay on this computer."/>
-                    </StackPanel>
-                </GroupBox>
-
-                <TextBlock x:Name="VersionText" Style="{StaticResource Body}"/>
-            </StackPanel>
-        </ScrollViewer>
-            <!-- The two main actions stay in view while the options above scroll. -->
-            <Border Grid.Row="1" BorderThickness="0,1,0,0" Padding="20,10,20,4"
-                    BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
-                <StackPanel>
-                    <WrapPanel>
-                        <Button x:Name="ReadButton" IsDefault="True" FontWeight="SemiBold" Content="_Read a tenant"/>
-                        <Button x:Name="SnapshotButton" Content="_Open a saved snapshot..."/>
-                    </WrapPanel>
-                    <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4"
-                               Text="Reading a tenant takes a few minutes and needs you to sign in. Opening a saved snapshot works offline, with no sign-in."/>
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!-- Running screen -->
-        <ScrollViewer x:Name="RunPanel" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="20,16,20,16" MaxWidth="900" HorizontalAlignment="Left">
-                <TextBlock x:Name="RunTitle" Style="{StaticResource Heading}" Text="Reading the tenant"/>
-                <TextBlock x:Name="RunHelp" Style="{StaticResource Body}"/>
-                <Label x:Name="RunStepLabel" Target="{Binding ElementName=RunStepText}" Content="Step in progress" FontWeight="SemiBold"/>
-                <TextBox x:Name="RunStepText" Style="{StaticResource ReadOnlyText}" FontSize="16" AutomationProperties.LiveSetting="Polite"/>
-                <ProgressBar x:Name="RunProgress" IsIndeterminate="True" Height="14" Margin="0,4,0,6"
-                             AutomationProperties.Name="Working. The time left is not known."/>
-                <TextBlock x:Name="RunElapsedText" Style="{StaticResource Body}"/>
-                <Label x:Name="RunLogLabel" Target="{Binding ElementName=RunLogList}" Content="_Steps finished" FontWeight="SemiBold"/>
-                <ListBox x:Name="RunLogList" MinHeight="120" MaxHeight="260" Margin="0,0,0,12"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         FocusVisualStyle="{StaticResource FocusRing}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <Button x:Name="CancelButton" IsCancel="True" HorizontalAlignment="Left" Content="_Cancel"/>
-                <TextBlock x:Name="CancelNote" Style="{StaticResource Body}"
-                           Text="Cancel stops the read. If a sign-in window is open, you must close that window yourself."/>
-            </StackPanel>
-        </ScrollViewer>
-
-        <!-- Results screen -->
-        <!-- On a small screen the whole screen scrolls, so that the list keeps a usable height. -->
-        <ScrollViewer x:Name="ResultPanel" Grid.Row="1" Visibility="Collapsed" Padding="20,14,20,10"
-                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid MinHeight="500" Height="{Binding ViewportHeight, ElementName=ResultPanel}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-
-            <StackPanel Grid.Row="0">
-                <TextBlock Style="{StaticResource Heading}" Text="Results" Margin="0,0,0,2"/>
-                <TextBlock x:Name="ResultHeading" Style="{StaticResource Body}" Margin="0,0,0,6"/>
-                <ItemsControl x:Name="SummaryList" Focusable="False" IsTabStop="False" Margin="0,0,0,2"
-                              AutomationProperties.Name="Number of checks for each status">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,16,6" AutomationProperties.Name="{Binding AccessibleName}">
-                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StatusPill}"/>
-                                <TextBlock Text="{Binding Count}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6"
-                           Text="A passing report does not mean that the tenant is secure. Read the detail of each check."/>
-            </StackPanel>
-
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="5*" MinWidth="240"/>
-                    <ColumnDefinition Width="6*" MinWidth="240"/>
-                </Grid.ColumnDefinitions>
-
-                <Grid Grid.Column="0" Margin="0,0,14,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="0,0,0,6">
+                <!-- Three points of trust. -->
+                <UniformGrid x:Name="TrustGrid" Columns="3" Tag="Tall" Margin="0,18,-16,0">
+                    <Grid Margin="0,0,16,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Label x:Name="FilterLabel" Grid.Column="0" Target="{Binding ElementName=FilterBox}" Content="_Show:" Padding="0,0,8,0" VerticalAlignment="Center"/>
-                        <ComboBox x:Name="FilterBox" Grid.Column="1" DisplayMemberPath="Label" MaxWidth="260" HorizontalAlignment="Left" MinWidth="190"/>
+                        <Path Grid.Column="0" Style="{StaticResource TrustShape}" Data="{StaticResource Shape.Eye}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Only reads" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Style="{StaticResource TrustLine}" Text="Nothing in the tenant is created, changed or removed."/>
+                        </StackPanel>
                     </Grid>
-                    <Label x:Name="ResultListLabel" Grid.Row="1" Target="{Binding ElementName=ResultList}" Content="_Checks, in groups A to D" FontWeight="SemiBold"/>
-                    <ListBox x:Name="ResultList" Grid.Row="2"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             TextSearch.TextPath="ListTitle">
-                        <ListBox.GroupStyle>
-                            <GroupStyle>
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" Margin="4,10,4,4"/>
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                            </GroupStyle>
-                        </ListBox.GroupStyle>
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
-                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                <Setter Property="Padding" Value="6,5"/>
+                    <Grid Margin="0,0,16,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Style="{StaticResource TrustShape}" Data="{StaticResource Shape.Person}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Microsoft's own sign-in" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Style="{StaticResource TrustLine}" Text="This app never sees or stores your password."/>
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,16,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Style="{StaticResource TrustShape}" Data="{StaticResource Shape.Computer}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Stays on this computer" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Style="{StaticResource TrustLine}" Text="Nothing is sent anywhere else."/>
+                        </StackPanel>
+                    </Grid>
+                </UniformGrid>
+
+                <!-- The two things people come to do. -->
+                <Grid x:Name="ActionGrid" Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="0,0,8,16"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Tag, ElementName=StartPanel}" Value="Narrow">
+                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                        <Setter Property="Margin" Value="0,0,0,16"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <!-- The status sits above the title, so that the row still reads well in a narrow window. -->
-                                <StackPanel>
-                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StatusPill}"/>
-                                    <TextBlock Text="{Binding ListTitle}" TextWrapping="Wrap" Margin="0,4,0,2"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <TextBlock x:Name="EmptyListNote" Grid.Row="2" Visibility="Collapsed" Margin="8" TextWrapping="Wrap"
-                               Text="No check has this status."/>
+                        </Border.Style>
+                        <StackPanel>
+                            <Button x:Name="ReadButton" Style="{StaticResource Button.Primary}" IsDefault="True" Content="_Read a tenant"/>
+                            <TextBlock Style="{StaticResource Text.Body}" Margin="0,12,0,0"
+                                       Text="Takes a few minutes. Sign in with an account that can read the tenant, such as Global Reader."/>
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Path x:Name="ReadyShape" Grid.Column="0" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Top" Margin="0,3,8,0"
+                                      Data="{Binding Shape}">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Status.Pass}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding State}" Value="SetupNeeded">
+                                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Warning}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <TextBlock x:Name="ReadyText" Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            </Grid>
+
+                            <!-- Shown when everything is ready. -->
+                            <Expander x:Name="ModuleDetailExpander" Margin="-6,4,0,-8" Header="Details" AutomationProperties.Name="Details of the set-up">
+                                <TextBlock x:Name="ModuleDetailText" Style="{StaticResource Text.Muted}" Margin="26,-4,0,8"/>
+                            </Expander>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="SnapshotCard">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="8,0,0,16"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Tag, ElementName=StartPanel}" Value="Narrow">
+                                        <Setter Property="Grid.Row" Value="1"/>
+                                        <Setter Property="Grid.Column" Value="0"/>
+                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                        <Setter Property="Margin" Value="0,0,0,16"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <Button x:Name="SnapshotButton" MinHeight="40" Content="_Open a saved snapshot..."/>
+                            <TextBlock Style="{StaticResource Text.Body}" Margin="0,12,0,0"
+                                       Text="Look at a snapshot.json file saved earlier. Works offline, with no sign-in."/>
+                        </StackPanel>
+                    </Border>
+                    <!-- The set-up steps. Shown only when a module is missing. They come after both
+                         actions, so that both stay in view. -->
+                    <Border x:Name="SetupPanel" Style="{StaticResource Card}" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,0,0,16" Visibility="Collapsed">
+                        <StackPanel>
+                        <TextBlock Style="{StaticResource Text.Section}" Text="Set-up for reading a tenant"/>
+                        <TextBlock x:Name="SetupIntro" Style="{StaticResource Text.Body}" Margin="0,6,0,0"/>
+                        <StackPanel x:Name="GraphInstallPanel" Margin="0,10,0,0">
+                            <TextBlock Text="Microsoft.Graph.Authentication" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="GraphModuleStatus" Style="{StaticResource Text.Muted}"/>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="GraphInstallCommand" Grid.Column="0" Style="{StaticResource TextBox.Command}"
+                                         AutomationProperties.Name="Install command for Microsoft.Graph.Authentication"/>
+                                <Button x:Name="GraphCopyButton" Grid.Column="1" Style="{StaticResource Button.Quiet}" Margin="4,0,-10,0" VerticalAlignment="Top" Content="Copy"
+                                        AutomationProperties.Name="Copy the install command for Microsoft.Graph.Authentication"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel x:Name="ExchangeInstallPanel" Margin="0,10,0,0">
+                            <TextBlock Text="ExchangeOnlineManagement" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ExchangeModuleStatus" Style="{StaticResource Text.Muted}"/>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ExchangeInstallCommand" Grid.Column="0" Style="{StaticResource TextBox.Command}"
+                                         AutomationProperties.Name="Install command for ExchangeOnlineManagement"/>
+                                <Button x:Name="ExchangeCopyButton" Grid.Column="1" Style="{StaticResource Button.Quiet}" Margin="4,0,-10,0" VerticalAlignment="Top" Content="Copy"
+                                        AutomationProperties.Name="Copy the install command for ExchangeOnlineManagement"/>
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock x:Name="InstallHelp" Style="{StaticResource Text.Muted}" Margin="0,10,0,0"/>
+                        <TextBlock x:Name="CopyNote" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" Visibility="Collapsed" FontWeight="SemiBold"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <WrapPanel Margin="0,10,0,-4">
+                            <Button x:Name="CheckAgainButton" Margin="0,0,8,4" Content="Check _again"/>
+                            <Button x:Name="SkipExchangeButton" Margin="0,0,8,4" Visibility="Collapsed" Content="Skip the mail checks"/>
+                        </WrapPanel>
+                        </StackPanel>
+                    </Border>
                 </Grid>
 
-                <Border Grid.Column="1" BorderThickness="1" Padding="12,8,6,8"
-                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
-                    <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <StackPanel x:Name="DetailPanel" Margin="0,0,8,0">
-                            <TextBlock x:Name="DetailTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                            <ContentPresenter x:Name="DetailStatus" ContentTemplate="{StaticResource StatusPill}" Margin="0,0,0,6"/>
-                            <Label x:Name="DetailTextLabel" Target="{Binding ElementName=DetailText}" Content="_Detail" FontWeight="SemiBold"/>
-                            <TextBox x:Name="DetailText" Style="{StaticResource ReadOnlyText}"/>
-                            <Label x:Name="DetailEvidenceLabel" Target="{Binding ElementName=DetailEvidence}" Content="_Evidence" FontWeight="SemiBold"/>
-                            <TextBox x:Name="DetailEvidence" Style="{StaticResource ReadOnlyText}"/>
-                            <Label x:Name="DetailCisLabel" Target="{Binding ElementName=DetailCis}" Content="Related CIS _reference" FontWeight="SemiBold"/>
-                            <TextBox x:Name="DetailCis" Style="{StaticResource ReadOnlyText}"/>
-                            <Label x:Name="DetailLicenceLabel" Target="{Binding ElementName=DetailLicence}" Content="_Licence note" FontWeight="SemiBold"/>
-                            <TextBox x:Name="DetailLicence" Style="{StaticResource ReadOnlyText}"/>
-                            <Label x:Name="DetailMethodLabel" Target="{Binding ElementName=DetailMethod}" Content="How it is checked" FontWeight="SemiBold"/>
-                            <TextBox x:Name="DetailMethod" Style="{StaticResource ReadOnlyText}"/>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Border>
-            </Grid>
-
-            <StackPanel Grid.Row="2" Margin="0,10,0,0">
-                <Border BorderThickness="1" Padding="10,6,10,2" Margin="0,0,0,10"
-                        Background="{DynamicResource {x:Static SystemColors.InfoBrushKey}}"
-                        BorderBrush="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}"
-                        TextElement.Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}">
+                <!-- Where the report is saved -->
+                <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,2"
-                                   Text="The output holds details of the tenant, such as the names of administrators and mailboxes. Store it privately. Do not send it by unprotected email."/>
-                        <TextBox x:Name="OutputPathText" Style="{StaticResource ReadOnlyText}" Margin="0,0,0,4"
-                                 Foreground="{DynamicResource {x:Static SystemColors.InfoTextBrushKey}}"
-                                 AutomationProperties.Name="Output folder"/>
+                        <TextBlock Style="{StaticResource Text.Section}" Text="Where the report is saved"/>
+                        <TextBox x:Name="OutputFolderText" Style="{StaticResource TextBox.Plain}" Margin="0,8,0,0" IsTabStop="False"
+                                 AutomationProperties.Name="Folder the report is saved in"/>
+                        <TextBlock x:Name="DefaultFolderNote" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" Visibility="Collapsed"
+                                   Text="Your Documents folder syncs to OneDrive, so reports are saved here instead."/>
+                        <WrapPanel Margin="-10,6,0,0">
+                            <Button x:Name="BrowseButton" Style="{StaticResource Button.Quiet}" Content="_Change..."
+                                    AutomationProperties.Name="Change the folder the report is saved in"/>
+                            <Button x:Name="EditFolderButton" Style="{StaticResource Button.Quiet}" Content="_Type a path"
+                                    AutomationProperties.Name="Type a path for the folder the report is saved in"/>
+                        </WrapPanel>
+                        <StackPanel x:Name="EditFolderPanel" Visibility="Collapsed" Margin="0,0,0,4">
+                            <Label x:Name="OutputFolderLabel" Style="{StaticResource FieldLabel}" Padding="0,4,0,4" Target="{Binding ElementName=OutputFolderBox}"
+                                   Content="_Folder path. It is created if it does not exist."/>
+                            <TextBox x:Name="OutputFolderBox" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                        <TextBlock x:Name="OutputFolderError" Style="{StaticResource Text.FieldError}" AutomationProperties.LiveSetting="Polite"/>
+                        <Grid x:Name="SyncNote" Visibility="Collapsed" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Top" Margin="0,3,8,0" Data="{StaticResource Shape.Triangle}"
+                                  Fill="{DynamicResource Brush.Status.Warning}"/>
+                            <TextBlock x:Name="SyncText" Grid.Column="1" Style="{StaticResource Text.Body}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"
+                                       Foreground="{DynamicResource Brush.Status.Warning}"
+                                       Text="This folder is inside OneDrive, so the report would be copied to OneDrive. Choose another folder if it must stay on this computer."/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Text.Muted}" Margin="0,8,0,0"
+                                   Text="The report names administrators, mailboxes and apps. Keep it private."/>
                     </StackPanel>
                 </Border>
-                <WrapPanel>
-                    <Button x:Name="OpenReportButton" Content="Open the _HTML report"/>
-                    <Button x:Name="OpenFolderButton" Content="Open the output _folder"/>
-                    <Button x:Name="StartAgainButton" Content="Start _again"/>
-                </WrapPanel>
+
+                <!-- Options, closed until they are wanted. -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="14,8,20,8">
+                    <Expander x:Name="OptionsExpander" AutomationProperties.Name="Options">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <AccessText Text="O_ptions" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="OptionSummaryText" Style="{StaticResource Text.Muted}" Margin="12,2,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Margin="26,0,0,10">
+                            <CheckBox x:Name="SkipExchangeBox" AutomationProperties.Name="Skip Exchange Online. Checks 16 to 18, about mail, are then not read.">
+                                <StackPanel>
+                                    <AccessText Text="Skip _Exchange Online"/>
+                                    <TextBlock Style="{StaticResource Text.Muted}" Text="Checks 16 to 18, about mail, are then not read."/>
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="SkipDnsBox" AutomationProperties.Name="Skip DNS lookups. Checks 13 to 15, about mail records, are then not read.">
+                                <StackPanel>
+                                    <AccessText Text="Skip _DNS lookups"/>
+                                    <TextBlock Style="{StaticResource Text.Muted}" Text="Checks 13 to 15, about mail records, are then not read."/>
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="HtmlBox" IsChecked="True" AutomationProperties.Name="Also write an HTML report. It opens in a browser. It is a file on this computer.">
+                                <StackPanel>
+                                    <AccessText Text="Also write an _HTML report"/>
+                                    <TextBlock Style="{StaticResource Text.Muted}" Text="It opens in a browser. It is a file on this computer."/>
+                                </StackPanel>
+                            </CheckBox>
+
+                            <Label x:Name="TenantIdLabel" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TenantIdBox}" Content="Tenant _ID or domain"/>
+                            <TextBox x:Name="TenantIdBox" Width="420" MaxLength="253"/>
+                            <TextBlock x:Name="TenantIdError" Style="{StaticResource Text.FieldError}" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0" Text="Leave empty to choose the tenant when you sign in."/>
+
+                            <Label x:Name="SignInDaysLabel" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=SignInDaysBox}" Content="Days of sign-in _logs to read"/>
+                            <TextBox x:Name="SignInDaysBox" Width="88" MaxLength="2" Text="30"/>
+                            <TextBlock x:Name="SignInDaysError" Style="{StaticResource Text.FieldError}" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0" Text="From 1 to 30. The licence of the tenant may keep fewer."/>
+
+                            <Label x:Name="MaxSignInsLabel" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=MaxSignInsBox}" Content="_Maximum sign-in entries to read"/>
+                            <TextBox x:Name="MaxSignInsBox" Width="120" MaxLength="6" Text="5000"/>
+                            <TextBlock x:Name="MaxSignInsError" Style="{StaticResource Text.FieldError}" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0" Text="From 100 to 100000. A lower number makes a large tenant quicker to read."/>
+
+                            <Label x:Name="DnsServerLabel" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=DnsServerBox}" Content="DNS _server"/>
+                            <TextBox x:Name="DnsServerBox" Width="420" MaxLength="253"/>
+                            <TextBlock x:Name="DnsServerError" Style="{StaticResource Text.FieldError}" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0" Text="An IP address or a host name. Leave empty to use the DNS server of this computer."/>
+                        </StackPanel>
+                    </Expander>
+                </Border>
+
+                <TextBlock x:Name="VersionText" Style="{StaticResource Text.Muted}" Margin="0,16,0,0"/>
+                <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" Text="A passing report does not mean that a tenant is secure."/>
             </StackPanel>
-        </Grid>
+        </ScrollViewer>
+
+        <!-- Running screen -->
+        <ScrollViewer x:Name="RunPanel" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid MaxWidth="808" MinHeight="500" Height="{Binding ViewportHeight, ElementName=RunPanel}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Margin="24,24,24,0">
+                <TextBlock x:Name="RunTitle" Style="{StaticResource Text.Title}" Text="Reading the tenant"/>
+                <TextBlock x:Name="RunHelp" Style="{StaticResource Text.Muted}" FontSize="14" LineHeight="20" Margin="0,6,0,0"/>
+
+                <!-- Shown while a sign-in is expected. -->
+                <Border x:Name="SignInCard" Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16,14,20,14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,12,0" Data="{StaticResource Shape.Info}"
+                              Fill="{DynamicResource Brush.Status.Manual}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold"
+                                       Text="A Microsoft sign-in window should open. If you cannot see it, look behind this window or on the taskbar."/>
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0"
+                                       Text="You sign in to Microsoft, not to this app. This app never sees or stores your password."/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="RunStepCount" Style="{StaticResource Text.Muted}"/>
+                        <TextBlock x:Name="RunStepText" Style="{StaticResource Text.Section}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"/>
+                        <ProgressBar x:Name="RunProgress" Margin="0,12,0,0" Minimum="0" Maximum="1" Value="0"
+                                     AutomationProperties.Name="Progress of the read"/>
+                        <TextBlock x:Name="RunElapsedText" Style="{StaticResource Text.Muted}" Margin="0,8,0,0"/>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="CancelButton" Grid.Column="0" IsCancel="True" Margin="0,0,12,0" VerticalAlignment="Top" Content="_Cancel"/>
+                            <TextBlock x:Name="CancelNote" Grid.Column="1" Style="{StaticResource Text.Muted}" VerticalAlignment="Center"
+                                       Text="Cancel stops the read. If a sign-in window is open, you must close that window yourself."/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Label x:Name="RunStepListLabel" Style="{StaticResource FieldLabel}" Padding="0,20,0,6" FontSize="16" Target="{Binding ElementName=RunStepList}" Content="_Steps"/>
+                </StackPanel>
+                <!-- The list takes the room that is left, and scrolls to the step in progress. -->
+                <ListBox x:Name="RunStepList" Grid.Row="1" Margin="24,0,24,24" ItemContainerStyle="{StaticResource StepRow}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Path x:Name="StepShape" Grid.Column="0" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Top" Margin="0,3,10,0"
+                                      RenderTransformOrigin="0.5,0.5" Data="{Binding Shape}" Fill="{DynamicResource Brush.Ink}">
+                                    <Path.RenderTransform>
+                                        <RotateTransform Angle="0"/>
+                                    </Path.RenderTransform>
+                                </Path>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="StepText" Text="{Binding Text}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="StepNote" Style="{StaticResource Text.Muted}" Text="{Binding Note}"/>
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Note}" Value="">
+                                    <Setter TargetName="StepNote" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Current">
+                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.Primary}"/>
+                                    <Setter TargetName="StepText" Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Pending">
+                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.InkMuted}"/>
+                                    <Setter TargetName="StepText" Property="Foreground" Value="{DynamicResource Brush.InkMuted}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="NotRun">
+                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.InkMuted}"/>
+                                    <Setter TargetName="StepText" Property="Foreground" Value="{DynamicResource Brush.InkMuted}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Problem">
+                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.Status.Warning}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Animate}" Value="True">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="StepShape"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                 From="0" To="360" Duration="0:0:1.2" RepeatBehavior="Forever"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Results screen. In a small window the whole screen scrolls, so that the list keeps a usable height. -->
+        <ScrollViewer x:Name="ResultPanel" Grid.Row="2" Tag="Wide" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="MinHeight" Value="540"/>
+                        <Setter Property="Height" Value="{Binding ViewportHeight, ElementName=ResultPanel}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
+                                <Setter Property="MinHeight" Value="0"/>
+                                <Setter Property="Height" Value="Auto"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="24,18,24,0">
+                    <TextBlock x:Name="ResultSummary" Style="{StaticResource Text.Title}" FontSize="20" Focusable="True"
+                               FocusVisualStyle="{StaticResource FocusRing}"/>
+                    <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0"
+                               Text="A passing report does not mean that the tenant is secure. Read the detail of each check."/>
+                </StackPanel>
+
+                <!-- The tiles count the checks and filter the list. They act as one group of radio buttons. -->
+                <StackPanel Grid.Row="1" Margin="24,10,16,0">
+                    <Label x:Name="TileLabel" Style="{StaticResource FieldLabel}" Padding="0,0,0,6" Target="{Binding ElementName=TilePanel}" Content="_Show checks by status"/>
+                    <UniformGrid x:Name="TilePanel" Rows="0" Focusable="False" AutomationProperties.Name="Show checks by status">
+                        <UniformGrid.Style>
+                            <Style TargetType="UniformGrid">
+                                <Setter Property="Columns" Value="7"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
+                                        <Setter Property="Columns" Value="4"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </UniformGrid.Style>
+                        <RadioButton x:Name="TileAll" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}" IsChecked="True" IsTabStop="True"/>
+                        <RadioButton x:Name="TileFail" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                        <RadioButton x:Name="TileWarning" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                        <RadioButton x:Name="TileError" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                        <RadioButton x:Name="TileNotAvailable" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                        <RadioButton x:Name="TileManual" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                        <RadioButton x:Name="TilePass" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                    </UniformGrid>
+                </StackPanel>
+
+                <!-- The list and the detail: side by side, or one above the other in a narrow window. -->
+                <Grid Grid.Row="2" Margin="24,4,24,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="9*"/>
+                        <ColumnDefinition Width="11*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid x:Name="ListArea">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="0"/>
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="0,0,16,0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
+                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                        <Setter Property="Margin" Value="0"/>
+                                        <Setter Property="Height" Value="300"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Label x:Name="ResultListLabel" Grid.Row="0" Style="{StaticResource FieldLabel}" Padding="0,0,0,6" Target="{Binding ElementName=ResultList}" Content="_Checks"/>
+                        <ListBox x:Name="ResultList" Grid.Row="1" ItemContainerStyle="{StaticResource ListRow}" TextSearch.TextPath="SearchText">
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="12,12,10,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource Brush.InkMuted}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding ItemCount}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"
+                                                           Foreground="{DynamicResource Brush.InkMuted}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="122"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ContentPresenter Grid.Column="0" Content="{Binding}" ContentTemplate="{StaticResource StatusMark}" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding ListTitle}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                   LineHeight="20" LineStackingStrategy="BlockLineHeight" MaxHeight="40"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyListNote" Grid.Row="1" Style="{StaticResource Text.Muted}" Visibility="Collapsed" Margin="16"
+                                   Text="No check has this status."/>
+                    </Grid>
+
+                    <Border x:Name="DetailArea" CornerRadius="6" BorderThickness="1"
+                            Background="{DynamicResource Brush.Raised}" BorderBrush="{DynamicResource Brush.Rule}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                <Setter Property="Margin" Value="0,23,0,0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
+                                        <Setter Property="Grid.Row" Value="1"/>
+                                        <Setter Property="Grid.Column" Value="0"/>
+                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                        <Setter Property="Margin" Value="0,12,0,0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Focusable="True" IsTabStop="True" FocusVisualStyle="{StaticResource FocusRingInside}"
+                                      AutomationProperties.Name="Detail of the selected check. Use the arrow keys to scroll.">
+                            <StackPanel x:Name="DetailPanel" Margin="20,16,16,16">
+                                <TextBlock x:Name="DetailTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter x:Name="DetailStatus" Grid.Column="0" ContentTemplate="{StaticResource StatusTag}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="CopyDetailNote" Grid.Column="1" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Visibility="Collapsed"
+                                               AutomationProperties.LiveSetting="Polite" Text="Copied."/>
+                                    <Button x:Name="CopyDetailButton" Grid.Column="2" Style="{StaticResource Button.Quiet}" Margin="4,0,-6,0" Content="Cop_y"
+                                            AutomationProperties.Name="Copy the detail and the evidence of this check"/>
+                                </Grid>
+
+                                <TextBlock Style="{StaticResource Text.Label}" Text="What this means"/>
+                                <TextBox x:Name="DetailText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="What this means"/>
+
+                                <StackPanel x:Name="DetailEvidenceSection">
+                                    <TextBlock Style="{StaticResource Text.Label}" Text="Evidence"/>
+                                    <ItemsControl x:Name="DetailEvidenceList" Focusable="False" IsTabStop="False" AutomationProperties.Name="Evidence">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Ellipse Grid.Column="0" Width="5" Height="5" VerticalAlignment="Top" Margin="2,8,10,0" Fill="{DynamicResource Brush.InkMuted}"/>
+                                                    <TextBox Grid.Column="1" Style="{StaticResource TextBox.Plain}" IsTabStop="False" Text="{Binding Mode=OneWay}" AutomationProperties.Name="{Binding Mode=OneWay}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <TextBlock Style="{StaticResource Text.Label}" Text="How it is checked"/>
+                                <TextBlock x:Name="DetailMethod" Style="{StaticResource Text.Body}"/>
+
+                                <StackPanel x:Name="DetailCisSection">
+                                    <TextBlock Style="{StaticResource Text.Label}" Text="Related CIS reference"/>
+                                    <TextBlock x:Name="DetailCis" Style="{StaticResource Text.Body}"/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="DetailLicenceSection">
+                                    <TextBlock Style="{StaticResource Text.Label}" Text="Licence note"/>
+                                    <TextBlock x:Name="DetailLicence" Style="{StaticResource Text.Body}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+
+                <!-- Where the report is, and what to do with it. -->
+                <Border Grid.Row="3" Margin="0,14,0,0" Padding="24,10,24,10" BorderThickness="0,1,0,0"
+                        Background="{DynamicResource Brush.Raised}" BorderBrush="{DynamicResource Brush.Rule}">
+                    <DockPanel LastChildFill="True">
+                        <WrapPanel VerticalAlignment="Center">
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Setter Property="DockPanel.Dock" Value="Right"/>
+                                    <Setter Property="Margin" Value="16,0,0,0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
+                                            <Setter Property="DockPanel.Dock" Value="Bottom"/>
+                                            <Setter Property="Margin" Value="0,8,0,0"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <Button x:Name="OpenReportButton" Style="{StaticResource Button.Primary}" Margin="0,2,8,2" Content="Open the _report"/>
+                            <Button x:Name="OpenFolderButton" Margin="0,2,8,2" MinHeight="40" Content="_Open the folder"/>
+                            <Button x:Name="StartAgainButton" Style="{StaticResource Button.Quiet}" Margin="0,2,0,2" MinHeight="40" Content="Start _again"/>
+                        </WrapPanel>
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,10,0"
+                                  Data="{StaticResource Shape.Lock}" Fill="{DynamicResource Brush.InkMuted}"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBox x:Name="OutputPathText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="Where the report is saved"/>
+                                <TextBlock Style="{StaticResource Text.Muted}" Text="The report names administrators, mailboxes and apps. Keep it private."/>
+                                <TextBlock x:Name="SignedOutNote" Style="{StaticResource Text.Muted}" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Window>

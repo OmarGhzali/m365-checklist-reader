@@ -5,7 +5,8 @@
 
 # What the second runspace runs. It is the same command a person would type.
 # Sign-in is done by the Microsoft modules, in their own window. Nothing here sees a
-# password or a token.
+# password or a token. For a read, the parameters hold -SignOut, so the command ends
+# the sessions it opened when it finishes, fails or is stopped.
 $script:UiWorkerScript = {
     param([string]$ManifestPath, [hashtable]$Parameter)
 
@@ -26,9 +27,8 @@ function Invoke-UiRun {
     }
     $control = $state.Control
 
-    # One runspace is kept for the life of the window, so that a second read can use
-    # the sign-in of the first. A runspace that is busy or broken is left alone and a
-    # new one is made.
+    # One runspace is kept for the life of the window. A runspace that is busy or
+    # broken is left alone and a new one is made.
     $runspace = $state.Runspace
     if ($null -eq $runspace -or [string]$runspace.RunspaceStateInfo.State -ne 'Opened' -or [string]$runspace.RunspaceAvailability -ne 'Available') {
         $runspace = [runspacefactory]::CreateRunspace()
@@ -43,20 +43,25 @@ function Invoke-UiRun {
     $shell.Runspace = $runspace
     [void]$shell.AddScript($script:UiWorkerScript.ToString()).AddArgument($manifest).AddArgument($Parameter)
 
-    $control.RunLogList.Items.Clear()
+    # The steps are known before the run starts, so that the screen can count them.
+    $plan = @(Get-StepPlan -SkipExchange:([bool]$Parameter.SkipExchange) -SkipDns:([bool]$Parameter.SkipDns) -FromSnapshot:($Mode -eq 'Snapshot'))
+
     $control.RunElapsedText.Text = ''
     $control.CancelButton.IsEnabled = $true
+    $control.CancelButton.Content = '_Cancel'
+    $control.RunStepText.Text = 'Starting.'
     if ($Mode -eq 'Read') {
         $control.RunTitle.Text = 'Reading the tenant'
-        $control.RunHelp.Text = "This takes a few minutes. A sign-in window from Microsoft may open. It can open behind this window. This app never sees your password. Nothing in the tenant is changed."
-        $control.RunStepText.Text = 'Starting.'
+        $control.RunHelp.Text = 'This takes a few minutes. Nothing in the tenant is changed.'
+        $control.CancelNote.Text = 'Cancel stops the read. If a sign-in window is open, you must close that window yourself.'
     }
     else {
         $control.RunTitle.Text = 'Opening the saved snapshot'
         $control.RunHelp.Text = 'This works offline. Nobody signs in and nothing is read from a tenant.'
-        $control.RunStepText.Text = 'Starting.'
+        $control.CancelNote.Text = 'Cancel stops the work. Nothing is saved.'
     }
 
+    $state.CloseWhenStopped = $false
     $state.Run = @{
         PowerShell       = $shell
         Handle           = $null
@@ -64,31 +69,98 @@ function Invoke-UiRun {
         OutputPath       = [string]$Parameter.OutputPath
         InformationIndex = 0
         WarningIndex     = 0
-        Step             = ''
+        Plan             = $plan
+        CurrentIndex     = -1
+        Note             = @{}
+        NotRun           = @()
         CancelRequested  = $false
         CancelTime       = $null
         Started          = Get-Date
     }
+    Show-UiRunStep
     $state.Run.Handle = $shell.BeginInvoke()
     $state.Timer.Start()
+    $control.RunPanel.ScrollToTop()
     Show-UiScreen -Name Run
 }
 
+function Show-UiRunStep {
+    # Draws the list of steps, the count and the bar from the state of the run.
+    param([switch]$Announce)
+
+    $state = $script:UiState
+    $run = $state.Run
+    $control = $state.Control
+    $plan = @($run.Plan)
+    $current = [int]$run.CurrentIndex
+    $animate = [bool][System.Windows.SystemParameters]::ClientAreaAnimation -and -not $run.CancelRequested
+
+    $rows = @(Get-UiStepRow -Plan $plan -CurrentIndex $current -Note $run.Note -NotRun $run.NotRun -Animate:$animate)
+    $control.RunStepList.ItemsSource = $rows
+    $control.RunProgress.Maximum = [System.Math]::Max(1, $plan.Count)
+    $control.RunProgress.Value = [System.Math]::Max(0, $current)
+
+    $expectSignIn = ($run.Mode -eq 'Read' -and -not $run.CancelRequested -and (Test-UiSignInExpected -Plan $plan -CurrentIndex $current))
+    $control.SignInCard.Visibility = $(if ($expectSignIn) { 'Visible' } else { 'Collapsed' })
+
+    if ($current -ge 0 -and $current -lt $rows.Count) {
+        $control.RunStepCount.Text = "Step $($current + 1) of $($plan.Count)"
+        $control.RunStepList.ScrollIntoView($rows[$current])
+        if (-not $run.CancelRequested) {
+            $control.RunStepText.Text = [string]$rows[$current].Text
+        }
+    }
+    else {
+        $control.RunStepCount.Text = "$($plan.Count) steps"
+    }
+    [System.Windows.Automation.AutomationProperties]::SetHelpText($control.RunProgress, [string]$control.RunStepCount.Text)
+    if ($Announce -and -not $run.CancelRequested) {
+        # Said once for each step, not for each tick of the clock.
+        Send-UiLiveNote -Element $control.RunStepText
+    }
+}
+
 function Add-UiRunStep {
-    # Moves the step that has just ended into the list of steps finished, and shows the new one.
+    # A step has started. Finds it in the plan and moves the run on to it. Steps of
+    # the plan that were passed over are marked as not read.
     param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text)
 
     $run = $script:UiState.Run
-    $control = $script:UiState.Control
-    if (-not [string]::IsNullOrWhiteSpace([string]$run.Step)) {
-        [void]$control.RunLogList.Items.Add("Done: $($run.Step)")
-        $control.RunLogList.ScrollIntoView($control.RunLogList.Items[$control.RunLogList.Items.Count - 1])
+    $plan = @($run.Plan)
+    $found = -1
+    for ($index = [int]$run.CurrentIndex + 1; $index -lt $plan.Count; $index++) {
+        if ([string]$plan[$index].Text -eq $Text) {
+            $found = $index
+            break
+        }
     }
-    $run.Step = $Text
-    if (-not [string]::IsNullOrWhiteSpace($Text) -and -not $run.CancelRequested) {
-        $control.RunStepText.Text = $Text
-        Send-UiLiveNote -Element $control.RunStepText
+    if ($found -lt 0) {
+        return
     }
+    for ($index = [int]$run.CurrentIndex + 1; $index -lt $found; $index++) {
+        $run.NotRun = @($run.NotRun) + $index
+    }
+    $run.CurrentIndex = $found
+    Show-UiRunStep -Announce
+}
+
+function Add-UiRunNote {
+    # Something about the step in progress could not be read. The step says so.
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text)
+
+    $run = $script:UiState.Run
+    $index = [int]$run.CurrentIndex
+    if ($index -lt 0 -or [string]::IsNullOrWhiteSpace($Text)) {
+        return
+    }
+    if ($run.Note.ContainsKey($index)) {
+        if (([string]$run.Note[$index]).Contains($Text)) { return }
+        $run.Note[$index] = "$($run.Note[$index]) $Text"
+    }
+    else {
+        $run.Note[$index] = $Text
+    }
+    Show-UiRunStep
 }
 
 function Invoke-UiRunTick {
@@ -108,24 +180,36 @@ function Invoke-UiRunTick {
         $record = $streams.Information[$run.InformationIndex]
         $run.InformationIndex++
         if (@($record.Tags) -contains $script:StepNoteTag) {
-            Add-UiRunStep -Text (ConvertTo-SafeText -Text ([string]$record.MessageData) -MaxLength 300)
+            Add-UiRunStep -Text ([string]$record.MessageData)
+        }
+        elseif (@($record.Tags) -contains $script:StepProblemTag) {
+            Add-UiRunNote -Text (ConvertTo-SafeText -Text ([string]$record.MessageData) -MaxLength 300)
         }
     }
     while ($run.WarningIndex -lt $streams.Warning.Count) {
         $record = $streams.Warning[$run.WarningIndex]
         $run.WarningIndex++
-        [void]$control.RunLogList.Items.Add("Note: $(ConvertTo-SafeText -Text ([string]$record.Message) -MaxLength 600)")
+        Add-UiRunNote -Text (ConvertTo-SafeText -Text ([string]$record.Message) -MaxLength 300)
     }
     $control.RunElapsedText.Text = Get-UiElapsedText -Elapsed ((Get-Date) - $run.Started)
 
+    # A read that will not stop is left behind after a while. When the window is
+    # waiting to close, the wait is short.
+    $patience = 20
+    if ($state.CloseWhenStopped) { $patience = 5 }
     if ($run.Handle.IsCompleted) {
         Complete-UiRun
     }
-    elseif ($run.CancelRequested -and ((Get-Date) - $run.CancelTime).TotalSeconds -gt 20) {
+    elseif ($run.CancelRequested -and ((Get-Date) - $run.CancelTime).TotalSeconds -gt $patience) {
         # The other thread is stuck, most likely in a sign-in window. Leave it and its runspace behind.
         Close-UiRun -Abandon
+        if ($state.CloseWhenStopped) {
+            $state.Window.Close()
+            return
+        }
         Show-UiScreen -Name Start
         Show-UiMessage -Message ([pscustomobject]@{
+                Level  = 'Warning'
                 Title  = 'The read was cancelled, but it has not stopped yet'
                 Advice = 'Close any sign-in window that is still open. Nothing in the tenant was changed. If the app does not behave as expected, close it and open it again.'
                 Detail = ''
@@ -151,9 +235,14 @@ function Complete-UiRun {
     $mode = [string]$run.Mode
     $cancelled = [bool]$run.CancelRequested
     $outputPath = [string]$run.OutputPath
+    $signedOut = @()
     foreach ($item in $output) {
-        if ($null -ne $item -and $null -ne $item.PSObject.Properties['OutputPath'] -and -not [string]::IsNullOrWhiteSpace([string]$item.OutputPath)) {
+        if ($null -eq $item) { continue }
+        if ($null -ne $item.PSObject.Properties['OutputPath'] -and -not [string]::IsNullOrWhiteSpace([string]$item.OutputPath)) {
             $outputPath = [string]$item.OutputPath
+        }
+        if ($null -ne $item.PSObject.Properties['SignedOut']) {
+            $signedOut = @(Get-ItemList $item.SignedOut | ForEach-Object { [string]$_ })
         }
     }
     if ($null -eq $failure -and $output.Count -eq 0) {
@@ -166,21 +255,34 @@ function Complete-UiRun {
     }
     Close-UiRun
 
+    if ($state.CloseWhenStopped) {
+        $state.Window.Close()
+        return
+    }
     if ($null -ne $failure) {
-        Show-UiScreen -Name Start
+        Hide-UiMessage -KeepFocus
+        Show-UiStart
         if ($cancelled) {
+            $advice = 'Nothing more is being read, and nothing in the tenant was changed. If a sign-in window is still open, close it.'
+            if ($mode -eq 'Read') { $advice = "$advice If you had signed in, this app has signed you out." }
             Show-UiMessage -Message ([pscustomobject]@{
-                    Title  = 'The read was cancelled'
-                    Advice = 'Nothing more is being read, and nothing in the tenant was changed. If a sign-in window is still open, close it.'
+                    Level  = 'Info'
+                    Title  = $(if ($mode -eq 'Read') { 'The read was cancelled' } else { 'Opening the snapshot was cancelled' })
+                    Advice = $advice
                     Detail = ''
                 })
         }
         else {
             Show-UiError -ErrorObject $failure -Context $mode
         }
+        if ($mode -eq 'Snapshot') {
+            # Closing the message goes back to the button that was used.
+            $state.ReturnFocus = $state.Control.SnapshotButton
+        }
         return
     }
-    Show-UiResult -OutputPath $outputPath
+    Hide-UiMessage -KeepFocus
+    Show-UiResult -OutputPath $outputPath -SignedOut $signedOut
 }
 
 function Invoke-UiCancel {
@@ -196,9 +298,12 @@ function Invoke-UiCancel {
     }
     $run.CancelRequested = $true
     $run.CancelTime = Get-Date
-    $state.Control.CancelButton.IsEnabled = $false
-    $state.Control.RunStepText.Text = 'Stopping. If a sign-in window is open, close it now.'
-    Send-UiLiveNote -Element $state.Control.RunStepText
+    $control = $state.Control
+    $control.CancelButton.IsEnabled = $false
+    $control.CancelButton.Content = 'Stopping...'
+    $control.RunStepText.Text = 'Stopping. If a sign-in window is open, close it now.'
+    Show-UiRunStep
+    Send-UiLiveNote -Element $control.RunStepText
     [void]$run.PowerShell.BeginStop($null, $null)
 }
 
