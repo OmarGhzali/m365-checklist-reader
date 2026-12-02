@@ -233,6 +233,7 @@ function Test-CheckA1 {
     }
 
     $range = "$($script:GlobalAdminMinimum) to $($script:GlobalAdminMaximum)"
+    $confirm = ''
     if ($count -lt $script:GlobalAdminMinimum) {
         $status = 'Fail'
         $detail = "Fewer than $($script:GlobalAdminMinimum) users hold Global Administrator. Losing one account could lock the business out. The tool uses the range $range, as in the related CIS recommendation."
@@ -247,10 +248,11 @@ function Test-CheckA1 {
     }
     else {
         $status = 'Pass'
-        $detail = "The number of users is within the range $range. The tool cannot tell whether each person should hold the role. Review the list with the business."
+        $detail = "The number of users is within the range $range."
+        $confirm = 'The tool cannot tell whether each person should hold the role. Review the list with the business.'
     }
 
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -Licence (Get-EligibleLicenceNote $section.data)
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence (Get-EligibleLicenceNote $section.data)
 }
 
 function Test-CheckA2 {
@@ -290,19 +292,22 @@ function Test-CheckA2 {
     $flagged = @($rows | Where-Object { $_.userType -eq 'Guest' -or $_.principalType -eq 'unknown' })
     if ($flagged.Count -gt 0) {
         $status = 'Warning'
-        $detail = 'A guest, or a principal the tool could not identify, holds an admin role. Review these first. The tool cannot tell whether a role is still needed. A person must confirm each one.'
+        $detail = 'A guest, or a principal the tool could not identify, holds an admin role. Review these first.'
+        $confirm = 'The tool cannot tell whether a role is still needed. A person must confirm each one.'
     }
     elseif ($rows.Count -eq 0) {
         $status = 'Manual'
-        $detail = 'The tool found no admin role other than Global Administrator held by a person, a group or an application of this tenant. Confirm that this is what the business expects.'
+        $detail = 'The tool found no admin role other than Global Administrator held by a person, a group or an application of this tenant.'
+        $confirm = 'Confirm that this is what the business expects.'
     }
     else {
         $status = 'Manual'
-        $detail = 'The tool lists the roles. It cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.'
+        $detail = 'The tool lists the roles.'
+        $confirm = 'The tool cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.'
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -Licence (Get-EligibleLicenceNote $section.data)
-}
 
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence (Get-EligibleLicenceNote $section.data)
+}
 function Test-CheckA3 {
     param($Snapshot, $Definition)
 
@@ -337,9 +342,9 @@ function Test-CheckA3 {
 
     $instruction = 'The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.'
     if ($found -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail "Signs of provider access were found. Confirm that each one is justified. $instruction"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Signs of provider access were found. Confirm that each one is justified.' -ToConfirm $instruction
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail "No sign of provider access was found in the data the tool can read. This does not show that there is none. $instruction"
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'No sign of provider access was found in the data the tool can read. This does not show that there is none.' -ToConfirm $instruction
 }
 
 function Test-CheckA4 {
@@ -360,7 +365,7 @@ function Test-CheckA4 {
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $caSection)) {
         $evidence.Add("Conditional Access policies were not read. $(Get-SectionReasonText $caSection)")
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail "The tool could not look for an account that is excluded from Conditional Access. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'The tool could not look for an account that is excluded from Conditional Access.' -ToConfirm $closing
     }
 
     $mfaPolicies = @(
@@ -371,7 +376,7 @@ function Test-CheckA4 {
     )
     if ($mfaPolicies.Count -eq 0) {
         $evidence.Add('No enabled Conditional Access policy requires multi-factor sign-in for all users, so there is no exclusion to look for.')
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail "The tool infers an emergency account from Conditional Access exclusions. That is not possible in this tenant. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'The tool infers an emergency account from Conditional Access exclusions. That is not possible in this tenant.' -ToConfirm $closing
     }
 
     $candidates = @(
@@ -389,11 +394,11 @@ function Test-CheckA4 {
     if ($candidates.Count -gt 0) {
         $evidence.Add("Possible emergency accounts: $($candidates.Count).")
         foreach ($row in $candidates) { $evidence.Add((Get-PrincipalText $row)) }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail "These accounts look like emergency accounts, because they are cloud-only Global Administrators excluded from the policies that require multi-factor sign-in. This is an inference, not proof. An excluded account needs strong sign-in protection of its own. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'These accounts look like emergency accounts, because they are cloud-only Global Administrators excluded from the policies that require multi-factor sign-in. This is an inference, not proof. An excluded account needs strong sign-in protection of its own.' -ToConfirm $closing
     }
 
     $evidence.Add('No cloud-only Global Administrator is excluded from every policy that requires multi-factor sign-in.')
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail "The tool found no account that looks like an emergency account. One may exist in another form, for example protected by a passkey and not excluded from any policy. $closing"
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'The tool found no account that looks like an emergency account. One may exist in another form, for example protected by a passkey and not excluded from any policy.' -ToConfirm $closing
 }
 
 function Test-CheckA5 {
@@ -406,13 +411,13 @@ function Test-CheckA5 {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -What 'Security defaults and Conditional Access policies' -Licence $licence
     }
 
-    $note = 'The tool does not read the older per-user multi-factor settings.'
+    $note = 'The tool does not read the older per-user multi-factor settings. Look at those by hand.'
     $evidence = New-Object 'System.Collections.Generic.List[string]'
 
     if (Test-SectionOk $defaultsSection) {
         if ($defaultsSection.data.isEnabled -eq $true) {
             $evidence.Add('Security defaults are on.')
-            return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail "Security defaults make every user register for multi-factor sign-in. Administrators are asked at every sign-in. Other users are asked when Microsoft judges that it is needed. $note"
+            return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Security defaults make every user register for multi-factor sign-in. Administrators are asked at every sign-in. Other users are asked when Microsoft judges that it is needed.' -ToConfirm $note
         }
         $evidence.Add('Security defaults are off.')
     }
@@ -438,12 +443,12 @@ function Test-CheckA5 {
     if ($partial.Count -gt 0) { $evidence.Add("Enabled policies that require multi-factor sign-in for some users or apps only: $($partial.Count).") }
 
     if ($strict.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail "An enabled policy requires multi-factor sign-in for all users and all apps. Any account left out is a gap. Review each exclusion, and confirm that it is recorded and protected in another way. $note"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'An enabled policy requires multi-factor sign-in for all users and all apps.' -ToConfirm "Any account left out is a gap. Review each exclusion, and confirm that it is recorded and protected in another way. $note"
     }
     if ($enabledFull.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail "A policy requires multi-factor sign-in for all users and all apps, but it has gaps. It may exclude admin roles, applications or guests, apply only in some places or on some devices, or accept another control in place of multi-factor sign-in. Review the policy. $note"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail "A policy requires multi-factor sign-in for all users and all apps, but it has gaps. It may exclude admin roles, applications or guests, apply only in some places or on some devices, or accept another control in place of multi-factor sign-in. Review the policy." -ToConfirm $note
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence.ToArray() -Licence $licence -Detail "Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything. $note"
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence.ToArray() -Licence $licence -Detail "Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything." -ToConfirm $note
 }
 
 function Test-CheckA6 {
@@ -543,6 +548,7 @@ function Test-CheckA7 {
 
     $status = $null
     $detail = ''
+    $confirm = ''
     if ((Test-SectionOk $defaultsSection) -and $defaultsSection.data.isEnabled -eq $true) {
         $evidence.Add('Security defaults are on.')
         $status = 'Pass'
@@ -572,7 +578,8 @@ function Test-CheckA7 {
             }
             else {
                 $status = 'Pass'
-                $detail = 'An enabled Conditional Access policy blocks older sign-in methods for all users and all apps. Review any excluded account, such as one used by an office scanner.'
+                $detail = 'An enabled Conditional Access policy blocks older sign-in methods for all users and all apps.'
+                $confirm = 'Review any excluded account, such as one used by an office scanner.'
             }
         }
         else {
@@ -585,7 +592,7 @@ function Test-CheckA7 {
         $status = 'Warning'
         $detail = "$detail The logs still show successful sign-ins with an older method. Find out which account and device made them."
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -Licence $licence
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence $licence
 }
 
 function Test-CheckA8 {
@@ -614,6 +621,7 @@ function Test-CheckA8 {
     }
     $evidence.Add("Sign-ins with an older method: $($legacy.Count).")
 
-    $detail = 'The tool gives a summary of interactive sign-ins only. A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.'
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail $detail -Licence $licence
+    $detail = 'The tool gives a summary of interactive sign-ins only.'
+    $confirm = 'A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence $licence
 }

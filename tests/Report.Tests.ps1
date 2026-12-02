@@ -83,7 +83,12 @@ Describe 'Reports escape text that comes from the tenant' {
         $html | Should -Not -Match '(?i)<link\b'
         $html | Should -Not -Match '(?i)<img\b'
         $html | Should -Not -Match '(?i)<iframe\b'
-        $html | Should -Not -Match '(?i)\b(src|href)\s*='
+        $html | Should -Not -Match '(?i)\bsrc\s*='
+        # The only links are to places inside the file.
+        foreach ($match in [regex]::Matches($html, '(?i)\bhref\s*=\s*"([^"]*)"')) {
+            $match.Groups[1].Value | Should -Match '^#[a-z0-9-]+$'
+        }
+        $html | Should -Not -Match "(?i)\bhref\s*=\s*[^""]"
         $html | Should -Not -Match '(?i)url\('
         $html | Should -Not -Match '(?i)@import'
     }
@@ -99,13 +104,19 @@ Describe 'Reports say what they are' {
 
     It 'names the tenant and the date the data was read' {
         $markdown | Should -Match 'Example Trading Ltd'
-        $markdown | Should -Match '2026-11-30T09:00:00Z'
+        $markdown | Should -Match '30 November 2026, 09:00 UTC'
+        $html | Should -Match '30 November 2026, 09:00 UTC'
         $html | Should -Match 'Example Trading Ltd'
     }
     It 'lists all 24 checks in both formats' {
-        foreach ($number in 1..24) {
+        foreach ($number in 1..18) {
             $markdown | Should -Match "(?m)^### $number\. "
-            $html | Should -Match "<h3>$number\. "
+            $html | Should -Match "<section class=""check"" id=""check-$number"""
+        }
+        # Checks 19 to 24 are rows of the sign-off table.
+        foreach ($number in 19..24) {
+            $markdown | Should -Match "(?m)^\| $number\. "
+            $html | Should -Match "<tr id=""check-$number"">"
         }
     }
     It 'uses one way of naming checks and statuses, the same as the app window' {
@@ -136,6 +147,342 @@ Describe 'Reports say what they are' {
     }
     It 'says that CIS numbers are related references only' {
         $markdown | Should -Match 'related references, not a full mapping'
+    }
+}
+
+Describe 'The HTML report is one safe, well-formed file' {
+    BeforeAll {
+        function Get-TestHtmlDocument {
+            # Loads the report as XML. A file that is not well formed fails here.
+            param([string]$Html)
+            $document = New-Object System.Xml.XmlDocument
+            $document.LoadXml(($Html -replace '^<!DOCTYPE html>\s*', ''))
+            return $document
+        }
+        $reports = @{}
+        foreach ($name in @('good-tenant', 'poor-tenant')) {
+            $snapshot = Get-TestSnapshot -Name $name
+            $reports[$name] = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Html
+        }
+        $tainted = Get-TestTaintedSnapshot
+        $reports['tainted'] = ConvertTo-M365ChecklistReport -Snapshot $tainted -Result @(Test-M365Checklist -Snapshot $tainted) -Format Html
+        $partial = Get-TestPartialSnapshot
+        $reports['partial'] = ConvertTo-M365ChecklistReport -Snapshot $partial -Result @(Test-M365Checklist -Snapshot $partial) -Format Html
+    }
+
+    It 'is well formed for the <_> snapshot' -ForEach @('good-tenant', 'poor-tenant', 'tainted', 'partial') {
+        $document = Get-TestHtmlDocument -Html $reports[$_]
+        $document.DocumentElement.LocalName | Should -Be 'html'
+    }
+    It 'has no script, no event handler and nothing that loads a file, for the <_> snapshot' -ForEach @('good-tenant', 'poor-tenant', 'tainted', 'partial') {
+        $document = Get-TestHtmlDocument -Html $reports[$_]
+        $allowed = @('html', 'head', 'meta', 'title', 'style', 'body', 'main', 'header', 'section', 'div', 'h1', 'h2', 'h3', 'h4', 'p', 'ul', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'strong', 'br', 'svg', 'path')
+        foreach ($element in $document.SelectNodes('//*')) {
+            $allowed | Should -Contain $element.LocalName
+            foreach ($attribute in $element.Attributes) {
+                $attribute.LocalName | Should -Not -Match '^(?i)on'
+                $attribute.LocalName | Should -BeIn @('lang', 'charset', 'name', 'content', 'class', 'id', 'href', 'scope', 'colspan', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'viewBox', 'width', 'height', 'd', 'fill-rule')
+                if ($attribute.LocalName -ne 'content') { $attribute.Value | Should -Not -Match '(?i)https?:|javascript:|data:|//' }
+            }
+        }
+        $style = $document.SelectSingleNode('//style').InnerText
+        $style | Should -Not -Match '(?i)url\(|@import|expression\(|https?:'
+    }
+    It 'links only to places that exist in the file, and names each place once' {
+        foreach ($name in $reports.Keys) {
+            $document = Get-TestHtmlDocument -Html $reports[$name]
+            $ids = @($document.SelectNodes('//*[@id]') | ForEach-Object { $_.GetAttribute('id') })
+            @($ids | Group-Object | Where-Object { $_.Count -gt 1 }) | Should -HaveCount 0
+            $links = @($document.SelectNodes('//a') | ForEach-Object { $_.GetAttribute('href') })
+            $links.Count | Should -BeGreaterThan 24
+            foreach ($link in $links) {
+                $link | Should -Match '^#[a-z0-9-]+$'
+                $ids | Should -Contain $link.Substring(1)
+            }
+            foreach ($id in $ids) { $id | Should -Match '^[a-z0-9-]+$' }
+        }
+    }
+    It 'links every row of the summary to its check, and every check back to the summary' {
+        $document = Get-TestHtmlDocument -Html $reports['poor-tenant']
+        foreach ($number in 1..24) {
+            @($document.SelectNodes("//table//a[@href='#check-$number']")).Count | Should -BeGreaterThan 0
+        }
+        @($document.SelectNodes("//a[@href='#summary']")).Count | Should -BeGreaterThan 18
+        $document.SelectSingleNode("//*[@id='summary']") | Should -Not -BeNullOrEmpty
+    }
+    It 'escapes tenant text in the application table and keeps it out of the anchors' {
+        $html = $reports['tainted']
+        $document = Get-TestHtmlDocument -Html $html
+        $cell = @($document.SelectNodes("//table[@class='apps']//th[@scope='row']") | Where-Object { $_.InnerText -like 'Old Mail Migration*' })
+        $cell | Should -HaveCount 1
+        $cell[0].InnerText | Should -Match '<script>alert\(1\)</script>'
+        @($document.SelectNodes('//script')) | Should -HaveCount 0
+        $html | Should -Not -Match '(?i)(id|href)="[^"]*(script|Old|Mail)'
+        $html | Should -Not -Match '\[link\]\(http://example\.net\)"'
+    }
+    It 'escapes a tenant name, a domain and an account that hold markup' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.tenant.displayName = 'A "quoted" <i>name</i> & more'
+        $snapshot.tenant.defaultDomain = '"><svg onload=alert(1)>'
+        $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue '<img src=x onerror=alert(1)>@example.com'
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Html
+        $document = Get-TestHtmlDocument -Html $html
+        @($document.SelectNodes('//img')) | Should -HaveCount 0
+        @($document.SelectNodes('//i')) | Should -HaveCount 0
+        @($document.SelectNodes('//svg[@onload]')) | Should -HaveCount 0
+        $document.SelectSingleNode('//title').InnerText | Should -Match '<i>name</i>'
+    }
+    It 'draws each status as a shape with words, hidden from screen readers as a picture' {
+        $document = Get-TestHtmlDocument -Html $reports['poor-tenant']
+        $tags = @($document.SelectNodes("//span[contains(@class,'tag')]"))
+        $tags.Count | Should -BeGreaterThan 30
+        foreach ($tag in $tags) {
+            $tag.SelectSingleNode('svg').GetAttribute('aria-hidden') | Should -Be 'true'
+            $tag.InnerText.Trim() | Should -Not -BeNullOrEmpty
+        }
+    }
+    It 'uses only colours of the app palette on screen' {
+        $module = Get-Module -Name M365ChecklistReader
+        $palette = @((& $module { Get-ColourPalette }).Values)
+        $style = (Get-TestHtmlDocument -Html $reports['good-tenant']).SelectSingleNode('//style').InnerText
+        $screen = $style.Substring(0, $style.IndexOf('@media print'))
+        $used = @([regex]::Matches($screen, '#[0-9A-Fa-f]{3,8}\b') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+        $used.Count | Should -BeGreaterThan 10
+        foreach ($colour in $used) { $palette | Should -Contain $colour }
+    }
+    It 'has enough contrast for every pair of colours it puts together' {
+        $module = Get-Module -Name M365ChecklistReader
+        $pairs = @(& $module { Get-ReportColourPair })
+        $pairs.Count | Should -BeGreaterThan 15
+        foreach ($pair in $pairs) {
+            $ratio = & $module { param($fore, $back) $palette = Get-ColourPalette; Get-UiContrastRatio -Foreground $palette[$fore] -Background $palette[$back] } $pair.Foreground $pair.Background
+            $ratio | Should -Not -BeLessThan $pair.Minimum -Because "$($pair.Use): $($pair.Foreground) on $($pair.Background)"
+        }
+    }
+    It 'has a print style sheet that keeps tables whole and reads without colour' {
+        $style = (Get-TestHtmlDocument -Html $reports['good-tenant']).SelectSingleNode('//style').InnerText
+        $print = $style.Substring($style.IndexOf('@media print'))
+        $print | Should -Match 'div\.wide\{overflow:visible\}'
+        $print | Should -Match 'thead\{display:table-header-group\}'
+        $print | Should -Match 'break-inside:avoid'
+        $print | Should -Match 'span\.tag\{background:#fff;color:#000\}'
+        $print | Should -Match 'p\.back\{display:none\}'
+    }
+    It 'puts the privacy line before everything but the title' {
+        $html = $reports['good-tenant']
+        $html.IndexOf('Store it privately') | Should -BeLessThan $html.IndexOf('About this read')
+    }
+}
+
+Describe 'What the reports say near the top' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $poor = Get-TestSnapshot -Name 'poor-tenant'
+        $poorResults = @(Test-M365Checklist -Snapshot $poor)
+        $poorHtml = ConvertTo-M365ChecklistReport -Snapshot $poor -Result $poorResults -Format Html
+        $poorMarkdown = ConvertTo-M365ChecklistReport -Snapshot $poor -Result $poorResults -Format Markdown
+        $partial = Get-TestPartialSnapshot
+        $partialResults = @(Test-M365Checklist -Snapshot $partial)
+        $partialHtml = ConvertTo-M365ChecklistReport -Snapshot $partial -Result $partialResults -Format Html
+        $partialMarkdown = ConvertTo-M365ChecklistReport -Snapshot $partial -Result $partialResults -Format Markdown
+    }
+
+    It 'gives the same sentence as the app window' {
+        $sentence = & $module { param($results) Get-UiSummarySentence -Result $results } $poorResults
+        $sentence | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
+        $poorHtml | Should -Match ([regex]::Escape($sentence))
+        $poorMarkdown | Should -Match ([regex]::Escape($sentence))
+    }
+    It 'lists the failed checks and the warnings first, each with its next step' {
+        foreach ($text in @($poorHtml, $poorMarkdown)) {
+            $text | Should -Match 'What to look at first'
+            $text | Should -Match 'Bring the number of Global Administrators to between 2 and 4\.'
+            $text | Should -Match 'Stop users approving applications on their own'
+        }
+        $first = $poorHtml.Substring($poorHtml.IndexOf('What to look at first'), $poorHtml.IndexOf('All 24 checks') - $poorHtml.IndexOf('What to look at first'))
+        @([regex]::Matches($first, 'href="#check-\d+"')).Count | Should -BeGreaterThan 14
+        $first.IndexOf('#check-17"') | Should -BeLessThan $first.IndexOf('#check-2"')
+    }
+    It 'gives every failed check and warning a next step' {
+        foreach ($name in @('good-tenant', 'poor-tenant')) {
+            foreach ($result in @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name $name) | Where-Object { $_.Status -in @('Fail', 'Warning') })) {
+                $result.NextStep | Should -Not -BeNullOrEmpty
+            }
+        }
+    }
+    It 'leaves the list out when nothing failed and nothing needs a look' {
+        $snapshot = Get-TestSnapshot
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Html
+        $html | Should -Not -Match 'What to look at first'
+        $html | Should -Match 'No check failed\. 13 still need a person to check\.'
+    }
+    It 'says near the top which checks a cancelled sign-in affects, and how to get them' {
+        foreach ($text in @($partialHtml, $partialMarkdown)) {
+            $text | Should -Match 'Parts of the read that were missed'
+            $text | Should -Match 'Not read: Exchange Online settings\.'
+            $text | Should -Match 'The sign-in to Exchange Online was cancelled before it finished\.'
+            $text | Should -Match 'Run the read again and finish the second sign-in\.'
+            $text.IndexOf('Parts of the read that were missed') | Should -BeLessThan $text.IndexOf('All 24 checks')
+        }
+        $partialMarkdown | Should -Match 'This affects checks 14, 16, 17 and 18\.'
+        $partialMarkdown | Should -Match 'Microsoft Entra ID P1 or P2 is needed\.\*? This affects checks 6, 7 and 8\.'
+        $partialMarkdown | Should -Match 'Out of date: application sign-in activity\.'
+        $partialMarkdown | Should -Match 'This affects check 10\.'
+    }
+    It 'says when a step was skipped by choice' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.dns = [pscustomobject]@{ status = 'Skipped'; reason = 'DNS lookups were skipped by choice.'; data = $null; code = 'Skipped' }
+        $snapshot.options.skipDns = $true
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Markdown
+        $markdown | Should -Match 'Not read: DNS records\.\*\* DNS lookups were skipped by choice\. \*\*Run the read again without skipping this step\.\*\* This affects checks 13, 14 and 15\.'
+        $markdown | Should -Match 'DNS lookups: skipped by choice\.'
+    }
+    It 'has no such note when every step was read' {
+        $snapshot = Get-TestSnapshot
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Html
+        $html | Should -Not -Match 'Parts of the read that were missed'
+        $html | Should -Match 'None\. Every step was read\.'
+    }
+    It 'gives the facts of the run, and says so when an older snapshot does not hold one' {
+        foreach ($text in @($poorHtml, $poorMarkdown)) {
+            $text | Should -Match 'Example Supplies Ltd'
+            $text | Should -Match 'example\.org'
+            $text | Should -Match '30 November 2026, 09:00 UTC'
+            $text | Should -Match 'm365-checklist-reader'
+            $text | Should -Match 'Sign-in logs: the last 30 days, up to 5000 entries\.'
+        }
+        $poorMarkdown | Should -Match '(?m)^- Read by: not recorded$'
+        $poorHtml | Should -Match '<dt>Read by</dt><dd>not recorded</dd>'
+    }
+    It 'names the account that made the read when the snapshot holds it' {
+        $snapshot = Get-TestSnapshot
+        $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue 'reader@example.com'
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Markdown
+        $markdown | Should -Match '(?m)^- Read by: reader@example\.com$'
+    }
+    It 'still makes a report from a snapshot with almost nothing in it' {
+        $empty = [pscustomobject]@{ schemaVersion = 1; sections = [pscustomobject]@{} }
+        $results = @(Test-M365Checklist -Snapshot $empty)
+        foreach ($format in @('Markdown', 'Html')) {
+            $text = ConvertTo-M365ChecklistReport -Snapshot $empty -Result $results -Format $format
+            $text | Should -Match 'Unknown tenant'
+            $text | Should -Match 'not recorded'
+        }
+    }
+}
+
+Describe 'What the reports say about each check' {
+    BeforeAll {
+        $good = Get-TestSnapshot
+        $goodResults = @(Test-M365Checklist -Snapshot $good)
+        $goodHtml = ConvertTo-M365ChecklistReport -Snapshot $good -Result $goodResults -Format Html
+        $goodMarkdown = ConvertTo-M365ChecklistReport -Snapshot $good -Result $goodResults -Format Markdown
+        $poor = Get-TestSnapshot -Name 'poor-tenant'
+        $poorResults = @(Test-M365Checklist -Snapshot $poor)
+        $poorHtml = ConvertTo-M365ChecklistReport -Snapshot $poor -Result $poorResults -Format Html
+        $poorMarkdown = ConvertTo-M365ChecklistReport -Snapshot $poor -Result $poorResults -Format Markdown
+    }
+
+    It 'says that a pass on a partly automated check covers what the tool can measure' {
+        $one = @($goodResults | Where-Object { $_.Id -eq 'A1' })[0]
+        $one.Status | Should -Be 'Pass'
+        $one.StatusLabel | Should -Be 'Pass: the part the tool can measure'
+        $one.ToConfirm | Should -Match 'Review the list with the business'
+        $one.Detail | Should -Be "$($one.Finding) $($one.ToConfirm)"
+        $goodMarkdown | Should -Match '(?m)^- Status: \*\*Pass: the part the tool can measure\*\*\n- Still to confirm: The tool cannot tell whether each person should hold the role'
+        $goodHtml | Should -Match 'Pass: the part the tool can measure</span>\n<p><span class="label">Still to confirm:</span> The tool cannot tell'
+    }
+    It 'keeps the plain word for a pass on a fully automated check' {
+        @($goodResults | Where-Object { $_.Id -eq 'A6' })[0].StatusLabel | Should -Be 'Pass'
+    }
+    It 'leaves the machine values of the statuses as they are' {
+        foreach ($result in @($goodResults) + @($poorResults)) {
+            $result.Status | Should -BeIn @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')
+        }
+        @($poorResults | Where-Object { $_.Status -eq 'NotAvailable' })[0].StatusLabel | Should -Be 'Not available'
+    }
+    It 'keeps every field that results had before, and adds the new ones after them' {
+        $names = @($goodResults[0].PSObject.Properties.Name)
+        ($names[0..11] -join ',') | Should -Be 'Id,Number,Group,GroupTitle,Title,Status,Evidence,Detail,CisReference,Licence,Automation,DataSource'
+        ($names[12..17] -join ',') | Should -Be 'StatusLabel,Finding,ToConfirm,NextStep,ReasonCode,Data'
+    }
+    It 'shows one application table for checks 9 to 11, with the broadest access first' {
+        $poorHtml | Should -Match '<table class="apps">'
+        @([regex]::Matches($poorHtml, '<table class="apps">')).Count | Should -Be 1
+        @([regex]::Matches($poorHtml, 'href="#applications"')).Count | Should -Be 3
+        $table = $poorHtml.Substring($poorHtml.IndexOf('<table class="apps">'))
+        $table = $table.Substring(0, $table.IndexOf('</table>'))
+        $table.IndexOf('Old Mail Migration') | Should -BeLessThan $table.IndexOf('Calendar Helper')
+        $table | Should -Match '<td>cccc0005</td><td>Another organisation</td>'
+        $table | Should -Match '<td>cccccccc</td><td>This tenant</td>'
+        $table | Should -Match '<td>14d82eec</td><td>Microsoft</td>'
+        $table | Should -Match 'Microsoft application\. This tool signs in through it\.'
+        $table | Should -Match '<strong>full_access_as_app</strong>'
+        $table | Should -Match 'Microsoft Graph\. 2 users, each for themselves:</span> Mail\.Read, offline_access'
+        $table | Should -Match '2023-02-01, more than 90 days ago'
+        $table | Should -Match '<td colspan="6"><span class="label">No permissions granted \(2\):</span> Old Notes Tool \(ID cccc0006\); Team Wiki \(ID cccc0007\)</td>'
+    }
+    It 'shows the same application table in Markdown' {
+        $poorMarkdown | Should -Match '(?m)^### Applications in this tenant$'
+        $poorMarkdown | Should -Match '(?m)^\| Sales Connector \| cccc0005 \| Another organisation \| '
+        $poorMarkdown | Should -Match '\*\*full\\_access\\_as\\_app\*\*'
+        $poorMarkdown | Should -Match '(?m)^No permissions granted \(2\): Old Notes Tool \(ID cccc0006\); Team Wiki \(ID cccc0007\)$'
+    }
+    It 'names the user who gave a permission when the snapshot holds the name' {
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $helper = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.displayName -eq 'Calendar Helper' })[0]
+        $helper.delegatedPermissions[0] | Add-Member -NotePropertyName principalUpn -NotePropertyValue 'cara@example.org'
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Markdown
+        $markdown | Should -Match 'Users, each for themselves: cara@example\.org'
+    }
+    It 'gives checks 9 to 11 their own status and a short finding' {
+        foreach ($number in 9..11) {
+            $section = $poorHtml.Substring($poorHtml.IndexOf("id=""check-$number"""))
+            $section = $section.Substring(0, $section.IndexOf('</section>'))
+            $section | Should -Match '<span class="tag s-(Manual|Warning)">'
+            $section | Should -Match 'application table'
+        }
+        $nine = $poorHtml.Substring($poorHtml.IndexOf('id="check-9"'))
+        $nine = $nine.Substring(0, $nine.IndexOf('</section>'))
+        $nine | Should -Not -Match 'Sales Connector'
+        $nine | Should -Match 'Applications listed: 9\.'
+        # Check 10 keeps its own lines, because the table has no sign-in date for an
+        # application with no permissions.
+        $ten = $poorHtml.Substring($poorHtml.IndexOf('id="check-10"'))
+        $ten = $ten.Substring(0, $ten.IndexOf('</section>'))
+        $ten | Should -Match 'With no sign-in in the last 90 days: 2\.'
+        $ten | Should -Match '\(ID cccc'
+    }
+    It 'still gives every line when results are passed in without the table' {
+        $old = @($poorResults | ForEach-Object { $_ | Select-Object -Property Id, Number, Group, GroupTitle, Title, Status, Evidence, Detail, CisReference, Licence, Automation, DataSource })
+        foreach ($format in @('Markdown', 'Html')) {
+            $text = ConvertTo-M365ChecklistReport -Snapshot $poor -Result $old -Format $format
+            $text | Should -Match 'Sales Connector \(ID cccc0005\)'
+            $text | Should -Not -Match 'Applications in this tenant'
+            $text | Should -Match 'Not available'
+            $text | Should -Match 'Fewer than 2 users hold Global Administrator'
+        }
+    }
+    It 'puts checks 19 to 24 into one sign-off table with room to write' {
+        $table = $goodHtml.Substring($goodHtml.IndexOf('<table class="signoff">'))
+        $table = $table.Substring(0, $table.IndexOf('</table>'))
+        @([regex]::Matches($table, '<tr id="check-\d+">')).Count | Should -Be 6
+        @([regex]::Matches($table, '<td class="fill"></td>')).Count | Should -Be 18
+        $table | Should -Match 'Confirmed by</th><th scope="col">Date</th><th scope="col">Note'
+        $table | Should -Match 'Restore one mailbox with the business and record the date'
+        $goodMarkdown | Should -Match '(?m)^\| Check \| Status \| What to confirm \| Confirmed by \| Date \| Note \|$'
+        $goodMarkdown | Should -Match '(?m)^\| 24\. One mailbox is restored with the business, and the date is recorded\. \| Manual check \| Restore one mailbox.* \|  \|  \|  \|$'
+    }
+    It 'keeps the status of checks 19 to 24 in the summary' {
+        foreach ($number in 19..24) {
+            $goodMarkdown | Should -Match "(?m)^\| $number \| Manual check \| "
+        }
+    }
+    It 'has the same headings in both reports' {
+        foreach ($heading in @('About this read', 'Summary', 'What to look at first', 'Parts of the read that were missed', 'All 24 checks', 'Applications in this tenant', 'Sign-off', 'About the CIS references')) {
+            $poorHtml | Should -Match ">$heading</h[23]>"
+            $poorMarkdown | Should -Match "(?m)^###? $heading$"
+        }
     }
 }
 

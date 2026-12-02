@@ -9,6 +9,35 @@
         D = 'Backup and recovery'
     }
 
+    # Which checks use each section of the snapshot. When a section could not be
+    # read, the reports say near the top which checks that affects.
+    SectionChecks = @{
+        roleAssignments                = @(1, 2, 3, 4)
+        partnerAccess                  = @(3)
+        securityDefaults               = @(5, 7)
+        conditionalAccess              = @(4, 5, 7)
+        authenticationMethodsPolicy    = @(6)
+        userRegistrationDetails        = @(6)
+        signIns                        = @(7, 8)
+        applications                   = @(9, 10)
+        servicePrincipals              = @(9, 10, 11)
+        servicePrincipalSignInActivity = @(10)
+        authorizationPolicy            = @(12)
+        dns                            = @(13, 14, 15)
+        exoDkim                        = @(14)
+        exoAcceptedDomains             = @(16)
+        exoMailboxes                   = @(16, 17)
+        exoInboxRules                  = @(16)
+        exoTransportRules              = @(16)
+        exoOutboundSpam                = @(16)
+        exoOrganizationConfig          = @(17)
+        exoAuditBypass                 = @(17)
+        exoAntiPhish                   = @(18)
+        exoSafeLinks                   = @(18)
+    }
+
+    # NextStep gives the first thing to do when a check fails or warns. The reports
+    # list these near the top.
     Checks = @(
         @{
             Id           = 'A1'
@@ -18,6 +47,7 @@
             CisReference = 'CIS 1.1.3'
             Automation   = 'Partly automated'
             DataSource   = 'Microsoft Graph: directory role assignments and eligible assignments.'
+            NextStep     = @{ Fail = 'Bring the number of Global Administrators to between 2 and 4.'; Warning = 'Review the guest, application or unidentified holder of Global Administrator.' }
         }
         @{
             Id           = 'A2'
@@ -27,6 +57,7 @@
             CisReference = ''
             Automation   = 'Partly automated'
             DataSource   = 'Microsoft Graph: directory role assignments and eligible assignments.'
+            NextStep     = @{ Warning = 'Review the guest or unidentified holder of an admin role first.' }
         }
         @{
             Id           = 'A3'
@@ -36,6 +67,7 @@
             CisReference = ''
             Automation   = 'Partly automated'
             DataSource   = 'Microsoft Graph: cross-tenant access policy partners, and role assignments held by principals outside the tenant.'
+            NextStep     = @{ Warning = 'Confirm with the business that each sign of provider access is justified.' }
         }
         @{
             Id           = 'A4'
@@ -45,6 +77,7 @@
             CisReference = 'CIS 1.1.2'
             Automation   = 'Partly automated'
             DataSource   = 'Microsoft Graph: Global Administrator assignments and Conditional Access exclusions. Inferred only.'
+            NextStep     = @{ Warning = 'Confirm by hand that an emergency account exists, and that the business holds it.' }
         }
         @{
             Id           = 'A5'
@@ -54,6 +87,7 @@
             CisReference = 'CIS 5.2.2'
             Automation   = 'Automated'
             DataSource   = 'Microsoft Graph: security defaults and Conditional Access policies.'
+            NextStep     = @{ Fail = 'Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.'; Warning = 'Close the gaps in the policy that requires multi-factor sign-in.' }
         }
         @{
             Id           = 'A6'
@@ -63,6 +97,7 @@
             CisReference = 'CIS 5.2.3'
             Automation   = 'Automated'
             DataSource   = 'Microsoft Graph: authentication methods policy and the user registration report.'
+            NextStep     = @{ Fail = 'Move people to an authenticator app or a passkey, then switch text-message codes off.'; Warning = 'Switch voice calls off, and finish the move from the older method settings.' }
         }
         @{
             Id           = 'A7'
@@ -72,6 +107,7 @@
             CisReference = 'CIS 5.2.2.3'
             Automation   = 'Automated'
             DataSource   = 'Microsoft Graph: security defaults, Conditional Access policies and sign-in logs.'
+            NextStep     = @{ Fail = 'Block older sign-in methods, after checking what still uses them.'; Warning = 'Find what still signs in with an older method, and close the gap in the policy.' }
         }
         @{
             Id           = 'A8'
@@ -99,6 +135,7 @@
             CisReference = 'CIS 5.1.5 (related section, not an exact match)'
             Automation   = 'Partly automated'
             DataSource   = 'Microsoft Graph: service principal sign-in activity (beta endpoint) and app registration credential dates.'
+            NextStep     = @{ Warning = 'Confirm that nothing depends on each application with no recent sign-in, then remove it.' }
         }
         @{
             Id           = 'B11'
@@ -108,6 +145,7 @@
             CisReference = 'CIS 5.1.5 (related section, not an exact match)'
             Automation   = 'Partly automated'
             DataSource   = 'Microsoft Graph: application permissions and delegated permission grants.'
+            NextStep     = @{ Warning = 'Compare what each application has with what it needs. Start at the top of the application table.' }
         }
         @{
             Id           = 'B12'
@@ -117,6 +155,7 @@
             CisReference = 'CIS 5.1.5 (related section, not an exact match)'
             Automation   = 'Automated'
             DataSource   = 'Microsoft Graph: authorization policy and admin consent request policy.'
+            NextStep     = @{ Fail = 'Stop users approving applications on their own, and send requests to an administrator.'; Warning = 'Review whether every request to approve an application should go to an administrator.' }
         }
         @{
             Id           = 'C13'
@@ -126,6 +165,7 @@
             CisReference = ''
             Automation   = 'Automated'
             DataSource   = 'DNS: TXT records of each verified domain.'
+            NextStep     = @{ Fail = 'Publish one SPF record for each domain, ending in -all or ~all.'; Warning = 'End the SPF record in -all or ~all.' }
         }
         @{
             Id           = 'C14'
@@ -135,6 +175,7 @@
             CisReference = ''
             Automation   = 'Automated'
             DataSource   = 'DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration.'
+            NextStep     = @{ Fail = 'Switch DKIM signing on for each domain.'; Warning = 'Publish the second DKIM selector.' }
         }
         @{
             Id           = 'C15'
@@ -144,6 +185,7 @@
             CisReference = ''
             Automation   = 'Automated'
             DataSource   = 'DNS: _dmarc TXT record of each verified domain.'
+            NextStep     = @{ Fail = 'Publish a DMARC record. Start with p=none and a report address.'; Warning = 'Move DMARC on towards p=reject, once genuine senders pass.' }
         }
         @{
             Id           = 'C16'
@@ -153,6 +195,7 @@
             CisReference = 'CIS 6.2.1'
             Automation   = 'Partly automated'
             DataSource   = 'Exchange Online: mailbox forwarding settings, inbox rules, transport rules and outbound spam policy.'
+            NextStep     = @{ Warning = 'Confirm with the owner of each mailbox that the forwarding is wanted.' }
         }
         @{
             Id           = 'C17'
@@ -162,6 +205,7 @@
             CisReference = 'CIS 6.1'
             Automation   = 'Automated'
             DataSource   = 'Exchange Online: organisation configuration, mailbox audit settings and audit bypass associations.'
+            NextStep     = @{ Fail = 'Switch mailbox auditing on for the organisation.'; Warning = 'Review each mailbox or account whose access is not recorded.' }
         }
         @{
             Id           = 'C18'
@@ -171,6 +215,7 @@
             CisReference = 'CIS 2.1'
             Automation   = 'Partly automated'
             DataSource   = 'Exchange Online: anti-phishing policies, Safe Links policies and rules.'
+            NextStep     = @{ Warning = 'Review the anti-phishing and link protection settings that the tool points at.' }
         }
         @{
             Id                = 'D19'

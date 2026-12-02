@@ -72,6 +72,20 @@ function ConvertTo-TestDate {
     return ([datetime]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AdjustToUniversal))
 }
 
+function Get-TestPartialSnapshot {
+    # The poor fixture in the shape of a read that was only partly made: the sign-in
+    # to Exchange Online was cancelled, and the sign-in activity report is months old.
+    # The sections are in the wording of an older snapshot, with no code field.
+    $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+    foreach ($name in @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' })) {
+        $snapshot.sections.$name = [pscustomobject]@{ status = 'Skipped'; reason = 'Exchange Online could not be reached. The read failed. Message: User canceled authentication.'; data = $null }
+    }
+    foreach ($entry in $snapshot.sections.servicePrincipalSignInActivity.data) {
+        if ((ConvertTo-TestDate $entry.lastSignInDateTime) -gt (ConvertTo-TestDate '2026-01-13T23:59:00Z')) { $entry.lastSignInDateTime = '2026-01-13T23:59:00Z' }
+    }
+    return $snapshot
+}
+
 function Get-TestCheckId {
     return @(
         'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',

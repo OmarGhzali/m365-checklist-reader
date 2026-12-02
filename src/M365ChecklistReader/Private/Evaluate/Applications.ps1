@@ -62,7 +62,8 @@ function Get-DistinctText {
 
     $seen = @{}
     foreach ($item in @(Get-ItemList $Text)) {
-        $value = ([string]$item).Trim()
+        # Text from the tenant. Anything that looks like a token is removed.
+        $value = (ConvertTo-SafeText -Text ([string]$item)).Trim()
         if ($value -eq '' -or $seen.ContainsKey($value)) { continue }
         $seen[$value] = $true
         $value
@@ -161,7 +162,7 @@ function Get-ApplicationRow {
         # Application permissions, grouped by the resource they are on. Each name once.
         $applicationPermissions = @(
             foreach ($group in @(Get-ItemList $app.applicationPermissions | Group-Object -Property resource | Sort-Object -Property Name)) {
-                $resource = [string]$group.Name
+                $resource = ConvertTo-SafeText -Text ([string]$group.Name)
                 if ($resource.Trim() -eq '') { $resource = 'A resource with no name' }
                 [pscustomobject][ordered]@{
                     Resource    = $resource
@@ -176,7 +177,7 @@ function Get-ApplicationRow {
         $delegatedPermissions = @(
             foreach ($group in @(Get-ItemList $app.delegatedPermissions | Group-Object -Property resource, { $_.consentType -eq 'AllPrincipals' } | Sort-Object -Property Name)) {
                 $first = $group.Group[0]
-                $resource = [string]$first.resource
+                $resource = ConvertTo-SafeText -Text ([string]$first.resource)
                 if ($resource.Trim() -eq '') { $resource = 'A resource with no name' }
                 $forAll = ($first.consentType -eq 'AllPrincipals')
                 $scopes = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-ItemList $_.scopes } | ForEach-Object { [string]$_ }))
@@ -244,8 +245,8 @@ function Get-ApplicationRow {
         elseif ($hasPermissions) { $rank = 4 }
 
         [pscustomobject][ordered]@{
-            Name                   = [string]$app.displayName
-            AppId                  = [string]$app.appId
+            Name                   = (ConvertTo-SafeText -Text ([string]$app.displayName))
+            AppId                  = (ConvertTo-SafeText -Text ([string]$app.appId))
             ShortId                = (Get-ShortId ([string]$app.appId))
             Publisher              = $publisher
             IsMicrosoft            = $isMicrosoft

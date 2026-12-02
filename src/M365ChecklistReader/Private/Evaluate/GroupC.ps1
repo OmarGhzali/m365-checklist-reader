@@ -54,8 +54,9 @@ function Test-CheckC13 {
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
 
-    $detail = 'The tool checks that each domain has one SPF record that ends in -all or ~all. It cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail
+    $detail = 'The tool checks that each domain has one SPF record that ends in -all or ~all.'
+    $confirm = 'The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.'
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
 
 function Get-DkimDomainResult {
@@ -122,8 +123,9 @@ function Test-CheckC14 {
         $evidence += 'The Exchange Online DKIM signing configuration was not read, so only DNS was checked.'
     }
 
-    $detail = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail
+    $detail = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2.'
+    $confirm = 'A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.'
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
 
 function Get-DmarcDomainResult {
@@ -194,8 +196,9 @@ function Test-CheckC15 {
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
 
-    $detail = 'The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning. Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail
+    $detail = 'The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.'
+    $confirm = 'Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.'
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
 
 function Get-ForwardTargetText {
@@ -299,15 +302,15 @@ function Test-CheckC16 {
 
     $closing = 'Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.'
     if ($externalLines.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail "Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted.' -ToConfirm $closing
     }
     if ($internalLines.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail "Mail is forwarded inside the business only. Confirm that each rule is wanted. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded inside the business only. Confirm that each rule is wanted.' -ToConfirm $closing
     }
     if (-not $rulesRead -or $ruleFailures -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail "No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete.' -ToConfirm $closing
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Detail "No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. $closing"
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Detail 'No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.' -ToConfirm $closing
 }
 
 function Test-CheckC17 {
@@ -355,7 +358,7 @@ function Test-CheckC17 {
     if (-not (Test-SectionOk $mailboxSection)) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but the mailboxes could not be read, so the check is not complete.'
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox the tool read has it switched off. The tool does not check how long the records are kept.'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox the tool read has it switched off.' -ToConfirm 'The tool does not check how long the records are kept.'
 }
 
 function Test-CheckC18 {
@@ -409,7 +412,7 @@ function Test-CheckC18 {
     $closing = 'The tool lists the settings. A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'
     if ($weak.Count -gt 0) {
         foreach ($line in $weak) { $evidence.Add($line) }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail "The tool found a setting that needs attention. $closing"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail 'The tool found a setting that needs attention.' -ToConfirm $closing
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Licence $licence -Detail $closing
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Licence $licence -Detail 'The tool lists the settings.' -ToConfirm 'A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'
 }

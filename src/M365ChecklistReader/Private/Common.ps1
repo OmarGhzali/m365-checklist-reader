@@ -67,12 +67,19 @@ function ConvertTo-SafeText {
 
 function ConvertTo-CheckResult {
     # Builds the one result object that every check returns.
+    # -Detail is what the tool found. -ToConfirm is what a person must still confirm.
+    # The Detail field of the result holds both, as it always has. Finding and
+    # ToConfirm hold the two parts on their own. Fields are added here, never renamed,
+    # so that an older reader of results.json still works.
     param(
         [Parameter(Mandatory = $true)]$Definition,
         [Parameter(Mandatory = $true)][string]$Status,
         [string[]]$Evidence = @(),
         [string]$Detail = '',
-        [string]$Licence = ''
+        [string]$Licence = '',
+        [string]$ToConfirm = '',
+        [string]$ReasonCode = '',
+        $Data = $null
     )
 
     $validStatuses = @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')
@@ -89,6 +96,18 @@ function ConvertTo-CheckResult {
         }
     )
     $groupTitle = (Get-ChecklistData).Groups[$Definition.Group]
+    $finding = ConvertTo-SafeText -Text $Detail
+    $confirm = ConvertTo-SafeText -Text $ToConfirm
+
+    # A pass on a partly automated check covers only what the tool can measure. Say so.
+    $label = Get-StatusLabel -Status $Status
+    if ($Status -eq 'Pass' -and [string]$Definition.Automation -eq 'Partly automated') {
+        $label = 'Pass: the part the tool can measure'
+    }
+    $nextStep = ''
+    if ($null -ne $Definition.NextStep -and $Definition.NextStep.ContainsKey($Status)) {
+        $nextStep = [string]$Definition.NextStep[$Status]
+    }
 
     return [pscustomobject][ordered]@{
         Id           = [string]$Definition.Id
@@ -98,14 +117,19 @@ function ConvertTo-CheckResult {
         Title        = [string]$Definition.Title
         Status       = $Status
         Evidence     = $facts
-        Detail       = (ConvertTo-SafeText -Text $Detail)
+        Detail       = ("$finding $confirm").Trim()
         CisReference = [string]$Definition.CisReference
         Licence      = (ConvertTo-SafeText -Text $Licence)
         Automation   = [string]$Definition.Automation
         DataSource   = [string]$Definition.DataSource
+        StatusLabel  = $label
+        Finding      = $finding
+        ToConfirm    = $confirm
+        NextStep     = $nextStep
+        ReasonCode   = $ReasonCode
+        Data         = $Data
     }
 }
-
 function Get-SectionProblem {
     # Says in plain words why a section was not read, and what to do about it.
     # The text the service sent stays in the snapshot. It is never returned here,
@@ -166,7 +190,7 @@ function Get-NotAvailableResult {
 
     $problem = Get-SectionProblem -Section $Section
     $detail = "$What could not be read, so this check was not evaluated. $($problem.Full)"
-    return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail $detail -Licence $Licence
+    return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail $detail -Licence $Licence -ReasonCode ([string]$problem.Code)
 }
 function ConvertTo-UtcDate {
     # Accepts a date or an ISO 8601 string. Returns a UTC date, or null.
@@ -252,4 +276,49 @@ function ConvertTo-IsoText {
         return $null
     }
     return $date.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Get-SummarySentence {
+    # The results in one sentence, worst first. It never says that a tenant is secure.
+    # The app window and the reports both use it, so that the two agree.
+    param([object[]]$Result)
+
+    $all = @(Get-ItemList $Result)
+    $count = @{}
+    foreach ($status in $script:StatusOrder) {
+        $count[$status] = @($all | Where-Object { [string]$_.Status -eq $status }).Count
+    }
+    $fail = [int]$count['Fail']
+    $part = New-Object 'System.Collections.Generic.List[string]'
+    if ($fail -eq 1) { $part.Add('1 check failed') }
+    elseif ($fail -gt 1) { $part.Add("$fail checks failed") }
+
+    $wording = [ordered]@{
+        Warning      = @('needs a look', 'need a look')
+        Error        = @('ended in an error', 'ended in an error')
+        NotAvailable = @('could not be read', 'could not be read')
+        Manual       = @('needs a person to check', 'need a person to check')
+    }
+    foreach ($status in $wording.Keys) {
+        $number = [int]$count[$status]
+        if ($number -eq 0) { continue }
+        $words = $wording[$status][1]
+        if ($number -eq 1) { $words = $wording[$status][0] }
+        if ($fail -eq 0 -and $status -eq 'Manual') { $words = "still $words" }
+        $part.Add("$number $words")
+    }
+
+    $lead = ''
+    if ($fail -eq 0) {
+        $lead = 'No check failed.'
+        if ($part.Count -eq 0) {
+            if ($all.Count -eq 0) { return 'There are no results.' }
+            return "$lead All $($all.Count) checks passed."
+        }
+    }
+    $text = [string]$part[0]
+    if ($part.Count -gt 1) {
+        $text = (@($part.GetRange(0, $part.Count - 1)) -join ', ') + ' and ' + $part[$part.Count - 1]
+    }
+    return ("$lead $text.").Trim()
 }

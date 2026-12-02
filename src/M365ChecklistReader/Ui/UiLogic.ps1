@@ -2,41 +2,12 @@
 # without WPF: colours, paths, prerequisites, options, steps, view rows and messages.
 
 function Get-UiPalette {
-    # The colours of the light theme, by brush name. MainWindow.xaml holds the same
-    # values in its palette block, and a test compares the two. A dark theme would be
-    # one more list like this one.
+    # The colours of the light theme, by brush name. They are kept in Palette.ps1,
+    # which the HTML report uses too. MainWindow.xaml holds the same values in its
+    # palette block, and a test compares the two.
     param()
 
-    return [ordered]@{
-        'Brush.Paper'               = '#F6F7F5'
-        'Brush.Raised'              = '#FFFFFF'
-        'Brush.Ink'                 = '#16202A'
-        'Brush.InkMuted'            = '#5C6B78'
-        'Brush.Rule'                = '#C9D0D6'
-        'Brush.ControlBorder'       = '#5C6B78'
-        'Brush.Primary'             = '#8E1F2F'
-        'Brush.PrimaryDeep'         = '#6E1624'
-        'Brush.OnPrimary'           = '#FFFFFF'
-        'Brush.Accent'              = '#6E1624'
-        'Brush.Focus'               = '#0B6E8A'
-        'Brush.Hover'               = '#F6F7F5'
-        'Brush.Pressed'             = '#E9ECEA'
-        'Brush.Selected'            = '#EEF0ED'
-        'Brush.DisabledFill'        = '#ECEEED'
-        'Brush.DisabledText'        = '#5C6B78'
-        'Brush.Status.Pass'         = '#1D5FA3'
-        'Brush.Status.Warning'      = '#8A5A00'
-        'Brush.Status.Fail'         = '#96470F'
-        'Brush.Status.Manual'       = '#0B6E8A'
-        'Brush.Status.NotAvailable' = '#5C6B78'
-        'Brush.Status.Error'        = '#6E1624'
-        'Brush.Tint.Pass'           = '#EBF1F7'
-        'Brush.Tint.Warning'        = '#F4F0E8'
-        'Brush.Tint.Fail'           = '#F6EEE9'
-        'Brush.Tint.Manual'         = '#E9F2F4'
-        'Brush.Tint.NotAvailable'   = '#F0F2F3'
-        'Brush.Tint.Error'          = '#F2EAEB'
-    }
+    return (Get-ColourPalette)
 }
 
 function Get-UiHighContrastMap {
@@ -137,18 +108,7 @@ function Get-UiShape {
     # The shapes the window draws, as path data in a box of 16 by 16.
     param([Parameter(Mandatory = $true)][string]$Name)
 
-    switch ($Name) {
-        'tick' { return 'M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z' }
-        'cross' { return 'M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z' }
-        'triangle' { return 'F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z' }
-        'ring' { return 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z' }
-        'dash' { return 'M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z' }
-        'diamond' { return 'F0 M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z' }
-        'info' { return 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M7.2,7 L8.8,7 L8.8,12 L7.2,12 Z M7.2,4 L8.8,4 L8.8,5.7 L7.2,5.7 Z' }
-        'arc' { return 'M8,1 A7,7 0 1 1 1,8 L3.2,8 A4.8,4.8 0 1 0 8,3.2 Z' }
-        'circle' { return 'F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,2.3 A5.7,5.7 0 1 0 8,13.7 A5.7,5.7 0 1 0 8,2.3 Z' }
-        default { throw "Unknown shape '$Name'." }
-    }
+    return (Get-ShapePath -Name $Name)
 }
 
 function Get-UiLayout {
@@ -535,17 +495,8 @@ function Get-UiStatusStyle {
     # carry the meaning. The colour only repeats it, and comes from the palette.
     param([Parameter(Mandatory = $true)][string]$Status)
 
-    switch ($Status) {
-        'Pass' { $style = @{ ShapeName = 'tick' } }
-        'Fail' { $style = @{ ShapeName = 'cross' } }
-        'Warning' { $style = @{ ShapeName = 'triangle' } }
-        'Manual' { $style = @{ ShapeName = 'ring' } }
-        'NotAvailable' { $style = @{ ShapeName = 'dash' } }
-        'Error' { $style = @{ ShapeName = 'diamond' } }
-        default { $style = @{ ShapeName = 'dash' } }
-    }
-    # The words are the same ones the reports use.
-    $style.Label = Get-StatusLabel -Status $Status
+    # The words and the shape are the same ones the reports use.
+    $style = @{ ShapeName = (Get-StatusShapeName -Status $Status); Label = (Get-StatusLabel -Status $Status) }
     $brush = "Brush.Status.$Status"
     $palette = Get-UiPalette
     if (-not $palette.Contains($brush)) { $brush = 'Brush.Status.NotAvailable' }
@@ -633,49 +584,11 @@ function Get-UiSummaryTile {
 }
 
 function Get-UiSummarySentence {
-    # The results in one sentence, worst first. It never says that a tenant is secure.
+    # The results in one sentence, worst first. The reports use the same sentence.
     param([object[]]$Result)
 
-    $all = @(Get-ItemList $Result)
-    $count = @{}
-    foreach ($status in $script:StatusOrder) {
-        $count[$status] = @($all | Where-Object { [string]$_.Status -eq $status }).Count
-    }
-    $fail = [int]$count['Fail']
-    $part = New-Object 'System.Collections.Generic.List[string]'
-    if ($fail -eq 1) { $part.Add('1 check failed') }
-    elseif ($fail -gt 1) { $part.Add("$fail checks failed") }
-
-    $wording = [ordered]@{
-        Warning      = @('needs a look', 'need a look')
-        Error        = @('ended in an error', 'ended in an error')
-        NotAvailable = @('could not be read', 'could not be read')
-        Manual       = @('needs a person to check', 'need a person to check')
-    }
-    foreach ($status in $wording.Keys) {
-        $number = [int]$count[$status]
-        if ($number -eq 0) { continue }
-        $words = $wording[$status][1]
-        if ($number -eq 1) { $words = $wording[$status][0] }
-        if ($fail -eq 0 -and $status -eq 'Manual') { $words = "still $words" }
-        $part.Add("$number $words")
-    }
-
-    $lead = ''
-    if ($fail -eq 0) {
-        $lead = 'No check failed.'
-        if ($part.Count -eq 0) {
-            if ($all.Count -eq 0) { return 'There are no results.' }
-            return "$lead All $($all.Count) checks passed."
-        }
-    }
-    $text = [string]$part[0]
-    if ($part.Count -gt 1) {
-        $text = (@($part.GetRange(0, $part.Count - 1)) -join ', ') + ' and ' + $part[$part.Count - 1]
-    }
-    return ("$lead $text.").Trim()
+    return (Get-SummarySentence -Result $Result)
 }
-
 function Get-UiFilteredRow {
     # The rows with the chosen status. 'All', or nothing, gives every row.
     param(

@@ -6,6 +6,5 @@ function Test-CheckManual {
     param([Parameter(Mandatory = $true)]$Definition)
 
     $evidence = @('Not read. This check is about a system outside the Microsoft 365 tenant.')
-    $detail = "The tool cannot check this. $($Definition.ManualInstruction)"
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail $detail
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail 'The tool cannot check this.' -ToConfirm ([string]$Definition.ManualInstruction)
 }
