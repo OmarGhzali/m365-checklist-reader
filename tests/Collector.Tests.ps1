@@ -129,6 +129,22 @@ Describe 'Reading a tenant through stand-ins' {
         (@($offline | ForEach-Object { "$($_.Id)=$($_.Status)" }) -join ';') | Should -Be (@($resultDocument.results | ForEach-Object { "$($_.Id)=$($_.Status)" }) -join ';')
         Test-Path -LiteralPath (Join-Path -Path $second -ChildPath 'snapshot.json') | Should -BeFalse
     }
+    It 'says which step has started, on the information stream and nowhere else' {
+        $stepFolder = Join-Path -Path $TestDrive -ChildPath 'run-steps'
+        $notes = $null
+        $shown = @(Invoke-M365ChecklistReader -OutputPath $stepFolder -WarningAction SilentlyContinue -InformationVariable notes)
+        # The command still returns its one summary object, as before.
+        $shown | Should -HaveCount 1
+        $steps = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStep' } | ForEach-Object { [string]$_.MessageData })
+        $steps.Count | Should -BeGreaterThan 10
+        $steps[0] | Should -Match '^Signing in to Microsoft Graph'
+        $steps | Should -Contain 'Reading users.'
+        $steps | Should -Contain 'Reading mailboxes.'
+        $steps | Should -Contain 'Looking up DNS records.'
+        $steps | Should -Contain 'Evaluating the 24 checks.'
+        # Step names are fixed text. They hold nothing that was read from the tenant.
+        ($steps -join ' ') | Should -Not -Match '(?i)example\.(com|org|net)|@'
+    }
     It 'marks Exchange Online and DNS as skipped when asked' {
         $skipped = Get-M365ChecklistSnapshot -SkipExchange -SkipDns -WarningAction SilentlyContinue
         $skipped.sections.exoMailboxes.status | Should -Be 'Skipped'

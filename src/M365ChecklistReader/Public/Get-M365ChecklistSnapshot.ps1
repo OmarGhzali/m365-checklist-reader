@@ -45,6 +45,7 @@ function Get-M365ChecklistSnapshot {
         [string]$DnsServer
     )
 
+    Invoke-StepNote -Message 'Signing in to Microsoft Graph. A sign-in window may open.'
     Connect-GraphReadOnly -TenantId $TenantId
     $sections = Get-GraphSectionSet -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns
 
@@ -55,6 +56,7 @@ function Get-M365ChecklistSnapshot {
     }
     else {
         try {
+            Invoke-StepNote -Message 'Signing in to Exchange Online. A sign-in window may open.'
             Connect-ExchangeReadOnly
             $exchangeSections = Get-ExchangeSectionSet
             foreach ($name in $exchangeSections.Keys) { $sections[$name] = $exchangeSections[$name] }
@@ -73,6 +75,7 @@ function Get-M365ChecklistSnapshot {
         $sections.dns = [pscustomobject][ordered]@{ status = 'Skipped'; reason = 'DNS lookups were skipped with -SkipDns.'; data = $null }
     }
     else {
+        Invoke-StepNote -Message 'Looking up DNS records.'
         $dnsSections = Get-DnsSectionSet -DomainSection $sections.domains -DnsServer $DnsServer
         $sections.dns = $dnsSections.dns
     }

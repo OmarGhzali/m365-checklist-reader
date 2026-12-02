@@ -26,7 +26,7 @@ Describe 'The module source is read-only' {
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
         $names = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
-        $local = @('Invoke-CollectorStep', 'ForEach-Object', 'Where-Object', 'Write-Verbose', 'New-Object')
+        $local = @('Invoke-CollectorStep', 'Invoke-StepNote', 'ForEach-Object', 'Where-Object', 'Write-Verbose', 'New-Object')
         $other = @($names | Where-Object { $_ -notmatch '^Get-' -and $local -notcontains $_ })
         ($other -join ', ') | Should -BeNullOrEmpty
     }

@@ -93,17 +93,21 @@ function Invoke-M365ChecklistReader {
 
     if (-not [string]::IsNullOrWhiteSpace($SnapshotPath)) {
         Write-Verbose "Loading the snapshot from $SnapshotPath. Nothing is read from a tenant."
+        Invoke-StepNote -Message 'Loading the saved snapshot.'
         $snapshot = Get-SnapshotFromFile -Path $SnapshotPath
     }
     else {
         $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer
+        Invoke-StepNote -Message 'Saving the snapshot.'
         $json = ConvertTo-Json -InputObject $live -Depth 30 -Compress
         Save-TextFile -Path $snapshotFile -Text $json -Force:$Force
         # Evaluate what was saved, so that a later run from the file gives the same answer.
         $snapshot = ConvertFrom-Json -InputObject $json
     }
 
+    Invoke-StepNote -Message 'Evaluating the 24 checks.'
     $results = @(Test-M365Checklist -Snapshot $snapshot)
+    Invoke-StepNote -Message 'Writing the results and the reports.'
 
     $resultDocument = [pscustomobject][ordered]@{
         schemaVersion = $script:SnapshotSchemaVersion

@@ -6,6 +6,8 @@ $script:ModuleRoot = $PSScriptRoot
 $script:ToolName = 'm365-checklist-reader'
 $script:ToolVersion = '0.1.0'
 $script:SnapshotSchemaVersion = 1
+# Tag on the information stream messages that say which step has started.
+$script:StepNoteTag = 'M365ChecklistReaderStep'
 
 foreach ($folder in @('Private', 'Public')) {
     $folderPath = Join-Path -Path $PSScriptRoot -ChildPath $folder

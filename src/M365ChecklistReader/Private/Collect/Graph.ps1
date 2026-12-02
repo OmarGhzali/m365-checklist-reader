@@ -92,7 +92,7 @@ function Get-GraphSectionSet {
 
     $sections = [ordered]@{}
 
-    Write-Verbose 'Reading the organisation and its domains.'
+    Invoke-StepNote -Message 'Reading the organisation and its domains.'
     $sections.organization = Invoke-CollectorStep -ScriptBlock {
         $organization = @(Get-GraphCollection -Uri '/v1.0/organization?$select=id,displayName,verifiedDomains') | Select-Object -First 1
         $default = @(Get-ItemList $organization.verifiedDomains | Where-Object { $_.isDefault -eq $true }) | Select-Object -First 1
@@ -111,7 +111,7 @@ function Get-GraphSectionSet {
     }
     if ($sections.domains.status -ne 'Ok') { $sections.domains.reason = $sections.organization.reason }
 
-    Write-Verbose 'Reading users.'
+    Invoke-StepNote -Message 'Reading users.'
     $sections.users = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-GraphCollection -Uri '/v1.0/users?$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled&$top=999' | ForEach-Object {
             [pscustomobject][ordered]@{
@@ -128,7 +128,7 @@ function Get-GraphSectionSet {
     $userMap = @{}
     foreach ($user in $users) { $userMap[[string]$user.id] = $user }
 
-    Write-Verbose 'Reading service principals.'
+    Invoke-StepNote -Message 'Reading service principals.'
     $servicePrincipalRead = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-GraphCollection -Uri '/v1.0/servicePrincipals?$select=id,appId,displayName,appOwnerOrganizationId,servicePrincipalType,accountEnabled,createdDateTime&$top=999'
     }
@@ -136,7 +136,7 @@ function Get-GraphSectionSet {
     $servicePrincipalMap = @{}
     foreach ($servicePrincipal in $allServicePrincipals) { $servicePrincipalMap[[string]$servicePrincipal.id] = $servicePrincipal }
 
-    Write-Verbose 'Reading admin role assignments.'
+    Invoke-StepNote -Message 'Reading admin role assignments.'
     $sections.roleAssignments = Invoke-CollectorStep -ScriptBlock {
         $roleMap = @{}
         foreach ($role in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,templateId')) {
@@ -165,7 +165,7 @@ function Get-GraphSectionSet {
         }
     }
 
-    Write-Verbose 'Reading partner settings.'
+    Invoke-StepNote -Message 'Reading partner settings.'
     $sections.partnerAccess = Invoke-CollectorStep -ScriptBlock {
         $partners = @(Get-GraphCollection -Uri '/v1.0/policies/crossTenantAccessPolicy/partners')
         [pscustomobject][ordered]@{
@@ -176,7 +176,7 @@ function Get-GraphSectionSet {
         }
     }
 
-    Write-Verbose 'Reading sign-in policies.'
+    Invoke-StepNote -Message 'Reading sign-in policies.'
     $sections.securityDefaults = Invoke-CollectorStep -ScriptBlock {
         $policy = Get-GraphObject -Uri '/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'
         [pscustomobject][ordered]@{ isEnabled = ($policy.isEnabled -eq $true) }
@@ -239,7 +239,7 @@ function Get-GraphSectionSet {
         }
     }
 
-    Write-Verbose 'Reading the registration report and sign-in logs.'
+    Invoke-StepNote -Message 'Reading the registration report and sign-in logs.'
     $sections.userRegistrationDetails = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-GraphCollection -Uri '/v1.0/reports/authenticationMethods/userRegistrationDetails' | ForEach-Object {
             [pscustomobject][ordered]@{
@@ -286,7 +286,7 @@ function Get-GraphSectionSet {
         }
     }
 
-    Write-Verbose 'Reading applications and their permissions.'
+    Invoke-StepNote -Message 'Reading applications and their permissions.'
     $sections.applications = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-GraphCollection -Uri '/v1.0/applications?$select=id,appId,displayName,createdDateTime,signInAudience,passwordCredentials,keyCredentials&$top=999' | ForEach-Object {
             # Only the name, type and dates of each credential are kept. Secret values and hints are not.

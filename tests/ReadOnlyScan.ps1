@@ -20,6 +20,8 @@ function Get-ReadOnlyAllowedCommand {
         'Join-Path', 'Test-Path', 'Resolve-Path'
         'Import-PowerShellDataFile'
         'Write-Verbose', 'Write-Warning'
+        # Says which step has started. Used in Invoke-StepNote.ps1 only.
+        'Write-Information'
         'Out-Null'
         'New-Object'
         'Export-ModuleMember'
