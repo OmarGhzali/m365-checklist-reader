@@ -72,3 +72,29 @@ Describe 'The scanner catches what it should' {
         ($violations -join "`n") | Should -BeNullOrEmpty
     }
 }
+
+Describe 'The Microsoft Graph request helper' {
+    BeforeAll {
+        function Invoke-MgGraphRequest { param($Method, $Uri, $OutputType) return "sent:$Uri" }
+        . (Join-Path -Path $PSScriptRoot -ChildPath '..\src\M365ChecklistReader\Private\Collect\Invoke-GraphGetRequest.ps1')
+    }
+    It 'accepts <Uri>' -TestCases @(
+        @{ Uri = '/v1.0/organization' }
+        @{ Uri = '/beta/reports/servicePrincipalSignInActivities' }
+        @{ Uri = 'https://graph.microsoft.com/v1.0/users?$skiptoken=abc' }
+        @{ Uri = 'https://graph.microsoft.us/beta/users?$skiptoken=abc' }
+    ) {
+        param($Uri)
+        Invoke-GraphGetRequest -Uri $Uri | Should -Be "sent:$Uri"
+    }
+    It 'refuses <Uri>' -TestCases @(
+        @{ Uri = 'https://example.com/v1.0/users' }
+        @{ Uri = 'https://graph.microsoft.com.example.com/v1.0/users' }
+        @{ Uri = 'http://graph.microsoft.com/v1.0/users' }
+        @{ Uri = 'https://graph.microsoft.com/other' }
+        @{ Uri = 'users' }
+    ) {
+        param($Uri)
+        { Invoke-GraphGetRequest -Uri $Uri } | Should -Throw
+    }
+}
