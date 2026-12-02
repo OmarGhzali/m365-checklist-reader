@@ -27,7 +27,8 @@
     PrivateData       = @{
         PSData = @{
             Tags       = @('Microsoft365', 'Security', 'ReadOnly', 'Checklist')
-            LicenseUri = 'https://opensource.org/license/mit'
+            LicenseUri = 'https://github.com/OmarGhzali/m365-checklist-reader/blob/main/LICENSE'
+            ProjectUri = 'https://github.com/OmarGhzali/m365-checklist-reader'
         }
     }
 }
