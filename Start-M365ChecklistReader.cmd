@@ -1,9 +1,14 @@
 @echo off
 rem Opens the Microsoft 365 Checklist Reader window.
 rem It starts PowerShell for this one run only. No setting of the computer is changed.
-rem PowerShell 7 is used if it is installed. Otherwise Windows PowerShell is used.
+rem
+rem Windows PowerShell 5.1 is used. It is part of Windows, and the two Microsoft
+rem modules are most often installed there. PowerShell 7 is used only when the
+rem Microsoft Graph module is found there and not in Windows PowerShell.
+rem
+rem The console window is needed while the app runs. It starts minimised, so that
+rem it stays out of the way.
 setlocal
-title Microsoft 365 Checklist Reader
 
 set "APPSCRIPT=%~dp0tools\Start-M365ChecklistReaderApp.ps1"
 if not exist "%APPSCRIPT%" (
@@ -14,11 +19,24 @@ if not exist "%APPSCRIPT%" (
     exit /b 1
 )
 
-set "PSEXE=powershell.exe"
-where pwsh.exe >nul 2>nul
-if not errorlevel 1 set "PSEXE=pwsh.exe"
+if /i not "%~1"=="/minimised" (
+    start "Microsoft 365 Checklist Reader console" /min "%ComSpec%" /c ""%~f0" /minimised"
+    exit /b 0
+)
+title Microsoft 365 Checklist Reader console
 
-echo Microsoft 365 Checklist Reader is starting.
+set "PSEXE=powershell.exe"
+set "FINDGRAPH=if (Get-Module -ListAvailable -Name Microsoft.Graph.Authentication) { exit 0 } else { exit 3 }"
+where pwsh.exe >nul 2>nul
+if errorlevel 1 goto run
+powershell.exe -NoProfile -Command "%FINDGRAPH%" >nul 2>nul
+if not errorlevel 3 goto run
+pwsh.exe -NoProfile -Command "%FINDGRAPH%" >nul 2>nul
+if errorlevel 3 goto run
+set "PSEXE=pwsh.exe"
+
+:run
+echo Microsoft 365 Checklist Reader is running.
 echo Keep this window open. It closes when you close the app.
 echo.
 
