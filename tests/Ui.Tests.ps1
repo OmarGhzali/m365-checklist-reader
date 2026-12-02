@@ -457,6 +457,35 @@ Describe 'App window: options' {
             $known | Should -Contain $key
         }
     }
+    It 'treats a <Name> left by an earlier run as a clash, whatever this run would write' -ForEach @(
+        @{ Name = 'report.html'; Snapshot = '' }
+        @{ Name = 'report.html'; Snapshot = 'C:\data\snapshot.json' }
+        @{ Name = 'snapshot.json'; Snapshot = 'C:\data\snapshot.json' }
+        @{ Name = 'report.md'; Snapshot = '' }
+    ) {
+        # With the HTML report unticked, an old report.html was once left beside the
+        # new results, and the results screen offered to open it.
+        $folder = Join-Path -Path $TestDrive -ChildPath ("clash-" + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath $Name) -Value 'from an earlier run'
+        $option = & $module { param($folder, $snapshot) ConvertTo-UiRunParameter -OutputPath $folder -SnapshotPath $snapshot } $folder $Snapshot
+        $option.Valid | Should -BeFalse
+        $option.Issue[0].Field | Should -Be 'OutputPath'
+        $option.Issue[0].Problem | Should -Match "already holds a file named $([regex]::Escape($Name))"
+    }
+    It 'offers the report only when this run wrote it' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'offer-report'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        & $module { param($folder) Test-UiReportOffered -OutputPath $folder -WroteReport } $folder | Should -BeFalse
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'report.html') -Value '<!DOCTYPE html>'
+        # The file is there, but this run did not write it.
+        & $module { param($folder) Test-UiReportOffered -OutputPath $folder } $folder | Should -BeFalse
+        & $module { param($folder) Test-UiReportOffered -OutputPath $folder -WroteReport } $folder | Should -BeTrue
+        $window = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw
+        $window | Should -Match 'Test-UiReportOffered -OutputPath \$OutputPath -WroteReport:\$WroteReport'
+        @([regex]::Matches($window, "'report\.html'")).Count | Should -Be 0
+        (Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiRun.ps1') -Raw) | Should -Match 'Show-UiResult -OutputPath \$outputPath -SignedOut \$signedOut -WroteReport:\$wroteReport'
+    }
     It 'never asks the tool to replace files' {
         $option = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -Html } $folder
         $option.Parameter.ContainsKey('Force') | Should -BeFalse

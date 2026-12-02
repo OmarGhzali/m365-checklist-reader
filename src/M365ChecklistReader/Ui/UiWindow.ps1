@@ -727,7 +727,10 @@ function Show-UiResult {
     # Loads the results the tool has just written and shows the results screen.
     param(
         [Parameter(Mandatory = $true)][string]$OutputPath,
-        [string[]]$SignedOut = @()
+        [string[]]$SignedOut = @(),
+        # This run wrote report.html. Without it the report is not offered, even if
+        # the folder holds a report.html, because that file is from an earlier run.
+        [switch]$WroteReport
     )
 
     $state = $script:UiState
@@ -745,7 +748,7 @@ function Show-UiResult {
     $control.SignedOutNote.Visibility = $(if ($signedOutText -eq '') { 'Collapsed' } else { 'Visible' })
 
     # With no HTML report, opening the folder is the main action.
-    $hasReport = (Test-Path -LiteralPath (Join-Path -Path $OutputPath -ChildPath 'report.html') -PathType Leaf)
+    $hasReport = (Test-UiReportOffered -OutputPath $OutputPath -WroteReport:$WroteReport)
     $control.OpenReportButton.Visibility = $(if ($hasReport) { 'Visible' } else { 'Collapsed' })
     $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Secondary' } else { 'Button.Primary' }))
 

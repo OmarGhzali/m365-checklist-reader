@@ -67,6 +67,8 @@ function Invoke-UiRun {
         Handle           = $null
         Mode             = $Mode
         OutputPath       = [string]$Parameter.OutputPath
+        # Whether this run was asked to write report.html.
+        Html             = ($Parameter.Html -eq $true)
         InformationIndex = 0
         WarningIndex     = 0
         Plan             = $plan
@@ -235,6 +237,7 @@ function Complete-UiRun {
     $mode = [string]$run.Mode
     $cancelled = [bool]$run.CancelRequested
     $outputPath = [string]$run.OutputPath
+    $wroteReport = ($run.Html -eq $true)
     $signedOut = @()
     foreach ($item in $output) {
         if ($null -eq $item) { continue }
@@ -282,7 +285,7 @@ function Complete-UiRun {
         return
     }
     Hide-UiMessage -KeepFocus
-    Show-UiResult -OutputPath $outputPath -SignedOut $signedOut
+    Show-UiResult -OutputPath $outputPath -SignedOut $signedOut -WroteReport:$wroteReport
 }
 
 function Invoke-UiCancel {

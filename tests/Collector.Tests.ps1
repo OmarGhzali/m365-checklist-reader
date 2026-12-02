@@ -179,6 +179,41 @@ Describe 'Reading a tenant through stand-ins' {
     It 'refuses to replace output files without -Force' {
         { Invoke-M365ChecklistReader -OutputPath $outputFolder -SnapshotPath (Join-Path -Path $outputFolder -ChildPath 'snapshot.json') } | Should -Throw
     }
+    It 'never leaves a report from an earlier run beside new results' {
+        # An earlier run wrote report.html. This run is asked for no HTML report.
+        $folder = Join-Path -Path $TestDrive -ChildPath 'old-report'
+        $source = Join-Path -Path $outputFolder -ChildPath 'snapshot.json'
+        Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $source -Html
+        $old = Join-Path -Path $folder -ChildPath 'report.html'
+        Set-Content -LiteralPath $old -Value 'the report of an earlier run' -Encoding UTF8
+        $resultsBefore = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw
+
+        { Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $source } | Should -Throw -ExpectedMessage '*report.html*from an earlier run*'
+        # -Force replaces files. It must not write new results beside the old report.
+        { Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $source -Force } | Should -Throw -ExpectedMessage '*report.html*from an earlier run*Choose another output folder*'
+        Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | Should -BeExactly $resultsBefore
+        # The tool removes nothing.
+        (Get-Content -LiteralPath $old -Raw).Trim() | Should -Be 'the report of an earlier run'
+
+        # With -Html and -Force the report is written again, so it belongs to this run.
+        Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $source -Html -Force
+        Get-Content -LiteralPath $old -Raw | Should -Match '<!DOCTYPE html>'
+    }
+    It 'evaluates a snapshot again in its own folder, but not beside another snapshot' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'own-folder'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $own = Join-Path -Path $folder -ChildPath 'snapshot.json'
+        Copy-Item -LiteralPath (Join-Path -Path $outputFolder -ChildPath 'snapshot.json') -Destination $own
+        Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $own
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') | Should -BeTrue
+        Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $own -Force
+
+        # A snapshot from somewhere else must not be evaluated into this folder: the
+        # snapshot.json already here would look like the source of the new results.
+        $other = Join-Path -Path $TestDrive -ChildPath 'other-snapshot.json'
+        Copy-Item -LiteralPath $own -Destination $other
+        { Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $other -Force } | Should -Throw -ExpectedMessage '*snapshot.json*from an earlier run*'
+    }
     It 'gives the same results offline from the saved snapshot' {
         $before = $global:M365StubCalls.Count
         $second = Join-Path -Path $TestDrive -ChildPath 'run-two'

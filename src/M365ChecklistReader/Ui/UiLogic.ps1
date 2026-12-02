@@ -182,6 +182,18 @@ function Get-UiDefaultOutputPath {
     return $path
 }
 
+function Test-UiReportOffered {
+    # Whether the results screen offers "Open the report". Only when this run wrote
+    # report.html. A report.html that was in the folder before is from an earlier
+    # run, and the person must never be led to it.
+    param([string]$OutputPath, [switch]$WroteReport)
+
+    if (-not $WroteReport -or [string]::IsNullOrWhiteSpace($OutputPath)) {
+        return $false
+    }
+    return (Test-Path -LiteralPath (Join-Path -Path $OutputPath -ChildPath 'report.html') -PathType Leaf)
+}
+
 function Test-UiEmptyFolder {
     # True when the path is a folder with nothing in it.
     param([Parameter(Mandatory = $true)][string]$Path)
@@ -397,10 +409,10 @@ function ConvertTo-UiRunParameter {
         $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = 'The folder must be a full path, such as C:\Users\you\Documents\M365 Checklist Reader. It must not hold any of these characters: < > " | ? *' })
     }
     else {
-        $planned = @('results.json', 'report.md')
-        if (-not $fromSnapshot) { $planned += 'snapshot.json' }
-        if ($Html) { $planned += 'report.html' }
-        foreach ($name in $planned) {
+        # Every file the tool can write counts, also one that this run will not
+        # write. An older report.html left beside new results would look like part
+        # of this run.
+        foreach ($name in @('results.json', 'report.md', 'snapshot.json', 'report.html')) {
             if (Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath $name)) {
                 $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = "This folder already holds a file named $name. The app does not replace files. Choose a new or empty folder." })
                 break

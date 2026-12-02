@@ -45,7 +45,9 @@ function Invoke-M365ChecklistReader {
     Also write report.html.
 
     .PARAMETER Force
-    Replace output files that already exist.
+    Replace output files that already exist. A file that this run would not write,
+    such as a report.html from an earlier run when -Html is not given, is never
+    replaced or removed. The command stops and says so.
 
     .PARAMETER PassThru
     Return the results as objects as well as writing the files.
@@ -100,6 +102,20 @@ function Invoke-M365ChecklistReader {
     $planned = @($resultFile, $markdownFile)
     if ([string]::IsNullOrWhiteSpace($SnapshotPath)) { $planned += $snapshotFile }
     if ($Html) { $planned += $htmlFile }
+
+    # A file that this run will not write must not be left beside the files it does
+    # write. It would look like part of this run and be from an earlier one. The
+    # tool removes no file, so it stops and says what to do. -Force does not change
+    # this, because -Force replaces files and this file would not be replaced.
+    if (-not $Html -and (Test-Path -LiteralPath $htmlFile)) {
+        throw "The folder already holds '$htmlFile' from an earlier run, and this run would not write a new one. Choose another output folder, or pass -Html and -Force to replace it."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($SnapshotPath) -and (Test-Path -LiteralPath $snapshotFile)) {
+        # Evaluating a snapshot again in its own folder is fine: it is the same file.
+        if ((Resolve-Path -LiteralPath $SnapshotPath).ProviderPath -ne $snapshotFile) {
+            throw "The folder already holds '$snapshotFile' from an earlier run, and it is not the snapshot that is being evaluated. Choose another output folder."
+        }
+    }
     if (-not $Force) {
         foreach ($file in $planned) {
             if (Test-Path -LiteralPath $file) {
