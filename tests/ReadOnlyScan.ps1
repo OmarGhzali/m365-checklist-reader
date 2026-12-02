@@ -55,6 +55,75 @@ function Get-ReadOnlyDynamicCallFile {
     )
 }
 
+# ---------------------------------------------------------------------------
+# The app window. The files in the Ui folder, and the script that the launcher
+# runs, are scanned with every rule above and these few additions. Each one is
+# listed with the reason, and most are tied to one file and one exact form.
+# Nothing here can reach a tenant: the window calls the same module commands
+# as the command line.
+# ---------------------------------------------------------------------------
+
+function Get-ReadOnlyUiCommandRule {
+    # Extra commands the window code may call. File = the only files that may call it.
+    # Pattern = what the whole call must look like. An empty value means no extra limit.
+    return @{
+        # Loads parts of Windows that draw the window. By name only: no source code
+        # is compiled and no file path is loaded.
+        'Add-Type'      = @{
+            File    = @('Show-M365ChecklistReader.ps1', 'Start-M365ChecklistReaderApp.ps1')
+            Pattern = '^Add-Type -AssemblyName (PresentationFramework|PresentationCore|WindowsBase|System\.Xaml|System\.Windows\.Forms)(, (PresentationFramework|PresentationCore|WindowsBase|System\.Xaml|System\.Windows\.Forms))*$'
+        }
+        # Opens the output folder, or the report.html inside it, with the default
+        # program. The path is built in Get-UiOpenTarget from the folder the person
+        # chose and a fixed file name.
+        'Start-Process' = @{
+            File    = @('Open-UiLocalPath.ps1')
+            Pattern = '^Start-Process -FilePath \$target$'
+        }
+        # Loads this module, by the path of its own manifest: in the second runspace
+        # that does the slow work, and in the script the launcher runs.
+        'Import-Module' = @{
+            File    = @('UiRun.ps1', 'Start-M365ChecklistReaderApp.ps1')
+            Pattern = '^Import-Module -Name \$(ManifestPath -ErrorAction Stop|manifest -Force)$'
+        }
+        # Local path work and plain console text.
+        'Split-Path'    = @{ File = @(); Pattern = '' }
+        'Write-Output'  = @{ File = @('Start-M365ChecklistReaderApp.ps1'); Pattern = '' }
+    }
+}
+
+function Get-ReadOnlyUiAllowedType {
+    # Extra types the window code may use with the [type]::member syntax.
+    return @(
+        # Loading and showing the window.
+        'System.Windows.Markup.XamlReader'
+        'System.Windows.SystemParameters'
+        'System.Windows.Threading.DispatcherTimer'
+        'System.Windows.Data.CollectionViewSource'
+        'System.Windows.Data.PropertyGroupDescription'
+        'System.Windows.MessageBox'
+        # Names and change notices for screen readers.
+        'System.Windows.Automation.AutomationProperties'
+        'System.Windows.Automation.Peers.UIElementAutomationPeer'
+        # File and folder pickers. They return a path the person chose.
+        'Microsoft.Win32.OpenFileDialog'
+        'System.Windows.Forms.FolderBrowserDialog'
+        # Copies the fixed install command. Copy-UiInstallCommand is the only caller.
+        'System.Windows.Clipboard'
+        # The second runspace that runs the module's own command off the window's thread.
+        'powershell', 'runspacefactory'
+        # Local facts and small helpers.
+        'System.Environment', 'System.Threading.Thread', 'System.Math', 'System.StringComparison'
+        'System.Collections.ArrayList', 'timespan'
+    )
+}
+
+function Get-ReadOnlyUiFunctionName {
+    # Window functions must be named Verb-Ui..., so that none can be mistaken for a
+    # command that changes a tenant. The exported command is the one exception.
+    return @('Show-M365ChecklistReader')
+}
+
 function Get-SourceFunctionName {
     # Names of all functions defined in the given source text.
     param([string]$ScriptText)
@@ -70,7 +139,9 @@ function Get-ReadOnlyViolation {
     param(
         [Parameter(Mandatory = $true)][string]$ScriptText,
         [Parameter(Mandatory = $true)][string]$FileName,
-        [string[]]$ModuleFunctionName = @()
+        [string[]]$ModuleFunctionName = @(),
+        # 'Ui' adds the rules for the app window to the core rules.
+        [ValidateSet('Core', 'Ui')][string]$RuleSet = 'Core'
     )
 
     $violations = New-Object 'System.Collections.Generic.List[string]'
@@ -85,11 +156,25 @@ function Get-ReadOnlyViolation {
     $allowedVerbs = Get-ReadOnlyAllowedVerb
     $allowedTypes = Get-ReadOnlyAllowedType
     $dynamicFiles = Get-ReadOnlyDynamicCallFile
+    $uiRules = @{}
+    $uiFunctionNames = @()
+    if ($RuleSet -eq 'Ui') {
+        $uiRules = Get-ReadOnlyUiCommandRule
+        $uiFunctionNames = Get-ReadOnlyUiFunctionName
+        $allowedCommands = @($allowedCommands) + @($uiRules.Keys)
+        $allowedTypes = @($allowedTypes) + @(Get-ReadOnlyUiAllowedType)
+    }
 
     # 1. Functions defined in the module must use a harmless verb.
+    #    Window functions must be named Verb-Ui... instead.
     foreach ($function in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))) {
         $verb = ($function.Name -split '-', 2)[0]
-        if ($allowedVerbs -notcontains $verb) {
+        if ($RuleSet -eq 'Ui') {
+            if ($function.Name -notmatch '^[A-Za-z]+-Ui[A-Z][A-Za-z0-9]*$' -and $uiFunctionNames -notcontains $function.Name) {
+                $violations.Add("${FileName}: function '$($function.Name)' is in the window code but is not named Verb-Ui...")
+            }
+        }
+        elseif ($allowedVerbs -notcontains $verb) {
             $violations.Add("${FileName}: function '$($function.Name)' uses the verb '$verb', which is not allowed.")
         }
     }
@@ -110,6 +195,16 @@ function Get-ReadOnlyViolation {
         if ($allowedCommands -notcontains $name) {
             $violations.Add("${FileName}:${line}: calls '$name', which is not a Get- command and is not on the allowlist.")
             continue
+        }
+
+        if ($uiRules.ContainsKey($name)) {
+            $rule = $uiRules[$name]
+            if (@($rule.File).Count -gt 0 -and @($rule.File) -notcontains $FileName) {
+                $violations.Add("${FileName}:${line}: calls '$name', which the window code may only call in: $(@($rule.File) -join ', ').")
+            }
+            if (-not [string]::IsNullOrEmpty($rule.Pattern) -and $command.Extent.Text -cnotmatch $rule.Pattern) {
+                $violations.Add("${FileName}:${line}: '$name' is not called in the one allowed form: $($command.Extent.Text)")
+            }
         }
 
         $elements = @($command.CommandElements)
@@ -156,15 +251,31 @@ function Get-ReadOnlyViolation {
     }
     $otherClients = [regex]::Matches($ScriptText, '(?i)\b(Invoke-RestMethod|Invoke-WebRequest|Invoke-Expression|Invoke-Command|Start-Process|Add-Type|HttpClient|WebClient)\b')
     foreach ($match in $otherClients) {
+        # The window code may name the two commands that its rules allow, in their own files only.
+        if ($uiRules.ContainsKey($match.Value) -and @($uiRules[$match.Value].File) -contains $FileName) { continue }
         $violations.Add("${FileName}: names a command or class that is not allowed: $($match.Value)")
     }
 
     return $violations.ToArray()
 }
 
+function Get-ReadOnlyRuleSet {
+    # The window code is everything in the module's Ui folder.
+    param([Parameter(Mandatory = $true)]$File)
+
+    if ($File.Directory.Name -eq 'Ui') {
+        return 'Ui'
+    }
+    return 'Core'
+}
+
 function Get-RepositoryReadOnlyViolation {
-    # Scans every source file of the module.
-    param([Parameter(Mandatory = $true)][string]$SourceFolder)
+    # Scans every source file of the module. With -LauncherScript, also the script that
+    # the launcher runs, which is held to the rules for the window code.
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceFolder,
+        [string]$LauncherScript
+    )
 
     $files = @(Get-ChildItem -LiteralPath $SourceFolder -Recurse -File | Where-Object { $_.Extension -eq '.ps1' -or $_.Extension -eq '.psm1' })
     $texts = @{}
@@ -174,6 +285,11 @@ function Get-RepositoryReadOnlyViolation {
         $functionNames += @(Get-SourceFunctionName -ScriptText $texts[$file.FullName])
     }
     foreach ($file in $files) {
-        Get-ReadOnlyViolation -ScriptText $texts[$file.FullName] -FileName $file.Name -ModuleFunctionName $functionNames
+        Get-ReadOnlyViolation -ScriptText $texts[$file.FullName] -FileName $file.Name -ModuleFunctionName $functionNames -RuleSet (Get-ReadOnlyRuleSet -File $file)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($LauncherScript)) {
+        $launcher = Get-Item -LiteralPath $LauncherScript
+        $launcherText = Get-Content -LiteralPath $launcher.FullName -Raw -Encoding UTF8
+        Get-ReadOnlyViolation -ScriptText $launcherText -FileName $launcher.Name -ModuleFunctionName $functionNames -RuleSet 'Ui'
     }
 }

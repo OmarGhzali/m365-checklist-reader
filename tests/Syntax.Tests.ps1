@@ -23,9 +23,10 @@ Describe 'PowerShell syntax' {
     }
     It 'has a valid module manifest that exports the entry command' {
         $manifest = Test-ModuleManifest -Path (Get-TestModuleManifest)
-        $manifest.Version.ToString() | Should -Be '0.1.0'
+        $manifest.Version.ToString() | Should -Be '0.2.0'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Invoke-M365ChecklistReader'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Test-M365Checklist'
+        $manifest.ExportedFunctions.Keys | Should -Contain 'Show-M365ChecklistReader'
     }
     It 'gives every exported command help text' {
         Import-Module (Get-TestModuleManifest) -Force

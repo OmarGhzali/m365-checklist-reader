@@ -4,12 +4,13 @@
 
 $script:ModuleRoot = $PSScriptRoot
 $script:ToolName = 'm365-checklist-reader'
-$script:ToolVersion = '0.1.0'
+$script:ToolVersion = '0.2.0'
 $script:SnapshotSchemaVersion = 1
 # Tag on the information stream messages that say which step has started.
 $script:StepNoteTag = 'M365ChecklistReaderStep'
 
-foreach ($folder in @('Private', 'Public')) {
+# The Ui folder holds the desktop window. It is loaded last and has its own rules in the read-only scan.
+foreach ($folder in @('Private', 'Public', 'Ui')) {
     $folderPath = Join-Path -Path $PSScriptRoot -ChildPath $folder
     $files = Get-ChildItem -Path $folderPath -Filter '*.ps1' -Recurse | Sort-Object -Property FullName
     foreach ($file in $files) {
@@ -24,4 +25,5 @@ Export-ModuleMember -Function @(
     'ConvertTo-M365ChecklistReport'
     'Get-M365ChecklistDefinition'
     'Get-M365ChecklistPermission'
+    'Show-M365ChecklistReader'
 )

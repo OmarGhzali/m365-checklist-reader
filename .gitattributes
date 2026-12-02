@@ -5,3 +5,6 @@
 *.md text
 *.json text
 *.yml text
+*.xaml text
+# A .cmd file needs Windows line endings, also when the repository is downloaded as a ZIP.
+*.cmd text eol=crlf
