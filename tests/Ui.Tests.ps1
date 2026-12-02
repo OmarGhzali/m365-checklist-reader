@@ -805,6 +805,25 @@ Describe 'App window: results as rows' {
         }
         $lines.Count | Should -Be (6 + @($row.Evidence).Count)
     }
+    It 'shows a short list of evidence in full' {
+        $lines = @(1..40 | ForEach-Object { "Line $_" })
+        $view = @(& $module { param($lines) Get-UiEvidenceView -Evidence $lines } $lines)
+        $view | Should -HaveCount 40
+        $view[39] | Should -BeExactly 'Line 40'
+    }
+    It 'cuts a long list of evidence, and says how many lines are left out and where they are' {
+        $lines = @(1..65 | ForEach-Object { "Line $_" })
+        $view = @(& $module { param($lines) Get-UiEvidenceView -Evidence $lines } $lines)
+        $view | Should -HaveCount 41
+        $view[39] | Should -BeExactly 'Line 40'
+        $view[40] | Should -BeExactly '25 more lines are not shown here. The report has every line, and Copy copies every line.'
+    }
+    It 'uses the same words for a status as the reports' {
+        foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) {
+            $label = & $module { param($status) Get-StatusLabel -Status $status } $status
+            (& $module { param($status) (Get-UiStatusStyle -Status $status).Label } $status) | Should -BeExactly $label
+        }
+    }
     It 'says which tenant the results are for and when it was read' {
         $document = [pscustomobject]@{ collectedAt = '2026-11-30T09:00:00Z'; tenant = [pscustomobject]@{ displayName = 'Example Trading Ltd'; defaultDomain = 'example.com' } }
         $heading = & $module { param($document) Get-UiResultHeading -Document $document } $document

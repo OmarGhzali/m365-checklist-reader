@@ -815,7 +815,7 @@ function Show-UiResultDetail {
     $control.DetailTitle.Text = [string]$row.ListTitle
     $control.DetailStatus.Content = $row
     $control.DetailText.Text = [string]$row.Detail
-    $evidence = @(Get-ItemList $row.Evidence)
+    $evidence = @(Get-UiEvidenceView -Evidence @(Get-ItemList $row.Evidence))
     $control.DetailEvidenceList.ItemsSource = $evidence
     $control.DetailEvidenceSection.Visibility = $(if ($evidence.Count -gt 0) { 'Visible' } else { 'Collapsed' })
     $control.DetailMethod.Text = [string]$row.Method

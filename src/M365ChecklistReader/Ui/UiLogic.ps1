@@ -536,14 +536,16 @@ function Get-UiStatusStyle {
     param([Parameter(Mandatory = $true)][string]$Status)
 
     switch ($Status) {
-        'Pass' { $style = @{ Label = 'Pass'; ShapeName = 'tick' } }
-        'Fail' { $style = @{ Label = 'Fail'; ShapeName = 'cross' } }
-        'Warning' { $style = @{ Label = 'Warning'; ShapeName = 'triangle' } }
-        'Manual' { $style = @{ Label = 'Manual check'; ShapeName = 'ring' } }
-        'NotAvailable' { $style = @{ Label = 'Not available'; ShapeName = 'dash' } }
-        'Error' { $style = @{ Label = 'Error'; ShapeName = 'diamond' } }
-        default { $style = @{ Label = $Status; ShapeName = 'dash' } }
+        'Pass' { $style = @{ ShapeName = 'tick' } }
+        'Fail' { $style = @{ ShapeName = 'cross' } }
+        'Warning' { $style = @{ ShapeName = 'triangle' } }
+        'Manual' { $style = @{ ShapeName = 'ring' } }
+        'NotAvailable' { $style = @{ ShapeName = 'dash' } }
+        'Error' { $style = @{ ShapeName = 'diamond' } }
+        default { $style = @{ ShapeName = 'dash' } }
     }
+    # The words are the same ones the reports use.
+    $style.Label = Get-StatusLabel -Status $Status
     $brush = "Brush.Status.$Status"
     $palette = Get-UiPalette
     if (-not $palette.Contains($brush)) { $brush = 'Brush.Status.NotAvailable' }
@@ -688,9 +690,22 @@ function Get-UiFilteredRow {
     }
 }
 
+function Get-UiEvidenceView {
+    # The evidence lines the detail pane shows. A long list is cut to the first
+    # lines, and the last line says so. The reports and the Copy button give every line.
+    param([string[]]$Evidence, [int]$Max = 40)
+
+    $all = @(Get-ItemList $Evidence)
+    if ($all.Count -le $Max) {
+        return $all
+    }
+    $left = $all.Count - $Max
+    return @($all | Select-Object -First $Max) + "$left more lines are not shown here. The report has every line, and Copy copies every line."
+}
+
 function Get-UiDetailCopyText {
-    # The detail of one check as plain text, for the 'Copy' button. It is the text
-    # that is on the screen already.
+    # The detail of one check as plain text, for the 'Copy' button. The evidence is
+    # copied in full, also when the screen shows only the first lines of a long list.
     param([Parameter(Mandatory = $true)]$Row)
 
     $line = New-Object 'System.Collections.Generic.List[string]'
