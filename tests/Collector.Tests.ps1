@@ -348,6 +348,88 @@ Describe 'A cancelled sign-in to Exchange Online' {
     }
 }
 
+Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
+    BeforeAll {
+        $otherTenant = '00000000-0000-0000-0000-00000000cccc'
+        function Get-TestExchangeCommand {
+            # The names of the Exchange Online commands that the stand-ins saw.
+            return @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^Get-(Mailbox|InboxRule|TransportRule|AcceptedDomain|OrganizationConfig|DkimSigningConfig|AntiPhishPolicy|HostedOutboundSpamFilterPolicy|MailboxAuditBypassAssociation)$' } | ForEach-Object { $_.Command })
+        }
+    }
+    AfterEach {
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false }
+        Uninstall-CollectorStub
+    }
+
+    It 'reuses a session that is open for the same tenant' {
+        Install-CollectorStub
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+        $snapshot.sections.exoMailboxes.status | Should -Be 'Ok'
+        @(Get-TestExchangeCommand).Count | Should -BeGreaterThan 0
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' }) | Should -HaveCount 0
+    }
+    It 'refuses a session that is open for another tenant, and reads nothing through it' {
+        Install-CollectorStub -ExchangeTenant $otherTenant
+        $notes = $null
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue -InformationVariable notes
+        $snapshot = ConvertTo-Json -InputObject $snapshot -Depth 30 | ConvertFrom-Json
+        @(Get-TestExchangeCommand) | Should -HaveCount 0
+        foreach ($name in @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' })) {
+            $snapshot.sections.$name.status | Should -Be 'Skipped'
+            $snapshot.sections.$name.code | Should -Be 'ExchangeOtherTenant'
+            $snapshot.sections.$name.data | Should -BeNullOrEmpty
+        }
+        @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' }).Count | Should -Be 10
+        # The session was there before the tool ran, so the tool leaves it open.
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' }) | Should -HaveCount 0
+        $snapshot.sections.users.status | Should -Be 'Ok'
+        $problems = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStepProblem' } | ForEach-Object { [string]$_.MessageData })
+        ($problems -join ' ') | Should -Match 'not for the tenant that is being read'
+
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        foreach ($id in @('C16', 'C17', 'C18')) {
+            $result = @($results | Where-Object { $_.Id -eq $id })[0]
+            $result.Status | Should -Be 'NotAvailable'
+            $result.ReasonCode | Should -Be 'ExchangeOtherTenant'
+            $result.Detail | Should -Match 'for another tenant than the Microsoft Graph session'
+            $result.Detail | Should -Match 'Disconnect-ExchangeOnline'
+        }
+        foreach ($format in @('Markdown', 'Html')) {
+            $report = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format $format
+            $report | Should -Match 'Parts of the read that were missed'
+            $report | Should -Match 'Not read: Exchange Online settings\.'
+            $report | Should -Match 'for another tenant than the Microsoft Graph session'
+            $report | Should -Match 'with an account of the tenant that is being read'
+        }
+    }
+    It 'refuses a new sign-in that lands in another tenant, and ends that session' {
+        Install-CollectorStub -NotConnected -ConnectTenant $otherTenant
+        $folder = Join-Path -Path $TestDrive -ChildPath 'other-tenant-new'
+        $summary = Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -WarningAction SilentlyContinue
+        @(Get-TestExchangeCommand) | Should -HaveCount 0
+        # The tool opened this session itself, so it ends it, even without -SignOut.
+        $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
+        ($commands -join ',') | Should -Be 'Connect-MgGraph,Connect-ExchangeOnline,Disconnect-ExchangeOnline'
+        $global:M365StubSession.Graph | Should -BeTrue
+        @($summary.SignedOut) | Should -HaveCount 0
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $snapshot.sections.exoMailboxes.code | Should -Be 'ExchangeOtherTenant'
+        $snapshot.sections.exoInboxRules.data | Should -BeNullOrEmpty
+    }
+    It 'offers the Microsoft Graph account for the second sign-in' {
+        Install-CollectorStub -NotConnected
+        Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue | Out-Null
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })[0].UserPrincipalName | Should -Be 'reader@example.com'
+    }
+    It 'does not read when a session does not say which tenant it is for' {
+        Install-CollectorStub -ExchangeTenant ''
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+        @(Get-TestExchangeCommand) | Should -HaveCount 0
+        $snapshot.sections.exoMailboxes.code | Should -Be 'ExchangeTenantUnknown'
+        $snapshot.sections.exoMailboxes.reason | Should -Match 'could not tell which tenant'
+    }
+}
+
 Describe 'The plan of steps' {
     BeforeAll {
         $module = Get-Module -Name M365ChecklistReader

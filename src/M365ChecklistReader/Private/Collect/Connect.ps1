@@ -39,20 +39,82 @@ function Connect-GraphReadOnly {
     }
 }
 
+function Get-ExchangeTenantState {
+    # Compares the tenant of every connected Exchange Online session with the
+    # tenant of the Microsoft Graph session.
+    #   None     : there is no connected Exchange Online session.
+    #   Same     : every connected session is for the Graph tenant.
+    #   Other    : at least one connected session is for another tenant.
+    #   NotKnown : a session does not say which tenant it is for.
+    param([string]$GraphTenantId)
+
+    $sessions = @(Get-ConnectionInformation | Where-Object { [string]$_.State -eq 'Connected' })
+    if ($sessions.Count -eq 0) {
+        return 'None'
+    }
+    $state = 'Same'
+    foreach ($session in $sessions) {
+        $tenant = ([string]$session.TenantID).Trim()
+        if ($tenant -eq '') {
+            if ($state -eq 'Same') { $state = 'NotKnown' }
+        }
+        elseif ($tenant -ne $GraphTenantId.Trim()) {
+            # -ne on text ignores case, as tenant IDs must be compared.
+            $state = 'Other'
+        }
+    }
+    return $state
+}
+
 function Connect-ExchangeReadOnly {
     # Uses the current Exchange Online session if there is one. Otherwise signs in.
     # What the session may do depends on the roles of the account. Use a read-only role.
+    #
+    # Exchange Online must be read from the same tenant as Microsoft Graph. A person
+    # who looks after two tenants may have a session open for the other one. Its
+    # mailboxes must never be written into this tenant's report. So the tenant of
+    # the Exchange Online session is compared with the tenant of the Graph session,
+    # before a session is reused and after a new one is opened.
+    #
+    # Returns '' when the session is for the right tenant. Otherwise returns a code,
+    # and nothing may be read from Exchange Online:
+    #   ExchangeOtherTenant   : a session is for another tenant.
+    #   ExchangeTenantUnknown : the tenant of a session could not be established.
     param()
 
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
         throw 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.'
     }
-    $existing = @()
-    if ($null -ne (Get-Command -Name 'Get-ConnectionInformation' -ErrorAction SilentlyContinue)) {
-        $existing = @(Get-ConnectionInformation | Where-Object { [string]$_.State -eq 'Connected' })
+    $graphTenantId = ''
+    $account = ''
+    $context = Get-MgContext
+    if ($null -ne $context) {
+        $graphTenantId = ([string]$context.TenantId).Trim()
+        $account = ([string]$context.Account).Trim()
     }
-    if ($existing.Count -eq 0) {
-        Connect-ExchangeOnline -ShowBanner:$false -ErrorAction Stop
+    if ($graphTenantId -eq '' -or $null -eq (Get-Command -Name 'Get-ConnectionInformation' -ErrorAction SilentlyContinue)) {
+        return 'ExchangeTenantUnknown'
+    }
+
+    $state = Get-ExchangeTenantState -GraphTenantId $graphTenantId
+    if ($state -eq 'None') {
+        $parameters = @{ ShowBanner = $false; ErrorAction = 'Stop' }
+        # Offer the account that signed in to Microsoft Graph, so that the second
+        # sign-in is less likely to be made with an account of another tenant.
+        if ($account -match '^[^@\s]+@[^@\s]+\.[^@\s]+$') { $parameters.UserPrincipalName = $account }
+        Connect-ExchangeOnline @parameters
+        # The tool opened this session itself, so it may end it.
         $script:SessionOpened.Exchange = $true
+        $state = Get-ExchangeTenantState -GraphTenantId $graphTenantId
+        if ($state -ne 'Same') {
+            # The new session is for the wrong tenant, or does not say. End it now,
+            # so that nothing can be read through it.
+            Invoke-SessionSignOut -ExchangeOnly | Out-Null
+        }
     }
+    switch ($state) {
+        'Same' { return '' }
+        'Other' { return 'ExchangeOtherTenant' }
+    }
+    return 'ExchangeTenantUnknown'
 }

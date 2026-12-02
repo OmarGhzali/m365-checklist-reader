@@ -68,9 +68,17 @@ function Get-M365ChecklistSnapshot {
     else {
         try {
             Invoke-StepNote -Step ExchangeSignIn
-            Connect-ExchangeReadOnly
-            $exchangeSections = Get-ExchangeSectionSet
-            foreach ($name in $exchangeSections.Keys) { $sections[$name] = $exchangeSections[$name] }
+            $exchangeCode = [string](Connect-ExchangeReadOnly)
+            if ($exchangeCode -eq '') {
+                $exchangeSections = Get-ExchangeSectionSet
+                foreach ($name in $exchangeSections.Keys) { $sections[$name] = $exchangeSections[$name] }
+            }
+            else {
+                # The Exchange Online session is not known to be for this tenant, so
+                # nothing is read through it. The wording is fixed, in Get-SectionProblem.
+                $exchangeReason = (Get-SectionProblem -Section ([pscustomobject]@{ reason = ''; code = $exchangeCode })).Text
+                Invoke-StepNote -Problem 'The Exchange Online session is not for the tenant that is being read, so the mail checks were not read.'
+            }
         }
         catch {
             # A cancelled sign-in is not a fault in the service. Say which of the two it was.

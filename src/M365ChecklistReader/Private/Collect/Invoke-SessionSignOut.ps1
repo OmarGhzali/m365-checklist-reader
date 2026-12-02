@@ -4,10 +4,11 @@ function Invoke-SessionSignOut {
     # Ending a session signs this PowerShell out. It changes nothing in the tenant.
     # This is the only file that may call the two Disconnect- commands.
     # Returns the names of the services that were signed out.
-    param()
+    # With -ExchangeOnly the Microsoft Graph session is left as it is.
+    param([switch]$ExchangeOnly)
 
     $ended = New-Object 'System.Collections.Generic.List[string]'
-    if ($script:SessionOpened.Graph) {
+    if ($script:SessionOpened.Graph -and -not $ExchangeOnly) {
         $script:SessionOpened.Graph = $false
         try {
             Disconnect-MgGraph | Out-Null

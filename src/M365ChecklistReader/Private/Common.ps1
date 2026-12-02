@@ -161,6 +161,14 @@ function Get-SectionProblem {
             $remedy = 'Run the read again and finish the second sign-in.'
         }
         'Skipped' { $remedy = 'Run the read again without skipping this step.' }
+        'ExchangeOtherTenant' {
+            $plain = 'The Exchange Online session was for another tenant than the Microsoft Graph session, so nothing was read from it.'
+            $remedy = 'Close this PowerShell window, or end the other session with Disconnect-ExchangeOnline. Then run the read again and make the second sign-in with an account of the tenant that is being read.'
+        }
+        'ExchangeTenantUnknown' {
+            $plain = 'The tool could not tell which tenant the Exchange Online session was for, so nothing was read from it.'
+            $remedy = 'Update the ExchangeOnlineManagement module, start a new PowerShell window and run the read again.'
+        }
         'NotRecorded' { $plain = 'No reason was recorded.' }
         'Failed' { $remedy = 'Run the read again. If it fails again, the snapshot file holds the message from the service.' }
     }

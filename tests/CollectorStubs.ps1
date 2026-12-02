@@ -8,10 +8,26 @@ function Install-CollectorStub {
     # Connect- is called. That stand-in only sets a flag. Nobody signs in.
     # With -CancelExchange the stand-in for the Exchange Online sign-in fails the way
     # the real one does when the person closes the sign-in window.
-    param([switch]$NotConnected, [switch]$CancelExchange)
+    # -ExchangeTenant is the tenant of the Exchange Online session that is open
+    # already. -ConnectTenant is the tenant that a new Exchange Online sign-in lands
+    # in. Both are the tenant of the Microsoft Graph stand-in unless given. An empty
+    # value stands for a session that does not say which tenant it is for.
+    param(
+        [switch]$NotConnected,
+        [switch]$CancelExchange,
+        [AllowEmptyString()][string]$ExchangeTenant = '00000000-0000-0000-0000-00000000aaaa',
+        [AllowEmptyString()][string]$ConnectTenant = '00000000-0000-0000-0000-00000000aaaa'
+    )
 
     $global:M365StubCalls = New-Object 'System.Collections.Generic.List[object]'
-    $global:M365StubSession = @{ MayConnect = [bool]$NotConnected; Graph = (-not $NotConnected); Exchange = (-not $NotConnected); CancelExchange = [bool]$CancelExchange }
+    $global:M365StubSession = @{
+        MayConnect     = [bool]$NotConnected
+        Graph          = (-not $NotConnected)
+        Exchange       = (-not $NotConnected)
+        CancelExchange = [bool]$CancelExchange
+        ExchangeTenant = $ExchangeTenant
+        ConnectTenant  = $ConnectTenant
+    }
 
     function global:Get-MgContext {
         if (-not $global:M365StubSession.Graph) { return $null }
@@ -30,11 +46,12 @@ function Install-CollectorStub {
     }
 
     function global:Connect-ExchangeOnline {
-        param([switch]$ShowBanner)
+        param([switch]$ShowBanner, $UserPrincipalName)
         if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
-        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline' })
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName })
         if ($global:M365StubSession.CancelExchange) { throw (New-Object System.InvalidOperationException 'User canceled authentication.') }
         $global:M365StubSession.Exchange = $true
+        $global:M365StubSession.ExchangeTenant = $global:M365StubSession.ConnectTenant
     }
 
     function global:Disconnect-MgGraph {
@@ -52,7 +69,8 @@ function Install-CollectorStub {
 
     function global:Get-ConnectionInformation {
         if (-not $global:M365StubSession.Exchange) { return }
-        return [pscustomobject]@{ State = 'Connected' }
+        # Upper case, as a tenant ID may be written either way.
+        return [pscustomobject]@{ State = 'Connected'; TenantID = ([string]$global:M365StubSession.ExchangeTenant).ToUpperInvariant() }
     }
 
     function global:Invoke-MgGraphRequest {
