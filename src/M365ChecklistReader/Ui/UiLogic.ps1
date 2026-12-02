@@ -389,7 +389,8 @@ function ConvertTo-UiRunParameter {
         [AllowEmptyString()][string]$DnsServer,
         [switch]$SkipExchange,
         [switch]$SkipDns,
-        [switch]$Html
+        [switch]$Html,
+        [switch]$OlderExchangeSignIn
     )
 
     $issue = New-Object 'System.Collections.Generic.List[object]'
@@ -452,6 +453,7 @@ function ConvertTo-UiRunParameter {
         }
         else {
             if ($SkipExchange) { $parameter.SkipExchange = $true }
+            elseif ($OlderExchangeSignIn) { $parameter.OlderExchangeSignIn = $true }
             if ($SkipDns) { $parameter.SkipDns = $true }
             if ($tenant -ne '') { $parameter.TenantId = $tenant }
             $parameter.SignInLogDays = $days
@@ -483,11 +485,13 @@ function Get-UiOptionSummary {
         [AllowEmptyString()][string]$DnsServer,
         [switch]$SkipExchange,
         [switch]$SkipDns,
-        [switch]$Html
+        [switch]$Html,
+        [switch]$OlderExchangeSignIn
     )
 
     $part = New-Object 'System.Collections.Generic.List[string]'
     if ($SkipExchange) { $part.Add('Skipping Exchange Online') }
+    elseif ($OlderExchangeSignIn) { $part.Add('Older sign-in window for Exchange Online') }
     if ($SkipDns) { $part.Add('Skipping DNS lookups') }
     if (-not $Html) { $part.Add('No HTML report') }
     if (([string]$TenantId).Trim() -ne '') { $part.Add('Tenant chosen') }
@@ -772,6 +776,72 @@ function Test-UiSignInExpected {
     return ($dataBefore -eq 0)
 }
 
+function Get-UiSignInCardText {
+    # The first line of the card about the sign-in window. It says how many
+    # sign-ins the read will ask for, so that the second one is not a surprise.
+    param([object[]]$Plan)
+
+    $count = @(Get-ItemList $Plan | Where-Object { $_.SignIn }).Count
+    $where = 'If you cannot see it, look behind this window or on the taskbar.'
+    if ($count -ge 2) {
+        return "There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. A Microsoft sign-in window should open for each. $where"
+    }
+    return "A Microsoft sign-in window should open. $where"
+}
+
+function Get-UiRunNotice {
+    # The lasting notice on the running screen, for a code that the read sends.
+    # The words are fixed. Nothing here comes from a tenant. The tool cannot know
+    # why a sign-in did not finish, so the notice never says that the person
+    # cancelled it, and it promises nothing about the older sign-in window.
+    param([string]$Code)
+
+    $missing = 'The mail checks, 14 and 16 to 18, will be missing or incomplete in this report.'
+    $choice = 'You can let the read finish: every other check is still read. Or choose Cancel and read again.'
+    switch ($Code) {
+        'SignInCancelled' {
+            $title = 'The sign-in to Exchange Online did not finish'
+            $text = "$missing Microsoft's sign-in window reported the sign-in as cancelled. That also happens when the window closes by itself, which has been seen with a passkey. $choice When you read again, you can choose another sign-in method at the Exchange Online sign-in, or tick 'Use the older sign-in window for Exchange Online' under Options first. That is something to try. It is not known to help."
+        }
+        'ExchangeOtherTenant' {
+            $title = 'Exchange Online is signed in to another tenant'
+            $text = "$missing Nothing is read from Exchange Online, so that the mail of another tenant cannot get into this report. $choice The report will say what to do."
+        }
+        'ExchangeTenantUnknown' {
+            $title = 'The tenant of the Exchange Online session is not known'
+            $text = "$missing Nothing is read from Exchange Online, because the tool could not tell which tenant its session is for. $choice The report will say what to do."
+        }
+        default {
+            $title = 'Exchange Online could not be reached'
+            $text = "$missing $choice"
+        }
+    }
+    return [pscustomobject][ordered]@{
+        Code  = [string]$Code
+        Title = $title
+        Text  = $text
+    }
+}
+
+function Get-UiResultNotice {
+    # A message for the results screen when the sign-in to Exchange Online did not
+    # finish. It carries the same next steps as the report. Nothing, otherwise.
+    param([object[]]$Result)
+
+    $affected = @(Get-ItemList $Result | Where-Object { [string]$_.ReasonCode -eq 'SignInCancelled' })
+    if ($affected.Count -eq 0) {
+        return $null
+    }
+    $problem = Get-SectionProblem -Section ([pscustomobject]@{ reason = ''; code = 'SignInCancelled' })
+    return [pscustomobject][ordered]@{
+        Level  = 'Warning'
+        Title  = 'The mail checks, 14 and 16 to 18, are missing or incomplete'
+        Advice = [string]$problem.Full
+        Detail = ''
+        Action = @()
+    }
+}
+
 function Get-UiErrorText {
     # Collects the messages of an error and of the errors inside it, without a stack trace.
     param($ErrorObject)
@@ -858,7 +928,7 @@ function ConvertTo-UiErrorMessage {
     elseif ($Message -match '(?i)authentication_canceled|user cancel{1,2}ed|cancel{1,2}ed by the user|was cancel{1,2}ed|operation was cancel{1,2}ed|task was cancel{1,2}ed|AADSTS50126|InteractiveBrowserCredential authentication failed|authentication failed|window was closed|timed out waiting|pipeline has been stopped') {
         $kind = 'SignInCancelled'
         $title = 'Sign-in did not finish'
-        $advice = "The sign-in window was closed, or sign-in was not completed. Nothing was read. Choose 'Read a tenant' to try again. The sign-in window can open behind this window."
+        $advice = "Microsoft's sign-in window closed, or reported the sign-in as cancelled. That can also happen when the window closes by itself. Nothing was read. Choose 'Read a tenant' to try again. The sign-in window can open behind this window."
     }
     elseif ($Message -match '(?i)No such host|could not be resolved|unable to connect|connection (attempt )?failed|actively refused|network is unreachable|proxy|SSL connection|name resolution') {
         $kind = 'Network'

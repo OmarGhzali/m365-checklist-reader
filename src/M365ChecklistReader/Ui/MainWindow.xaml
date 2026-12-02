@@ -1028,6 +1028,12 @@
                                     <TextBlock Style="{StaticResource Text.Muted}" Text="Checks 16 to 18, about mail, are then not read."/>
                                 </StackPanel>
                             </CheckBox>
+                            <CheckBox x:Name="OlderSignInBox" AutomationProperties.Name="Use the older sign-in window for Exchange Online. Something to try if the Exchange Online sign-in window closes by itself. It is not known to help.">
+                                <StackPanel>
+                                    <AccessText Text="Use the older sign-in _window for Exchange Online"/>
+                                    <TextBlock Style="{StaticResource Text.Muted}" Text="Something to try if the Exchange Online sign-in window closes by itself. It is not known to help."/>
+                                </StackPanel>
+                            </CheckBox>
                             <CheckBox x:Name="SkipDnsBox" AutomationProperties.Name="Skip DNS lookups. Checks 13 to 15, about mail records, are then not read.">
                                 <StackPanel>
                                     <AccessText Text="Skip _DNS lookups"/>
@@ -1090,10 +1096,27 @@
                         <Path Grid.Column="0" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,12,0" Data="{StaticResource Shape.Info}"
                               Fill="{DynamicResource Brush.Status.Manual}"/>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold"
+                            <TextBlock x:Name="SignInCardText" Style="{StaticResource Text.Body}" FontWeight="SemiBold"
                                        Text="A Microsoft sign-in window should open. If you cannot see it, look behind this window or on the taskbar."/>
                             <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0"
                                        Text="You sign in to Microsoft, not to this app. This app never sees or stores your password."/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Something the person should know at once. It stays until the run ends. -->
+                <Border x:Name="RunNotice" Style="{StaticResource Card}" Visibility="Collapsed" Margin="0,16,0,0" Padding="16,14,20,14"
+                        BorderBrush="{DynamicResource Brush.Status.Warning}" Background="{DynamicResource Brush.Tint.Warning}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,12,0" Data="{StaticResource Shape.Triangle}"
+                              Fill="{DynamicResource Brush.Status.Warning}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock x:Name="RunNoticeTitle" Style="{StaticResource Text.Body}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive"/>
+                            <TextBlock x:Name="RunNoticeText" Style="{StaticResource Text.Body}" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Grid>
                 </Border>

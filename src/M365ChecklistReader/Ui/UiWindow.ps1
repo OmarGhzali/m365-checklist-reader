@@ -78,6 +78,7 @@ function Add-UiHandler {
     $control.SkipExchangeBox.Add_Click({ try { Show-UiOptionSummary; Show-UiReadyState } catch { Show-UiError -ErrorObject $_ } })
     $control.SkipDnsBox.Add_Click({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field DnsServer } catch { Show-UiError -ErrorObject $_ } })
     $control.HtmlBox.Add_Click({ try { Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
+    $control.OlderSignInBox.Add_Click({ try { Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
     $control.TenantIdBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field TenantId } catch { Show-UiError -ErrorObject $_ } })
     $control.SignInDaysBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field SignInLogDays } catch { Show-UiError -ErrorObject $_ } })
     $control.MaxSignInsBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field MaxSignIns } catch { Show-UiError -ErrorObject $_ } })
@@ -561,6 +562,8 @@ function Get-UiRunOption {
         SkipExchange  = ($control.SkipExchangeBox.IsChecked -eq $true)
         SkipDns       = ($control.SkipDnsBox.IsChecked -eq $true)
         Html          = ($control.HtmlBox.IsChecked -eq $true)
+        # The older sign-in window for Exchange Online, when its box is ticked.
+        OlderExchangeSignIn = ($control.OlderSignInBox.IsChecked -eq $true)
     }
     return ConvertTo-UiRunParameter @option
 }
@@ -633,6 +636,8 @@ function Show-UiOptionSummary {
         SkipExchange  = ($control.SkipExchangeBox.IsChecked -eq $true)
         SkipDns       = ($control.SkipDnsBox.IsChecked -eq $true)
         Html          = ($control.HtmlBox.IsChecked -eq $true)
+        # The older sign-in window for Exchange Online, when its box is ticked.
+        OlderExchangeSignIn = ($control.OlderSignInBox.IsChecked -eq $true)
     }
     $summary = Get-UiOptionSummary @option
     $control.OptionSummaryText.Text = $summary

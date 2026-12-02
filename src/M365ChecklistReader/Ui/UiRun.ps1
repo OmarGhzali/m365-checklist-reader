@@ -47,6 +47,8 @@ function Invoke-UiRun {
     $plan = @(Get-StepPlan -SkipExchange:([bool]$Parameter.SkipExchange) -SkipDns:([bool]$Parameter.SkipDns) -FromSnapshot:($Mode -eq 'Snapshot'))
 
     $control.RunElapsedText.Text = ''
+    $control.RunNotice.Visibility = 'Collapsed'
+    $control.SignInCardText.Text = Get-UiSignInCardText -Plan $plan
     $control.CancelButton.IsEnabled = $true
     $control.CancelButton.Content = '_Cancel'
     $control.RunStepText.Text = 'Starting.'
@@ -73,6 +75,8 @@ function Invoke-UiRun {
         WarningIndex     = 0
         Plan             = $plan
         CurrentIndex     = -1
+        # The code of the lasting notice, when the read has sent one.
+        Notice           = ''
         Note             = @{}
         NotRun           = @()
         CancelRequested  = $false
@@ -165,6 +169,27 @@ function Add-UiRunNote {
     Show-UiRunStep
 }
 
+function Show-UiRunNotice {
+    # The read has sent something the person should know at once. It is shown
+    # above the steps and stays there until the run ends. The first one stays.
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Code)
+
+    $state = $script:UiState
+    $run = $state.Run
+    if ($null -eq $run -or [string]::IsNullOrWhiteSpace($Code) -or [string]$run.Notice -ne '') {
+        return
+    }
+    $control = $state.Control
+    $notice = Get-UiRunNotice -Code $Code
+    $run.Notice = [string]$notice.Code
+    $control.RunNoticeTitle.Text = [string]$notice.Title
+    $control.RunNoticeText.Text = [string]$notice.Text
+    [System.Windows.Automation.AutomationProperties]::SetName($control.RunNoticeTitle, "$($notice.Title). $($notice.Text)")
+    $control.RunNotice.Visibility = 'Visible'
+    $control.RunPanel.ScrollToTop()
+    Send-UiLiveNote -Element $control.RunNoticeTitle
+}
+
 function Invoke-UiRunTick {
     # Runs on the window's thread, from the timer. Shows new steps and notes, and
     # finishes the run when the other thread has ended.
@@ -183,6 +208,9 @@ function Invoke-UiRunTick {
         $run.InformationIndex++
         if (@($record.Tags) -contains $script:StepNoteTag) {
             Add-UiRunStep -Text ([string]$record.MessageData)
+        }
+        elseif (@($record.Tags) -contains $script:StepNoticeTag) {
+            Show-UiRunNotice -Code ([string]$record.MessageData)
         }
         elseif (@($record.Tags) -contains $script:StepProblemTag) {
             Add-UiRunNote -Text (ConvertTo-SafeMessage -Text ([string]$record.MessageData) -MaxLength 300)
@@ -286,6 +314,11 @@ function Complete-UiRun {
     }
     Hide-UiMessage -KeepFocus
     Show-UiResult -OutputPath $outputPath -SignedOut $signedOut -WroteReport:$wroteReport
+    # The same next steps as the report gives, for a sign-in that did not finish.
+    $notice = Get-UiResultNotice -Result $state.Result
+    if ($null -ne $notice) {
+        Show-UiMessage -Message $notice -KeepFocus
+    }
 }
 
 function Invoke-UiCancel {

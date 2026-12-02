@@ -457,6 +457,20 @@ Describe 'App window: options' {
             $known | Should -Contain $key
         }
     }
+    It 'asks for the older sign-in window only when its box is ticked and Exchange Online is read' {
+        $off = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder } $folder
+        $off.Parameter.ContainsKey('OlderExchangeSignIn') | Should -BeFalse
+        $on = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -OlderExchangeSignIn } $folder
+        $on.Valid | Should -BeTrue
+        $on.Parameter.OlderExchangeSignIn | Should -BeTrue
+        $skipped = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -OlderExchangeSignIn -SkipExchange } $folder
+        $skipped.Parameter.ContainsKey('OlderExchangeSignIn') | Should -BeFalse
+        $snapshot = & $module { param($folder) ConvertTo-UiRunParameter -OutputPath $folder -SnapshotPath 'C:\data\snapshot.json' -OlderExchangeSignIn } $folder
+        $snapshot.Parameter.ContainsKey('OlderExchangeSignIn') | Should -BeFalse
+        # Every name the app can pass is a parameter of the command.
+        $known = @((Get-Command -Name Invoke-M365ChecklistReader).Parameters.Keys)
+        foreach ($name in $on.Parameter.Keys) { $known | Should -Contain $name }
+    }
     It 'treats a <Name> left by an earlier run as a clash, whatever this run would write' -ForEach @(
         @{ Name = 'report.html'; Snapshot = '' }
         @{ Name = 'report.html'; Snapshot = 'C:\data\snapshot.json' }
@@ -614,6 +628,9 @@ Describe 'App window: options' {
         (& $module { Get-UiOptionSummary -SignInLogDays '30' -MaxSignIns '5000' -Html }) | Should -Be 'Standard settings'
         (& $module { Get-UiOptionSummary -SignInLogDays '' -MaxSignIns '' -Html }) | Should -Be 'Standard settings'
         (& $module { Get-UiOptionSummary -SignInLogDays '7' -MaxSignIns '5000' -SkipExchange -Html }) | Should -Be 'Skipping Exchange Online. 7 days of sign-in logs'
+        (& $module { Get-UiOptionSummary -Html -OlderExchangeSignIn }) | Should -Be 'Older sign-in window for Exchange Online'
+        # With Exchange Online skipped there is no second sign-in to change.
+        (& $module { Get-UiOptionSummary -Html -OlderExchangeSignIn -SkipExchange }) | Should -Be 'Skipping Exchange Online'
         (& $module { Get-UiOptionSummary -SignInLogDays '30' -MaxSignIns '200' -TenantId 'example.com' -DnsServer '192.0.2.53' }) | Should -Be 'No HTML report. Tenant chosen. At most 200 sign-in entries. Own DNS server'
         # The line names the kind of setting only. It never repeats what was typed in the tenant box.
         (& $module { Get-UiOptionSummary -TenantId 'example.com' -Html }) | Should -Not -Match 'example'
@@ -662,16 +679,62 @@ Describe 'App window: steps of a run' {
         (@($moving | Where-Object { $_.Animate } | ForEach-Object { $_.Index }) -join ',') | Should -Be '2'
     }
     It 'shows the note about the sign-in window only while a sign-in may be open' {
+        # The two sign-ins are the first two steps, so the note stays up through both.
         $exchange = [array]::IndexOf(@($plan | ForEach-Object { $_.Key }), 'ExchangeSignIn')
-        $exchange | Should -BeGreaterThan 2
+        $exchange | Should -Be 1
         (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex -1 } $plan) | Should -BeTrue
         (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 0 } $plan) | Should -BeTrue
-        # The first step that reads data: the sign-in may only just have ended.
         (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 1 } $plan) | Should -BeTrue
-        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 2 } $plan) | Should -BeFalse
-        (& $module { param($plan, $index) Test-UiSignInExpected -Plan $plan -CurrentIndex $index } $plan $exchange) | Should -BeTrue
-        (& $module { param($plan, $index) Test-UiSignInExpected -Plan $plan -CurrentIndex $index } $plan ($exchange + 1)) | Should -BeFalse
+        # The first step that reads data: the sign-in may only just have ended.
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 2 } $plan) | Should -BeTrue
+        (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 3 } $plan) | Should -BeFalse
         (& $module { param($plan) Test-UiSignInExpected -Plan $plan -CurrentIndex 99 } $plan) | Should -BeFalse
+    }
+    It 'says on the sign-in note that there are two sign-ins, unless Exchange Online is skipped' {
+        $two = & $module { param($plan) Get-UiSignInCardText -Plan $plan } $plan
+        $two | Should -Match '^There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online\.'
+        $two | Should -Match 'look behind this window or on the taskbar'
+        $one = & $module { Get-UiSignInCardText -Plan @(Get-StepPlan -SkipExchange) }
+        $one | Should -Match '^A Microsoft sign-in window should open\.'
+        $one | Should -Not -Match 'two'
+    }
+    It 'has a lasting notice for a sign-in to Exchange Online that did not finish' {
+        $notice = & $module { Get-UiRunNotice -Code 'SignInCancelled' }
+        $notice.Title | Should -Be 'The sign-in to Exchange Online did not finish'
+        $notice.Text | Should -Match '^The mail checks, 14 and 16 to 18, will be missing or incomplete in this report\.'
+        $notice.Text | Should -Match 'reported the sign-in as cancelled\. That also happens when the window closes by itself, which has been seen with a passkey\.'
+        $notice.Text | Should -Match 'You can let the read finish'
+        $notice.Text | Should -Match 'Or choose Cancel and read again\.'
+        $notice.Text | Should -Match "tick 'Use the older sign-in window for Exchange Online' under Options"
+        # Nothing is promised, and nobody is blamed.
+        $notice.Text | Should -Match 'It is not known to help\.'
+        "$($notice.Title) $($notice.Text)" | Should -Not -Match '(?i)you cancell?ed|was cancell?ed by|will work|fixes|solves'
+    }
+    It 'has a notice for <_> that says which checks will be missing' -ForEach @('ExchangeOtherTenant', 'ExchangeTenantUnknown', 'ExchangeNotReached') {
+        $code = $_
+        $notice = & $module { param($code) Get-UiRunNotice -Code $code } $code
+        $notice.Title | Should -Not -BeNullOrEmpty
+        $notice.Title | Should -Not -Match 'did not finish'
+        $notice.Text | Should -Match '14 and 16 to 18'
+        $notice.Text | Should -Match 'let the read finish'
+    }
+    It 'shows the notice from the tagged message of the read, and nothing from a tenant' {
+        $runText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiRun.ps1') -Raw
+        $runText | Should -Match '(?s)-contains \$script:StepNoticeTag\) \{\s+Show-UiRunNotice -Code \(\[string\]\$record\.MessageData\)'
+        # The notice text is chosen by a code. The message itself is never shown.
+        $runText | Should -Match '\$notice = Get-UiRunNotice -Code \$Code'
+    }
+    It 'carries the next steps of the report on to the results screen' {
+        $partial = Get-TestPartialSnapshot
+        $partialResult = @(Test-M365Checklist -Snapshot $partial)
+        $message = & $module { param($r) Get-UiResultNotice -Result $r } $partialResult
+        $message.Level | Should -Be 'Warning'
+        $message.Title | Should -Be 'The mail checks, 14 and 16 to 18, are missing or incomplete'
+        $message.Advice | Should -Match 'The sign-in to Exchange Online did not finish\.'
+        $message.Advice | Should -Match 'Run the read again\. If it happens again, choose another sign-in method'
+        $message.Advice | Should -Match 'It is not known to help\.'
+        $good = Get-TestSnapshot
+        (& $module { param($r) Get-UiResultNotice -Result $r } @(Test-M365Checklist -Snapshot $good)) | Should -BeNullOrEmpty
     }
     It 'never shows the note about the sign-in window for a saved snapshot' {
         foreach ($index in @(-1, 0, 1, 2)) {
@@ -1191,9 +1254,30 @@ Describe 'App window: the window file' {
         foreach ($words in @('_Read a tenant', '_Open a saved snapshot...', '_Change...', '_Type a path', 'Check _again', 'Tenant _ID or domain', 'Days of sign-in _logs to read', '_Maximum sign-in entries to read', 'DNS _server')) {
             $text | Should -Match ([regex]::Escape($words))
         }
-        foreach ($words in @('O_ptions', 'Skip _Exchange Online', 'Skip _DNS lookups', 'Also write an _HTML report')) {
+        foreach ($words in @('O_ptions', 'Skip _Exchange Online', 'Use the older sign-in _window for Exchange Online', 'Skip _DNS lookups', 'Also write an _HTML report')) {
             @($elements | Where-Object { $_.LocalName -eq 'AccessText' -and $_.GetAttribute('Text') -eq $words }) | Should -HaveCount 1
         }
+    }
+    It 'words the box for the older sign-in window as something to try, with no promise' {
+        $box = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'OlderSignInBox' })
+        $box | Should -HaveCount 1
+        $box[0].GetAttribute('IsChecked') | Should -Not -Be 'True'
+        $second = @($box[0].SelectNodes('.//*[local-name()="TextBlock"]'))
+        $second | Should -HaveCount 1
+        $second[0].GetAttribute('Text') | Should -BeExactly 'Something to try if the Exchange Online sign-in window closes by itself. It is not known to help.'
+        $box[0].GetAttribute('AutomationProperties.Name') | Should -Match 'It is not known to help\.$'
+        # It stands under the box it belongs with.
+        $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ -match 'Box$' })
+        [array]::IndexOf($names, 'OlderSignInBox') | Should -Be ([array]::IndexOf($names, 'SkipExchangeBox') + 1)
+    }
+    It 'has a lasting notice on the running screen, hidden until it is needed, that a screen reader hears' {
+        $notice = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunNotice' })
+        $notice | Should -HaveCount 1
+        $notice[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
+        $title = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunNoticeTitle' })
+        $title[0].GetAttribute('AutomationProperties.LiveSetting') | Should -Be 'Assertive'
+        # Not by colour alone: it has a shape.
+        @($notice[0].SelectNodes('.//*[local-name()="Path"]')) | Should -HaveCount 1
     }
     It 'has a default button on the start screen and a cancel button on the running screen' {
         (@($elements | Where-Object { $_.GetAttribute('IsDefault') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'ReadButton'
@@ -1574,5 +1658,113 @@ Describe 'App window: the launcher' {
             $shell.Dispose()
             $runspace.Dispose()
         }
+    }
+}
+
+Describe 'App window: a sign-in to Exchange Online that did not finish' {
+    It 'shows the notice on the running screen and keeps it there' -Skip:$NoWpf {
+        $script = {
+            param($Manifest)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                $window = Initialize-UiWindow
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $before = [string]$control.RunNotice.Visibility
+                    # The state of a read that has just made its first sign-in. No read is running.
+                    $state.Run = @{ Mode = 'Read'; Plan = @(Get-StepPlan); CurrentIndex = 1; Note = @{}; NotRun = @(); CancelRequested = $false; Notice = '' }
+                    $control.SignInCardText.Text = Get-UiSignInCardText -Plan $state.Run.Plan
+                    Show-UiRunStep
+                    $cardDuringSecond = [string]$control.SignInCard.Visibility
+                    Show-UiRunNotice -Code 'SignInCancelled'
+                    $title = [string]$control.RunNoticeTitle.Text
+                    # A later notice does not replace the first one.
+                    Show-UiRunNotice -Code 'ExchangeNotReached'
+                    # The read goes on. The notice stays.
+                    $state.Run.CurrentIndex = 6
+                    Show-UiRunStep
+                    [pscustomobject]@{
+                        Before     = $before
+                        Card       = $cardDuringSecond
+                        CardText   = [string]$control.SignInCardText.Text
+                        Shown      = [string]$control.RunNotice.Visibility
+                        Title      = $title
+                        TitleAfter = [string]$control.RunNoticeTitle.Text
+                        Text       = [string]$control.RunNoticeText.Text
+                        CardLater  = [string]$control.SignInCard.Visibility
+                        Cancel     = [bool]$control.CancelButton.IsEnabled
+                    }
+                }
+                finally {
+                    $state.Run = $null
+                    $window.Close()
+                    Close-UiSession
+                }
+            }
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest)))
+        $result | Should -HaveCount 1
+        $result[0].Before | Should -Be 'Collapsed'
+        $result[0].Card | Should -Be 'Visible'
+        $result[0].CardText | Should -Match '^There are two sign-ins'
+        $result[0].Shown | Should -Be 'Visible'
+        $result[0].Title | Should -Be 'The sign-in to Exchange Online did not finish'
+        $result[0].TitleAfter | Should -Be 'The sign-in to Exchange Online did not finish'
+        $result[0].Text | Should -Match '14 and 16 to 18'
+        $result[0].CardLater | Should -Be 'Collapsed'
+        $result[0].Cancel | Should -BeTrue
+    }
+    It 'shows the next steps on the results screen when such a snapshot is opened' -Skip:$NoWpf {
+        $output = Join-Path -Path $TestDrive -ChildPath 'window-unfinished'
+        $file = Join-Path -Path $TestDrive -ChildPath 'unfinished-snapshot.json'
+        Set-Content -LiteralPath $file -Value (ConvertTo-Json -InputObject (Get-TestPartialSnapshot) -Depth 30) -Encoding UTF8
+        $script = {
+            param($Manifest, $Snapshot, $OutputFolder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Snapshot, $OutputFolder)
+                $window = Initialize-UiWindow
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $control.OutputFolderBox.Text = $OutputFolder
+                    Invoke-UiOpenSnapshot -Path $Snapshot
+                    $deadline = (Get-Date).AddSeconds(120)
+                    while ($state.Screen -ne 'Result' -and $control.MessagePanel.Visibility -ne 'Visible' -and (Get-Date) -lt $deadline) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                    [pscustomobject]@{
+                        Screen  = [string]$state.Screen
+                        Message = [string]$control.MessagePanel.Visibility
+                        Title   = [string]$control.MessageTitle.Text
+                        Advice  = [string]$control.MessageAdvice.Text
+                        Rows    = $control.ResultList.Items.Count
+                    }
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+            } $Snapshot $OutputFolder
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $file, $output))
+        $result | Should -HaveCount 1
+        $result[0].Screen | Should -Be 'Result'
+        $result[0].Rows | Should -Be 24
+        $result[0].Message | Should -Be 'Visible'
+        $result[0].Title | Should -Be 'The mail checks, 14 and 16 to 18, are missing or incomplete'
+        $result[0].Advice | Should -Match 'choose another sign-in method'
+        $result[0].Advice | Should -Not -Match '(?i)you cancell?ed|User canceled'
     }
 }
