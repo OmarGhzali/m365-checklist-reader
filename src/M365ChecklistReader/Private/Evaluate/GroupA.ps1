@@ -25,12 +25,65 @@ function Get-PrincipalText {
     }
     $flags = @()
     if ($Row.assignmentType -eq 'Eligible') { $flags += 'eligible' } else { $flags += 'active' }
-    if ($Row.principalType -ne 'user') { $flags += [string]$Row.principalType }
+    switch ([string]$Row.principalType) {
+        'user' { }
+        'servicePrincipal' { $flags += 'application' }
+        'group' { $flags += 'group with no members' }
+        default { $flags += 'not identified in this tenant' }
+    }
     if ($Row.userType -eq 'Guest') { $flags += 'guest' }
     if ($Row.accountEnabled -eq $false) { $flags += 'sign-in blocked' }
     if ($Row.onPremisesSyncEnabled -eq $true) { $flags += 'synced from on-premises' }
     if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += "through group $($Row.viaGroup)" }
     return "$text [$($flags -join ', ')]"
+}
+
+function Get-RoleNameText {
+    # The name of the role in a role assignment. Microsoft Graph does not name every
+    # role. An older snapshot then holds the ID of the role in place of the name.
+    param($Row)
+
+    $name = [string]$Row.roleName
+    if ([string]::IsNullOrWhiteSpace($name) -or (Test-IsIdText $name)) {
+        $id = [string]$Row.roleDefinitionId
+        if ([string]::IsNullOrWhiteSpace($id)) { $id = $name }
+        return "A role that Microsoft Graph gives no name for (ID $(Get-ShortId $id))"
+    }
+    return $name
+}
+
+function Get-ServicePrincipalIndex {
+    # The applications in the snapshot, by object ID.
+    param($Snapshot)
+
+    $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'servicePrincipals'
+    $index = @{ Read = (Test-SectionOk $section); ById = @{} }
+    if ($index.Read) {
+        foreach ($item in @(Get-ItemList $section.data.items)) { $index.ById[[string]$item.id] = $item }
+    }
+    return $index
+}
+
+function Test-IsMicrosoftServiceRow {
+    # True when a role is held by one of Microsoft's own services.
+    param($Row, $Index)
+
+    if ($Row.principalType -ne 'servicePrincipal') {
+        return $false
+    }
+    if ($null -ne $Row.principalIsMicrosoft) {
+        return ($Row.principalIsMicrosoft -eq $true)
+    }
+    # An older snapshot does not say. It lists every application that Microsoft does
+    # not own, so an application that is not in the list is one of Microsoft's.
+    if (-not $Index.Read) {
+        return $false
+    }
+    $item = $Index.ById[[string]$Row.principalId]
+    if ($null -eq $item) {
+        return $true
+    }
+    return (Test-IsMicrosoftApp $item)
 }
 
 function Get-DistinctPrincipalRow {
@@ -170,10 +223,10 @@ function Test-CheckA1 {
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
     $evidence.Add("Users holding Global Administrator: $count.")
-    foreach ($line in @(Get-CappedList -Line @($userRows | ForEach-Object { Get-PrincipalText $_ }))) { $evidence.Add($line) }
+    foreach ($row in $userRows) { $evidence.Add((Get-PrincipalText $row)) }
     if ($otherRows.Count -gt 0) {
         $evidence.Add("Other principals holding Global Administrator: $($otherRows.Count).")
-        foreach ($line in @(Get-CappedList -Line @($otherRows | ForEach-Object { Get-PrincipalText $_ }))) { $evidence.Add($line) }
+        foreach ($row in $otherRows) { $evidence.Add((Get-PrincipalText $row)) }
     }
     if ($section.data.eligibleRead -ne $true) {
         $evidence.Add('Eligible assignments were not read.')
@@ -208,17 +261,28 @@ function Test-CheckA2 {
         return Get-NotAvailableResult -Definition $Definition -Section $section -What 'Admin role assignments'
     }
 
-    $rows = @(Get-ItemList $section.data.assignments | Where-Object { -not (Test-IsGlobalAdminRow $_) })
+    # A role held by one of Microsoft's own services is set up by Microsoft. It is not
+    # a person or an application that the business chose, so it is listed apart and
+    # is not counted as an admin role in use.
+    $index = Get-ServicePrincipalIndex -Snapshot $Snapshot
+    $allRows = @(Get-ItemList $section.data.assignments | Where-Object { -not (Test-IsGlobalAdminRow $_) })
+    $serviceRows = @($allRows | Where-Object { Test-IsMicrosoftServiceRow -Row $_ -Index $index })
+    $rows = @($allRows | Where-Object { -not (Test-IsMicrosoftServiceRow -Row $_ -Index $index) })
+
     $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $roleGroups = @($rows | Group-Object -Property roleName | Sort-Object -Property Name)
-    $evidence.Add("Other admin roles in use: $($roleGroups.Count). Assignments: $($rows.Count).")
-    $lines = @(
-        foreach ($group in $roleGroups) {
-            $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { Get-PrincipalText $_ })
-            "$($group.Name): $($holders -join '; ')"
+    $roleGroups = @($rows | Group-Object -Property { Get-RoleNameText $_ } | Sort-Object -Property Name)
+    $evidence.Add("Other admin roles held by people, groups or applications of this tenant: $($roleGroups.Count). Assignments: $($rows.Count).")
+    foreach ($group in $roleGroups) {
+        $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { Get-PrincipalText $_ })
+        $evidence.Add("$($group.Name): $($holders -join '; ')")
+    }
+    if ($serviceRows.Count -gt 0) {
+        $evidence.Add("Roles held by Microsoft's own services: $($serviceRows.Count). Microsoft sets these up so that its services work. They are not counted above.")
+        foreach ($group in @($serviceRows | Group-Object -Property { Get-RoleNameText $_ } | Sort-Object -Property Name)) {
+            $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { $name = [string]$_.principalDisplayName; if ($name.Trim() -eq '') { $name = 'a Microsoft service with no name' }; $name })
+            $evidence.Add("$($group.Name): $($holders -join '; ') [Microsoft service]")
         }
-    )
-    foreach ($line in @(Get-CappedList -Line $lines)) { $evidence.Add($line) }
+    }
     if ($section.data.eligibleRead -ne $true) {
         $evidence.Add('Eligible assignments were not read.')
     }
@@ -228,11 +292,14 @@ function Test-CheckA2 {
         $status = 'Warning'
         $detail = 'A guest, or a principal the tool could not identify, holds an admin role. Review these first. The tool cannot tell whether a role is still needed. A person must confirm each one.'
     }
+    elseif ($rows.Count -eq 0) {
+        $status = 'Manual'
+        $detail = 'The tool found no admin role other than Global Administrator held by a person, a group or an application of this tenant. Confirm that this is what the business expects.'
+    }
     else {
         $status = 'Manual'
         $detail = 'The tool lists the roles. It cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.'
     }
-
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -Licence (Get-EligibleLicenceNote $section.data)
 }
 
@@ -255,17 +322,17 @@ function Test-CheckA3 {
         $found += $providers.Count
     }
     else {
-        $evidence.Add("Cross-tenant partner settings were not read. $($partnerSection.reason)")
+        $evidence.Add("Cross-tenant partner settings were not read. $(Get-SectionReasonText $partnerSection)")
     }
 
     if (Test-SectionOk $roleSection) {
         $unknown = @(Get-ItemList $roleSection.data.assignments | Where-Object { $_.principalType -eq 'unknown' })
         $evidence.Add("Role assignments held by a principal that is not in this tenant: $($unknown.Count).")
-        foreach ($line in @(Get-CappedList -Line @($unknown | ForEach-Object { "$($_.roleName): $($_.principalId)" }))) { $evidence.Add($line) }
+        foreach ($row in $unknown) { $evidence.Add("$(Get-RoleNameText $row): held by a principal with the ID $($row.principalId).") }
         $found += $unknown.Count
     }
     else {
-        $evidence.Add("Role assignments were not read. $($roleSection.reason)")
+        $evidence.Add("Role assignments were not read. $(Get-SectionReasonText $roleSection)")
     }
 
     $instruction = 'The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.'
@@ -292,7 +359,7 @@ function Test-CheckA4 {
 
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $caSection)) {
-        $evidence.Add("Conditional Access policies were not read. $($caSection.reason)")
+        $evidence.Add("Conditional Access policies were not read. $(Get-SectionReasonText $caSection)")
         return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail "The tool could not look for an account that is excluded from Conditional Access. $closing"
     }
 
@@ -350,7 +417,7 @@ function Test-CheckA5 {
         $evidence.Add('Security defaults are off.')
     }
     else {
-        $evidence.Add("Security defaults were not read. $($defaultsSection.reason)")
+        $evidence.Add("Security defaults were not read. $(Get-SectionReasonText $defaultsSection)")
     }
 
     if (-not (Test-SectionOk $caSection)) {
@@ -401,13 +468,24 @@ function Test-CheckA6 {
     $migration = [string]$section.data.policyMigrationState
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
-    foreach ($name in @('Sms', 'Voice', 'MicrosoftAuthenticator', 'Fido2')) {
+    $plainNames = [ordered]@{
+        Sms                    = 'Text-message codes (SMS)'
+        Voice                  = 'Voice calls'
+        MicrosoftAuthenticator = 'Microsoft Authenticator app'
+        Fido2                  = 'Passkeys (FIDO2 security keys)'
+    }
+    foreach ($name in $plainNames.Keys) {
         $value = $state[$name]
         if ([string]::IsNullOrWhiteSpace($value)) { $value = 'not listed' }
-        $evidence.Add("${name}: $value.")
+        $evidence.Add("$($plainNames[$name]): $value.")
     }
-    if (-not [string]::IsNullOrWhiteSpace($migration)) {
-        $evidence.Add("Policy migration state: $migration.")
+    # Microsoft is moving the method settings from two older places into this policy.
+    switch ($migration) {
+        'preMigration' { $evidence.Add('Move from the older method settings: not started. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there.') }
+        'migrationInProgress' { $evidence.Add('Move from the older method settings: in progress. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there.') }
+        'migrationComplete' { $evidence.Add('Move from the older method settings: complete. Only this policy decides which methods are allowed.') }
+        '' { }
+        default { $evidence.Add('Move from the older method settings: the tool does not know the state that was read, so treat the move as not complete.') }
     }
 
     $registration = Get-SnapshotSection -Snapshot $Snapshot -Name 'userRegistrationDetails'
@@ -417,7 +495,7 @@ function Test-CheckA6 {
         $evidence.Add("Users with a mobile phone registered as a sign-in method: $($withPhone.Count) of $($details.Count).")
     }
     else {
-        $evidence.Add("The registration report was not read. $($registration.reason)")
+        $evidence.Add("The registration report was not read. $(Get-SectionReasonText $registration)")
     }
 
     $migrationOpen = (-not [string]::IsNullOrWhiteSpace($migration) -and $migration -ne 'migrationComplete')
@@ -460,7 +538,7 @@ function Test-CheckA7 {
         $evidence.Add("Sign-ins with an older method in the logs read: $($legacy.Count), of which successful: $successfulLegacy.")
     }
     else {
-        $evidence.Add("Sign-in logs were not read. $($signInSection.reason)")
+        $evidence.Add("Sign-in logs were not read. $(Get-SectionReasonText $signInSection)")
     }
 
     $status = $null

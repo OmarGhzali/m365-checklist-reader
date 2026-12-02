@@ -68,6 +68,34 @@ Describe 'Group A. Accounts and sign-in' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A2'
             $result[0].Status | Should -Be 'Warning'
         }
+        It 'says in words when a role has an ID and no name' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A2'
+            $text = $result[0].Evidence -join "`n"
+            $text | Should -Match 'A role that Microsoft Graph gives no name for \(ID ffffffff\): Example Portal Service \[Microsoft service\]'
+            $text | Should -Not -Match 'ffffffff-0000-0000-0000-00000000000f'
+        }
+        It 'lists a role held by a Microsoft service apart, and does not count it' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A2'
+            $result[0].Evidence[0] | Should -Be 'Other admin roles held by people, groups or applications of this tenant: 2. Assignments: 2.'
+            ($result[0].Evidence -join "`n") | Should -Match "Roles held by Microsoft's own services: 2\."
+            ($result[0].Evidence -join "`n") | Should -Match 'Directory Readers: Example Sync Service \[Microsoft service\]'
+        }
+        It 'counts a role held by an application that is not Microsoft''s' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $row = @($snapshot.sections.roleAssignments.data.assignments | Where-Object { $_.roleName -eq 'Directory Readers' })[0]
+            $row.principalId = 'dddddddd-0000-0000-0000-000000000002'
+            $row.principalDisplayName = 'Old Mail Migration'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A2'
+            $result[0].Evidence[0] | Should -Match 'of this tenant: 3\. Assignments: 3\.'
+            ($result[0].Evidence -join "`n") | Should -Match 'Directory Readers: Old Mail Migration \[active, application\]'
+        }
+        It 'uses what a newer snapshot says about who owns the application' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $row = @($snapshot.sections.roleAssignments.data.assignments | Where-Object { $_.roleName -eq 'Directory Readers' })[0]
+            $row | Add-Member -NotePropertyName principalIsMicrosoft -NotePropertyValue $false
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A2'
+            $result[0].Evidence[0] | Should -Match 'of this tenant: 3\. Assignments: 3\.'
+        }
         It 'never passes' {
             foreach ($name in @('good-tenant', 'poor-tenant')) {
                 $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name $name) -Id 'A2'
@@ -191,6 +219,23 @@ Describe 'Group A. Accounts and sign-in' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A6'
             $result[0].Status | Should -Be 'Fail'
         }
+        It 'uses plain names for the methods, and says what the state of the move means' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A6'
+            $text = $result[0].Evidence -join "`n"
+            $text | Should -Match 'Text-message codes \(SMS\): enabled\.'
+            $text | Should -Match 'Passkeys \(FIDO2 security keys\): disabled\.'
+            $text | Should -Match 'Move from the older method settings: not started\. The older multi-factor'
+            $text | Should -Not -Match '(?m)^(Sms|Fido2|Voice|MicrosoftAuthenticator):'
+            $text | Should -Not -Match 'preMigration'
+        }
+        It 'explains a move that is in progress' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.authenticationMethodsPolicy.data.policyMigrationState = 'migrationInProgress'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A6'
+            $result[0].Status | Should -Be 'Warning'
+            ($result[0].Evidence -join "`n") | Should -Match 'in progress\. The older multi-factor and password reset settings still apply'
+            ($result[0].Evidence -join "`n") | Should -Not -Match 'migrationInProgress'
+        }
         It 'fails when no stronger method is enabled' {
             $snapshot = Get-TestSnapshot
             foreach ($method in $snapshot.sections.authenticationMethodsPolicy.data.methods) {
@@ -261,6 +306,29 @@ Describe 'Group A. Accounts and sign-in' {
             $result[0].Licence | Should -Match 'P1'
         }
     }
+
+    Context 'Checks 6 to 8. What the service said stays out of the results' {
+        It 'gives the plain reason only for check <_>, from a snapshot that still holds the raw text' -ForEach @('A6', 'A7', 'A8') {
+            # The poor fixture keeps the old shape: the reason ends in what the service sent, cut short.
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $snapshot.sections.signIns.reason | Should -Match 'HTTP/1\.1 403 Forbidden'
+            $result = (Get-TestResult -Snapshot $snapshot -Id $_)[0]
+            $text = (@($result.Evidence) + $result.Detail) -join "`n"
+            $text | Should -Match 'The tenant licence does not include this data\. Microsoft Entra ID P1 or P2 is needed\.'
+            $text | Should -Not -Match 'Service message'
+            $text | Should -Not -Match 'Response status code'
+            $text | Should -Not -Match 'HTTP/1\.1'
+            $text | Should -Not -Match 'graph\.microsoft\.com'
+            $text | Should -Not -Match '\.\.\.'
+        }
+        It 'uses the code of a newer snapshot and never its service message' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.signIns = [pscustomobject]@{ status = 'Unavailable'; reason = 'The read failed.'; data = $null; code = 'Failed'; serviceMessage = 'GET https://graph.example.org/x HTTP/1.1 500' }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A8')[0]
+            $result.Detail | Should -Match 'The read failed\. Run the read again'
+            $result.Detail | Should -Not -Match 'HTTP/1\.1'
+        }
+    }
 }
 
 Describe 'Group B. Applications' {
@@ -269,7 +337,7 @@ Describe 'Group B. Applications' {
         It 'is Manual and lists each application with its permissions' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B9'
             $result[0].Status | Should -Be 'Manual'
-            ($result[0].Evidence -join ' ') | Should -Match 'Old Mail Migration: application permissions: Mail\.ReadWrite'
+            ($result[0].Evidence -join ' ') | Should -Match 'Old Mail Migration \(ID cccccccc\): application permissions on Microsoft Graph: Mail\.ReadWrite'
         }
         It 'is NotAvailable when applications could not be read' {
             $snapshot = Get-TestSnapshot
@@ -287,18 +355,19 @@ Describe 'Group B. Applications' {
         It 'warns when an application has not signed in for a long time' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B10'
             $result[0].Status | Should -Be 'Warning'
-            ($result[0].Evidence -join ' ') | Should -Match 'Old Mail Migration: last sign-in 2023-02-01'
-            ($result[0].Evidence -join ' ') | Should -Not -Match 'Calendar Helper: '
+            ($result[0].Evidence -join ' ') | Should -Match 'Old Mail Migration \(ID cccccccc\): last sign-in 2023-02-01'
+            ($result[0].Evidence -join ' ') | Should -Not -Match 'Calendar Helper \(ID \w+\): '
         }
         It 'warns when an old application has no sign-in recorded' {
             $snapshot = Get-TestSnapshot
-            $snapshot.sections.servicePrincipalSignInActivity.data = @()
+            $snapshot.sections.servicePrincipalSignInActivity.data = @(Get-TestOtherAppActivity)
             $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
             $result[0].Status | Should -Be 'Warning'
+            ($result[0].Evidence -join ' ') | Should -Match 'Invoice Sync \(ID cccccccc\): no sign-in recorded'
         }
         It 'does not flag an application created recently' {
             $snapshot = Get-TestSnapshot
-            $snapshot.sections.servicePrincipalSignInActivity.data = @()
+            $snapshot.sections.servicePrincipalSignInActivity.data = @(Get-TestOtherAppActivity)
             $snapshot.sections.servicePrincipals.data.items[0].createdDateTime = '2026-11-01T00:00:00Z'
             $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
             $result[0].Status | Should -Be 'Pass'
@@ -309,6 +378,117 @@ Describe 'Group B. Applications' {
             $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
             $result[0].Status | Should -Be 'NotAvailable'
             $result[0].Licence | Should -Match 'P1'
+        }
+    }
+
+    Context 'Check 10. A sign-in activity report that cannot support the check' {
+        It 'does not warn when the whole report is out of date' {
+            # The shape of a tenant without Microsoft Entra ID P1: the report is there, but it stopped months ago.
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            foreach ($entry in $snapshot.sections.servicePrincipalSignInActivity.data) {
+                if ((ConvertTo-TestDate $entry.lastSignInDateTime) -gt (ConvertTo-TestDate '2026-01-13T23:59:00Z')) { $entry.lastSignInDateTime = '2026-01-13T23:59:00Z' }
+            }
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
+            $result[0].Status | Should -Be 'NotAvailable'
+            $result[0].Detail | Should -Match 'out of date'
+            $result[0].Detail | Should -Match 'cannot tell'
+            ($result[0].Evidence -join ' ') | Should -Match 'Newest sign-in in the whole report, for any application: 2026-01-13'
+            ($result[0].Evidence -join ' ') | Should -Not -Match 'no sign-in recorded'
+            ($result[0].Evidence -join ' ') | Should -Not -Match 'last sign-in 20'
+        }
+        It 'does not warn when the report is empty' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.servicePrincipalSignInActivity.data = @()
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
+            $result[0].Status | Should -Be 'NotAvailable'
+            $result[0].Detail | Should -Match 'no sign-in date for any application'
+        }
+        It 'uses the newest date of every kind of sign-in' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $old = @($snapshot.sections.servicePrincipalSignInActivity.data | Where-Object { $_.appId -eq 'cccccccc-0000-0000-0000-000000000002' })[0]
+            $old | Add-Member -NotePropertyName applicationResourceSignInDateTime -NotePropertyValue '2026-11-28T06:00:00Z'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
+            ($result[0].Evidence -join ' ') | Should -Not -Match 'Old Mail Migration \(ID cccccccc\): last sign-in'
+        }
+        It 'still counts a report whose newest date is a few weeks old' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.servicePrincipalSignInActivity.data[0].lastSignInDateTime = '2026-11-05T06:00:00Z'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
+            $result[0].Status | Should -Be 'Pass'
+        }
+    }
+
+    Context 'Checks 9 to 11. Applications are named so that they can be told apart' {
+        BeforeAll {
+            $poor = Get-TestSnapshot -Name 'poor-tenant'
+            $nine = (Get-TestResult -Snapshot $poor -Id 'B9')[0]
+            $eleven = (Get-TestResult -Snapshot $poor -Id 'B11')[0]
+            $nineText = $nine.Evidence -join "`n"
+            $elevenText = $eleven.Evidence -join "`n"
+        }
+
+        It 'gives two applications with one name a different short ID' {
+            $nineText | Should -Match 'Sales Connector \(ID cccccccc\)'
+            $nineText | Should -Match 'Sales Connector \(ID cccc0005\)'
+        }
+        It 'names a permission once, under the resource it is on' {
+            $line = @($nine.Evidence | Where-Object { $_ -like 'Sales Connector (ID cccc0005)*' })[0]
+            $line | Should -Match 'application permissions on Microsoft Graph: Mail\.Send, User\.Read\.All;'
+            $line | Should -Match 'application permissions on Office 365 Exchange Online: Mail\.Send, full_access_as_app'
+            @([regex]::Matches($line, 'User\.Read\.All')).Count | Should -Be 1
+        }
+        It 'joins the grants of several users into one entry' {
+            $line = @($nine.Evidence | Where-Object { $_ -like 'Calendar Helper*' })[0]
+            $line | Should -Match 'for 2 users by each of them: Mail\.Read, offline_access\.'
+            @([regex]::Matches($line, 'Mail\.Read')).Count | Should -Be 1
+        }
+        It 'says in words when a permission has an ID and no name' {
+            $nineText | Should -Match 'a permission the resource no longer names \(ID eeeeeeee\)'
+            $nineText | Should -Not -Match 'eeeeeeee-0000-0000-0000-00000000000e'
+        }
+        It 'never cuts a line short' {
+            foreach ($line in @($nine.Evidence) + @($eleven.Evidence)) {
+                $line | Should -Not -Match '\.\.\.$'
+            }
+            @($nine.Evidence | Where-Object { $_.Length -gt 500 }).Count | Should -BeGreaterThan 0
+        }
+        It 'puts the applications with no permissions into one line, with a count' {
+            $line = @($nine.Evidence | Where-Object { $_ -like 'Applications with no permissions granted:*' })
+            $line | Should -HaveCount 1
+            $line[0] | Should -Match '^Applications with no permissions granted: 2\. '
+            $line[0] | Should -Match 'Old Notes Tool \(ID cccc0006\)'
+        }
+        It 'marks a Microsoft application by its application ID, never by its name' {
+            $elevenText | Should -Match 'Microsoft Graph Command Line Tools \(ID 14d82eec\) \[Microsoft application\. This tool signs in through it\.\]'
+            $elevenText | Should -Match 'Graph Explorer \(ID de8bc8b5\) \[Microsoft application\]'
+            # The same name on another application ID is not Microsoft's.
+            $elevenText | Should -Match 'Microsoft Graph Explorer Helper \(ID cccc0008\): '
+            $elevenText | Should -Not -Match 'Microsoft Graph Explorer Helper \(ID cccc0008\) \[Microsoft'
+        }
+        It 'still lists a Microsoft application that holds a broad permission for all users' {
+            @($eleven.Evidence | Where-Object { $_ -like 'Microsoft Graph Command Line Tools*' })[0] | Should -Match 'Directory\.ReadWrite\.All'
+            $eleven.Evidence[0] | Should -Match "Of these, Microsoft's own: 2\."
+        }
+        It 'leaves a Microsoft application out of the list of unused applications' {
+            $ten = (Get-TestResult -Snapshot $poor -Id 'B10')[0]
+            ($ten.Evidence -join ' ') | Should -Not -Match 'Graph Explorer'
+        }
+        It 'lists every application, however many there are' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $extra = foreach ($number in 1..40) {
+                [pscustomobject]@{
+                    id = "dddd$('{0:d4}' -f $number)-1111-0000-0000-000000000000"; appId = "aaaa$('{0:d4}' -f $number)-1111-0000-0000-000000000000"; displayName = "Made-up App $number"
+                    servicePrincipalType = 'Application'; accountEnabled = $true; createdDateTime = '2022-01-01T00:00:00Z'; isMicrosoftOwned = $false
+                    applicationPermissions = @([pscustomobject]@{ resource = 'Microsoft Graph'; permission = 'Mail.Read' }); delegatedPermissions = @()
+                }
+            }
+            $snapshot.sections.servicePrincipals.data.items = @($snapshot.sections.servicePrincipals.data.items) + @($extra)
+            foreach ($id in @('B9', 'B10', 'B11')) {
+                $text = (Get-TestResult -Snapshot $snapshot -Id $id)[0].Evidence -join "`n"
+                $text | Should -Match 'Made-up App 40 '
+                $text | Should -Match 'Made-up App 1 '
+                $text | Should -Not -Match 'more\. See the snapshot'
+            }
         }
     }
 
@@ -336,6 +516,23 @@ Describe 'Group B. Applications' {
         It 'fails when users can consent to any application' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B12'
             $result[0].Status | Should -Be 'Fail'
+        }
+        It 'says in plain words what each policy allows' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B12'
+            $text = $result[0].Evidence -join "`n"
+            $text | Should -Match 'User consent policies assigned: 3\.'
+            $text | Should -Match 'Users may approve any application'
+            $text | Should -Match 'A custom policy made in this tenant\. The tool cannot tell what it allows'
+            $text | Should -Match "Policy 'example-consent-policy-v1'"
+            $text | Should -Match 'A policy that Microsoft ships, which this tool does not know'
+            $text | Should -Not -Match 'ManagePermissionGrantsFor'
+            $text | Should -Match 'owner of a team or a chat approve an application for it: 1\.'
+        }
+        It 'warns when the only policy is a custom one it cannot interpret' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.authorizationPolicy.data.permissionGrantPoliciesAssigned = @('ManagePermissionGrantsForSelf.example-consent-policy-v1')
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B12'
+            $result[0].Status | Should -Be 'Warning'
         }
         It 'warns when users can consent to some applications' {
             $snapshot = Get-TestSnapshot
@@ -507,6 +704,28 @@ Describe 'Group C. Mail' {
                 $result[0].Status | Should -Be 'NotAvailable'
                 $result[0].Detail | Should -Match 'SkipExchange'
             }
+        }
+    }
+
+    Context 'Checks 16 to 18. A cancelled sign-in to Exchange Online' {
+        It 'says for check <_> that the sign-in was cancelled, from a snapshot in the old wording' -ForEach @('C16', 'C17', 'C18') {
+            $snapshot = Get-TestSnapshot
+            foreach ($name in @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' })) {
+                $snapshot.sections.$name = [pscustomobject]@{ status = 'Skipped'; reason = 'Exchange Online could not be reached. The read failed. Message: User canceled authentication.'; data = $null }
+            }
+            $result = (Get-TestResult -Snapshot $snapshot -Id $_)[0]
+            $result.Status | Should -Be 'NotAvailable'
+            $result.Detail | Should -Match 'The sign-in to Exchange Online was cancelled before it finished\. Run the read again and finish the second sign-in\.'
+            $result.Detail | Should -Not -Match 'could not be reached'
+            $result.Detail | Should -Not -Match 'User canceled'
+        }
+        It 'says that the step was skipped when it was skipped by choice' {
+            $snapshot = Get-TestSnapshot
+            foreach ($name in @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' })) {
+                $snapshot.sections.$name = [pscustomobject]@{ status = 'Skipped'; reason = 'Exchange Online was skipped by choice.'; data = $null; code = 'Skipped' }
+            }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C17')[0]
+            $result.Detail | Should -Match 'Exchange Online was skipped by choice\. Run the read again without skipping this step\.'
         }
     }
 

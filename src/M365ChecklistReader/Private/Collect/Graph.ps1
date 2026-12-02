@@ -25,10 +25,11 @@ function Get-RoleAssignmentRow {
         accountEnabled        = $null
         onPremisesSyncEnabled = $null
         viaGroup              = ''
+        principalAppId        = ''
+        principalIsMicrosoft  = $null
     }
-    if ([string]::IsNullOrWhiteSpace($base.roleName)) {
-        $base.roleName = [string]$Assignment.roleDefinitionId
-    }
+    # A role with no name stays without one. The ID is in roleDefinitionId, and the
+    # check says in words that Microsoft Graph gave no name.
 
     $principalId = [string]$Assignment.principalId
     $principalIds = @($principalId)
@@ -75,8 +76,14 @@ function Get-RoleAssignmentRow {
             $row.onPremisesSyncEnabled = $user.onPremisesSyncEnabled
         }
         elseif ($ServicePrincipalMap.ContainsKey($id)) {
+            $holder = $ServicePrincipalMap[$id]
             $row.principalType = 'servicePrincipal'
-            $row.principalDisplayName = [string]$ServicePrincipalMap[$id].displayName
+            $row.principalDisplayName = [string]$holder.displayName
+            $row.principalAppId = [string]$holder.appId
+            $row.principalIsMicrosoft = (Test-IsMicrosoftApp ([pscustomobject]@{
+                        appId            = [string]$holder.appId
+                        isMicrosoftOwned = ($script:MicrosoftTenantIds -contains [string]$holder.appOwnerOrganizationId)
+                    }))
         }
         [pscustomobject]$row
     }
@@ -142,9 +149,20 @@ function Get-GraphSectionSet {
         foreach ($role in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,templateId')) {
             $roleMap[[string]$role.id] = $role
         }
+        $assignments = @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleAssignments')
+        # The list of roles leaves some roles out. Ask for each missing one by its ID.
+        foreach ($roleId in @($assignments | ForEach-Object { [string]$_.roleDefinitionId } | Select-Object -Unique)) {
+            if ($roleMap.ContainsKey($roleId)) { continue }
+            try {
+                $roleMap[$roleId] = Get-GraphObject -Uri ('/v1.0/roleManagement/directory/roleDefinitions/{0}?$select=id,displayName,templateId' -f $roleId)
+            }
+            catch {
+                Write-Verbose "Microsoft Graph gives no name for the role $roleId."
+            }
+        }
         $groupCache = @{}
         $rows = New-Object 'System.Collections.Generic.List[object]'
-        foreach ($assignment in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleAssignments')) {
+        foreach ($assignment in $assignments) {
             foreach ($row in @(Get-RoleAssignmentRow -Assignment $assignment -AssignmentType 'Active' -RoleMap $roleMap -UserMap $userMap -ServicePrincipalMap $servicePrincipalMap -GroupCache $groupCache)) { $rows.Add($row) }
         }
         $eligibleRead = $false
@@ -341,8 +359,9 @@ function Get-GraphSectionSet {
                         $resource = $resourceCache[$resourceId]
                         $appRole = @(Get-ItemList $resource.appRoles | Where-Object { [string]$_.id -eq [string]$assignment.appRoleId }) | Select-Object -First 1
                         $permission = [string]$appRole.value
+                        # A resource can stop listing a permission. Then only the ID is known.
                         if ([string]::IsNullOrWhiteSpace($permission)) { $permission = [string]$assignment.appRoleId }
-                        [pscustomobject][ordered]@{ resource = [string]$resource.displayName; permission = $permission }
+                        [pscustomobject][ordered]@{ resource = [string]$resource.displayName; permission = $permission; permissionId = [string]$assignment.appRoleId }
                     }
                 )
             }
@@ -352,10 +371,16 @@ function Get-GraphSectionSet {
                 $delegatedPermissions = @(
                     foreach ($grant in $grantsByClient[$id]) {
                         $resourceName = [string]$servicePrincipalMap[[string]$grant.resourceId].displayName
+                        # For a grant that one user made, say which user.
+                        $consentBy = ''
+                        if ([string]$grant.consentType -ne 'AllPrincipals' -and $userMap.ContainsKey([string]$grant.principalId)) {
+                            $consentBy = [string]$userMap[[string]$grant.principalId].userPrincipalName
+                        }
                         [pscustomobject][ordered]@{
-                            resource    = $resourceName
-                            scopes      = @(([string]$grant.scope).Split(' ') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-                            consentType = [string]$grant.consentType
+                            resource     = $resourceName
+                            scopes       = @(([string]$grant.scope).Split(' ') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                            consentType  = [string]$grant.consentType
+                            principalUpn = $consentBy
                         }
                     }
                 )
@@ -369,6 +394,7 @@ function Get-GraphSectionSet {
                     accountEnabled         = $servicePrincipal.accountEnabled
                     createdDateTime        = ConvertTo-IsoText $servicePrincipal.createdDateTime
                     isMicrosoftOwned       = $isMicrosoft
+                    appOwnerOrganizationId = [string]$servicePrincipal.appOwnerOrganizationId
                     applicationPermissions = $applicationPermissions
                     delegatedPermissions   = $delegatedPermissions
                 })
@@ -381,9 +407,14 @@ function Get-GraphSectionSet {
 
     $sections.servicePrincipalSignInActivity = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-GraphCollection -Uri '/beta/reports/servicePrincipalSignInActivities' | ForEach-Object {
+            # One date for each way an application can sign in. The check uses the newest.
             [pscustomobject][ordered]@{
-                appId              = [string]$_.appId
-                lastSignInDateTime = ConvertTo-IsoText $_.lastSignInActivity.lastSignInDateTime
+                appId                            = [string]$_.appId
+                lastSignInDateTime               = ConvertTo-IsoText $_.lastSignInActivity.lastSignInDateTime
+                delegatedClientSignInDateTime    = ConvertTo-IsoText $_.delegatedClientSignInActivity.lastSignInDateTime
+                delegatedResourceSignInDateTime  = ConvertTo-IsoText $_.delegatedResourceSignInActivity.lastSignInDateTime
+                applicationClientSignInDateTime  = ConvertTo-IsoText $_.applicationAuthenticationClientSignInActivity.lastSignInDateTime
+                applicationResourceSignInDateTime = ConvertTo-IsoText $_.applicationAuthenticationResourceSignInActivity.lastSignInDateTime
             }
         }
     }

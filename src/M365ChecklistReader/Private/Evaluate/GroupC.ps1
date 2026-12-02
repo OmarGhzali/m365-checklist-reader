@@ -21,7 +21,7 @@ function Get-SpfDomainResult {
 
     $name = [string]$Domain.domain
     if (-not [string]::IsNullOrWhiteSpace([string]$Domain.spf.error)) {
-        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed. $($Domain.spf.error)" }
+        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed. Run the read again, or try another DNS server." }
     }
     $records = @(Get-ItemList $Domain.spf.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=spf1(\s|$)' })
     if ($records.Count -eq 0) {
@@ -131,7 +131,7 @@ function Get-DmarcDomainResult {
 
     $name = [string]$Domain.domain
     if (-not [string]::IsNullOrWhiteSpace([string]$Domain.dmarc.error)) {
-        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed. $($Domain.dmarc.error)" }
+        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed. Run the read again, or try another DNS server." }
     }
     $records = @(Get-ItemList $Domain.dmarc.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=DMARC1(\s*;|\s*$)' })
     if ($records.Count -eq 0) {
@@ -278,17 +278,17 @@ function Test-CheckC16 {
     $evidence = New-Object 'System.Collections.Generic.List[string]'
     $evidence.Add("Mailboxes read: $($mailboxes.Count).")
     $evidence.Add("Forwarding to an address outside the business: $($externalLines.Count).")
-    foreach ($line in @(Get-CappedList -Line $externalLines.ToArray())) { $evidence.Add($line) }
+    foreach ($line in $externalLines) { $evidence.Add($line) }
     $evidence.Add("Forwarding inside the business: $($internalLines.Count).")
-    foreach ($line in @(Get-CappedList -Line $internalLines.ToArray())) { $evidence.Add($line) }
+    foreach ($line in $internalLines) { $evidence.Add($line) }
     if (-not $rulesRead) {
-        $evidence.Add("Inbox rules were not read. $($ruleSection.reason)")
+        $evidence.Add("Inbox rules were not read. $(Get-SectionReasonText $ruleSection)")
     }
     elseif ($ruleFailures -gt 0) {
         $evidence.Add("Inbox rules could not be read for $ruleFailures mailboxes.")
     }
     if (-not (Test-SectionOk $transportSection)) {
-        $evidence.Add("Transport rules were not read. $($transportSection.reason)")
+        $evidence.Add("Transport rules were not read. $(Get-SectionReasonText $transportSection)")
     }
     $outboundSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOutboundSpam'
     if (Test-SectionOk $outboundSection) {
@@ -329,10 +329,10 @@ function Test-CheckC17 {
         $mailboxes = @(Get-ItemList $mailboxSection.data)
         $notAudited = @($mailboxes | Where-Object { $_.auditEnabled -eq $false })
         $evidence.Add("Mailboxes with auditing switched off on the mailbox: $($notAudited.Count) of $($mailboxes.Count).")
-        foreach ($line in @(Get-CappedList -Line @($notAudited | ForEach-Object { [string]$_.primarySmtpAddress }) -Max 15)) { $evidence.Add($line) }
+        foreach ($line in @($notAudited | ForEach-Object { [string]$_.primarySmtpAddress })) { $evidence.Add($line) }
     }
     else {
-        $evidence.Add("Mailboxes were not read. $($mailboxSection.reason)")
+        $evidence.Add("Mailboxes were not read. $(Get-SectionReasonText $mailboxSection)")
     }
 
     $bypass = @()
@@ -340,10 +340,10 @@ function Test-CheckC17 {
     if (Test-SectionOk $bypassSection) {
         $bypass = @(Get-ItemList $bypassSection.data)
         $evidence.Add("Accounts whose mailbox access is not recorded (audit bypass): $($bypass.Count).")
-        foreach ($line in @(Get-CappedList -Line @($bypass | ForEach-Object { [string]$_ }) -Max 15)) { $evidence.Add($line) }
+        foreach ($line in @($bypass | ForEach-Object { [string]$_ })) { $evidence.Add($line) }
     }
     else {
-        $evidence.Add("Audit bypass associations were not read. $($bypassSection.reason)")
+        $evidence.Add("Audit bypass associations were not read. $(Get-SectionReasonText $bypassSection)")
     }
 
     if ($auditDisabled) {
@@ -383,7 +383,7 @@ function Test-CheckC18 {
         }
     }
     else {
-        $evidence.Add("Anti-phishing policies were not read. $($phishSection.reason)")
+        $evidence.Add("Anti-phishing policies were not read. $(Get-SectionReasonText $phishSection)")
     }
 
     if (Test-SectionOk $linkSection) {
@@ -403,7 +403,7 @@ function Test-CheckC18 {
         }
     }
     else {
-        $evidence.Add("Safe Links policies were not read. $($linkSection.reason)")
+        $evidence.Add("Safe Links policies were not read. $(Get-SectionReasonText $linkSection)")
     }
 
     $closing = 'The tool lists the settings. A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'

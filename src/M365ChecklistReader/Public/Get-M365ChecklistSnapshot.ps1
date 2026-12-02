@@ -55,8 +55,11 @@ function Get-M365ChecklistSnapshot {
 
     $exchangeNames = @('exoAcceptedDomains', 'exoOrganizationConfig', 'exoMailboxes', 'exoInboxRules', 'exoTransportRules', 'exoOutboundSpam', 'exoAuditBypass', 'exoDkim', 'exoAntiPhish', 'exoSafeLinks')
     $exchangeReason = ''
+    $exchangeCode = ''
+    $exchangeMessage = ''
     if ($SkipExchange) {
-        $exchangeReason = 'Exchange Online was skipped with -SkipExchange.'
+        $exchangeReason = 'Exchange Online was skipped by choice.'
+        $exchangeCode = 'Skipped'
     }
     else {
         try {
@@ -66,18 +69,28 @@ function Get-M365ChecklistSnapshot {
             foreach ($name in $exchangeSections.Keys) { $sections[$name] = $exchangeSections[$name] }
         }
         catch {
-            $exchangeReason = "Exchange Online could not be reached. $(Get-FailureReason -ErrorRecord $_)"
-            Invoke-StepNote -Problem 'Exchange Online could not be reached, so the mail checks were not read.'
+            # A cancelled sign-in is not a fault in the service. Say which of the two it was.
+            $failure = Get-FailureInfo -ErrorRecord $_
+            $exchangeCode = [string]$failure.Code
+            $exchangeMessage = [string]$failure.ServiceMessage
+            if ($exchangeCode -eq 'SignInCancelled') {
+                $exchangeReason = 'The sign-in to Exchange Online was cancelled before it finished.'
+                Invoke-StepNote -Problem 'The sign-in to Exchange Online was cancelled, so the mail checks were not read.'
+            }
+            else {
+                $exchangeReason = "Exchange Online could not be reached. $($failure.Reason)"
+                Invoke-StepNote -Problem 'Exchange Online could not be reached, so the mail checks were not read.'
+            }
         }
     }
     if (-not [string]::IsNullOrWhiteSpace($exchangeReason)) {
         foreach ($name in $exchangeNames) {
-            $sections[$name] = [pscustomobject][ordered]@{ status = 'Skipped'; reason = $exchangeReason; data = $null }
+            $sections[$name] = [pscustomobject][ordered]@{ status = 'Skipped'; reason = $exchangeReason; data = $null; code = $exchangeCode; serviceMessage = $exchangeMessage }
         }
     }
 
     if ($SkipDns) {
-        $sections.dns = [pscustomobject][ordered]@{ status = 'Skipped'; reason = 'DNS lookups were skipped with -SkipDns.'; data = $null }
+        $sections.dns = [pscustomobject][ordered]@{ status = 'Skipped'; reason = 'DNS lookups were skipped by choice.'; data = $null; code = 'Skipped'; serviceMessage = '' }
     }
     else {
         Invoke-StepNote -Step Dns

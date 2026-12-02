@@ -6,10 +6,12 @@ function Install-CollectorStub {
     # By default the stand-ins behave as if a session is open already, and a sign-in
     # is an error. With -NotConnected there is no session until the stand-in for
     # Connect- is called. That stand-in only sets a flag. Nobody signs in.
-    param([switch]$NotConnected)
+    # With -CancelExchange the stand-in for the Exchange Online sign-in fails the way
+    # the real one does when the person closes the sign-in window.
+    param([switch]$NotConnected, [switch]$CancelExchange)
 
     $global:M365StubCalls = New-Object 'System.Collections.Generic.List[object]'
-    $global:M365StubSession = @{ MayConnect = [bool]$NotConnected; Graph = (-not $NotConnected); Exchange = (-not $NotConnected) }
+    $global:M365StubSession = @{ MayConnect = [bool]$NotConnected; Graph = (-not $NotConnected); Exchange = (-not $NotConnected); CancelExchange = [bool]$CancelExchange }
 
     function global:Get-MgContext {
         if (-not $global:M365StubSession.Graph) { return $null }
@@ -30,6 +32,7 @@ function Install-CollectorStub {
         param([switch]$ShowBanner)
         if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline' })
+        if ($global:M365StubSession.CancelExchange) { throw (New-Object System.InvalidOperationException 'User canceled authentication.') }
         $global:M365StubSession.Exchange = $true
     }
 
@@ -86,6 +89,10 @@ function Install-CollectorStub {
                 )
             }
         }
+        if ($Uri -like '/v1.0/roleManagement/directory/roleDefinitions/*') {
+            # A role that the list of roles leaves out has no name to give.
+            throw 'Request_ResourceNotFound: the role definition does not exist.'
+        }
         if ($Uri -like '/v1.0/roleManagement/directory/roleDefinitions*') {
             return [pscustomobject]@{ value = @(
                     [pscustomobject]@{ id = $globalAdmin; displayName = 'Global Administrator'; templateId = $globalAdmin }
@@ -98,6 +105,7 @@ function Install-CollectorStub {
                     [pscustomobject]@{ roleDefinitionId = $globalAdmin; principalId = $userOne; directoryScopeId = '/' }
                     [pscustomobject]@{ roleDefinitionId = $globalAdmin; principalId = $group; directoryScopeId = '/' }
                     [pscustomobject]@{ roleDefinitionId = 'role-helpdesk'; principalId = $outsider; directoryScopeId = '/' }
+                    [pscustomobject]@{ roleDefinitionId = 'role-not-in-the-list'; principalId = 'sp-microsoft'; directoryScopeId = '/' }
                 )
             }
         }
@@ -140,7 +148,8 @@ function Install-CollectorStub {
             return [pscustomobject]@{ isEnabled = $true }
         }
         if ($Uri -like '/v1.0/reports/authenticationMethods/userRegistrationDetails*') {
-            throw "The request failed. Authorization: Bearer $fakeToken"
+            # The real command throws an exception, not plain text. Plain text is how the tool words its own reasons.
+            throw (New-Object System.InvalidOperationException "The request failed. Authorization: Bearer $fakeToken")
         }
         if ($Uri -like '/v1.0/auditLogs/signIns*') {
             return [pscustomobject]@{
@@ -166,16 +175,31 @@ function Install-CollectorStub {
             }
         }
         if ($Uri -like '/v1.0/oauth2PermissionGrants*') {
-            return [pscustomobject]@{ value = @([pscustomobject]@{ clientId = 'sp-invoice'; resourceId = 'sp-microsoft'; consentType = 'AllPrincipals'; scope = ' User.Read openid ' }) }
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ clientId = 'sp-invoice'; resourceId = 'sp-microsoft'; consentType = 'AllPrincipals'; scope = ' User.Read openid ' }
+                    [pscustomobject]@{ clientId = 'sp-invoice'; resourceId = 'sp-microsoft'; consentType = 'Principal'; principalId = $userTwo; scope = 'Calendars.Read' }
+                )
+            }
         }
         if ($Uri -eq '/v1.0/servicePrincipals/sp-invoice/appRoleAssignments') {
-            return [pscustomobject]@{ value = @([pscustomobject]@{ resourceId = 'sp-microsoft'; appRoleId = 'role-mail-read' }) }
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ resourceId = 'sp-microsoft'; appRoleId = 'role-mail-read' }
+                    # A permission that the resource no longer lists.
+                    [pscustomobject]@{ resourceId = 'sp-microsoft'; appRoleId = 'eeeeeeee-0000-0000-0000-00000000000e' }
+                )
+            }
         }
         if ($Uri.StartsWith('/v1.0/servicePrincipals/sp-microsoft?')) {
             return [pscustomobject]@{ id = 'sp-microsoft'; displayName = 'Microsoft Graph'; appRoles = @([pscustomobject]@{ id = 'role-mail-read'; value = 'Mail.Read' }) }
         }
         if ($Uri -like '/beta/reports/servicePrincipalSignInActivities*') {
-            return [pscustomobject]@{ value = @([pscustomobject]@{ appId = 'app-invoice'; lastSignInActivity = [pscustomobject]@{ lastSignInDateTime = '2026-11-25T06:00:00Z' } }) }
+            return [pscustomobject]@{ value = @([pscustomobject]@{
+                        appId                                         = 'app-invoice'
+                        lastSignInActivity                            = [pscustomobject]@{ lastSignInDateTime = '2026-11-25T06:00:00Z' }
+                        delegatedClientSignInActivity                 = [pscustomobject]@{ lastSignInDateTime = '2026-11-20T06:00:00Z' }
+                        applicationAuthenticationClientSignInActivity = [pscustomobject]@{ lastSignInDateTime = '2026-11-25T06:00:00Z' }
+                    })
+            }
         }
         throw "The stub has no answer for $Uri"
     }

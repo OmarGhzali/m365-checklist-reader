@@ -1,28 +1,53 @@
-function Get-FailureReason {
-    # Turns an error into a short reason that is safe to store in the snapshot.
+function Get-FailureInfo {
+    # Turns an error into a code, a plain reason and the service's own message.
+    # The reason is fixed wording. The service's message is kept apart from it, so
+    # that it is stored in the snapshot only and never shown in a report.
     param($ErrorRecord)
 
     $message = ''
+    $own = $false
     if ($null -ne $ErrorRecord) {
         $message = [string]$ErrorRecord.Exception.Message
+        # A message the tool threw itself, as plain text, is already a plain reason.
+        $own = ($ErrorRecord.TargetObject -is [string] -and [string]$ErrorRecord.TargetObject -eq $message)
         if ($null -ne $ErrorRecord.ErrorDetails -and -not [string]::IsNullOrWhiteSpace([string]$ErrorRecord.ErrorDetails.Message)) {
             $message = "$message $($ErrorRecord.ErrorDetails.Message)"
         }
     }
-    $short = ConvertTo-SafeText -Text $message -MaxLength 240
 
-    if ($message -match '(?i)NonPremiumTenant|premium licen[sc]e|licen[sc]e is required|does not have a (valid )?licen[sc]e|requires? (an? )?(Azure AD|Microsoft Entra)( ID)? (Premium|P1|P2)') {
-        return "The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed. Service message: $short"
+    $code = 'Failed'
+    $reason = 'The read failed.'
+    if ($message -match '(?i)cancell?ed authentication|authentication (was |has been )?cancell?ed|user cancell?ed|authentication_canceled|cancell?ed by the user') {
+        $code = 'SignInCancelled'
+        $reason = 'The sign-in was cancelled before it finished.'
     }
-    if ($message -match '(?i)Forbidden|Authorization_RequestDenied|Insufficient privileges|AccessDenied|Access is denied|\b403\b|not authorized|isn''t authorized') {
-        return "Permission was denied. The signed-in account or the granted scopes do not allow this read. Service message: $short"
+    elseif ($message -match '(?i)NonPremiumTenant|premium licen[sc]e|licen[sc]e is required|does not have a (valid )?licen[sc]e|requires? (an? )?(Azure AD|Microsoft Entra)( ID)? (Premium|P1|P2)') {
+        $code = 'Licence'
+        $reason = 'The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.'
     }
-    if ($message -match '(?i)is not recognized as (the name of )?a') {
-        return "A command needed for this read is not available in this session. Message: $short"
+    elseif ($message -match '(?i)Forbidden|Authorization_RequestDenied|Insufficient privileges|AccessDenied|Access is denied|\b403\b|not authorized|isn''t authorized') {
+        $code = 'Permission'
+        $reason = 'Permission was denied. The signed-in account or the granted scopes do not allow this read.'
     }
-    return "The read failed. Message: $short"
+    elseif ($message -match '(?i)is not recognized as (the name of )?a') {
+        $code = 'MissingCommand'
+        $reason = 'A command needed for this read is not available in this session.'
+    }
+    if ($code -eq 'Failed' -and $own) {
+        return [pscustomobject]@{ Code = 'Dependent'; Reason = (ConvertTo-SafeText -Text $message); ServiceMessage = '' }
+    }
+    return [pscustomobject]@{
+        Code           = $code
+        Reason         = $reason
+        ServiceMessage = (ConvertTo-SafeText -Text $message -MaxLength 240)
+    }
 }
 
+function Get-FailureReason {
+    # The plain reason only.
+    param($ErrorRecord)
+    return (Get-FailureInfo -ErrorRecord $ErrorRecord).Reason
+}
 function Get-GraphObject {
     # Reads one Microsoft Graph object.
     param([Parameter(Mandatory = $true)][string]$Uri)

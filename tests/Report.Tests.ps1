@@ -35,10 +35,15 @@ Describe 'Reports hold no tokens or secrets' {
         }
         $text | Should -Not -Match 'abcDEF123456'
     }
-    It 'keeps the reason readable after the token is removed' {
+    It 'gives a plain reason, and leaves out what the service said' {
         $result = @($taintedResults | Where-Object { $_.Id -eq 'A8' })[0]
-        $result.Detail | Should -Match '\[removed\]'
-        $result.Detail | Should -Match 'was rejected'
+        $result.Detail | Should -Match 'The read failed\.'
+        $result.Detail | Should -Not -Match 'was rejected'
+        $result.Detail | Should -Not -Match 'Bearer'
+    }
+    It 'removes a token from a reason that has no service message part' {
+        $result = @($taintedResults | Where-Object { $_.Id -eq 'A6' })[0]
+        ($result.Evidence -join ' ') | Should -Match '\[removed\]'
     }
     It 'has no token-like strings in the reports of the clean fixtures' {
         foreach ($name in @('good-tenant', 'poor-tenant')) {
@@ -101,6 +106,24 @@ Describe 'Reports say what they are' {
         foreach ($number in 1..24) {
             $markdown | Should -Match "(?m)^### $number\. "
             $html | Should -Match "<h3>$number\. "
+        }
+    }
+    It 'uses one way of naming checks and statuses, the same as the app window' {
+        foreach ($text in @($markdown, $html)) {
+            $text | Should -Match 'Manual check'
+            $text | Should -Not -Match 'NotAvailable<'
+            $text | Should -Not -Match '>Manual<'
+            $text | Should -Not -Match '\bManual\. None\.'
+            $text | Should -Not -Match '(?m)^\| [A-D]\d+ \|'
+            $text | Should -Not -Match '<td>[A-D]\d+</td>'
+        }
+        $poorSnapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $poorResults = @(Test-M365Checklist -Snapshot $poorSnapshot)
+        foreach ($format in @('Markdown', 'Html')) {
+            $text = ConvertTo-M365ChecklistReport -Snapshot $poorSnapshot -Result $poorResults -Format $format
+            $text | Should -Match 'Not available'
+            $text | Should -Not -Match '\*\*NotAvailable\*\*'
+            $text | Should -Not -Match '>NotAvailable<'
         }
     }
     It 'says that a passing report does not mean the tenant is secure' {

@@ -99,7 +99,7 @@ Describe 'Honest statuses' {
             }
             else {
                 $result.Status | Should -Be 'NotAvailable'
-                $result.Detail | Should -Match 'Reason:'
+                $result.Detail | Should -Match 'The snapshot has no'
             }
         }
     }

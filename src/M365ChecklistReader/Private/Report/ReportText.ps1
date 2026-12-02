@@ -30,6 +30,16 @@ function ConvertTo-HtmlText {
     return [System.Net.WebUtility]::HtmlEncode((ConvertTo-SafeText -Text $Text))
 }
 
+function Get-ReportMethodText {
+    # How a check is checked, in one line. A manual check reads nothing.
+    param($Item)
+
+    if ([string]$Item.Automation -eq 'Manual') {
+        return 'By a person. The tool reads nothing for this check, because the backup is outside the tenant.'
+    }
+    return "$($Item.Automation). $($Item.DataSource)"
+}
+
 function Get-ReportHeaderData {
     param($Snapshot, $Result)
 
@@ -71,13 +81,13 @@ function ConvertTo-MarkdownReport {
     $lines.Add('| Status | Checks | Meaning |')
     $lines.Add('| --- | --- | --- |')
     foreach ($status in $script:StatusOrder) {
-        $lines.Add("| $status | $($header.Counts[$status]) | $($script:StatusMeaning[$status]) |")
+        $lines.Add("| $(Get-StatusLabel $status) | $($header.Counts[$status]) | $($script:StatusMeaning[$status]) |")
     }
     $lines.Add('')
     $lines.Add('| Check | Status | Title |')
     $lines.Add('| --- | --- | --- |')
     foreach ($item in $Result) {
-        $lines.Add("| $($item.Id) | $($item.Status) | $(ConvertTo-MarkdownText $item.Title) |")
+        $lines.Add("| $($item.Number) | $(ConvertTo-MarkdownText (Get-StatusLabel $item.Status)) | $(ConvertTo-MarkdownText $item.Title) |")
     }
 
     $currentGroup = ''
@@ -90,8 +100,8 @@ function ConvertTo-MarkdownReport {
         $lines.Add('')
         $lines.Add("### $($item.Number). $(ConvertTo-MarkdownText $item.Title)")
         $lines.Add('')
-        $lines.Add("- Status: **$($item.Status)**")
-        $lines.Add("- How it is checked: $(ConvertTo-MarkdownText $item.Automation). $(ConvertTo-MarkdownText $item.DataSource)")
+        $lines.Add("- Status: **$(ConvertTo-MarkdownText (Get-StatusLabel $item.Status))**")
+        $lines.Add("- How it is checked: $(ConvertTo-MarkdownText (Get-ReportMethodText $item))")
         if (-not [string]::IsNullOrWhiteSpace($item.CisReference)) {
             $lines.Add("- Related CIS reference: $(ConvertTo-MarkdownText $item.CisReference)")
         }
@@ -155,12 +165,12 @@ function ConvertTo-HtmlReport {
     $html.Add('<h2>Summary</h2>')
     $html.Add('<table><thead><tr><th scope="col">Status</th><th scope="col">Checks</th><th scope="col">Meaning</th></tr></thead><tbody>')
     foreach ($status in $script:StatusOrder) {
-        $html.Add("<tr><td><span class=""status $status"">$status</span></td><td>$($header.Counts[$status])</td><td>$(ConvertTo-HtmlText $script:StatusMeaning[$status])</td></tr>")
+        $html.Add("<tr><td><span class=""status $status"">$(ConvertTo-HtmlText (Get-StatusLabel $status))</span></td><td>$($header.Counts[$status])</td><td>$(ConvertTo-HtmlText $script:StatusMeaning[$status])</td></tr>")
     }
     $html.Add('</tbody></table>')
     $html.Add('<table><thead><tr><th scope="col">Check</th><th scope="col">Status</th><th scope="col">Title</th></tr></thead><tbody>')
     foreach ($item in $Result) {
-        $html.Add("<tr><td>$(ConvertTo-HtmlText $item.Id)</td><td><span class=""status $(ConvertTo-HtmlText $item.Status)"">$(ConvertTo-HtmlText $item.Status)</span></td><td>$(ConvertTo-HtmlText $item.Title)</td></tr>")
+        $html.Add("<tr><td>$([int]$item.Number)</td><td><span class=""status $(ConvertTo-HtmlText $item.Status)"">$(ConvertTo-HtmlText (Get-StatusLabel $item.Status))</span></td><td>$(ConvertTo-HtmlText $item.Title)</td></tr>")
     }
     $html.Add('</tbody></table>')
 
@@ -171,9 +181,9 @@ function ConvertTo-HtmlReport {
             $html.Add("<h2>$(ConvertTo-HtmlText $item.Group). $(ConvertTo-HtmlText $item.GroupTitle)</h2>")
         }
         $html.Add("<h3>$($item.Number). $(ConvertTo-HtmlText $item.Title)</h3>")
-        $html.Add("<p><span class=""status $(ConvertTo-HtmlText $item.Status)"">$(ConvertTo-HtmlText $item.Status)</span></p>")
+        $html.Add("<p><span class=""status $(ConvertTo-HtmlText $item.Status)"">$(ConvertTo-HtmlText (Get-StatusLabel $item.Status))</span></p>")
         $html.Add('<ul>')
-        $html.Add("<li>How it is checked: $(ConvertTo-HtmlText $item.Automation). $(ConvertTo-HtmlText $item.DataSource)</li>")
+        $html.Add("<li>How it is checked: $(ConvertTo-HtmlText (Get-ReportMethodText $item))</li>")
         if (-not [string]::IsNullOrWhiteSpace($item.CisReference)) {
             $html.Add("<li>Related CIS reference: $(ConvertTo-HtmlText $item.CisReference)</li>")
         }

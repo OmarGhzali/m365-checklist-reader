@@ -61,6 +61,17 @@ function Get-TestAdminRow {
     return $row
 }
 
+function Get-TestOtherAppActivity {
+    # A recent entry in the sign-in activity report for an application that is not in
+    # the fixtures. It shows that the report is up to date.
+    return [pscustomobject]@{ appId = '00000003-0000-0000-c000-000000000000'; lastSignInDateTime = '2026-11-29T06:00:00Z' }
+}
+
+function ConvertTo-TestDate {
+    param([string]$Text)
+    return ([datetime]::Parse($Text, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AdjustToUniversal))
+}
+
 function Get-TestCheckId {
     return @(
         'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',

@@ -55,7 +55,7 @@ Describe 'Reading a tenant through stand-ins' {
     }
     It 'expands a role held through a group, and keeps a principal it cannot identify' {
         $rows = @($snapshot.sections.roleAssignments.data.assignments)
-        $rows | Should -HaveCount 3
+        $rows | Should -HaveCount 4
         $viaGroup = @($rows | Where-Object { $_.viaGroup -eq 'Tenant admins' })
         $viaGroup | Should -HaveCount 1
         $viaGroup[0].principalUpn | Should -Be 'ben@example.com'
@@ -72,7 +72,51 @@ Describe 'Reading a tenant through stand-ins' {
     }
     It 'keeps no token from an error message' {
         $snapshot.sections.userRegistrationDetails.status | Should -Be 'Unavailable'
-        $snapshot.sections.userRegistrationDetails.reason | Should -Match '\[removed\]'
+        $snapshot.sections.userRegistrationDetails.serviceMessage | Should -Match '\[removed\]'
+        foreach ($pattern in (Get-TestTokenPattern)) {
+            $snapshot.sections.userRegistrationDetails.serviceMessage | Should -Not -Match $pattern
+        }
+    }
+    It 'keeps what the service said apart from the plain reason' {
+        $section = $snapshot.sections.conditionalAccess
+        $section.code | Should -Be 'Permission'
+        $section.reason | Should -Be 'Permission was denied. The signed-in account or the granted scopes do not allow this read.'
+        $section.serviceMessage | Should -Match 'Authorization_RequestDenied'
+        $snapshot.sections.userRegistrationDetails.reason | Should -Be 'The read failed.'
+    }
+    It 'puts none of what the service said into the results or the reports' {
+        foreach ($name in @('results.json', 'report.md', 'report.html')) {
+            $text = Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath $name) -Raw
+            $text | Should -Not -Match 'Response status code'
+            $text | Should -Not -Match 'Authorization_RequestDenied'
+            $text | Should -Not -Match 'AadPremiumLicenseRequired'
+            $text | Should -Not -Match 'Service message'
+        }
+    }
+    It 'leaves a role without a name when Microsoft Graph gives none' {
+        $row = @($snapshot.sections.roleAssignments.data.assignments | Where-Object { $_.roleDefinitionId -eq 'role-not-in-the-list' })
+        $row | Should -HaveCount 1
+        $row[0].roleName | Should -Be ''
+        $row[0].principalType | Should -Be 'servicePrincipal'
+        $row[0].principalIsMicrosoft | Should -Be $true
+    }
+    It 'keeps the ID of a permission that the resource no longer names' {
+        $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.appId -eq 'app-invoice' })[0]
+        @($app.applicationPermissions | Where-Object { $_.permissionId -eq 'eeeeeeee-0000-0000-0000-00000000000e' }) | Should -HaveCount 1
+        $app.appOwnerOrganizationId | Should -Be '00000000-0000-0000-0000-00000000aaaa'
+    }
+    It 'says which user gave a delegated permission for themselves' {
+        $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.appId -eq 'app-invoice' })[0]
+        $own = @($app.delegatedPermissions | Where-Object { $_.consentType -eq 'Principal' })
+        $own | Should -HaveCount 1
+        $own[0].principalUpn | Should -Be 'ben@example.com'
+    }
+    It 'stores a date for each kind of application sign-in' {
+        $entry = @($snapshot.sections.servicePrincipalSignInActivity.data)[0]
+        $entry.lastSignInDateTime | Should -Be '2026-11-25T06:00:00Z'
+        $entry.delegatedClientSignInDateTime | Should -Be '2026-11-20T06:00:00Z'
+        $entry.applicationClientSignInDateTime | Should -Be '2026-11-25T06:00:00Z'
+        $entry.applicationResourceSignInDateTime | Should -BeNullOrEmpty
     }
     It 'stores no secret, hint or token in any output file' {
         foreach ($name in @('snapshot.json', 'results.json', 'report.md', 'report.html')) {
@@ -253,6 +297,43 @@ Describe 'Signing out of the sessions the tool opened' {
         $again = @(& (Get-Module -Name M365ChecklistReader) { Invoke-SessionSignOut })
         $again | Should -HaveCount 0
         @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Disconnect-MgGraph' }) | Should -HaveCount 1
+    }
+}
+
+Describe 'A cancelled sign-in to Exchange Online' {
+    BeforeAll {
+        Install-CollectorStub -NotConnected -CancelExchange
+        $notes = $null
+        $cancelled = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue -InformationVariable notes
+        $cancelled = ConvertTo-Json -InputObject $cancelled -Depth 30 | ConvertFrom-Json
+        $cancelledResults = @(Test-M365Checklist -Snapshot $cancelled)
+    }
+    AfterAll {
+        Uninstall-CollectorStub
+    }
+
+    It 'records that the sign-in was cancelled, not that the service could not be reached' {
+        $section = $cancelled.sections.exoMailboxes
+        $section.status | Should -Be 'Skipped'
+        $section.code | Should -Be 'SignInCancelled'
+        $section.reason | Should -Match 'cancelled'
+        $section.reason | Should -Not -Match 'could not be reached'
+    }
+    It 'says so while the read is running' {
+        $problems = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStepProblem' } | ForEach-Object { [string]$_.MessageData })
+        ($problems -join ' ') | Should -Match 'sign-in to Exchange Online was cancelled'
+    }
+    It 'tells the reader of check <_> what happened and what to do' -ForEach @('C16', 'C17', 'C18') {
+        $id = $_
+        $result = @($cancelledResults | Where-Object { $_.Id -eq $id })[0]
+        $result.Status | Should -Be 'NotAvailable'
+        $result.Detail | Should -Match 'sign-in to Exchange Online was cancelled'
+        $result.Detail | Should -Match 'finish the second sign-in'
+        $result.Detail | Should -Not -Match 'User canceled'
+    }
+    It 'still reads the rest of the tenant' {
+        $cancelled.sections.users.status | Should -Be 'Ok'
+        @($cancelledResults) | Should -HaveCount 24
     }
 }
 

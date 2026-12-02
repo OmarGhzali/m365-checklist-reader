@@ -34,6 +34,7 @@ function Get-SnapshotSection {
             status = 'Unavailable'
             reason = "The snapshot has no '$Name' section."
             data   = $null
+            code   = 'NotInSnapshot'
         }
     }
     return $section
@@ -82,7 +83,8 @@ function ConvertTo-CheckResult {
     $facts = @(
         foreach ($line in @($Evidence)) {
             if (-not [string]::IsNullOrWhiteSpace($line)) {
-                ConvertTo-SafeText -Text $line -MaxLength 500
+                # A line is never cut short. A cut line can end in the middle of a name.
+                ConvertTo-SafeText -Text $line
             }
         }
     )
@@ -104,6 +106,55 @@ function ConvertTo-CheckResult {
     }
 }
 
+function Get-SectionProblem {
+    # Says in plain words why a section was not read, and what to do about it.
+    # The text the service sent stays in the snapshot. It is never returned here,
+    # so it cannot reach a result, a report or the app window.
+    # Snapshots written before the 'code' field existed are read by their wording.
+    param($Section)
+
+    $reason = ''
+    $code = ''
+    if ($null -ne $Section) {
+        $reason = [string]$Section.reason
+        $code = [string]$Section.code
+    }
+    if ([string]::IsNullOrWhiteSpace($code)) {
+        if ($reason -match '(?i)cancell?ed') { $code = 'SignInCancelled' }
+        elseif ($reason -match '(?i)\bskipped\b') { $code = 'Skipped' }
+        elseif ($reason -match '(?i)licence does not include') { $code = 'Licence' }
+        elseif ($reason -match '(?i)Permission was denied') { $code = 'Permission' }
+        elseif ([string]::IsNullOrWhiteSpace($reason)) { $code = 'NotRecorded' }
+        else { $code = 'Failed' }
+    }
+
+    # Older snapshots put the service's text after 'Service message:' or 'Message:'.
+    $plain = ([regex]::Replace($reason, '(?s)\s*\b(Service message|Message):.*$', '')).Trim()
+    $remedy = ''
+    switch ($code) {
+        'SignInCancelled' {
+            $plain = 'The sign-in to Exchange Online was cancelled before it finished.'
+            $remedy = 'Run the read again and finish the second sign-in.'
+        }
+        'Skipped' { $remedy = 'Run the read again without skipping this step.' }
+        'NotRecorded' { $plain = 'No reason was recorded.' }
+        'Failed' { $remedy = 'Run the read again. If it fails again, the snapshot file holds the message from the service.' }
+    }
+    if ([string]::IsNullOrWhiteSpace($plain)) { $plain = 'The read failed.' }
+    return [pscustomobject]@{
+        Code   = $code
+        Text   = $plain
+        Remedy = $remedy
+        Full   = ("$plain $remedy").Trim()
+    }
+}
+
+function Get-SectionReasonText {
+    # The plain reason for a section that was not read, with what to do about it.
+    param($Section)
+    return (Get-SectionProblem -Section $Section).Full
+}
+
 function Get-NotAvailableResult {
     # Result for a check whose data could not be read.
     param(
@@ -113,17 +164,10 @@ function Get-NotAvailableResult {
         [string]$Licence = ''
     )
 
-    $reason = ''
-    if ($null -ne $Section) {
-        $reason = [string]$Section.reason
-    }
-    if ([string]::IsNullOrWhiteSpace($reason)) {
-        $reason = 'No reason was recorded.'
-    }
-    $detail = "$What could not be read, so this check was not evaluated. Reason: $reason"
+    $problem = Get-SectionProblem -Section $Section
+    $detail = "$What could not be read, so this check was not evaluated. $($problem.Full)"
     return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail $detail -Licence $Licence
 }
-
 function ConvertTo-UtcDate {
     # Accepts a date or an ISO 8601 string. Returns a UTC date, or null.
     param($Value)
@@ -158,19 +202,34 @@ function Get-WorstStatus {
     return 'NotAvailable'
 }
 
-function Get-CappedList {
-    # Returns at most $Max lines, with a closing line that says how many were left out.
-    param([string[]]$Line, [int]$Max = 25)
+function Get-StatusLabel {
+    # The words for a status, the same in the app window and in the reports.
+    # The machine values in results.json stay as they are.
+    param([string]$Status)
 
-    $all = @(Get-ItemList $Line)
-    if ($all.Count -le $Max) {
-        return $all
+    switch ($Status) {
+        'Manual' { return 'Manual check' }
+        'NotAvailable' { return 'Not available' }
+        default { return $Status }
     }
-    $kept = @($all | Select-Object -First $Max)
-    $left = $all.Count - $Max
-    return @($kept) + "... and $left more. See the snapshot file for the full list."
 }
 
+function Get-ShortId {
+    # The first eight characters of an ID. Enough to tell two things with one name apart.
+    param([string]$Id)
+
+    $text = ([string]$Id).Trim()
+    if ($text.Length -le 8) {
+        return $text
+    }
+    return $text.Substring(0, 8)
+}
+
+function Test-IsIdText {
+    # True when the text is an ID of the 8-4-4-4-12 kind, not a name.
+    param([string]$Text)
+    return ([string]$Text -match '^\s*[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\s*$')
+}
 function Get-DomainFromAddress {
     param([string]$Address)
 
