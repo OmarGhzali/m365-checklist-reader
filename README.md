@@ -121,6 +121,14 @@ These notes were written from Microsoft's public documentation. Licensing change
 
 ## Usage
 
+On Windows, PowerShell does not run scripts by default. If `Import-Module` fails with "running scripts is disabled on this system", allow scripts for the current window only, then try again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+```
+
+This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the folder.
+
 ```powershell
 Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
 
