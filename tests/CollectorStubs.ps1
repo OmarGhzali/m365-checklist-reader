@@ -17,6 +17,7 @@ function Install-CollectorStub {
         if (-not $global:M365StubSession.Graph) { return $null }
         return [pscustomobject]@{
             TenantId = '00000000-0000-0000-0000-00000000aaaa'
+            Account  = 'reader@example.com'
             Scopes   = @('Directory.Read.All', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'AuditLog.Read.All')
         }
     }

@@ -111,6 +111,11 @@ Describe 'Reading a tenant through stand-ins' {
         $own | Should -HaveCount 1
         $own[0].principalUpn | Should -Be 'ben@example.com'
     }
+    It 'records the account that made the read, and the reports name it' {
+        $snapshot.signedInAs | Should -Be 'reader@example.com'
+        (Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath 'report.md') -Raw) | Should -Match 'Read by: reader@example\.com'
+        (Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath 'report.html') -Raw) | Should -Match '<dt>Read by</dt><dd>reader@example\.com</dd>'
+    }
     It 'stores a date for each kind of application sign-in' {
         $entry = @($snapshot.sections.servicePrincipalSignInActivity.data)[0]
         $entry.lastSignInDateTime | Should -Be '2026-11-25T06:00:00Z'

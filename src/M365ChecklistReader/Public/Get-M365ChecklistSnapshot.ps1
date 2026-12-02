@@ -51,6 +51,10 @@ function Get-M365ChecklistSnapshot {
 
     Invoke-StepNote -Step GraphSignIn
     Connect-GraphReadOnly -TenantId $TenantId
+    # Who made the read. The session already knows, so this needs no extra permission.
+    $signedInAs = ''
+    $context = Get-MgContext
+    if ($null -ne $context) { $signedInAs = [string]$context.Account }
     $sections = Get-GraphSectionSet -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns
 
     $exchangeNames = @('exoAcceptedDomains', 'exoOrganizationConfig', 'exoMailboxes', 'exoInboxRules', 'exoTransportRules', 'exoOutboundSpam', 'exoAuditBypass', 'exoDkim', 'exoAntiPhish', 'exoSafeLinks')
@@ -111,12 +115,14 @@ function Get-M365ChecklistSnapshot {
         schemaVersion = $script:SnapshotSchemaVersion
         tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
         collectedAt   = ConvertTo-IsoText ([datetime]::UtcNow)
+        signedInAs    = $signedInAs
         tenant        = $tenant
         options       = [pscustomobject][ordered]@{
             skipExchange  = [bool]$SkipExchange
             skipDns       = [bool]$SkipDns
             signInLogDays = $SignInLogDays
             maxSignIns    = $MaxSignIns
+            dnsServer     = [string]$DnsServer
         }
         sections      = [pscustomobject]$sections
     }
