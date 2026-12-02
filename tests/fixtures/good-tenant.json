@@ -11,7 +11,7 @@
         "id": "00000000-0000-0000-0000-00000000aaaa", "displayName": "Example Trading Ltd", "defaultDomain": "example.com",
         "domains": [
           { "id": "example.com", "isDefault": true, "isInitial": false },
-          { "id": "exampletrading.onmicrosoft.com", "isDefault": false, "isInitial": true }
+          { "id": "contoso.onmicrosoft.com", "isDefault": false, "isInitial": true }
         ]
       }
     },
@@ -19,14 +19,14 @@
       "status": "Ok", "reason": "",
       "data": [
         { "id": "example.com", "isDefault": true, "isInitial": false },
-        { "id": "exampletrading.onmicrosoft.com", "isDefault": false, "isInitial": true }
+        { "id": "contoso.onmicrosoft.com", "isDefault": false, "isInitial": true }
       ]
     },
     "users": {
       "status": "Ok", "reason": "",
       "data": [
         { "id": "11111111-1111-1111-1111-111111111111", "displayName": "Ada Example", "userPrincipalName": "ada@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
-        { "id": "22222222-2222-2222-2222-222222222222", "displayName": "Emergency Access", "userPrincipalName": "emergency@exampletrading.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
+        { "id": "22222222-2222-2222-2222-222222222222", "displayName": "Emergency Access", "userPrincipalName": "emergency@contoso.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
         { "id": "33333333-3333-3333-3333-333333333333", "displayName": "Ben Example", "userPrincipalName": "ben@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null }
       ]
     },
@@ -35,7 +35,7 @@
       "data": {
         "assignments": [
           { "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10", "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10", "roleName": "Global Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "11111111-1111-1111-1111-111111111111", "principalType": "user", "principalDisplayName": "Ada Example", "principalUpn": "ada@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" },
-          { "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10", "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10", "roleName": "Global Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "22222222-2222-2222-2222-222222222222", "principalType": "user", "principalDisplayName": "Emergency Access", "principalUpn": "emergency@exampletrading.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" },
+          { "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10", "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10", "roleName": "Global Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "22222222-2222-2222-2222-222222222222", "principalType": "user", "principalDisplayName": "Emergency Access", "principalUpn": "emergency@contoso.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" },
           { "roleDefinitionId": "29232cdf-9323-42fd-ade2-1d097af3e4de", "roleTemplateId": "29232cdf-9323-42fd-ade2-1d097af3e4de", "roleName": "Exchange Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "33333333-3333-3333-3333-333333333333", "principalType": "user", "principalDisplayName": "Ben Example", "principalUpn": "ben@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" }
         ],
         "eligibleRead": true,
@@ -100,7 +100,7 @@
       "status": "Ok", "reason": "",
       "data": [
         { "userPrincipalName": "ada@example.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "microsoftAuthenticatorPush", "fido2" ] },
-        { "userPrincipalName": "emergency@exampletrading.onmicrosoft.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "fido2" ] },
+        { "userPrincipalName": "emergency@contoso.onmicrosoft.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "fido2" ] },
         { "userPrincipalName": "ben@example.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "microsoftAuthenticatorPush" ] }
       ]
     },
@@ -148,13 +148,13 @@
           "spf": { "records": [ "v=spf1 include:spf.protection.outlook.com -all", "MS=ms12345678" ], "error": null },
           "dmarc": { "records": [ "v=DMARC1; p=reject; rua=mailto:dmarc@example.com" ], "error": null },
           "dkim": [
-            { "selector": "selector1", "cname": "selector1-example-com._domainkey.exampletrading.onmicrosoft.com", "records": [ "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexamplekeyone" ], "error": null },
-            { "selector": "selector2", "cname": "selector2-example-com._domainkey.exampletrading.onmicrosoft.com", "records": [ "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexamplekeytwo" ], "error": null }
+            { "selector": "selector1", "cname": "selector1-example-com._domainkey.contoso.onmicrosoft.com", "records": [ "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexamplekeyone" ], "error": null },
+            { "selector": "selector2", "cname": "selector2-example-com._domainkey.contoso.onmicrosoft.com", "records": [ "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexamplekeytwo" ], "error": null }
           ]
         }
       ]
     },
-    "exoAcceptedDomains": { "status": "Ok", "reason": "", "data": [ "example.com", "exampletrading.onmicrosoft.com" ] },
+    "exoAcceptedDomains": { "status": "Ok", "reason": "", "data": [ "example.com", "contoso.onmicrosoft.com" ] },
     "exoOrganizationConfig": { "status": "Ok", "reason": "", "data": { "auditDisabled": false } },
     "exoMailboxes": {
       "status": "Ok", "reason": "",

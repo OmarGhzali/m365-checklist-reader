@@ -89,7 +89,7 @@ function Install-CollectorStub {
                         id = '00000000-0000-0000-0000-00000000aaaa'; displayName = 'Example Trading Ltd'
                         verifiedDomains = @(
                             [pscustomobject]@{ name = 'example.com'; isDefault = $true; isInitial = $false }
-                            [pscustomobject]@{ name = 'exampletrading.onmicrosoft.com'; isDefault = $false; isInitial = $true }
+                            [pscustomobject]@{ name = 'contoso.onmicrosoft.com'; isDefault = $false; isInitial = $true }
                         )
                     })
             }
@@ -258,7 +258,7 @@ function Install-CollectorStub {
                 [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('v=DMARC1; p=quarantine; ', 'rua=mailto:dmarc@example.com') }
             }
             'selector1._domainkey.example.com' {
-                [pscustomobject]@{ Type = 'CNAME'; Section = 'Answer'; NameHost = 'selector1-example-com._domainkey.exampletrading.onmicrosoft.com' }
+                [pscustomobject]@{ Type = 'CNAME'; Section = 'Answer'; NameHost = 'selector1-example-com._domainkey.contoso.onmicrosoft.com' }
                 [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A', 'MIIBCgKCAQEAexamplekeyone') }
             }
             'selector2._domainkey.example.com' {

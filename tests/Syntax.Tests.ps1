@@ -36,3 +36,19 @@ Describe 'PowerShell syntax' {
         }
     }
 }
+
+Describe 'Example data uses made-up names only' {
+    It 'names no tenant that could be real' {
+        # contoso and fabrikam are the made-up names that Microsoft documents. Any other
+        # name before .onmicrosoft.com could be the tenant of a real organisation.
+        $root = Split-Path -Path $PSScriptRoot -Parent
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|output)[\\/]' -and @('.ps1', '.psm1', '.psd1', '.json', '.md', '.xaml', '.cmd', '.yml') -contains $_.Extension })
+        $files.Count | Should -BeGreaterThan 40
+        foreach ($file in $files) {
+            $text = Get-Content -LiteralPath $file.FullName -Raw
+            foreach ($match in [regex]::Matches($text, '(?i)([a-z0-9-]+)\.onmicrosoft\.com')) {
+                $match.Groups[1].Value | Should -BeIn @('contoso', 'fabrikam') -Because $file.Name
+            }
+        }
+    }
+}

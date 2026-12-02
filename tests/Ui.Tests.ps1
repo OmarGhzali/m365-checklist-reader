@@ -556,7 +556,7 @@ Describe 'App window: options' {
     It 'accepts <Tenant> as a tenant ID' -ForEach @(
         @{ Tenant = '11111111-2222-3333-4444-555555555555' }
         @{ Tenant = 'example.com' }
-        @{ Tenant = 'example.onmicrosoft.com' }
+        @{ Tenant = 'contoso.onmicrosoft.com' }
     ) {
         $option = & $module { param($folder, $tenant) ConvertTo-UiRunParameter -OutputPath $folder -TenantId $tenant -SignInLogDays '30' } $folder $Tenant
         $option.Valid | Should -BeTrue
