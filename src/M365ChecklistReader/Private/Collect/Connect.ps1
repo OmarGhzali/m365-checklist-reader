@@ -18,7 +18,9 @@ function Connect-GraphReadOnly {
         throw "The current Microsoft Graph session is for tenant $($context.TenantId), not $TenantId. Disconnect it first."
     }
     if ($null -eq $context) {
-        $parameters = @{ Scopes = $scopes; NoWelcome = $true; ErrorAction = 'Stop' }
+        # ContextScope Process keeps this sign-in inside this PowerShell process. It is not
+        # saved for later, and ending it does not sign other PowerShell windows out.
+        $parameters = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
         if (-not [string]::IsNullOrWhiteSpace($TenantId)) { $parameters.TenantId = $TenantId }
         Connect-MgGraph @parameters
         # The tool opened this session itself, so -SignOut may end it.

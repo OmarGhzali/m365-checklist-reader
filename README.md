@@ -87,7 +87,7 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 - **Open the folder** shows the files in File Explorer.
 - **Start again** goes back to the start screen.
 
-After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the results screen. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. If you use the Microsoft Graph PowerShell module elsewhere on the PC with the same account, another PowerShell window may ask you to sign in again afterwards.
+After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the results screen. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. The sign-in to Microsoft Graph is kept inside the app and is not saved for later. This is meant to leave other PowerShell windows signed in; it has not yet been confirmed with a live sign-in.
 
 **The output holds details of the tenant.** Store it privately. See [Output](#output).
 
@@ -320,7 +320,7 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - **The app window has not yet been used for a real sign-in.** It was tested by opening saved snapshots, and with a stand-in for a read. Progress during a real read, and signing out afterwards, have been tested with stand-ins only. It has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
 - The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
 - Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
-- Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. Microsoft's modules may share a remembered sign-in between PowerShell windows, so another window may ask you to sign in again.
+- Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. The tool asks Microsoft Graph to keep its sign-in inside its own process, so that other PowerShell windows are not affected. This has not yet been confirmed with a live sign-in.
 - If the app is stopped from outside, for example from Task Manager, it cannot sign out first. Its sessions end with it.
 - The app checks before sign-in that the output folder can be made. It cannot tell in advance whether Windows will refuse to write into a folder that exists already. If that happens, the read is lost and must be run again.
 - A snapshot is one moment. Settings can change the next minute.
