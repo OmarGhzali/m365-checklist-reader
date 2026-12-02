@@ -1,0 +1,25 @@
+# M365ChecklistReader
+# Reads a Microsoft 365 tenant and reports it against a 24-point checklist.
+# The module only reads. It never creates, changes or removes anything in a tenant.
+
+$script:ModuleRoot = $PSScriptRoot
+$script:ToolName = 'm365-checklist-reader'
+$script:ToolVersion = '0.1.0'
+$script:SnapshotSchemaVersion = 1
+
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path -Path $PSScriptRoot -ChildPath $folder
+    $files = Get-ChildItem -Path $folderPath -Filter '*.ps1' -Recurse | Sort-Object -Property FullName
+    foreach ($file in $files) {
+        . $file.FullName
+    }
+}
+
+Export-ModuleMember -Function @(
+    'Invoke-M365ChecklistReader'
+    'Get-M365ChecklistSnapshot'
+    'Test-M365Checklist'
+    'ConvertTo-M365ChecklistReport'
+    'Get-M365ChecklistDefinition'
+    'Get-M365ChecklistPermission'
+)

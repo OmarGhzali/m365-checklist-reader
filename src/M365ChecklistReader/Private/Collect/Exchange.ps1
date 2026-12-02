@@ -1,0 +1,140 @@
+# Exchange Online reads. Only Get- cmdlets are used.
+
+function Get-RecipientText {
+    # Writes a forwarding target as plain text.
+    param($Value)
+
+    foreach ($item in @(Get-ItemList $Value)) {
+        $text = [string]$item
+        if (-not [string]::IsNullOrWhiteSpace($text)) {
+            $text
+        }
+    }
+}
+
+function Get-ExchangeSectionSet {
+    # Reads everything the mail checks need from Exchange Online.
+    param()
+
+    $sections = [ordered]@{}
+
+    Write-Verbose 'Reading Exchange Online organisation settings.'
+    $sections.exoAcceptedDomains = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-AcceptedDomain -ErrorAction Stop | ForEach-Object { [string]$_.DomainName }
+    }
+
+    $sections.exoOrganizationConfig = Invoke-CollectorStep -ScriptBlock {
+        $config = Get-OrganizationConfig -ErrorAction Stop
+        [pscustomobject][ordered]@{ auditDisabled = ($config.AuditDisabled -eq $true) }
+    }
+
+    Write-Verbose 'Reading mailboxes.'
+    $sections.exoMailboxes = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-Mailbox -ResultSize Unlimited -ErrorAction Stop | ForEach-Object {
+            [pscustomobject][ordered]@{
+                primarySmtpAddress         = [string]$_.PrimarySmtpAddress
+                recipientTypeDetails       = [string]$_.RecipientTypeDetails
+                forwardingSmtpAddress      = [string]$_.ForwardingSmtpAddress
+                forwardingAddress          = [string]$_.ForwardingAddress
+                deliverToMailboxAndForward = ($_.DeliverToMailboxAndForward -eq $true)
+                auditEnabled               = ($_.AuditEnabled -eq $true)
+            }
+        }
+    }
+
+    Write-Verbose 'Reading inbox rules.'
+    $sections.exoInboxRules = Invoke-CollectorStep -ScriptBlock {
+        if ($sections.exoMailboxes.status -ne 'Ok') { throw 'Mailboxes could not be read, so inbox rules were not read.' }
+        $rules = New-Object 'System.Collections.Generic.List[object]'
+        $failed = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($mailbox in @(Get-ItemList $sections.exoMailboxes.data)) {
+            $address = [string]$mailbox.primarySmtpAddress
+            try {
+                foreach ($rule in @(Get-InboxRule -Mailbox $address -ErrorAction Stop)) {
+                    $forwardTo = @(Get-RecipientText $rule.ForwardTo)
+                    $forwardAsAttachmentTo = @(Get-RecipientText $rule.ForwardAsAttachmentTo)
+                    $redirectTo = @(Get-RecipientText $rule.RedirectTo)
+                    if (($forwardTo.Count + $forwardAsAttachmentTo.Count + $redirectTo.Count) -eq 0) { continue }
+                    $rules.Add([pscustomobject][ordered]@{
+                            mailbox               = $address
+                            name                  = [string]$rule.Name
+                            enabled               = ($rule.Enabled -eq $true)
+                            forwardTo             = $forwardTo
+                            forwardAsAttachmentTo = $forwardAsAttachmentTo
+                            redirectTo            = $redirectTo
+                        })
+                }
+            }
+            catch {
+                $failed.Add($address)
+            }
+        }
+        [pscustomobject][ordered]@{
+            rules           = @($rules.ToArray())
+            failedMailboxes = @($failed.ToArray())
+        }
+    }
+
+    $sections.exoTransportRules = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-TransportRule -ErrorAction Stop | ForEach-Object {
+            $targets = @(Get-RecipientText $_.RedirectMessageTo) + @(Get-RecipientText $_.BlindCopyTo) + @(Get-RecipientText $_.CopyTo) + @(Get-RecipientText $_.AddToRecipients)
+            if ($targets.Count -gt 0) {
+                [pscustomobject][ordered]@{ name = [string]$_.Name; state = [string]$_.State; targets = $targets }
+            }
+        }
+    }
+
+    $sections.exoOutboundSpam = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-HostedOutboundSpamFilterPolicy -ErrorAction Stop | ForEach-Object {
+            [pscustomobject][ordered]@{ name = [string]$_.Name; autoForwardingMode = [string]$_.AutoForwardingMode }
+        }
+    }
+
+    Write-Verbose 'Reading mailbox audit settings.'
+    $sections.exoAuditBypass = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-MailboxAuditBypassAssociation -ResultSize Unlimited -ErrorAction Stop |
+            Where-Object { $_.AuditBypassEnabled -eq $true } |
+            ForEach-Object { [string]$_.Name }
+    }
+
+    Write-Verbose 'Reading mail protection settings.'
+    $sections.exoDkim = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-DkimSigningConfig -ErrorAction Stop | ForEach-Object {
+            [pscustomobject][ordered]@{ domain = [string]$_.Domain; enabled = ($_.Enabled -eq $true) }
+        }
+    }
+
+    $sections.exoAntiPhish = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-AntiPhishPolicy -ErrorAction Stop | ForEach-Object {
+            [pscustomobject][ordered]@{
+                name                      = [string]$_.Name
+                isDefault                 = ($_.IsDefault -eq $true)
+                enabled                   = ($_.Enabled -eq $true)
+                enableSpoofIntelligence   = ($_.EnableSpoofIntelligence -eq $true)
+                enableMailboxIntelligence = ($_.EnableMailboxIntelligence -eq $true)
+                phishThresholdLevel       = [string]$_.PhishThresholdLevel
+            }
+        }
+    }
+
+    $sections.exoSafeLinks = Invoke-CollectorStep -ScriptBlock {
+        $command = Get-Command -Name 'Get-SafeLinksPolicy' -ErrorAction SilentlyContinue
+        if ($null -eq $command) {
+            return [pscustomobject][ordered]@{ available = $false; policies = @() }
+        }
+        [pscustomobject][ordered]@{
+            available = $true
+            policies  = @(Get-SafeLinksPolicy -ErrorAction Stop | ForEach-Object {
+                    [pscustomobject][ordered]@{
+                        name                    = [string]$_.Name
+                        enableSafeLinksForEmail = ($_.EnableSafeLinksForEmail -eq $true)
+                        enableSafeLinksForTeams = ($_.EnableSafeLinksForTeams -eq $true)
+                        enableSafeLinksForOffice = ($_.EnableSafeLinksForOffice -eq $true)
+                        allowClickThrough       = ($_.AllowClickThrough -eq $true)
+                    }
+                })
+        }
+    }
+
+    return $sections
+}

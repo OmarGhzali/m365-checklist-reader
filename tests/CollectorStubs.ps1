@@ -1,0 +1,217 @@
+# Stand-ins for Microsoft Graph, Exchange Online and DNS, used by the collector tests.
+# They return canned data and record every call. Nothing leaves the computer and nobody signs in.
+# The functions are global on purpose, so that the module finds them in place of the real commands.
+
+function Install-CollectorStub {
+    $global:M365StubCalls = New-Object 'System.Collections.Generic.List[object]'
+
+    function global:Get-MgContext {
+        return [pscustomobject]@{
+            TenantId = '00000000-0000-0000-0000-00000000aaaa'
+            Scopes   = @('Directory.Read.All', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'AuditLog.Read.All')
+        }
+    }
+
+    function global:Connect-MgGraph {
+        throw 'The tests must never sign in to Microsoft Graph.'
+    }
+
+    function global:Connect-ExchangeOnline {
+        throw 'The tests must never sign in to Exchange Online.'
+    }
+
+    function global:Get-ConnectionInformation {
+        return [pscustomobject]@{ State = 'Connected' }
+    }
+
+    function global:Invoke-MgGraphRequest {
+        param($Method, $Uri, $OutputType)
+
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Invoke-MgGraphRequest'; Method = [string]$Method; Uri = [string]$Uri })
+        $userOne = '11111111-1111-1111-1111-111111111111'
+        $userTwo = '22222222-2222-2222-2222-222222222222'
+        $group = '77777777-0000-0000-0000-000000000001'
+        $outsider = '99999999-9999-9999-9999-999999999999'
+        $globalAdmin = '62e90394-69f5-4237-9190-012177145e10'
+        $fakeToken = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL2dyYXBoLm1pY3Jvc29mdC5jb20ifQ.c2lnbmF0dXJl'
+
+        if ($Uri -like '/v1.0/organization*') {
+            return [pscustomobject]@{ value = @([pscustomobject]@{
+                        id = '00000000-0000-0000-0000-00000000aaaa'; displayName = 'Example Trading Ltd'
+                        verifiedDomains = @(
+                            [pscustomobject]@{ name = 'example.com'; isDefault = $true; isInitial = $false }
+                            [pscustomobject]@{ name = 'exampletrading.onmicrosoft.com'; isDefault = $false; isInitial = $true }
+                        )
+                    })
+            }
+        }
+        if ($Uri.StartsWith('/v1.0/users?')) {
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ id = $userOne; displayName = 'Ada Example'; userPrincipalName = 'ada@example.com'; userType = 'Member'; accountEnabled = $true; onPremisesSyncEnabled = $null }
+                    [pscustomobject]@{ id = $userTwo; displayName = 'Ben Example'; userPrincipalName = 'ben@example.com'; userType = 'Member'; accountEnabled = $true; onPremisesSyncEnabled = $null }
+                )
+            }
+        }
+        if ($Uri.StartsWith('/v1.0/servicePrincipals?')) {
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ id = 'sp-microsoft'; appId = 'app-microsoft'; displayName = 'Microsoft Graph'; appOwnerOrganizationId = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a'; servicePrincipalType = 'Application'; accountEnabled = $true; createdDateTime = '2020-01-01T00:00:00Z' }
+                    [pscustomobject]@{ id = 'sp-invoice'; appId = 'app-invoice'; displayName = 'Invoice Sync'; appOwnerOrganizationId = '00000000-0000-0000-0000-00000000aaaa'; servicePrincipalType = 'Application'; accountEnabled = $true; createdDateTime = '2025-03-01T10:05:00Z' }
+                )
+            }
+        }
+        if ($Uri -like '/v1.0/roleManagement/directory/roleDefinitions*') {
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ id = $globalAdmin; displayName = 'Global Administrator'; templateId = $globalAdmin }
+                    [pscustomobject]@{ id = 'role-helpdesk'; displayName = 'Helpdesk Administrator'; templateId = 'role-helpdesk' }
+                )
+            }
+        }
+        if ($Uri -eq '/v1.0/roleManagement/directory/roleAssignments') {
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ roleDefinitionId = $globalAdmin; principalId = $userOne; directoryScopeId = '/' }
+                    [pscustomobject]@{ roleDefinitionId = $globalAdmin; principalId = $group; directoryScopeId = '/' }
+                    [pscustomobject]@{ roleDefinitionId = 'role-helpdesk'; principalId = $outsider; directoryScopeId = '/' }
+                )
+            }
+        }
+        if ($Uri -like '/v1.0/roleManagement/directory/roleEligibilityScheduleInstances*') {
+            throw 'Forbidden: The tenant does not have a premium license. Code: AadPremiumLicenseRequired'
+        }
+        if ($Uri -like "/v1.0/groups/$group/transitiveMembers*") {
+            return [pscustomobject]@{ value = @([pscustomobject]@{ id = $userTwo }) }
+        }
+        if ($Uri.StartsWith("/v1.0/groups/$group`?")) {
+            return [pscustomobject]@{ id = $group; displayName = 'Tenant admins' }
+        }
+        if ($Uri -like '/v1.0/groups/*') {
+            throw 'Request_ResourceNotFound: the resource does not exist.'
+        }
+        if ($Uri -like '/v1.0/policies/crossTenantAccessPolicy/partners*') {
+            return [pscustomobject]@{ value = @([pscustomobject]@{ tenantId = '00000000-0000-0000-0000-00000000cccc'; isServiceProvider = $true }) }
+        }
+        if ($Uri -like '/v1.0/policies/identitySecurityDefaultsEnforcementPolicy*') {
+            return [pscustomobject]@{ isEnabled = $true }
+        }
+        if ($Uri -like '/v1.0/identity/conditionalAccess/policies*') {
+            throw 'Response status code does not indicate success: Forbidden (Forbidden). Authorization_RequestDenied'
+        }
+        if ($Uri -like '/v1.0/policies/authenticationMethodsPolicy*') {
+            return [pscustomobject]@{
+                policyMigrationState = 'migrationComplete'
+                authenticationMethodConfigurations = @(
+                    [pscustomobject]@{ id = 'Sms'; state = 'disabled' }
+                    [pscustomobject]@{ id = 'Voice'; state = 'disabled' }
+                    [pscustomobject]@{ id = 'MicrosoftAuthenticator'; state = 'enabled' }
+                    [pscustomobject]@{ id = 'Fido2'; state = 'enabled' }
+                )
+            }
+        }
+        if ($Uri -like '/v1.0/policies/authorizationPolicy*') {
+            return [pscustomobject]@{ defaultUserRolePermissions = [pscustomobject]@{ permissionGrantPoliciesAssigned = @() } }
+        }
+        if ($Uri -like '/v1.0/policies/adminConsentRequestPolicy*') {
+            return [pscustomobject]@{ isEnabled = $true }
+        }
+        if ($Uri -like '/v1.0/reports/authenticationMethods/userRegistrationDetails*') {
+            throw "The request failed. Authorization: Bearer $fakeToken"
+        }
+        if ($Uri -like '/v1.0/auditLogs/signIns*') {
+            return [pscustomobject]@{
+                value = @(
+                    [pscustomobject]@{ createdDateTime = '2026-11-29T08:01:00Z'; userPrincipalName = 'ada@example.com'; appDisplayName = 'Office 365 Exchange Online'; clientAppUsed = 'Browser'; ipAddress = '192.0.2.10'; location = [pscustomobject]@{ countryOrRegion = 'GB' }; status = [pscustomobject]@{ errorCode = 0 } }
+                    [pscustomobject]@{ createdDateTime = '2026-11-29T09:00:00Z'; userPrincipalName = 'ben@example.com'; appDisplayName = 'Microsoft Teams'; clientAppUsed = 'Mobile Apps and Desktop clients'; ipAddress = '192.0.2.11'; location = [pscustomobject]@{ countryOrRegion = 'GB' }; status = [pscustomobject]@{ errorCode = 0 } }
+                )
+                '@odata.nextLink' = 'https://graph.microsoft.com/v1.0/auditLogs/signIns?$skiptoken=page2'
+            }
+        }
+        if ($Uri -eq 'https://graph.microsoft.com/v1.0/auditLogs/signIns?$skiptoken=page2') {
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ createdDateTime = '2026-11-28T17:12:00Z'; userPrincipalName = 'ben@example.com'; appDisplayName = 'Office 365 Exchange Online'; clientAppUsed = 'Browser'; ipAddress = '192.0.2.11'; location = [pscustomobject]@{ countryOrRegion = 'GB' }; status = [pscustomobject]@{ errorCode = 50126 } }
+                )
+            }
+        }
+        if ($Uri.StartsWith('/v1.0/applications?')) {
+            return [pscustomobject]@{ value = @([pscustomobject]@{
+                        id = 'obj-invoice'; appId = 'app-invoice'; displayName = 'Invoice Sync'; createdDateTime = '2025-03-01T10:00:00Z'; signInAudience = 'AzureADMyOrg'
+                        passwordCredentials = @([pscustomobject]@{ displayName = 'sync'; endDateTime = '2027-03-01T10:00:00Z'; hint = 'Zx9'; secretText = 'Zx9-this-must-never-be-stored' })
+                        keyCredentials = @()
+                    })
+            }
+        }
+        if ($Uri -like '/v1.0/oauth2PermissionGrants*') {
+            return [pscustomobject]@{ value = @([pscustomobject]@{ clientId = 'sp-invoice'; resourceId = 'sp-microsoft'; consentType = 'AllPrincipals'; scope = ' User.Read openid ' }) }
+        }
+        if ($Uri -eq '/v1.0/servicePrincipals/sp-invoice/appRoleAssignments') {
+            return [pscustomobject]@{ value = @([pscustomobject]@{ resourceId = 'sp-microsoft'; appRoleId = 'role-mail-read' }) }
+        }
+        if ($Uri.StartsWith('/v1.0/servicePrincipals/sp-microsoft?')) {
+            return [pscustomobject]@{ id = 'sp-microsoft'; displayName = 'Microsoft Graph'; appRoles = @([pscustomobject]@{ id = 'role-mail-read'; value = 'Mail.Read' }) }
+        }
+        if ($Uri -like '/beta/reports/servicePrincipalSignInActivities*') {
+            return [pscustomobject]@{ value = @([pscustomobject]@{ appId = 'app-invoice'; lastSignInActivity = [pscustomobject]@{ lastSignInDateTime = '2026-11-25T06:00:00Z' } }) }
+        }
+        throw "The stub has no answer for $Uri"
+    }
+
+    function global:Get-AcceptedDomain { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-AcceptedDomain' }); [pscustomobject]@{ DomainName = 'example.com' } }
+    function global:Get-OrganizationConfig { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-OrganizationConfig' }); [pscustomobject]@{ AuditDisabled = $false } }
+    function global:Get-Mailbox {
+        param($ResultSize)
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-Mailbox' })
+        [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = 'smtp:ada.home@example.net'; ForwardingAddress = $null; DeliverToMailboxAndForward = $true; AuditEnabled = $true }
+        [pscustomobject]@{ PrimarySmtpAddress = 'ben@example.com'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = $null; ForwardingAddress = $null; DeliverToMailboxAndForward = $false; AuditEnabled = $true }
+    }
+    function global:Get-InboxRule {
+        param($Mailbox)
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-InboxRule' })
+        if ($Mailbox -eq 'ben@example.com') {
+            [pscustomobject]@{ Name = 'Move newsletters'; Enabled = $true; ForwardTo = $null; ForwardAsAttachmentTo = $null; RedirectTo = $null }
+            [pscustomobject]@{ Name = 'Copy to accounts'; Enabled = $true; ForwardTo = @('"Accounts" [SMTP:accounts@example.com]'); ForwardAsAttachmentTo = $null; RedirectTo = $null }
+        }
+    }
+    function global:Get-TransportRule { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-TransportRule' }) }
+    function global:Get-HostedOutboundSpamFilterPolicy { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-HostedOutboundSpamFilterPolicy' }); [pscustomobject]@{ Name = 'Default'; AutoForwardingMode = 'Automatic' } }
+    function global:Get-MailboxAuditBypassAssociation { param($ResultSize) $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-MailboxAuditBypassAssociation' }); [pscustomobject]@{ Name = 'ada'; AuditBypassEnabled = $false } }
+    function global:Get-DkimSigningConfig { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-DkimSigningConfig' }); [pscustomobject]@{ Domain = 'example.com'; Enabled = $true } }
+    function global:Get-AntiPhishPolicy { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-AntiPhishPolicy' }); [pscustomobject]@{ Name = 'Office365 AntiPhish Default'; IsDefault = $true; Enabled = $true; EnableSpoofIntelligence = $true; EnableMailboxIntelligence = $true; PhishThresholdLevel = 1 } }
+
+    function global:Resolve-DnsName {
+        param($Name, $Type, [switch]$DnsOnly, $Server)
+
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Resolve-DnsName'; Name = [string]$Name })
+        switch ($Name) {
+            'example.com' {
+                [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('v=spf1 include:spf.protection.outlook.com -all') }
+                [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('MS=ms12345678') }
+            }
+            '_dmarc.example.com' {
+                [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('v=DMARC1; p=quarantine; ', 'rua=mailto:dmarc@example.com') }
+            }
+            'selector1._domainkey.example.com' {
+                [pscustomobject]@{ Type = 'CNAME'; Section = 'Answer'; NameHost = 'selector1-example-com._domainkey.exampletrading.onmicrosoft.com' }
+                [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A', 'MIIBCgKCAQEAexamplekeyone') }
+            }
+            'selector2._domainkey.example.com' {
+                throw (New-Object System.ComponentModel.Win32Exception 9003)
+            }
+            default {
+                throw "The stub has no DNS answer for $Name"
+            }
+        }
+    }
+}
+
+function Uninstall-CollectorStub {
+    $names = @(
+        'Get-MgContext', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Get-ConnectionInformation', 'Invoke-MgGraphRequest',
+        'Get-AcceptedDomain', 'Get-OrganizationConfig', 'Get-Mailbox', 'Get-InboxRule', 'Get-TransportRule',
+        'Get-HostedOutboundSpamFilterPolicy', 'Get-MailboxAuditBypassAssociation', 'Get-DkimSigningConfig', 'Get-AntiPhishPolicy',
+        'Resolve-DnsName'
+    )
+    foreach ($name in $names) {
+        if (Test-Path -Path "function:\$name") {
+            Remove-Item -Path "function:\$name"
+        }
+    }
+    Remove-Variable -Name M365StubCalls -Scope Global -ErrorAction SilentlyContinue
+}

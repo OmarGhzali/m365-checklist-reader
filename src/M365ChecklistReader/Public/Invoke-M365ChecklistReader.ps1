@@ -1,0 +1,132 @@
+function Invoke-M365ChecklistReader {
+    <#
+    .SYNOPSIS
+    Reads a Microsoft 365 tenant and reports it against the 24-point checklist.
+
+    .DESCRIPTION
+    Reads the tenant, or loads a saved snapshot, then evaluates the 24 checks and
+    writes the output files. The tool only reads. It never creates, changes or
+    removes anything in the tenant.
+
+    Files written to the output folder:
+      snapshot.json  The raw data that was read. Not written when -SnapshotPath is used.
+      results.json   One result for each of the 24 checks.
+      report.md      A readable report.
+      report.html    The same report as one HTML file. Written with -Html.
+
+    The files hold tenant details. Store them privately.
+    A passing report does not mean that the tenant is secure.
+
+    .PARAMETER OutputPath
+    The folder to write to. It is created if it does not exist.
+
+    .PARAMETER SnapshotPath
+    A saved snapshot.json to evaluate. Nothing is read from a tenant, and no sign-in happens.
+
+    .PARAMETER SkipExchange
+    Do not connect to Exchange Online. Checks 16 to 18 are then reported as NotAvailable.
+
+    .PARAMETER SkipDns
+    Do not make DNS lookups. Checks 13 to 15 are then reported as NotAvailable.
+
+    .PARAMETER TenantId
+    The tenant to sign in to. Optional.
+
+    .PARAMETER SignInLogDays
+    How many days of sign-in logs to read. 1 to 30. The licence may keep fewer.
+
+    .PARAMETER MaxSignIns
+    Stop reading sign-in logs after about this many entries.
+
+    .PARAMETER DnsServer
+    A DNS server to ask, in place of the one this computer uses.
+
+    .PARAMETER Html
+    Also write report.html.
+
+    .PARAMETER Force
+    Replace output files that already exist.
+
+    .PARAMETER PassThru
+    Return the results as objects as well as writing the files.
+
+    .EXAMPLE
+    Invoke-M365ChecklistReader -OutputPath .\output\example
+
+    .EXAMPLE
+    Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\example\snapshot.json -Html
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$OutputPath,
+        [string]$SnapshotPath,
+        [switch]$SkipExchange,
+        [switch]$SkipDns,
+        [string]$TenantId,
+        [ValidateRange(1, 30)][int]$SignInLogDays = 30,
+        [ValidateRange(100, 100000)][int]$MaxSignIns = 5000,
+        [string]$DnsServer,
+        [switch]$Html,
+        [switch]$Force,
+        [switch]$PassThru
+    )
+
+    if (-not (Test-Path -LiteralPath $OutputPath -PathType Container)) {
+        New-Item -ItemType Directory -Path $OutputPath | Out-Null
+    }
+    $folder = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
+    $snapshotFile = Join-Path -Path $folder -ChildPath 'snapshot.json'
+    $resultFile = Join-Path -Path $folder -ChildPath 'results.json'
+    $markdownFile = Join-Path -Path $folder -ChildPath 'report.md'
+    $htmlFile = Join-Path -Path $folder -ChildPath 'report.html'
+
+    $planned = @($resultFile, $markdownFile)
+    if ([string]::IsNullOrWhiteSpace($SnapshotPath)) { $planned += $snapshotFile }
+    if ($Html) { $planned += $htmlFile }
+    if (-not $Force) {
+        foreach ($file in $planned) {
+            if (Test-Path -LiteralPath $file) {
+                throw "The file '$file' already exists. Choose another output folder, or pass -Force to replace it."
+            }
+        }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($SnapshotPath)) {
+        Write-Verbose "Loading the snapshot from $SnapshotPath. Nothing is read from a tenant."
+        $snapshot = Get-SnapshotFromFile -Path $SnapshotPath
+    }
+    else {
+        $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer
+        $json = ConvertTo-Json -InputObject $live -Depth 30 -Compress
+        Save-TextFile -Path $snapshotFile -Text $json -Force:$Force
+        # Evaluate what was saved, so that a later run from the file gives the same answer.
+        $snapshot = ConvertFrom-Json -InputObject $json
+    }
+
+    $results = @(Test-M365Checklist -Snapshot $snapshot)
+
+    $resultDocument = [pscustomobject][ordered]@{
+        schemaVersion = $script:SnapshotSchemaVersion
+        tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
+        collectedAt   = ConvertTo-IsoText $snapshot.collectedAt
+        tenant        = $snapshot.tenant
+        results       = $results
+    }
+    Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth 10) -Force:$Force
+    Save-TextFile -Path $markdownFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) -Force:$Force
+    if ($Html) {
+        Save-TextFile -Path $htmlFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html) -Force:$Force
+    }
+
+    Write-Verbose "Output written to $folder."
+    if ($PassThru) {
+        return $results
+    }
+    $summary = foreach ($status in $script:StatusOrder) {
+        [pscustomobject]@{ Status = $status; Checks = @($results | Where-Object { $_.Status -eq $status }).Count }
+    }
+    return [pscustomobject][ordered]@{
+        OutputPath = $folder
+        Summary    = @($summary)
+    }
+}

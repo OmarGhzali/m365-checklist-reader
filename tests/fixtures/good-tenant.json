@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "tool": { "name": "m365-checklist-reader", "version": "0.1.0" },
+  "collectedAt": "2026-11-30T09:00:00Z",
+  "tenant": { "id": "00000000-0000-0000-0000-00000000aaaa", "displayName": "Example Trading Ltd", "defaultDomain": "example.com" },
+  "options": { "skipExchange": false, "skipDns": false, "signInLogDays": 30, "maxSignIns": 5000 },
+  "sections": {
+    "organization": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "id": "00000000-0000-0000-0000-00000000aaaa", "displayName": "Example Trading Ltd", "defaultDomain": "example.com",
+        "domains": [
+          { "id": "example.com", "isDefault": true, "isInitial": false },
+          { "id": "exampletrading.onmicrosoft.com", "isDefault": false, "isInitial": true }
+        ]
+      }
+    },
+    "domains": {
+      "status": "Ok", "reason": "",
+      "data": [
+        { "id": "example.com", "isDefault": true, "isInitial": false },
+        { "id": "exampletrading.onmicrosoft.com", "isDefault": false, "isInitial": true }
+      ]
+    },
+    "users": {
+      "status": "Ok", "reason": "",
+      "data": [
+        { "id": "11111111-1111-1111-1111-111111111111", "displayName": "Ada Example", "userPrincipalName": "ada@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
+        { "id": "22222222-2222-2222-2222-222222222222", "displayName": "Emergency Access", "userPrincipalName": "emergency@exampletrading.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
+        { "id": "33333333-3333-3333-3333-333333333333", "displayName": "Ben Example", "userPrincipalName": "ben@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null }
+      ]
+    },
+    "roleAssignments": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "assignments": [
+          { "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10", "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10", "roleName": "Global Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "11111111-1111-1111-1111-111111111111", "principalType": "user", "principalDisplayName": "Ada Example", "principalUpn": "ada@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" },
+          { "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10", "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10", "roleName": "Global Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "22222222-2222-2222-2222-222222222222", "principalType": "user", "principalDisplayName": "Emergency Access", "principalUpn": "emergency@exampletrading.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" },
+          { "roleDefinitionId": "29232cdf-9323-42fd-ade2-1d097af3e4de", "roleTemplateId": "29232cdf-9323-42fd-ade2-1d097af3e4de", "roleName": "Exchange Administrator", "directoryScopeId": "/", "assignmentType": "Active", "principalId": "33333333-3333-3333-3333-333333333333", "principalType": "user", "principalDisplayName": "Ben Example", "principalUpn": "ben@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null, "viaGroup": "" }
+        ],
+        "eligibleRead": true,
+        "eligibleReason": ""
+      }
+    },
+    "partnerAccess": {
+      "status": "Ok", "reason": "",
+      "data": { "partnerCount": 0, "serviceProviders": [] }
+    },
+    "securityDefaults": {
+      "status": "Ok", "reason": "",
+      "data": { "isEnabled": false }
+    },
+    "conditionalAccess": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "policies": [
+          {
+            "id": "aaaaaaaa-0000-0000-0000-000000000001", "displayName": "Require MFA for all users", "state": "enabled",
+            "conditions": {
+              "clientAppTypes": [ "all" ],
+              "users": { "includeUsers": [ "All" ], "excludeUsers": [ "22222222-2222-2222-2222-222222222222" ], "includeGroups": [], "excludeGroups": [], "includeRoles": [], "excludeRoles": [], "excludeGuestsOrExternalUsers": null },
+              "applications": { "includeApplications": [ "All" ], "excludeApplications": [] },
+              "locations": null, "platforms": null, "devices": null, "signInRiskLevels": [], "userRiskLevels": []
+            },
+            "grantControls": { "operator": "OR", "builtInControls": [ "mfa" ], "authenticationStrength": null }
+          },
+          {
+            "id": "aaaaaaaa-0000-0000-0000-000000000002", "displayName": "Block legacy authentication", "state": "enabled",
+            "conditions": {
+              "clientAppTypes": [ "exchangeActiveSync", "other" ],
+              "users": { "includeUsers": [ "All" ], "excludeUsers": [], "includeGroups": [], "excludeGroups": [], "includeRoles": [], "excludeRoles": [], "excludeGuestsOrExternalUsers": null },
+              "applications": { "includeApplications": [ "All" ], "excludeApplications": [] },
+              "locations": null, "platforms": null, "devices": null, "signInRiskLevels": [], "userRiskLevels": []
+            },
+            "grantControls": { "operator": "OR", "builtInControls": [ "block" ], "authenticationStrength": null }
+          }
+        ],
+        "excludedGroupMembers": []
+      }
+    },
+    "authenticationMethodsPolicy": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "policyMigrationState": "migrationComplete",
+        "methods": [
+          { "id": "Fido2", "state": "enabled" },
+          { "id": "MicrosoftAuthenticator", "state": "enabled" },
+          { "id": "Sms", "state": "disabled" },
+          { "id": "Voice", "state": "disabled" },
+          { "id": "Email", "state": "disabled" },
+          { "id": "TemporaryAccessPass", "state": "enabled" }
+        ]
+      }
+    },
+    "authorizationPolicy": {
+      "status": "Ok", "reason": "",
+      "data": { "permissionGrantPoliciesAssigned": [], "adminConsentWorkflowEnabled": true }
+    },
+    "userRegistrationDetails": {
+      "status": "Ok", "reason": "",
+      "data": [
+        { "userPrincipalName": "ada@example.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "microsoftAuthenticatorPush", "fido2" ] },
+        { "userPrincipalName": "emergency@exampletrading.onmicrosoft.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "fido2" ] },
+        { "userPrincipalName": "ben@example.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "microsoftAuthenticatorPush" ] }
+      ]
+    },
+    "signIns": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "from": "2026-10-31T09:00:00Z", "to": "2026-11-30T09:00:00Z", "truncated": false,
+        "items": [
+          { "createdDateTime": "2026-11-29T08:01:00Z", "userPrincipalName": "ada@example.com", "appDisplayName": "Office 365 Exchange Online", "clientAppUsed": "Browser", "ipAddress": "192.0.2.10", "country": "GB", "errorCode": "0" },
+          { "createdDateTime": "2026-11-29T08:30:00Z", "userPrincipalName": "ben@example.com", "appDisplayName": "Microsoft Teams", "clientAppUsed": "Mobile Apps and Desktop clients", "ipAddress": "192.0.2.11", "country": "GB", "errorCode": "0" },
+          { "createdDateTime": "2026-11-28T17:12:00Z", "userPrincipalName": "ben@example.com", "appDisplayName": "Office 365 Exchange Online", "clientAppUsed": "Browser", "ipAddress": "192.0.2.11", "country": "GB", "errorCode": "50126" }
+        ]
+      }
+    },
+    "applications": {
+      "status": "Ok", "reason": "",
+      "data": [
+        { "id": "bbbbbbbb-0000-0000-0000-000000000001", "appId": "cccccccc-0000-0000-0000-000000000001", "displayName": "Invoice Sync", "createdDateTime": "2025-03-01T10:00:00Z", "signInAudience": "AzureADMyOrg", "credentials": [ { "type": "secret", "displayName": "sync", "endDateTime": "2027-03-01T10:00:00Z" } ] }
+      ]
+    },
+    "servicePrincipals": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "microsoftOwnedCount": 212,
+        "items": [
+          {
+            "id": "dddddddd-0000-0000-0000-000000000001", "appId": "cccccccc-0000-0000-0000-000000000001", "displayName": "Invoice Sync", "servicePrincipalType": "Application", "accountEnabled": true, "createdDateTime": "2025-03-01T10:05:00Z", "isMicrosoftOwned": false,
+            "applicationPermissions": [],
+            "delegatedPermissions": [ { "resource": "Microsoft Graph", "scopes": [ "User.Read", "openid", "profile" ], "consentType": "AllPrincipals" } ]
+          }
+        ]
+      }
+    },
+    "servicePrincipalSignInActivity": {
+      "status": "Ok", "reason": "",
+      "data": [
+        { "appId": "cccccccc-0000-0000-0000-000000000001", "lastSignInDateTime": "2026-11-25T06:00:00Z" }
+      ]
+    },
+    "dns": {
+      "status": "Ok", "reason": "",
+      "data": [
+        {
+          "domain": "example.com",
+          "spf": { "records": [ "v=spf1 include:spf.protection.outlook.com -all", "MS=ms12345678" ], "error": null },
+          "dmarc": { "records": [ "v=DMARC1; p=reject; rua=mailto:dmarc@example.com" ], "error": null },
+          "dkim": [
+            { "selector": "selector1", "cname": "selector1-example-com._domainkey.exampletrading.onmicrosoft.com", "records": [ "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexamplekeyone" ], "error": null },
+            { "selector": "selector2", "cname": "selector2-example-com._domainkey.exampletrading.onmicrosoft.com", "records": [ "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexamplekeytwo" ], "error": null }
+          ]
+        }
+      ]
+    },
+    "exoAcceptedDomains": { "status": "Ok", "reason": "", "data": [ "example.com", "exampletrading.onmicrosoft.com" ] },
+    "exoOrganizationConfig": { "status": "Ok", "reason": "", "data": { "auditDisabled": false } },
+    "exoMailboxes": {
+      "status": "Ok", "reason": "",
+      "data": [
+        { "primarySmtpAddress": "ada@example.com", "recipientTypeDetails": "UserMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": true },
+        { "primarySmtpAddress": "ben@example.com", "recipientTypeDetails": "UserMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": true },
+        { "primarySmtpAddress": "accounts@example.com", "recipientTypeDetails": "SharedMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": true }
+      ]
+    },
+    "exoInboxRules": { "status": "Ok", "reason": "", "data": { "rules": [], "failedMailboxes": [] } },
+    "exoTransportRules": { "status": "Ok", "reason": "", "data": [] },
+    "exoOutboundSpam": { "status": "Ok", "reason": "", "data": [ { "name": "Default", "autoForwardingMode": "Off" } ] },
+    "exoAuditBypass": { "status": "Ok", "reason": "", "data": [] },
+    "exoDkim": { "status": "Ok", "reason": "", "data": [ { "domain": "example.com", "enabled": true } ] },
+    "exoAntiPhish": {
+      "status": "Ok", "reason": "",
+      "data": [ { "name": "Office365 AntiPhish Default", "isDefault": true, "enabled": true, "enableSpoofIntelligence": true, "enableMailboxIntelligence": true, "phishThresholdLevel": "1" } ]
+    },
+    "exoSafeLinks": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "available": true,
+        "policies": [ { "name": "Built-In Protection Policy", "enableSafeLinksForEmail": true, "enableSafeLinksForTeams": true, "enableSafeLinksForOffice": true, "allowClickThrough": false } ]
+      }
+    }
+  }
+}

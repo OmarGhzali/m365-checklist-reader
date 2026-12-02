@@ -1,0 +1,163 @@
+# Collector tests. Microsoft Graph, Exchange Online and DNS are replaced by stand-ins.
+# No tenant is contacted and nobody signs in.
+
+BeforeAll {
+    . (Join-Path -Path $PSScriptRoot -ChildPath 'TestHelpers.ps1')
+    . (Join-Path -Path $PSScriptRoot -ChildPath 'CollectorStubs.ps1')
+    Import-Module (Get-TestModuleManifest) -Force
+}
+
+Describe 'Reading a tenant through stand-ins' {
+    BeforeAll {
+        Install-CollectorStub
+        $outputFolder = Join-Path -Path $TestDrive -ChildPath 'run-one'
+        $summary = Invoke-M365ChecklistReader -OutputPath $outputFolder -Html -WarningAction SilentlyContinue
+        $calls = @($global:M365StubCalls.ToArray())
+        $snapshotText = Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath 'snapshot.json') -Raw
+        $snapshot = $snapshotText | ConvertFrom-Json
+        $resultDocument = Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath 'results.json') -Raw | ConvertFrom-Json
+    }
+    AfterAll {
+        Uninstall-CollectorStub
+    }
+
+    It 'sends only GET requests to Microsoft Graph' {
+        $graphCalls = @($calls | Where-Object { $_.Command -eq 'Invoke-MgGraphRequest' })
+        $graphCalls.Count | Should -BeGreaterThan 15
+        @($graphCalls | Where-Object { $_.Method -cne 'GET' }) | Should -HaveCount 0
+    }
+    It 'calls only Get- commands and the DNS lookup besides Microsoft Graph' {
+        $others = @($calls | Where-Object { $_.Command -ne 'Invoke-MgGraphRequest' } | ForEach-Object { $_.Command } | Sort-Object -Unique)
+        @($others | Where-Object { $_ -notmatch '^Get-' -and $_ -ne 'Resolve-DnsName' }) | Should -HaveCount 0
+    }
+    It 'writes the snapshot, the results and both reports' {
+        foreach ($name in @('snapshot.json', 'results.json', 'report.md', 'report.html')) {
+            Test-Path -LiteralPath (Join-Path -Path $outputFolder -ChildPath $name) | Should -BeTrue
+        }
+        $summary.OutputPath | Should -Not -BeNullOrEmpty
+    }
+    It 'returns one result for each of the 24 checks' {
+        @($resultDocument.results) | Should -HaveCount 24
+        @($resultDocument.results | Where-Object { $_.Status -eq 'Error' }) | Should -HaveCount 0
+    }
+    It 'records the tenant in the snapshot' {
+        $snapshot.schemaVersion | Should -Be 1
+        $snapshot.tenant.displayName | Should -Be 'Example Trading Ltd'
+        $snapshot.tenant.defaultDomain | Should -Be 'example.com'
+    }
+    It 'follows next-page links' {
+        $snapshot.sections.signIns.status | Should -Be 'Ok'
+        @($snapshot.sections.signIns.data.items) | Should -HaveCount 3
+    }
+    It 'expands a role held through a group, and keeps a principal it cannot identify' {
+        $rows = @($snapshot.sections.roleAssignments.data.assignments)
+        $rows | Should -HaveCount 3
+        $viaGroup = @($rows | Where-Object { $_.viaGroup -eq 'Tenant admins' })
+        $viaGroup | Should -HaveCount 1
+        $viaGroup[0].principalUpn | Should -Be 'ben@example.com'
+        @($rows | Where-Object { $_.principalType -eq 'unknown' }) | Should -HaveCount 1
+    }
+    It 'turns a missing licence into a reason, not a crash' {
+        $snapshot.sections.roleAssignments.status | Should -Be 'Ok'
+        $snapshot.sections.roleAssignments.data.eligibleRead | Should -Be $false
+        $snapshot.sections.roleAssignments.data.eligibleReason | Should -Match 'licence does not include'
+    }
+    It 'turns a refused read into an unavailable section' {
+        $snapshot.sections.conditionalAccess.status | Should -Be 'Unavailable'
+        $snapshot.sections.conditionalAccess.reason | Should -Match 'Permission was denied'
+    }
+    It 'keeps no token from an error message' {
+        $snapshot.sections.userRegistrationDetails.status | Should -Be 'Unavailable'
+        $snapshot.sections.userRegistrationDetails.reason | Should -Match '\[removed\]'
+    }
+    It 'stores no secret, hint or token in any output file' {
+        foreach ($name in @('snapshot.json', 'results.json', 'report.md', 'report.html')) {
+            $text = Get-Content -LiteralPath (Join-Path -Path $outputFolder -ChildPath $name) -Raw
+            foreach ($pattern in (Get-TestTokenPattern)) {
+                $text | Should -Not -Match $pattern
+            }
+            $text | Should -Not -Match 'Zx9'
+            $text | Should -Not -Match '(?i)"hint"'
+        }
+    }
+    It 'reads application permissions and delegated grants' {
+        $items = @($snapshot.sections.servicePrincipals.data.items)
+        $items | Should -HaveCount 1
+        $items[0].displayName | Should -Be 'Invoice Sync'
+        $items[0].applicationPermissions[0].permission | Should -Be 'Mail.Read'
+        (@($items[0].delegatedPermissions[0].scopes) -join ',') | Should -Be 'User.Read,openid'
+        $snapshot.sections.servicePrincipals.data.microsoftOwnedCount | Should -Be 1
+    }
+    It 'skips onmicrosoft.com and joins split DNS strings' {
+        $domains = @($snapshot.sections.dns.data)
+        $domains | Should -HaveCount 1
+        $domains[0].domain | Should -Be 'example.com'
+        @($domains[0].dmarc.records)[0] | Should -Be 'v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com'
+        $domains[0].dkim[0].cname | Should -Match 'onmicrosoft\.com$'
+        @($domains[0].dkim[1].records) | Should -HaveCount 0
+        $domains[0].dkim[1].error | Should -BeNullOrEmpty
+    }
+    It 'keeps only inbox rules that forward mail' {
+        $rules = @($snapshot.sections.exoInboxRules.data.rules)
+        $rules | Should -HaveCount 1
+        $rules[0].name | Should -Be 'Copy to accounts'
+    }
+    It 'evaluates the data it read' {
+        $status = @{}
+        foreach ($result in @($resultDocument.results)) { $status[$result.Id] = $result.Status }
+        $status['A1'] | Should -Be 'Pass'
+        $status['A3'] | Should -Be 'Warning'
+        $status['A5'] | Should -Be 'Pass'
+        $status['A6'] | Should -Be 'Pass'
+        $status['B11'] | Should -Be 'Warning'
+        $status['C13'] | Should -Be 'Pass'
+        $status['C14'] | Should -Be 'Warning'
+        $status['C15'] | Should -Be 'Warning'
+        $status['C16'] | Should -Be 'Warning'
+        $status['C17'] | Should -Be 'Pass'
+        $status['D19'] | Should -Be 'Manual'
+    }
+    It 'refuses to replace output files without -Force' {
+        { Invoke-M365ChecklistReader -OutputPath $outputFolder -SnapshotPath (Join-Path -Path $outputFolder -ChildPath 'snapshot.json') } | Should -Throw
+    }
+    It 'gives the same results offline from the saved snapshot' {
+        $before = $global:M365StubCalls.Count
+        $second = Join-Path -Path $TestDrive -ChildPath 'run-two'
+        $offline = @(Invoke-M365ChecklistReader -OutputPath $second -SnapshotPath (Join-Path -Path $outputFolder -ChildPath 'snapshot.json') -PassThru)
+        $global:M365StubCalls.Count | Should -Be $before
+        $offline | Should -HaveCount 24
+        (@($offline | ForEach-Object { "$($_.Id)=$($_.Status)" }) -join ';') | Should -Be (@($resultDocument.results | ForEach-Object { "$($_.Id)=$($_.Status)" }) -join ';')
+        Test-Path -LiteralPath (Join-Path -Path $second -ChildPath 'snapshot.json') | Should -BeFalse
+    }
+    It 'marks Exchange Online and DNS as skipped when asked' {
+        $skipped = Get-M365ChecklistSnapshot -SkipExchange -SkipDns -WarningAction SilentlyContinue
+        $skipped.sections.exoMailboxes.status | Should -Be 'Skipped'
+        $skipped.sections.dns.status | Should -Be 'Skipped'
+        $results = @(Test-M365Checklist -Snapshot $skipped)
+        foreach ($id in @('C13', 'C14', 'C15', 'C16', 'C17', 'C18')) {
+            @($results | Where-Object { $_.Id -eq $id })[0].Status | Should -Be 'NotAvailable'
+        }
+    }
+}
+
+Describe 'Loading a snapshot file' {
+    It 'rejects a file that is not a snapshot' {
+        $path = Join-Path -Path $TestDrive -ChildPath 'not-a-snapshot.json'
+        Set-Content -LiteralPath $path -Value '{ "hello": "world" }' -Encoding UTF8
+        { Invoke-M365ChecklistReader -OutputPath (Join-Path -Path $TestDrive -ChildPath 'run-bad') -SnapshotPath $path } | Should -Throw
+    }
+    It 'rejects a snapshot from another schema version' {
+        $path = Join-Path -Path $TestDrive -ChildPath 'future.json'
+        Set-Content -LiteralPath $path -Value '{ "schemaVersion": 99, "sections": {} }' -Encoding UTF8
+        { Invoke-M365ChecklistReader -OutputPath (Join-Path -Path $TestDrive -ChildPath 'run-future') -SnapshotPath $path } | Should -Throw
+    }
+    It 'evaluates the good fixture offline and writes no snapshot copy' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'run-fixture'
+        $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'good-tenant.json'
+        $results = @(Invoke-M365ChecklistReader -OutputPath $folder -SnapshotPath $fixture -PassThru)
+        $results | Should -HaveCount 24
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'report.md') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'report.html') | Should -BeFalse
+    }
+}

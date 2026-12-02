@@ -1,0 +1,392 @@
+# Microsoft Graph reads. Every request goes through Invoke-GraphGetRequest, which sends GET only.
+# Each object is reduced to the properties the checks need. Secrets are never selected or stored.
+
+$script:MicrosoftTenantIds = @(
+    'f8cdef31-a31e-4b4a-93e4-5f571e91255a'
+    '72f988bf-86f1-41af-91ab-2d7cd011db47'
+)
+
+function Get-RoleAssignmentRow {
+    # Turns one role assignment into one row per person or application that holds it.
+    param($Assignment, [string]$AssignmentType, [hashtable]$RoleMap, [hashtable]$UserMap, [hashtable]$ServicePrincipalMap, [hashtable]$GroupCache)
+
+    $role = $RoleMap[[string]$Assignment.roleDefinitionId]
+    $base = [ordered]@{
+        roleDefinitionId      = [string]$Assignment.roleDefinitionId
+        roleTemplateId        = [string]$role.templateId
+        roleName              = [string]$role.displayName
+        directoryScopeId      = [string]$Assignment.directoryScopeId
+        assignmentType        = $AssignmentType
+        principalId           = [string]$Assignment.principalId
+        principalType         = 'unknown'
+        principalDisplayName  = ''
+        principalUpn          = ''
+        userType              = ''
+        accountEnabled        = $null
+        onPremisesSyncEnabled = $null
+        viaGroup              = ''
+    }
+    if ([string]::IsNullOrWhiteSpace($base.roleName)) {
+        $base.roleName = [string]$Assignment.roleDefinitionId
+    }
+
+    $principalId = [string]$Assignment.principalId
+    $principalIds = @($principalId)
+    $viaGroup = ''
+
+    if (-not $UserMap.ContainsKey($principalId) -and -not $ServicePrincipalMap.ContainsKey($principalId)) {
+        if (-not $GroupCache.ContainsKey($principalId)) {
+            $entry = $null
+            try {
+                $group = Get-GraphObject -Uri ('/v1.0/groups/{0}?$select=id,displayName' -f $principalId)
+                $members = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $principalId) | ForEach-Object { [string]$_.id })
+                $entry = [pscustomobject]@{ displayName = [string]$group.displayName; memberIds = $members }
+            }
+            catch {
+                Write-Verbose "Principal $principalId is not a user, an application or a readable group in this tenant."
+            }
+            $GroupCache[$principalId] = $entry
+        }
+        $cached = $GroupCache[$principalId]
+        if ($null -eq $cached) {
+            return [pscustomobject]$base
+        }
+        $viaGroup = $cached.displayName
+        $principalIds = @($cached.memberIds)
+        if ($principalIds.Count -eq 0) {
+            $base.principalType = 'group'
+            $base.principalDisplayName = $cached.displayName
+            return [pscustomobject]$base
+        }
+    }
+
+    foreach ($id in $principalIds) {
+        $row = [ordered]@{}
+        foreach ($key in $base.Keys) { $row[$key] = $base[$key] }
+        $row.principalId = $id
+        $row.viaGroup = $viaGroup
+        if ($UserMap.ContainsKey($id)) {
+            $user = $UserMap[$id]
+            $row.principalType = 'user'
+            $row.principalDisplayName = [string]$user.displayName
+            $row.principalUpn = [string]$user.userPrincipalName
+            $row.userType = [string]$user.userType
+            $row.accountEnabled = $user.accountEnabled
+            $row.onPremisesSyncEnabled = $user.onPremisesSyncEnabled
+        }
+        elseif ($ServicePrincipalMap.ContainsKey($id)) {
+            $row.principalType = 'servicePrincipal'
+            $row.principalDisplayName = [string]$ServicePrincipalMap[$id].displayName
+        }
+        [pscustomobject]$row
+    }
+}
+
+function Get-GraphSectionSet {
+    # Reads everything the checks need from Microsoft Graph.
+    # Returns an ordered table of sections. A failed read becomes an unavailable section.
+    param(
+        [int]$SignInLogDays = 30,
+        [int]$MaxSignIns = 5000
+    )
+
+    $sections = [ordered]@{}
+
+    Write-Verbose 'Reading the organisation and its domains.'
+    $sections.organization = Invoke-CollectorStep -ScriptBlock {
+        $organization = @(Get-GraphCollection -Uri '/v1.0/organization?$select=id,displayName,verifiedDomains') | Select-Object -First 1
+        $default = @(Get-ItemList $organization.verifiedDomains | Where-Object { $_.isDefault -eq $true }) | Select-Object -First 1
+        [pscustomobject][ordered]@{
+            id            = [string]$organization.id
+            displayName   = [string]$organization.displayName
+            defaultDomain = [string]$default.name
+            domains       = @(Get-ItemList $organization.verifiedDomains | ForEach-Object {
+                    [pscustomobject][ordered]@{ id = [string]$_.name; isDefault = ($_.isDefault -eq $true); isInitial = ($_.isInitial -eq $true) }
+                })
+        }
+    }
+    $sections.domains = Invoke-CollectorStep -AsList -ScriptBlock {
+        if ($sections.organization.status -ne 'Ok') { throw 'The organisation could not be read, so the verified domains are not known.' }
+        Get-ItemList $sections.organization.data.domains
+    }
+    if ($sections.domains.status -ne 'Ok') { $sections.domains.reason = $sections.organization.reason }
+
+    Write-Verbose 'Reading users.'
+    $sections.users = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-GraphCollection -Uri '/v1.0/users?$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled&$top=999' | ForEach-Object {
+            [pscustomobject][ordered]@{
+                id                    = [string]$_.id
+                displayName           = [string]$_.displayName
+                userPrincipalName     = [string]$_.userPrincipalName
+                userType              = [string]$_.userType
+                accountEnabled        = $_.accountEnabled
+                onPremisesSyncEnabled = $_.onPremisesSyncEnabled
+            }
+        }
+    }
+    $users = @(Get-ItemList $sections.users.data)
+    $userMap = @{}
+    foreach ($user in $users) { $userMap[[string]$user.id] = $user }
+
+    Write-Verbose 'Reading service principals.'
+    $servicePrincipalRead = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-GraphCollection -Uri '/v1.0/servicePrincipals?$select=id,appId,displayName,appOwnerOrganizationId,servicePrincipalType,accountEnabled,createdDateTime&$top=999'
+    }
+    $allServicePrincipals = @(Get-ItemList $servicePrincipalRead.data)
+    $servicePrincipalMap = @{}
+    foreach ($servicePrincipal in $allServicePrincipals) { $servicePrincipalMap[[string]$servicePrincipal.id] = $servicePrincipal }
+
+    Write-Verbose 'Reading admin role assignments.'
+    $sections.roleAssignments = Invoke-CollectorStep -ScriptBlock {
+        $roleMap = @{}
+        foreach ($role in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,templateId')) {
+            $roleMap[[string]$role.id] = $role
+        }
+        $groupCache = @{}
+        $rows = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($assignment in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleAssignments')) {
+            foreach ($row in @(Get-RoleAssignmentRow -Assignment $assignment -AssignmentType 'Active' -RoleMap $roleMap -UserMap $userMap -ServicePrincipalMap $servicePrincipalMap -GroupCache $groupCache)) { $rows.Add($row) }
+        }
+        $eligibleRead = $false
+        $eligibleReason = ''
+        try {
+            foreach ($assignment in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleEligibilityScheduleInstances')) {
+                foreach ($row in @(Get-RoleAssignmentRow -Assignment $assignment -AssignmentType 'Eligible' -RoleMap $roleMap -UserMap $userMap -ServicePrincipalMap $servicePrincipalMap -GroupCache $groupCache)) { $rows.Add($row) }
+            }
+            $eligibleRead = $true
+        }
+        catch {
+            $eligibleReason = Get-FailureReason -ErrorRecord $_
+        }
+        [pscustomobject][ordered]@{
+            assignments    = @($rows.ToArray())
+            eligibleRead   = $eligibleRead
+            eligibleReason = $eligibleReason
+        }
+    }
+
+    Write-Verbose 'Reading partner settings.'
+    $sections.partnerAccess = Invoke-CollectorStep -ScriptBlock {
+        $partners = @(Get-GraphCollection -Uri '/v1.0/policies/crossTenantAccessPolicy/partners')
+        [pscustomobject][ordered]@{
+            partnerCount     = $partners.Count
+            serviceProviders = @($partners | Where-Object { $_.isServiceProvider -eq $true } | ForEach-Object {
+                    [pscustomobject][ordered]@{ tenantId = [string]$_.tenantId }
+                })
+        }
+    }
+
+    Write-Verbose 'Reading sign-in policies.'
+    $sections.securityDefaults = Invoke-CollectorStep -ScriptBlock {
+        $policy = Get-GraphObject -Uri '/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'
+        [pscustomobject][ordered]@{ isEnabled = ($policy.isEnabled -eq $true) }
+    }
+
+    $sections.conditionalAccess = Invoke-CollectorStep -ScriptBlock {
+        $policies = @(Get-GraphCollection -Uri '/v1.0/identity/conditionalAccess/policies' | ForEach-Object {
+                [pscustomobject][ordered]@{
+                    id            = [string]$_.id
+                    displayName   = [string]$_.displayName
+                    state         = [string]$_.state
+                    conditions    = ConvertTo-PlainObject -InputObject $_.conditions
+                    grantControls = ConvertTo-PlainObject -InputObject $_.grantControls
+                }
+            })
+        $groupIds = @($policies | ForEach-Object { Get-ItemList $_.conditions.users.excludeGroups } | Select-Object -Unique)
+        $members = @(
+            foreach ($groupId in $groupIds) {
+                $memberIds = @()
+                $read = $true
+                try {
+                    $memberIds = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $groupId) | ForEach-Object { [string]$_.id })
+                }
+                catch {
+                    $read = $false
+                }
+                [pscustomobject][ordered]@{ groupId = [string]$groupId; read = $read; memberIds = $memberIds }
+            }
+        )
+        [pscustomobject][ordered]@{
+            policies             = $policies
+            excludedGroupMembers = $members
+        }
+    }
+
+    $sections.authenticationMethodsPolicy = Invoke-CollectorStep -ScriptBlock {
+        $policy = Get-GraphObject -Uri '/v1.0/policies/authenticationMethodsPolicy'
+        [pscustomobject][ordered]@{
+            policyMigrationState = [string]$policy.policyMigrationState
+            methods              = @(Get-ItemList $policy.authenticationMethodConfigurations | ForEach-Object {
+                    [pscustomobject][ordered]@{ id = [string]$_.id; state = [string]$_.state }
+                })
+        }
+    }
+
+    $sections.authorizationPolicy = Invoke-CollectorStep -ScriptBlock {
+        $policy = Get-GraphObject -Uri '/v1.0/policies/authorizationPolicy'
+        if ($null -ne $policy.value) { $policy = @($policy.value) | Select-Object -First 1 }
+        $workflow = $null
+        try {
+            $consentPolicy = Get-GraphObject -Uri '/v1.0/policies/adminConsentRequestPolicy'
+            $workflow = ($consentPolicy.isEnabled -eq $true)
+        }
+        catch {
+            Write-Verbose 'The admin consent request policy could not be read.'
+        }
+        [pscustomobject][ordered]@{
+            permissionGrantPoliciesAssigned = @(Get-ItemList $policy.defaultUserRolePermissions.permissionGrantPoliciesAssigned | ForEach-Object { [string]$_ })
+            adminConsentWorkflowEnabled     = $workflow
+        }
+    }
+
+    Write-Verbose 'Reading the registration report and sign-in logs.'
+    $sections.userRegistrationDetails = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-GraphCollection -Uri '/v1.0/reports/authenticationMethods/userRegistrationDetails' | ForEach-Object {
+            [pscustomobject][ordered]@{
+                userPrincipalName = [string]$_.userPrincipalName
+                isAdmin           = ($_.isAdmin -eq $true)
+                isMfaRegistered   = ($_.isMfaRegistered -eq $true)
+                isMfaCapable      = ($_.isMfaCapable -eq $true)
+                methodsRegistered = @(Get-ItemList $_.methodsRegistered | ForEach-Object { [string]$_ })
+            }
+        }
+    }
+
+    $sections.signIns = Invoke-CollectorStep -ScriptBlock {
+        $to = [datetime]::UtcNow
+        $from = $to.AddDays(-1 * $SignInLogDays)
+        $fromText = $from.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $next = '/v1.0/auditLogs/signIns?$filter=createdDateTime%20ge%20{0}&$top=500' -f $fromText
+        $items = New-Object 'System.Collections.Generic.List[object]'
+        $truncated = $false
+        while (-not [string]::IsNullOrWhiteSpace($next)) {
+            $page = Invoke-GraphGetRequest -Uri $next
+            foreach ($entry in @(Get-ItemList $page.value)) {
+                $items.Add([pscustomobject][ordered]@{
+                        createdDateTime   = ConvertTo-IsoText $entry.createdDateTime
+                        userPrincipalName = [string]$entry.userPrincipalName
+                        appDisplayName    = [string]$entry.appDisplayName
+                        clientAppUsed     = [string]$entry.clientAppUsed
+                        ipAddress         = [string]$entry.ipAddress
+                        country           = [string]$entry.location.countryOrRegion
+                        errorCode         = [string]$entry.status.errorCode
+                    })
+            }
+            $next = [string]$page.'@odata.nextLink'
+            if ($items.Count -ge $MaxSignIns -and -not [string]::IsNullOrWhiteSpace($next)) {
+                $truncated = $true
+                $next = ''
+            }
+        }
+        [pscustomobject][ordered]@{
+            from      = $fromText
+            to        = $to.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            truncated = $truncated
+            items     = @($items.ToArray())
+        }
+    }
+
+    Write-Verbose 'Reading applications and their permissions.'
+    $sections.applications = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-GraphCollection -Uri '/v1.0/applications?$select=id,appId,displayName,createdDateTime,signInAudience,passwordCredentials,keyCredentials&$top=999' | ForEach-Object {
+            # Only the name, type and dates of each credential are kept. Secret values and hints are not.
+            $credentials = @(
+                foreach ($credential in @(Get-ItemList $_.passwordCredentials)) {
+                    [pscustomobject][ordered]@{ type = 'secret'; displayName = [string]$credential.displayName; endDateTime = ConvertTo-IsoText $credential.endDateTime }
+                }
+                foreach ($credential in @(Get-ItemList $_.keyCredentials)) {
+                    [pscustomobject][ordered]@{ type = 'certificate'; displayName = [string]$credential.displayName; endDateTime = ConvertTo-IsoText $credential.endDateTime }
+                }
+            )
+            [pscustomobject][ordered]@{
+                id              = [string]$_.id
+                appId           = [string]$_.appId
+                displayName     = [string]$_.displayName
+                createdDateTime = ConvertTo-IsoText $_.createdDateTime
+                signInAudience  = [string]$_.signInAudience
+                credentials     = $credentials
+            }
+        }
+    }
+
+    $sections.servicePrincipals = Invoke-CollectorStep -ScriptBlock {
+        if ($servicePrincipalRead.status -ne 'Ok') { throw $servicePrincipalRead.reason }
+
+        $grantsByClient = @{}
+        foreach ($grant in @(Get-GraphCollection -Uri '/v1.0/oauth2PermissionGrants?$top=999')) {
+            $clientId = [string]$grant.clientId
+            if (-not $grantsByClient.ContainsKey($clientId)) { $grantsByClient[$clientId] = New-Object 'System.Collections.Generic.List[object]' }
+            $grantsByClient[$clientId].Add($grant)
+        }
+
+        $resourceCache = @{}
+        $microsoftOwnedCount = 0
+        $items = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($servicePrincipal in $allServicePrincipals) {
+            $id = [string]$servicePrincipal.id
+            $isMicrosoft = ($script:MicrosoftTenantIds -contains [string]$servicePrincipal.appOwnerOrganizationId)
+            if ($isMicrosoft -and -not $grantsByClient.ContainsKey($id)) {
+                $microsoftOwnedCount++
+                continue
+            }
+
+            $applicationPermissions = @()
+            if (-not $isMicrosoft) {
+                $applicationPermissions = @(
+                    foreach ($assignment in @(Get-GraphCollection -Uri ('/v1.0/servicePrincipals/{0}/appRoleAssignments' -f $id))) {
+                        $resourceId = [string]$assignment.resourceId
+                        if (-not $resourceCache.ContainsKey($resourceId)) {
+                            $resourceCache[$resourceId] = Get-GraphObject -Uri ('/v1.0/servicePrincipals/{0}?$select=id,displayName,appRoles' -f $resourceId)
+                        }
+                        $resource = $resourceCache[$resourceId]
+                        $appRole = @(Get-ItemList $resource.appRoles | Where-Object { [string]$_.id -eq [string]$assignment.appRoleId }) | Select-Object -First 1
+                        $permission = [string]$appRole.value
+                        if ([string]::IsNullOrWhiteSpace($permission)) { $permission = [string]$assignment.appRoleId }
+                        [pscustomobject][ordered]@{ resource = [string]$resource.displayName; permission = $permission }
+                    }
+                )
+            }
+
+            $delegatedPermissions = @()
+            if ($grantsByClient.ContainsKey($id)) {
+                $delegatedPermissions = @(
+                    foreach ($grant in $grantsByClient[$id]) {
+                        $resourceName = [string]$servicePrincipalMap[[string]$grant.resourceId].displayName
+                        [pscustomobject][ordered]@{
+                            resource    = $resourceName
+                            scopes      = @(([string]$grant.scope).Split(' ') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                            consentType = [string]$grant.consentType
+                        }
+                    }
+                )
+            }
+
+            $items.Add([pscustomobject][ordered]@{
+                    id                     = $id
+                    appId                  = [string]$servicePrincipal.appId
+                    displayName            = [string]$servicePrincipal.displayName
+                    servicePrincipalType   = [string]$servicePrincipal.servicePrincipalType
+                    accountEnabled         = $servicePrincipal.accountEnabled
+                    createdDateTime        = ConvertTo-IsoText $servicePrincipal.createdDateTime
+                    isMicrosoftOwned       = $isMicrosoft
+                    applicationPermissions = $applicationPermissions
+                    delegatedPermissions   = $delegatedPermissions
+                })
+        }
+        [pscustomobject][ordered]@{
+            microsoftOwnedCount = $microsoftOwnedCount
+            items               = @($items.ToArray())
+        }
+    }
+
+    $sections.servicePrincipalSignInActivity = Invoke-CollectorStep -AsList -ScriptBlock {
+        Get-GraphCollection -Uri '/beta/reports/servicePrincipalSignInActivities' | ForEach-Object {
+            [pscustomobject][ordered]@{
+                appId              = [string]$_.appId
+                lastSignInDateTime = ConvertTo-IsoText $_.lastSignInActivity.lastSignInDateTime
+            }
+        }
+    }
+
+    return $sections
+}

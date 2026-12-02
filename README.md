@@ -1,0 +1,242 @@
+# m365-checklist-reader
+
+A read-only PowerShell tool. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security.
+
+The tool only reads. It never creates, changes or removes anything in a tenant.
+
+**A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
+
+Status: version 0.1.0, not yet released. It has been tested against saved example data only. It has not yet been run against a live tenant. See [Limitations](#limitations).
+
+## What it does
+
+- Reads the tenant through Microsoft Graph, Exchange Online and public DNS.
+- Saves what it read as one JSON file, the snapshot.
+- Evaluates the snapshot against the 24 checks. This step works offline, so a saved snapshot can be evaluated again later.
+- Writes one result for each check, as JSON, as a Markdown report and, if asked, as one HTML file.
+
+## What it does not do
+
+- It does not change anything. See [How read-only is kept](#how-read-only-is-kept).
+- It does not fix findings.
+- It does not check the backup. Checks 19 to 24 are about a system outside the tenant, so they are always reported as `Manual`.
+- It does not replace a person. Many checks need a decision that a script cannot make, such as whether someone should still hold an admin role.
+- It does not cover the whole CIS benchmark. See [Relation to CIS](#relation-to-cis).
+
+## Statuses
+
+Each check gets exactly one status.
+
+| Status | Meaning |
+| --- | --- |
+| `Pass` | The part the tool can measure meets the check. The detail says what a person must still confirm. |
+| `Fail` | The tool found a setting that does not meet the check. |
+| `Warning` | The tool found something that needs a person to look at it. |
+| `Manual` | The tool cannot prove this. A person must check it. Any facts the tool could read are listed. |
+| `NotAvailable` | The data could not be read, for example because of a missing permission or licence, or a skipped step. The reason is given. |
+| `Error` | The check could not be evaluated because of a fault in the tool. Please report it. |
+
+## The 24 checks
+
+"Automated" means the tool can give `Pass` or `Fail`. "Partly automated" means the tool reads facts and may warn, but a person decides. "Manual" means the tool reads nothing.
+
+| Check | Title | How it is checked | Data source | Related CIS reference |
+| --- | --- | --- | --- | --- |
+| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users. | Graph: role assignments | CIS 1.1.3 |
+| A2 | Every other admin role is listed and cut to need. | Partly automated. Lists roles. Never passes. | Graph: role assignments | |
+| A3 | Standing access held by an IT provider or reseller is listed, and removed where unjustified. | Partly automated. Looks for signs of provider access. Never passes. | Graph: cross-tenant partners, role assignments | |
+| A4 | An emergency account is created and handed to the business. | Partly automated. Inferred only. Never passes. | Graph: role assignments, Conditional Access | CIS 1.1.2 |
+| A5 | Multi-factor sign-in is required for everyone. | Automated | Graph: security defaults, Conditional Access | CIS 5.2.2 |
+| A6 | Text-message codes are off, and an authenticator app or passkey is on. | Automated | Graph: authentication methods policy | CIS 5.2.3 |
+| A7 | Older sign-in methods that skip multi-factor are blocked. | Automated | Graph: security defaults, Conditional Access, sign-in logs | CIS 5.2.2.3 |
+| A8 | Sign-in logs are read for the period the licence covers. | Partly automated. Gives a summary. Never passes. | Graph: sign-in logs | |
+| B9 | Every registered application is listed with its permissions. | Partly automated. Lists applications. Never passes. | Graph: applications, service principals, grants | CIS 5.1.5 (related section) |
+| B10 | Unused applications are removed. | Partly automated. Warns about applications with no recent sign-in. | Graph: application sign-in activity (beta) | CIS 5.1.5 (related section) |
+| B11 | Permissions are cut to what each app uses. | Partly automated. Warns about broad permissions. Never passes. | Graph: application permissions, grants | CIS 5.1.5 (related section) |
+| B12 | User consent to new apps is restricted. | Automated | Graph: authorization policy | CIS 5.1.5 (related section) |
+| C13 | The domain lists which servers may send its mail (SPF). | Automated | DNS | |
+| C14 | Outgoing mail is signed (DKIM). | Automated | DNS, Exchange Online | |
+| C15 | Fake email in the business's name is rejected, switched on in two steps (DMARC). | Automated. Passes only for `p=reject`. | DNS | |
+| C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Passes only when no forwarding is found. | Exchange Online | CIS 6.2.1 |
+| C17 | A record is kept of who opens each mailbox. | Automated | Exchange Online | CIS 6.1 |
+| C18 | Anti-phishing and link protection are reviewed. | Partly automated. Lists settings. Never passes. | Exchange Online | CIS 2.1 |
+| D19 | Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual | None | |
+| D20 | The storage account is in the business's name, and its country is written in the scope. | Manual | None | |
+| D21 | The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual | None | |
+| D22 | SharePoint and OneDrive are covered the same way. | Manual | None | |
+| D23 | A daily signal and any failures are sent to an address outside Microsoft 365. | Manual | None | |
+| D24 | One mailbox is restored with the business, and the date is recorded. | Manual | None | |
+
+Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
+
+## Prerequisites
+
+- PowerShell 7.2 or later is the target. The module also loads in Windows PowerShell 5.1.
+- To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2 or later.
+- For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3 or later.
+- For checks 13 to 15: Windows, because the tool uses `Resolve-DnsName`.
+- To evaluate a saved snapshot: nothing else. No modules, no sign-in, no network.
+
+The tool does not install anything. Install the modules yourself if you need them:
+
+```powershell
+Install-Module Microsoft.Graph.Authentication -Scope CurrentUser
+Install-Module ExchangeOnlineManagement -Scope CurrentUser
+```
+
+## Permissions
+
+The tool signs in as you, with delegated permissions. It asks Microsoft Graph for these four scopes. All are read scopes. A test fails if a scope that is not a read scope is added.
+
+| Scope | Why it is needed | Checks |
+| --- | --- | --- |
+| `Directory.Read.All` | Read the organisation, verified domains, users, groups, app registrations, service principals and permission grants. | A1 to A4, B9 to B11, C13 to C15 |
+| `Policy.Read.All` | Read security defaults, Conditional Access policies, the authentication methods policy, the authorization policy, the admin consent request policy and cross-tenant partner settings. | A3 to A7, B12 |
+| `RoleManagement.Read.Directory` | Read admin role definitions, active role assignments and eligible role assignments. | A1 to A4 |
+| `AuditLog.Read.All` | Read sign-in logs, the authentication method registration report and application sign-in activity. | A6 to A8, B10 |
+
+A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it.
+
+For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them. If a read is refused, the check is reported as `NotAvailable` with the reason.
+
+Two things to know about sign-in:
+
+- The first time these scopes are used in a tenant, an administrator must consent to them. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. Remove it afterwards if you do not want to keep it.
+- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only.
+
+## Licences
+
+Some data depends on the tenant's licence. When it is missing, the check is reported as `NotAvailable`, or the result carries a licence note.
+
+| Data | Needs | Checks |
+| --- | --- | --- |
+| Conditional Access policies | Microsoft Entra ID P1 | A4, A5, A7 |
+| Sign-in logs through Microsoft Graph | Microsoft Entra ID P1 or P2 | A7, A8 |
+| Authentication method registration report | Microsoft Entra ID P1 or P2 | A6 (evidence only) |
+| Application sign-in activity | Microsoft Entra ID P1 or P2 | B10 |
+| Eligible role assignments | Microsoft Entra ID P2 | A1, A2 (evidence only) |
+| Safe Links | Microsoft Defender for Office 365 | C18 |
+
+These notes were written from Microsoft's public documentation. Licensing changes. Check the current documentation if a result depends on it.
+
+## Usage
+
+```powershell
+Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
+
+# Read a tenant and write the output files.
+Invoke-M365ChecklistReader -OutputPath .\output\example
+
+# The same, with an HTML report, without Exchange Online.
+Invoke-M365ChecklistReader -OutputPath .\output\example -Html -SkipExchange
+
+# Evaluate a saved snapshot again. No sign-in, no network.
+Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\example\snapshot.json -Html
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `-OutputPath` | Folder to write to. Created if it does not exist. Required. |
+| `-SnapshotPath` | A saved `snapshot.json` to evaluate. Nothing is read from a tenant. |
+| `-SkipExchange` | Do not connect to Exchange Online. Checks 16 to 18 become `NotAvailable`. |
+| `-SkipDns` | Do not make DNS lookups. Checks 13 to 15 become `NotAvailable`. |
+| `-TenantId` | The tenant to sign in to. |
+| `-SignInLogDays` | Days of sign-in logs to read, 1 to 30. Default 30. The licence may keep fewer. |
+| `-MaxSignIns` | Stop reading sign-in logs after about this many entries. Default 5000. |
+| `-DnsServer` | A DNS server to ask, in place of the one this computer uses. |
+| `-Html` | Also write `report.html`. |
+| `-Force` | Replace output files that already exist. |
+| `-PassThru` | Return the results as objects. |
+
+Other commands:
+
+| Command | Purpose |
+| --- | --- |
+| `Get-M365ChecklistSnapshot` | Read a tenant and return the snapshot object. |
+| `Test-M365Checklist -Snapshot <object>` | Evaluate a snapshot. Offline. |
+| `ConvertTo-M365ChecklistReport` | Turn results into Markdown or HTML text. |
+| `Get-M365ChecklistDefinition` | List the 24 checks. |
+| `Get-M365ChecklistPermission` | List the Microsoft Graph scopes and why each is needed. |
+
+When you have finished, close the sessions yourself:
+
+```powershell
+Disconnect-MgGraph
+Disconnect-ExchangeOnline -Confirm:$false
+```
+
+## Output
+
+| File | Content |
+| --- | --- |
+| `snapshot.json` | The raw data that was read. Not written when `-SnapshotPath` is used. |
+| `results.json` | One result for each of the 24 checks. |
+| `report.md` | A readable report. |
+| `report.html` | The same report as one HTML file, with no scripts and nothing loaded from outside the file. Written with `-Html`. |
+
+Each result has these fields: `Id`, `Number`, `Group`, `GroupTitle`, `Title`, `Status`, `Evidence`, `Detail`, `CisReference`, `Licence`, `Automation` and `DataSource`.
+
+**The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
+
+The tool never asks for, reads or stores a token, password or application secret. For application credentials it keeps only the name, type and end date. Error messages are cleaned of anything that looks like a token before they are stored.
+
+## How read-only is kept
+
+- Microsoft Graph is called in one place, `Invoke-GraphGetRequest`, with `-Method GET` only.
+- Exchange Online is read with `Get-` cmdlets only.
+- The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer.
+- A test reads the module source as a syntax tree. It fails if the source calls anything that is not a `Get-` command, a function of the module or a command on a short allowlist. It also fails for any Graph request that is not a literal GET, for write methods named anywhere, and for a Graph scope that is not a read scope. The allowlist is in `tests/ReadOnlyScan.ps1`.
+
+This shows what the code asks for. It cannot control what the signed-in account is able to do. Use an account with read-only roles.
+
+## Limitations
+
+- **Not yet run against a live tenant.** Version 0.1.0 was tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. Expect faults on first real use. Please report them.
+- A snapshot is one moment. Settings can change the next minute.
+- Check 3: the tool cannot read every kind of partner access from inside the tenant. It reads cross-tenant partner settings and looks for role assignments held by principals outside the tenant. Confirm partner relationships in the Microsoft 365 admin centre.
+- Check 4: inferred only, as described above.
+- Check 5: the older per-user multi-factor settings are not read. Security defaults count as a pass, although they ask ordinary users for a second step only when Microsoft judges that it is needed.
+- Check 5 and check 7: the tool reads the main conditions of a Conditional Access policy. It does not model every combination of conditions. An unusual policy may be read wrongly.
+- Check 8: only interactive user sign-ins are read, and only a summary is given. A person must read the logs.
+- Check 10: sign-in activity comes from a beta Microsoft Graph endpoint, which can change without notice. Some applications work without signing in.
+- Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete.
+- Check 13: the tool cannot tell whether the SPF record lists every service that sends mail for the business. It does not count DNS lookups or follow `include` and `redirect`.
+- Check 14: only the Microsoft 365 selectors, `selector1` and `selector2`, are looked up.
+- Checks 13 to 15: lookups use the DNS server of the computer that runs the tool, unless `-DnsServer` is given. A filtered or internal DNS server can give a different answer from the public one.
+- Check 16: hidden inbox rules are not listed by Exchange Online, so the tool cannot see them.
+- Check 17: the tool checks that mailbox auditing is on. It does not check what is recorded or for how long.
+- Checks 19 to 24: not read at all.
+- Large tenants: the tool reads mailboxes and inbox rules one by one. It was written for small businesses and has not been tuned for thousands of mailboxes.
+- On Windows PowerShell 5.1, a very large snapshot file may not load again. Use PowerShell 7, or lower `-MaxSignIns`.
+
+## Relation to CIS
+
+Where a check relates to the CIS Microsoft 365 Foundations Benchmark, a public checklist from the Center for Internet Security, the result gives the number.
+
+- The numbers are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation.
+- Several references are to a section, not to one recommendation: 5.2.2, 5.2.3, 6.1, 2.1 and 5.1.5. CIS 5.1.5 covers settings related to checks 9 to 12, but does not match each of those four checks exactly.
+- Numbers change between versions of the benchmark. The numbers here were taken from public copies of versions 5.0.0 to 7.0.0. Not all of them have been confirmed against the current official document.
+- The checks do not copy the wording of the benchmark, and some go beyond it. Checks 19 to 24 have no CIS number.
+- This tool is not a CIS assessment, and CIS has not reviewed it.
+
+## Tests
+
+```powershell
+.\tools\Invoke-LocalCheck.ps1
+```
+
+This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and runs the Pester 5 tests if Pester 5 is installed. The tests never need a tenant. They cover:
+
+- every automated check, with a passing and a failing example;
+- one result, and only one, for each of the 24 checks;
+- the read-only scan of the source;
+- output files with no token-like strings;
+- the collector, run against stand-ins that record every call.
+
+## Security
+
+To report a security problem in this tool privately, see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Nexa Core Security.

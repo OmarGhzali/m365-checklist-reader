@@ -1,0 +1,82 @@
+# Helpers shared by the test files. Dot-source this file in BeforeAll.
+# Everything is a function, so that nothing depends on variable scope.
+
+function Get-TestRepositoryRoot {
+    return (Split-Path -Path $PSScriptRoot -Parent)
+}
+
+function Get-TestSourceFolder {
+    return (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'src\M365ChecklistReader')
+}
+
+function Get-TestModuleManifest {
+    return (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'M365ChecklistReader.psd1')
+}
+function Get-TestSnapshot {
+    # Loads a fixture snapshot from disk. Each call returns a fresh copy that a test may change.
+    param([ValidateSet('good-tenant', 'poor-tenant')][string]$Name = 'good-tenant')
+
+    $path = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath "$Name.json"
+    return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
+
+function Get-TestResult {
+    # Evaluates a snapshot and returns the result of one check.
+    param($Snapshot, [string]$Id)
+
+    return @(Test-M365Checklist -Snapshot $Snapshot | Where-Object { $_.Id -eq $Id })
+}
+
+function Set-TestSectionUnavailable {
+    # Marks a section as unreadable, as the collector does after a failed read.
+    param($Snapshot, [string[]]$Name, [string]$Reason = 'Permission was denied. The signed-in account or the granted scopes do not allow this read.')
+
+    foreach ($sectionName in $Name) {
+        $Snapshot.sections.$sectionName = [pscustomobject]@{ status = 'Unavailable'; reason = $Reason; data = $null }
+    }
+}
+
+function Get-TestMfaPolicy {
+    # The fixture policy that requires multi-factor sign-in for all users.
+    param($Snapshot)
+
+    return @($Snapshot.sections.conditionalAccess.data.policies | Where-Object { $_.grantControls.builtInControls -contains 'mfa' })[0]
+}
+
+function Get-TestBlockPolicy {
+    # The fixture policy that blocks older sign-in methods.
+    param($Snapshot)
+
+    return @($Snapshot.sections.conditionalAccess.data.policies | Where-Object { $_.grantControls.builtInControls -contains 'block' })[0]
+}
+
+function Get-TestAdminRow {
+    # A copy of a Global Administrator row with a new person in it.
+    param($Snapshot, [string]$Id, [string]$Name)
+
+    $row = $Snapshot.sections.roleAssignments.data.assignments[0] | ConvertTo-Json -Depth 5 | ConvertFrom-Json
+    $row.principalId = $Id
+    $row.principalDisplayName = $Name
+    $row.principalUpn = "$Name@example.com"
+    return $row
+}
+
+function Get-TestCheckId {
+    return @(
+        'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
+        'B9', 'B10', 'B11', 'B12',
+        'C13', 'C14', 'C15', 'C16', 'C17', 'C18',
+        'D19', 'D20', 'D21', 'D22', 'D23', 'D24'
+    )
+}
+
+function Get-TestTokenPattern {
+    # Patterns that look like a token or secret. Output files must not match any of them.
+    return @(
+        'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'
+        '(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}'
+        '(?i)(client_secret|access_token|refresh_token|id_token)\s*[=:]'
+        '(?i)secretText'
+        '(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----'
+    )
+}

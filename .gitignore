@@ -1,0 +1,27 @@
+# Output of the tool holds tenant details. Never commit it.
+output/
+out/
+reports/
+snapshots/
+results/
+snapshot.json
+results.json
+report.md
+report.html
+*.snapshot.json
+*-snapshot.json
+
+# The made-up test data is the only snapshot data that belongs in the repository.
+!tests/fixtures/*.json
+
+# Test output
+testResults.xml
+TestResults/
+coverage.xml
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
