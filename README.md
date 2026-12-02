@@ -1,12 +1,101 @@
 # m365-checklist-reader
 
-A read-only PowerShell tool. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security.
+A read-only PowerShell tool, with a Windows app for people who would rather not type commands. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security.
 
 The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.1.0, not yet released. It has been tested against saved example data only. It has not yet been run against a live tenant. See [Limitations](#limitations).
+Status: version 0.2.0, not yet released. It has been tested against saved example data only. It has not yet been run against a live tenant. See [Limitations](#limitations).
+
+There are two ways to use it. Both do the same work and write the same files.
+
+- [Use the app](#use-the-app): a window with buttons. No commands to type.
+- [Use the command line](#use-the-command-line): PowerShell commands, for people who are used to them.
+
+## Use the app
+
+The app is called Microsoft 365 Checklist Reader. It runs on your own Windows PC. It sends nothing anywhere else: it makes no update check and reports no usage data. The only connections are the ones needed to read your tenant, made by Microsoft's own PowerShell modules.
+
+Screenshots: none yet. Pictures of the start screen and the results screen will be added here once the app has been run on a real tenant and looked over. Until then this note stands in for them. No made-up pictures are used.
+
+### What you need
+
+- A Windows 10 or Windows 11 PC. Nothing needs to be installed to open a saved snapshot.
+- To read a tenant: two PowerShell modules from Microsoft, and an account in the tenant that may read its settings. The Global Reader role is the one we suggest. See [Permissions](#permissions).
+
+### Step 1. Download
+
+1. On the GitHub page of this repository, choose **Code**, then **Download ZIP**.
+2. Find the ZIP file in your Downloads folder. Do not open it yet.
+3. Right-click the ZIP file and choose **Properties**.
+4. If there is an **Unblock** box at the bottom of the General tab, tick it and choose **OK**. Windows marks files that come from the internet, and this removes the mark. If there is no such box, carry on.
+5. Right-click the ZIP file again, choose **Extract All**, and extract it to a folder you can find again, such as Documents.
+
+### Step 2. Start the app
+
+1. Open the extracted folder.
+2. Double-click **Start-M365ChecklistReader.cmd**. Windows may show the name without `.cmd` at the end. Its type is "Windows Command Script".
+3. A small black window opens first, and then the app. Leave the black window open. It closes when you close the app.
+
+Windows may ask before it runs the file:
+
+- **"Windows protected your PC"** (Microsoft Defender SmartScreen). Choose **More info**, then **Run anyway**. This appears because the file came from the internet and is not signed by a publisher that Windows knows.
+- **"Open File - Security Warning"**. Choose **Open** or **Run**.
+
+Choose these only if you downloaded the ZIP from this repository yourself. You will not be asked for an administrator password. If you are, stop: the app does not need one.
+
+The launcher starts PowerShell for this one run. It does not change the script setting of your PC or of your account.
+
+### Step 3. Read a tenant, or open a saved snapshot
+
+The start screen has two main buttons.
+
+**Read a tenant** signs in and reads the settings. It takes a few minutes.
+
+1. Look at "Before you read a tenant". It says whether the two Microsoft modules are installed. If one is missing, the app shows the command to install it, with a **Copy command** button. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command, press Enter and answer Yes if asked. Then choose **Check again**.
+2. Set the options if you need to. You can skip Exchange Online or the DNS lookups, give a tenant ID, and change how many days of sign-in logs are read. An HTML report is written unless you untick it.
+3. Check the output folder. The app suggests a new dated folder in your Documents, such as `Documents\M365 Checklist Reader\2026-12-02 1430`. If your Documents folder is kept in OneDrive, the app says so, because files saved there are copied to OneDrive. Choose another folder if the output must stay on the PC.
+4. Choose **Read a tenant**. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. The app never sees, asks for or stores your password.
+5. The app shows which step is running and which steps have finished. **Cancel** stops the read. If a sign-in window is open, you must close that window yourself.
+
+**Open a saved snapshot** works offline. Nobody signs in and nothing is read from a tenant. Choose a `snapshot.json` file from an earlier output folder. The app evaluates it again and writes new results to the output folder.
+
+### Step 4. Look at the results
+
+- The top of the screen counts the checks for each status. Each status is shown as words and a shape, not as a colour alone.
+- The list shows the 24 checks in groups A to D. Choose a check to see its detail, the evidence, the related CIS reference and any licence note.
+- **Show** filters the list by status.
+- **Open the HTML report** opens the report in your browser. The report is a file on your PC.
+- **Open the output folder** shows the files in File Explorer.
+- **Start again** goes back to the start screen.
+
+**The output holds details of the tenant.** Store it privately. See [Output](#output).
+
+A passing report does not mean that a tenant is secure. See [Statuses](#statuses) for what each status means.
+
+### Keyboard and display
+
+- Every control can be reached with the Tab key. Hold Alt to see the underlined letter of each button and box, then press that letter.
+- Enter starts **Read a tenant** on the start screen. Escape cancels a read.
+- The app takes its colours from Windows, so that it follows a high-contrast theme, and it follows the display scaling of Windows. The window can be resized. See [Limitations](#limitations) for what has not been tested yet.
+
+### If the app does not start
+
+- **Nothing happens, or a window flashes and closes.** Extract the ZIP first. The app cannot run from inside the ZIP file.
+- **"The file tools\Start-M365ChecklistReaderApp.ps1 was not found."** The launcher was moved out of its folder. Keep all the extracted files together.
+- **A message says that scripts are blocked by policy.** Your organisation controls this setting. Ask your IT administrator. Do not try to work round it.
+- **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. If PowerShell 7 is installed, the app runs in PowerShell 7, and modules installed in Windows PowerShell are not seen there.
+- **Anything else.** The black window shows a message. Copy it when you report the problem, and leave out anything that names your tenant.
+
+### Starting the app from PowerShell
+
+```powershell
+Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
+Show-M365ChecklistReader
+```
+
+This opens the same window.
 
 ## What it does
 
@@ -119,7 +208,7 @@ Some data depends on the tenant's licence. When it is missing, the check is repo
 
 These notes were written from Microsoft's public documentation. Licensing changes. Check the current documentation if a result depends on it.
 
-## Usage
+## Use the command line
 
 On Windows, PowerShell does not run scripts by default. If `Import-Module` fails with "running scripts is disabled on this system", allow scripts for the current window only, then try again:
 
@@ -165,6 +254,9 @@ Other commands:
 | `ConvertTo-M365ChecklistReport` | Turn results into Markdown or HTML text. |
 | `Get-M365ChecklistDefinition` | List the 24 checks. |
 | `Get-M365ChecklistPermission` | List the Microsoft Graph scopes and why each is needed. |
+| `Show-M365ChecklistReader` | Open the app window. Windows only. |
+
+While it works, the tool writes the name of each step to the information stream. Add `-InformationAction Continue` to see the steps, or `-Verbose` as before. The app window reads the same messages to show progress.
 
 When you have finished, close the sessions yourself:
 
@@ -195,11 +287,18 @@ The tool never asks for, reads or stores a token, password or application secret
 - The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer.
 - A test reads the module source as a syntax tree. It fails if the source calls anything that is not a `Get-` command, a function of the module or a command on a short allowlist. It also fails for any Graph request that is not a literal GET, for write methods named anywhere, and for a Graph scope that is not a read scope. The allowlist is in `tests/ReadOnlyScan.ps1`.
 
+- The app window calls the same commands as the command line. It has no way of its own to reach a tenant. Its code is scanned with the same rules, and a few additions that are listed with their reasons in `tests/ReadOnlyScan.ps1`: loading the parts of Windows that draw the window, the file and folder pickers, copying an install command to the clipboard, and opening the output folder or `report.html`. The app can open only those two things. It never opens text that was read from a tenant.
+- The app does not install modules, does not change the script setting of the PC, and makes no network call of its own.
+
 This shows what the code asks for. It cannot control what the signed-in account is able to do. Use an account with read-only roles.
 
 ## Limitations
 
-- **Not yet run against a live tenant.** Version 0.1.0 was tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. Expect faults on first real use. Please report them.
+- **Not yet run against a live tenant.** The tool was tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. Expect faults on first real use. Please report them.
+- **The app window has not yet been used for a real sign-in.** It was tested by opening saved snapshots. It has not been tested with a screen reader, in a high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
+- The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
+- Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
+- The app does not sign out when it closes. Microsoft's modules may remember the account on the PC. To sign out, use `Disconnect-MgGraph` and `Disconnect-ExchangeOnline` in PowerShell.
 - A snapshot is one moment. Settings can change the next minute.
 - Check 3: the tool cannot read every kind of partner access from inside the tenant. It reads cross-tenant partner settings and looks for role assignments held by principals outside the tenant. Confirm partner relationships in the Microsoft 365 admin centre.
 - Check 4: inferred only, as described above.
@@ -239,7 +338,8 @@ This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and
 - one result, and only one, for each of the 24 checks;
 - the read-only scan of the source;
 - output files with no token-like strings;
-- the collector, run against stand-ins that record every call.
+- the collector, run against stand-ins that record every call;
+- the app window: its logic, the names that screen readers use, its colours, and opening a saved snapshot through the window code.
 
 ## Security
 

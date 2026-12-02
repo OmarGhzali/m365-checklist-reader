@@ -4,12 +4,13 @@ Thank you for helping. A few rules keep this tool safe to run.
 
 ## Rules
 
-1. **Read-only.** The tool must never create, change or remove anything in a tenant. Use `Get-` cmdlets and Microsoft Graph GET requests only. A new command must be added to the allowlist in `tests/ReadOnlyScan.ps1`, with the reason in the pull request.
+1. **Read-only.** The tool must never create, change or remove anything in a tenant. Use `Get-` cmdlets and Microsoft Graph GET requests only. A new command must be added to the allowlist in `tests/ReadOnlyScan.ps1`, with the reason in the pull request. The app window, in `src/M365ChecklistReader/Ui`, follows the same rules, with a short list of additions in the same file. It must call the module's commands and must not reach a tenant in any way of its own.
 2. **Honest statuses.** If a script cannot prove something, the status is `Manual`, not `Pass`. A missing permission or licence gives `NotAvailable` with the reason. A check must not crash.
 3. **Collection and evaluation stay apart.** Collectors read data into the snapshot. Evaluators are pure functions that read only the snapshot.
 4. **No tenant data.** Never commit output from a real tenant. Use made-up data in `tests/fixtures`. Use `example.com`, `example.net` or `example.org` for domains.
 5. **No secrets.** Do not select, store or print tokens, passwords or application secrets.
 6. **CIS numbers.** Do not add or change a CIS reference without a source. The numbers are related references, not a full mapping.
+7. **The app window.** Keep logic out of the window code where it can be tested: put it in `UiLogic.ps1` and test it. Every control needs a name that a screen reader can read. Do not show a status by colour alone. Take colours from Windows. The app must not install anything, call the network itself or collect usage data.
 
 ## Before you open a pull request
 
