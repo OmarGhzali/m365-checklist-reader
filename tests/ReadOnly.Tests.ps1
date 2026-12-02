@@ -80,6 +80,33 @@ Describe 'The scanner catches what it should' {
         $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName 'Example.ps1')
         ($violations -join "`n") | Should -BeNullOrEmpty
     }
+    It 'flags <Name>' -ForEach @(
+        @{ Name = 'a sign-out outside its own file'; File = 'Connect.ps1'; Code = 'Disconnect-MgGraph' }
+        @{ Name = 'an Exchange sign-out outside its own file'; File = 'Exchange.ps1'; Code = 'Disconnect-ExchangeOnline -Confirm:$false' }
+        @{ Name = 'a sign-out in the command that runs the tool'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'Disconnect-MgGraph' }
+        @{ Name = 'a Graph sign-out with a parameter'; File = 'Invoke-SessionSignOut.ps1'; Code = 'Disconnect-MgGraph -ContextScope CurrentUser' }
+        @{ Name = 'an Exchange sign-out that may stop to ask'; File = 'Invoke-SessionSignOut.ps1'; Code = 'Disconnect-ExchangeOnline' }
+        @{ Name = 'an Exchange sign-out with another parameter'; File = 'Invoke-SessionSignOut.ps1'; Code = 'Disconnect-ExchangeOnline -Confirm:$false -ConnectionId $id' }
+        @{ Name = 'another Disconnect- command in the sign-out file'; File = 'Invoke-SessionSignOut.ps1'; Code = 'Disconnect-AzAccount' }
+        @{ Name = 'a command that changes a tenant in the sign-out file'; File = 'Invoke-SessionSignOut.ps1'; Code = 'Remove-MgUser -UserId a' }
+    ) {
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File)
+        $violations.Count | Should -BeGreaterThan 0
+    }
+    It 'accepts <Code> in the one file that signs out' -ForEach @(
+        @{ Code = 'Disconnect-MgGraph | Out-Null' }
+        @{ Code = 'Disconnect-ExchangeOnline -Confirm:$false | Out-Null' }
+    ) {
+        $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName 'Invoke-SessionSignOut.ps1')
+        ($violations -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'signs out in exactly one file, with exactly two commands' {
+        $rules = Get-ReadOnlySessionCommandRule
+        (@($rules.Keys | Sort-Object) -join ',') | Should -Be 'Disconnect-ExchangeOnline,Disconnect-MgGraph'
+        $hits = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File -Include '*.ps1', '*.psm1' | Select-String -Pattern '^\s*Disconnect-')
+        $hits | Should -HaveCount 2
+        @($hits | Where-Object { $_.Path -notmatch 'Invoke-SessionSignOut\.ps1$' }) | Should -HaveCount 0
+    }
     It 'accepts the one Graph GET request in its own file' {
         $violations = @(Get-ReadOnlyViolation -ScriptText 'Invoke-MgGraphRequest -Method GET -Uri $Uri' -FileName 'Invoke-GraphGetRequest.ps1')
         ($violations -join "`n") | Should -BeNullOrEmpty
@@ -106,6 +133,9 @@ Describe 'The scanner holds the window code to its rules' {
         @{ Name = 'a web client'; File = 'UiRun.ps1'; Code = '[System.Net.WebClient]::new()' }
         @{ Name = 'an Exchange cmdlet that changes a mailbox'; File = 'UiRun.ps1'; Code = 'Set-Mailbox -Identity a -ForwardingSmtpAddress b' }
         @{ Name = 'a sign-out'; File = 'UiRun.ps1'; Code = 'Disconnect-MgGraph' }
+        @{ Name = 'an Exchange sign-out'; File = 'UiWindow.ps1'; Code = 'Disconnect-ExchangeOnline -Confirm:$false' }
+        @{ Name = 'the clipboard being read'; File = 'UiWindow.ps1'; Code = '$text = [System.Windows.Clipboard]::GetText()' }
+        @{ Name = 'the clipboard used outside the window file'; File = 'UiRun.ps1'; Code = '[System.Windows.Clipboard]::SetText($Text)' }
         @{ Name = 'a command held in a variable'; File = 'UiWindow.ps1'; Code = '& $command' }
         @{ Name = 'an expression built from text'; File = 'UiWindow.ps1'; Code = 'Invoke-Expression $text' }
         @{ Name = 'a function that is not named Verb-Ui...'; File = 'UiWindow.ps1'; Code = 'function Set-Mailbox { }' }
@@ -121,6 +151,7 @@ Describe 'The scanner holds the window code to its rules' {
         @{ Name = 'this module loaded by the launcher script'; File = 'Start-M365ChecklistReaderApp.ps1'; Code = 'Import-Module -Name $manifest -Force' }
         @{ Name = 'the window file being loaded'; File = 'UiWindow.ps1'; Code = '$window = [System.Windows.Markup.XamlReader]::Parse($markup)' }
         @{ Name = 'a window function'; File = 'UiWindow.ps1'; Code = 'function Show-UiThing { Get-Date }' }
+        @{ Name = 'text put on the clipboard'; File = 'UiWindow.ps1'; Code = '[System.Windows.Clipboard]::SetText($Text)' }
     ) {
         $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet 'Ui')
         ($violations -join "`n") | Should -BeNullOrEmpty

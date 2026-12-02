@@ -31,6 +31,16 @@ function Get-ReadOnlyAllowedCommand {
     )
 }
 
+function Get-ReadOnlySessionCommandRule {
+    # The two commands that end a sign-in session. Ending a session signs this
+    # PowerShell out. It changes nothing in the tenant. Each may be called in one
+    # named file only, and in one exact form.
+    return @{
+        'Disconnect-MgGraph'        = @{ File = 'Invoke-SessionSignOut.ps1'; Pattern = '^Disconnect-MgGraph$' }
+        'Disconnect-ExchangeOnline' = @{ File = 'Invoke-SessionSignOut.ps1'; Pattern = '^Disconnect-ExchangeOnline -Confirm:\$false$' }
+    }
+}
+
 function Get-ReadOnlyAllowedVerb {
     # Verbs that functions defined in the module may use.
     return @('Get', 'Test', 'ConvertTo', 'Invoke', 'Connect', 'Save')
@@ -98,6 +108,10 @@ function Get-ReadOnlyUiAllowedType {
         # Loading and showing the window.
         'System.Windows.Markup.XamlReader'
         'System.Windows.SystemParameters'
+        # The colours of Windows, used in place of the palette in high-contrast mode.
+        'System.Windows.SystemColors'
+        # Which control has the keyboard focus, so that it can be given back.
+        'System.Windows.Input.Keyboard'
         'System.Windows.Threading.DispatcherTimer'
         'System.Windows.Data.CollectionViewSource'
         'System.Windows.Data.PropertyGroupDescription'
@@ -108,7 +122,9 @@ function Get-ReadOnlyUiAllowedType {
         # File and folder pickers. They return a path the person chose.
         'Microsoft.Win32.OpenFileDialog'
         'System.Windows.Forms.FolderBrowserDialog'
-        # Copies the fixed install command. Copy-UiInstallCommand is the only caller.
+        # Copies an install command, or the detail of one check, when the person
+        # presses a Copy button. Only SetText, and only in UiWindow.ps1: the scanner
+        # checks that. Copy-UiText holds the only call: a test checks that.
         'System.Windows.Clipboard'
         # The second runspace that runs the module's own command off the window's thread.
         'powershell', 'runspacefactory'
@@ -156,6 +172,7 @@ function Get-ReadOnlyViolation {
     $allowedVerbs = Get-ReadOnlyAllowedVerb
     $allowedTypes = Get-ReadOnlyAllowedType
     $dynamicFiles = Get-ReadOnlyDynamicCallFile
+    $sessionRules = Get-ReadOnlySessionCommandRule
     $uiRules = @{}
     $uiFunctionNames = @()
     if ($RuleSet -eq 'Ui') {
@@ -192,6 +209,16 @@ function Get-ReadOnlyViolation {
         }
         if ($ModuleFunctionName -contains $name) { continue }
         if ($name -match '^Get-[A-Za-z0-9]+$') { continue }
+        if ($sessionRules.ContainsKey($name)) {
+            $rule = $sessionRules[$name]
+            if ($FileName -ne $rule.File) {
+                $violations.Add("${FileName}:${line}: calls '$name' outside $($rule.File).")
+            }
+            elseif ($command.Extent.Text -cnotmatch $rule.Pattern) {
+                $violations.Add("${FileName}:${line}: '$name' is not called in the one allowed form: $($command.Extent.Text)")
+            }
+            continue
+        }
         if ($allowedCommands -notcontains $name) {
             $violations.Add("${FileName}:${line}: calls '$name', which is not a Get- command and is not on the allowlist.")
             continue
@@ -240,6 +267,10 @@ function Get-ReadOnlyViolation {
         if ($parent -is [System.Management.Automation.Language.MemberExpressionAst] -and $parent.Static) {
             if ($allowedTypes -notcontains $type.TypeName.FullName) {
                 $violations.Add("${FileName}:$($type.Extent.StartLineNumber): uses [$($type.TypeName.FullName)]::, which is not on the allowlist.")
+            }
+            elseif ($type.TypeName.FullName -eq 'System.Windows.Clipboard' -and ($FileName -ne 'UiWindow.ps1' -or $parent.Member.Extent.Text -cne 'SetText')) {
+                # The window may put text on the clipboard. It may never read the clipboard.
+                $violations.Add("${FileName}:$($type.Extent.StartLineNumber): the clipboard may only be used as [System.Windows.Clipboard]::SetText in UiWindow.ps1.")
             }
         }
     }
