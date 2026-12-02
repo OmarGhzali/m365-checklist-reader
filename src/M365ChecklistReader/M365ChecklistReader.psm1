@@ -12,6 +12,9 @@ $script:StepNoteTag = 'M365ChecklistReaderStep'
 $script:StepProblemTag = 'M365ChecklistReaderStepProblem'
 # Which sessions this tool opened itself. Only those are ended by -SignOut.
 $script:SessionOpened = @{ Graph = $false; Exchange = $false }
+# The Microsoft Graph host of the session. Set at sign-in. A next-page link is
+# followed only on this host.
+$script:GraphHost = 'graph.microsoft.com'
 
 # The Ui folder holds the desktop window. It is loaded last and has its own rules in the read-only scan.
 foreach ($folder in @('Private', 'Public', 'Ui')) {

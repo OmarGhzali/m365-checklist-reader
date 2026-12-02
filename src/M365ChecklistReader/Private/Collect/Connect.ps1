@@ -4,6 +4,20 @@ function Get-GraphScopeName {
     return @((Get-M365ChecklistPermission) | ForEach-Object { $_.Scope })
 }
 
+function Get-GraphHostName {
+    # The Microsoft Graph host of a cloud, by the name the session gives its cloud.
+    # A name that is not known gets the worldwide host, so a next-page link to
+    # any other host is refused.
+    param([string]$Environment)
+
+    switch ($Environment) {
+        'USGov' { return 'graph.microsoft.us' }
+        'USGovDoD' { return 'dod-graph.microsoft.us' }
+        'China' { return 'microsoftgraph.chinacloudapi.cn' }
+    }
+    return 'graph.microsoft.com'
+}
+
 function Connect-GraphReadOnly {
     # Uses the current Microsoft Graph session if there is one. Otherwise signs in with read scopes.
     param([string]$TenantId)
@@ -27,6 +41,8 @@ function Connect-GraphReadOnly {
         $script:SessionOpened.Graph = $true
         $context = Get-MgContext
     }
+
+    $script:GraphHost = Get-GraphHostName -Environment ([string]$context.Environment)
 
     $granted = @(Get-ItemList $context.Scopes)
     $missing = @($scopes | Where-Object { $granted -notcontains $_ })

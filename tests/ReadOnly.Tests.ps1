@@ -286,12 +286,16 @@ Describe 'The Microsoft Graph request helper' {
     BeforeAll {
         function Invoke-MgGraphRequest { param($Method, $Uri, $OutputType) return "sent:$Uri" }
         . (Join-Path -Path $PSScriptRoot -ChildPath '..\src\M365ChecklistReader\Private\Collect\Invoke-GraphGetRequest.ps1')
+        . (Join-Path -Path $PSScriptRoot -ChildPath '..\src\M365ChecklistReader\Private\Collect\Connect.ps1')
+    }
+    BeforeEach {
+        $script:GraphHost = 'graph.microsoft.com'
     }
     It 'accepts <Uri>' -TestCases @(
         @{ Uri = '/v1.0/organization' }
         @{ Uri = '/beta/reports/servicePrincipalSignInActivities' }
         @{ Uri = 'https://graph.microsoft.com/v1.0/users?$skiptoken=abc' }
-        @{ Uri = 'https://graph.microsoft.us/beta/users?$skiptoken=abc' }
+        @{ Uri = 'https://graph.microsoft.com/beta/users?$skiptoken=a..b/../c' }
     ) {
         param($Uri)
         Invoke-GraphGetRequest -Uri $Uri | Should -Be "sent:$Uri"
@@ -302,8 +306,40 @@ Describe 'The Microsoft Graph request helper' {
         @{ Uri = 'http://graph.microsoft.com/v1.0/users' }
         @{ Uri = 'https://graph.microsoft.com/other' }
         @{ Uri = 'users' }
+        # A next-page link to the Microsoft Graph of another cloud than the session's.
+        @{ Uri = 'https://graph.microsoft.us/beta/users?$skiptoken=abc' }
+        @{ Uri = 'https://microsoftgraph.chinacloudapi.cn/v1.0/users' }
+        @{ Uri = 'https://GRAPH.MICROSOFT.COM@example.com/v1.0/users' }
+        @{ Uri = 'https://graph.microsoft.com:8443/v1.0/users' }
+        # A '..' part that leads out of the path that was asked for.
+        @{ Uri = '/v1.0/../beta/users' }
+        @{ Uri = '/v1.0/users/../../other' }
+        @{ Uri = 'https://graph.microsoft.com/v1.0/../other' }
+        @{ Uri = 'https://graph.microsoft.com/v1.0/users/..' }
+        @{ Uri = '/v1.0/%2e%2e/beta/users' }
+        @{ Uri = '/v1.0/.%2E/beta/users' }
+        @{ Uri = '/v1.0/..\beta/users' }
     ) {
         param($Uri)
         { Invoke-GraphGetRequest -Uri $Uri } | Should -Throw
+    }
+    It 'follows a next-page link on the host of the session cloud <Environment>, and on no other' -TestCases @(
+        @{ Environment = 'Global'; HostName = 'graph.microsoft.com' }
+        @{ Environment = 'USGov'; HostName = 'graph.microsoft.us' }
+        @{ Environment = 'USGovDoD'; HostName = 'dod-graph.microsoft.us' }
+        @{ Environment = 'China'; HostName = 'microsoftgraph.chinacloudapi.cn' }
+        @{ Environment = 'SomethingNew'; HostName = 'graph.microsoft.com' }
+        @{ Environment = ''; HostName = 'graph.microsoft.com' }
+    ) {
+        param($Environment, $HostName)
+        Get-GraphHostName -Environment $Environment | Should -Be $HostName
+        $script:GraphHost = Get-GraphHostName -Environment $Environment
+        Invoke-GraphGetRequest -Uri "https://$HostName/v1.0/users?`$skiptoken=abc" | Should -Be "sent:https://$HostName/v1.0/users?`$skiptoken=abc"
+        foreach ($other in @('graph.microsoft.com', 'graph.microsoft.us', 'dod-graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn') | Where-Object { $_ -ne $HostName }) {
+            { Invoke-GraphGetRequest -Uri "https://$other/v1.0/users" } | Should -Throw
+        }
+    }
+    It 'sets the host from the session when it signs in' {
+        (Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Collect\Connect.ps1') -Raw) | Should -Match '\$script:GraphHost = Get-GraphHostName -Environment \(\[string\]\$context\.Environment\)'
     }
 }
