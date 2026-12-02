@@ -32,12 +32,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # The versions are pinned. Review and raise them by hand.
-      - name: Install PSScriptAnalyzer and Pester
+      # Pester 5 comes with the runner image, so it is not installed here. A
+      # second copy cannot be loaded beside it. The PSScriptAnalyzer version is
+      # pinned. Review and raise it by hand.
+      - name: Install PSScriptAnalyzer
         run: |
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
-          Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
 
       - name: Parser, PSScriptAnalyzer and Pester
         run: ./tools/Invoke-LocalCheck.ps1 -Strict

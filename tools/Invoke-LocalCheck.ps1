@@ -59,9 +59,16 @@ else {
 }
 
 Write-Output 'Pester'
-$pester = Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version.Major -ge 5 } | Sort-Object -Property Version -Descending | Select-Object -First 1
+# If an earlier step already loaded Pester 5, use that copy. A second version
+# cannot be loaded into the same session.
+$loaded = Get-Module -Name Pester | Where-Object { $_.Version.Major -ge 5 } | Select-Object -First 1
+$pester = $loaded
+if ($null -eq $pester) {
+    $pester = Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version.Major -ge 5 } | Sort-Object -Property Version -Descending | Select-Object -First 1
+}
 if ($null -ne $pester) {
-    Import-Module $pester.Path -Force
+    if ($null -eq $loaded) { Import-Module $pester.Path -Force }
+    Write-Output "  Pester $($pester.Version)"
     $configuration = New-PesterConfiguration
     $configuration.Run.Path = Join-Path -Path $root -ChildPath 'tests'
     $configuration.Run.PassThru = $true
