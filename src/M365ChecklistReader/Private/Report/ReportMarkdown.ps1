@@ -15,9 +15,9 @@ function ConvertTo-MarkdownPermissionCell {
                 if ($broad -contains [string]$name) { "**$(ConvertTo-MarkdownText $name)**" } else { ConvertTo-MarkdownText $name }
             }
         )
-        $lead = ConvertTo-MarkdownText ([string]$entry.Resource)
-        if ($Delegated) { $lead = "$lead. $(ConvertTo-MarkdownText ([string]$entry.Consent))" }
-        "${lead}: $($shown -join ', ')"
+        $text = "$(ConvertTo-MarkdownText ([string]$entry.Resource)): $($shown -join ', ')"
+        if ($Delegated) { $text = "$text. Consented by $(ConvertTo-MarkdownText (Get-ReportConsentText $entry))" }
+        $text
     }
     if (@($parts).Count -eq 0) {
         return 'None'
@@ -38,15 +38,29 @@ function Get-MarkdownApplicationTable {
     $lines.Add('')
     $lines.Add('Checks 9, 10 and 11 all use this table. Applications with broad access across the tenant and no recent sign-in come first. A permission in bold is on the tool''s list of broad permissions. The short ID is the start of the application ID. It tells two applications with one name apart.')
     $lines.Add('')
+    $showSignIn = ($Model.SignInKnown -eq $true)
+    if (-not $showSignIn -and $rows.Count -gt 0) {
+        $lines.Add('The last sign-in of each application is not shown, because the sign-in activity report could not be used. Check 10 says why.')
+        $lines.Add('')
+    }
     if ($withPermissions.Count -gt 0) {
-        $lines.Add('| Application | Short ID | Publisher | Application permissions | Delegated permissions, and who consented | Last sign-in |')
-        $lines.Add('| --- | --- | --- | --- | --- | --- |')
+        $head = '| Application | Short ID | Publisher | Application permissions | Delegated permissions, and who consented |'
+        $rule = '| --- | --- | --- | --- | --- |'
+        if ($showSignIn) {
+            $head = "$head Last sign-in |"
+            $rule = "$rule --- |"
+        }
+        $lines.Add($head)
+        $lines.Add($rule)
         foreach ($row in $withPermissions) {
             $name = [string]$row.Name
             if ($name.Trim() -eq '') { $name = 'An application with no name' }
             $cell = ConvertTo-MarkdownText $name
-            if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell ($(ConvertTo-MarkdownText ([string]$row.Note)))" }
-            $lines.Add("| $cell | $(ConvertTo-MarkdownText ([string]$row.ShortId)) | $(ConvertTo-MarkdownText ([string]$row.Publisher)) | $(ConvertTo-MarkdownPermissionCell -Group $row.ApplicationPermissions) | $(ConvertTo-MarkdownPermissionCell -Group $row.DelegatedPermissions -Delegated) | $(ConvertTo-MarkdownText ([string]$row.SignInText)) |")
+            # The note is a sentence. Inside brackets it loses its last full stop.
+            if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell ($(ConvertTo-MarkdownText (([string]$row.Note).Trim().TrimEnd('.'))))" }
+            $line = "| $cell | $(ConvertTo-MarkdownText ([string]$row.ShortId)) | $(ConvertTo-MarkdownText ([string]$row.Publisher)) | $(ConvertTo-MarkdownPermissionCell -Group $row.ApplicationPermissions) | $(ConvertTo-MarkdownPermissionCell -Group $row.DelegatedPermissions -Delegated) |"
+            if ($showSignIn) { $line = "$line $(ConvertTo-MarkdownText ([string]$row.SignInText)) |" }
+            $lines.Add($line)
         }
         $lines.Add('')
     }
@@ -142,14 +156,21 @@ function ConvertTo-MarkdownReport {
     $lines.Add("- Default domain: $(ConvertTo-MarkdownText $model.DefaultDomain)")
     $lines.Add("- Tenant ID: $(ConvertTo-MarkdownText $model.TenantId)")
     $lines.Add("- Data read on: $(ConvertTo-MarkdownText $model.ReadAt)")
-    $lines.Add("- Read by: $(ConvertTo-MarkdownText $model.SignedInAs)")
+    $readBy = "- Read by: $(ConvertTo-MarkdownText $model.SignedInAs)"
+    if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = "$readBy. $(ConvertTo-MarkdownText ([string]$model.ReaderNote))" }
+    $lines.Add($readBy)
     $lines.Add("- Tool: $(ConvertTo-MarkdownText $script:ToolName) $(ConvertTo-MarkdownText $model.ToolVersion)")
     $lines.Add("- Options: $(@($model.Options | ForEach-Object { ConvertTo-MarkdownText $_ }) -join ' ')")
-    if ($model.Missed.Count -gt 0) {
-        $lines.Add("- Steps not read: $(@($model.Missed | ForEach-Object { ConvertTo-MarkdownText ([string]$_.What) }) -join ' ')")
+    $notRead = @(Get-ItemList $model.MissedSummary.NotRead)
+    $outOfDate = @(Get-ItemList $model.MissedSummary.OutOfDate)
+    if ($notRead.Count -gt 0) {
+        $lines.Add("- Steps not read: $(@($notRead | ForEach-Object { ConvertTo-MarkdownText ([string]$_) }) -join '; ').")
     }
     else {
         $lines.Add('- Steps not read: None. Every step was read.')
+    }
+    if ($outOfDate.Count -gt 0) {
+        $lines.Add("- Out of date: $(@($outOfDate | ForEach-Object { ConvertTo-MarkdownText ([string]$_) }) -join '; ').")
     }
     $lines.Add('')
     $lines.Add('## Summary')

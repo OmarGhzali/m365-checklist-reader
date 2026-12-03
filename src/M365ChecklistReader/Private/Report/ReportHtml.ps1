@@ -143,8 +143,9 @@ function ConvertTo-HtmlPermissionCell {
             }
         )
         $lead = ConvertTo-HtmlText ([string]$entry.Resource)
-        if ($Delegated) { $lead = "$lead. $(ConvertTo-HtmlText ([string]$entry.Consent))" }
-        "<p><span class=""label"">${lead}:</span> $($shown -join ', ')</p>"
+        $after = ''
+        if ($Delegated) { $after = "<br /><span class=""small"">Consented by $(ConvertTo-HtmlText (Get-ReportConsentText $entry))</span>" }
+        "<p><span class=""label"">${lead}:</span> $($shown -join ', ')$after</p>"
     }
     if (@($parts).Count -eq 0) {
         return 'None'
@@ -164,23 +165,35 @@ function Get-HtmlApplicationTable {
     $html.Add('<section class="card" id="applications" aria-labelledby="applications-title">')
     $html.Add('<h3 id="applications-title">Applications in this tenant</h3>')
     $html.Add('<p>Checks 9, 10 and 11 all use this table. Applications with broad access across the tenant and no recent sign-in come first. A permission in bold is on the tool''s list of broad permissions. The short ID is the start of the application ID. It tells two applications with one name apart.</p>')
+    # With no last sign-in known for any application, the column is left out and
+    # the reason is said once.
+    $showSignIn = ($Model.SignInKnown -eq $true)
+    $columns = 5
+    $lastHead = ''
+    if ($showSignIn) {
+        $columns = 6
+        $lastHead = '<th scope="col">Last sign-in</th>'
+    }
+    elseif ($rows.Count -gt 0) {
+        $html.Add('<p>The last sign-in of each application is not shown, because the sign-in activity report could not be used. <a href="#check-10">Check 10</a> says why.</p>')
+    }
     $html.Add('<div class="wide">')
     $html.Add('<table class="apps">')
-    $html.Add('<thead><tr><th scope="col">Application</th><th scope="col">Short ID</th><th scope="col">Publisher</th><th scope="col">Application permissions</th><th scope="col">Delegated permissions, and who consented</th><th scope="col">Last sign-in</th></tr></thead>')
+    $html.Add("<thead><tr><th scope=""col"">Application</th><th scope=""col"">Short ID</th><th scope=""col"">Publisher</th><th scope=""col"">Application permissions</th><th scope=""col"">Delegated permissions, and who consented</th>$lastHead</tr></thead>")
     $html.Add('<tbody>')
     foreach ($row in $withPermissions) {
         $name = [string]$row.Name
         if ($name.Trim() -eq '') { $name = 'An application with no name' }
         $cell = ConvertTo-HtmlText $name
         if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell<br /><span class=""small"">$(ConvertTo-HtmlText ([string]$row.Note))</span>" }
-        $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlText ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td><td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td></tr>")
+        $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlText ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")
     }
     if ($none.Count -gt 0) {
         $names = @($none | ForEach-Object { ConvertTo-HtmlText (Get-AppLabel $_) })
-        $html.Add("<tr><td colspan=""6""><span class=""label"">No permissions granted ($($none.Count)):</span> $($names -join '; ')</td></tr>")
+        $html.Add("<tr><td colspan=""$columns""><span class=""label"">No permissions granted ($($none.Count)):</span> $($names -join '; ')</td></tr>")
     }
     if ($rows.Count -eq 0) {
-        $html.Add('<tr><td colspan="6">No applications were listed.</td></tr>')
+        $html.Add("<tr><td colspan=""$columns"">No applications were listed.</td></tr>")
     }
     $html.Add('</tbody>')
     $html.Add('</table>')
@@ -304,14 +317,21 @@ function ConvertTo-HtmlReport {
     $html.Add("<dt>Default domain</dt><dd>$(ConvertTo-HtmlText $model.DefaultDomain)</dd>")
     $html.Add("<dt>Tenant ID</dt><dd>$(ConvertTo-HtmlText $model.TenantId)</dd>")
     $html.Add("<dt>Data read on</dt><dd>$(ConvertTo-HtmlText $model.ReadAt)</dd>")
-    $html.Add("<dt>Read by</dt><dd>$(ConvertTo-HtmlText $model.SignedInAs)</dd>")
+    $readBy = ConvertTo-HtmlText $model.SignedInAs
+    if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = "$readBy<br />$(ConvertTo-HtmlText ([string]$model.ReaderNote))" }
+    $html.Add("<dt>Read by</dt><dd>$readBy</dd>")
     $html.Add("<dt>Tool</dt><dd>$(ConvertTo-HtmlText $script:ToolName) $(ConvertTo-HtmlText $model.ToolVersion)</dd>")
     $html.Add("<dt>Options</dt><dd>$(@($model.Options | ForEach-Object { ConvertTo-HtmlText $_ }) -join '<br />')</dd>")
+    $notRead = @(Get-ItemList $model.MissedSummary.NotRead)
+    $outOfDate = @(Get-ItemList $model.MissedSummary.OutOfDate)
     $missedShort = 'None. Every step was read.'
-    if ($model.Missed.Count -gt 0) {
-        $missedShort = @($model.Missed | ForEach-Object { ConvertTo-HtmlText ([string]$_.What) }) -join '<br />'
+    if ($notRead.Count -gt 0) {
+        $missedShort = (@($notRead | ForEach-Object { ConvertTo-HtmlText ([string]$_) }) -join ';<br />') + '.'
     }
     $html.Add("<dt>Steps not read</dt><dd>$missedShort</dd>")
+    if ($outOfDate.Count -gt 0) {
+        $html.Add("<dt>Out of date</dt><dd>$((@($outOfDate | ForEach-Object { ConvertTo-HtmlText ([string]$_) }) -join ';<br />') + '.')</dd>")
+    }
     $html.Add('</dl>')
     $html.Add('</section>')
 

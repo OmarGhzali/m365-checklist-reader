@@ -11,6 +11,26 @@ function Test-IsGlobalAdminRow {
     return (($Row.roleTemplateId -eq $script:GlobalAdminTemplateId) -or ($Row.roleName -eq 'Global Administrator'))
 }
 
+function Test-ReaderHoldsGlobalAdmin {
+    # True when the account that made the read is among the users with an active
+    # Global Administrator assignment. The read needs read access only, so this is
+    # worth saying once. It is a fact about the read, not a fault in the tenant.
+    param($Snapshot)
+
+    $reader = ([string]$Snapshot.signedInAs).Trim()
+    if ($reader -eq '') {
+        return $false
+    }
+    $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
+    if (-not (Test-SectionOk $section)) {
+        return $false
+    }
+    $held = @(Get-ItemList $section.data.assignments | Where-Object {
+            (Test-IsGlobalAdminRow $_) -and $_.principalType -eq 'user' -and $_.assignmentType -ne 'Eligible' -and ([string]$_.principalUpn).Trim() -eq $reader
+        })
+    return ($held.Count -gt 0)
+}
+
 function Get-PrincipalText {
     # One line that describes who holds a role assignment.
     param($Row)
@@ -231,6 +251,9 @@ function Test-CheckA1 {
     if ($section.data.eligibleRead -ne $true) {
         $evidence.Add('Eligible assignments were not read.')
     }
+    if (Test-ReaderHoldsGlobalAdmin -Snapshot $Snapshot) {
+        $evidence.Add("The account that made this read, $(([string]$Snapshot.signedInAs).Trim()), is one of these Global Administrators. The read needs only read access. The Global Reader role is enough.")
+    }
 
     $range = "$($script:GlobalAdminMinimum) to $($script:GlobalAdminMaximum)"
     $confirm = ''
@@ -361,6 +384,12 @@ function Test-CheckA4 {
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
     $evidence.Add("Cloud-only users with an active Global Administrator assignment: $($cloudOnly.Count).")
+    # The accounts that were counted, as plain facts. Nothing is judged from a name.
+    foreach ($row in $cloudOnly) { $evidence.Add((Get-PrincipalText $row)) }
+    if ($cloudOnly.Count -gt 0) {
+        $onInitialDomain = @($cloudOnly | Where-Object { [string]$_.principalUpn -match '(?i)@[^@\s]+\.onmicrosoft\.com$' })
+        $evidence.Add("Of these, signing in on the tenant's onmicrosoft.com domain: $($onInitialDomain.Count).")
+    }
 
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $caSection)) {
@@ -393,7 +422,7 @@ function Test-CheckA4 {
 
     if ($candidates.Count -gt 0) {
         $evidence.Add("Possible emergency accounts: $($candidates.Count).")
-        foreach ($row in $candidates) { $evidence.Add((Get-PrincipalText $row)) }
+        foreach ($row in $candidates) { $evidence.Add("Possible emergency account: $(Get-PrincipalText $row)") }
         return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'These accounts look like emergency accounts, because they are cloud-only Global Administrators excluded from the policies that require multi-factor sign-in. This is an inference, not proof. An excluded account needs strong sign-in protection of its own.' -ToConfirm $closing
     }
 
@@ -535,15 +564,17 @@ function Test-CheckA7 {
     }
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
+    # What the sign-in logs add. It goes last, after the setting that the status rests on.
     $successfulLegacy = 0
+    $logLine = ''
     $signInSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'signIns'
     if (Test-SectionOk $signInSection) {
         $legacy = @(Get-LegacySignIn $signInSection.data)
         $successfulLegacy = @($legacy | Where-Object { [string]$_.errorCode -eq '0' }).Count
-        $evidence.Add("Sign-ins with an older method in the logs read: $($legacy.Count), of which successful: $successfulLegacy.")
+        $logLine = "Sign-ins with an older method in the logs read: $($legacy.Count), of which successful: $successfulLegacy."
     }
     else {
-        $evidence.Add("Sign-in logs were not read. $(Get-SectionReasonText $signInSection)")
+        $logLine = "Sign-in logs were not read, so the tool could not look for sign-ins with an older method. $(Get-SectionReasonText $signInSection)"
     }
 
     $status = $null
@@ -588,6 +619,7 @@ function Test-CheckA7 {
         }
     }
 
+    $evidence.Add($logLine)
     if ($status -eq 'Pass' -and $successfulLegacy -gt 0) {
         $status = 'Warning'
         $detail = "$detail The logs still show successful sign-ins with an older method. Find out which account and device made them."

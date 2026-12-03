@@ -13,6 +13,32 @@ Describe 'Group A. Accounts and sign-in' {
             $result[0].Status | Should -Be 'Pass'
             $result[0].CisReference | Should -Be 'CIS 1.1.3'
         }
+        It 'says once, calmly, when the account that made the read is a Global Administrator' {
+            $snapshot = Get-TestSnapshot
+            # The case of the letters may differ between the session and the directory.
+            $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue 'ADA@example.com' -Force
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A1'
+            $result[0].Status | Should -Be 'Pass'
+            $line = @($result[0].Evidence | Where-Object { $_ -match 'made this read' })
+            $line | Should -HaveCount 1
+            $line[0] | Should -BeExactly 'The account that made this read, ADA@example.com, is one of these Global Administrators. The read needs only read access. The Global Reader role is enough.'
+        }
+        It 'says nothing about the reading account when it is <Case>' -ForEach @(
+            @{ Case = 'not a Global Administrator'; Reader = 'reader@example.com' }
+            @{ Case = 'not recorded'; Reader = '' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue $Reader -Force
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A1'
+            ($result[0].Evidence -join ' ') | Should -Not -Match 'made this read|Global Reader'
+        }
+        It 'does not count an eligible assignment as the reading account holding the role' {
+            $snapshot = Get-TestSnapshot
+            $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue 'ada@example.com' -Force
+            foreach ($row in @($snapshot.sections.roleAssignments.data.assignments | Where-Object { $_.principalUpn -eq 'ada@example.com' })) { $row.assignmentType = 'Eligible' }
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A1'
+            ($result[0].Evidence -join ' ') | Should -Not -Match 'made this read'
+        }
         It 'fails with one Global Administrator' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A1'
             $result[0].Status | Should -Be 'Fail'
@@ -159,6 +185,33 @@ Describe 'Group A. Accounts and sign-in' {
         }
     }
 
+    Context 'Check 4. The accounts that were counted' {
+        It 'lists the cloud-only Global Administrators it counted, and how many are on the onmicrosoft.com domain' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A4'
+            $evidence = @($result[0].Evidence)
+            $evidence[0] | Should -Be 'Cloud-only users with an active Global Administrator assignment: 2.'
+            $evidence[1] | Should -Be 'Ada Example (ada@example.com) [active]'
+            $evidence[2] | Should -Be 'Emergency Access (emergency@contoso.onmicrosoft.com) [active]'
+            $evidence[3] | Should -Be "Of these, signing in on the tenant's onmicrosoft.com domain: 1."
+        }
+        It 'judges nothing from the name of an account' {
+            $snapshot = Get-TestSnapshot
+            foreach ($row in @($snapshot.sections.roleAssignments.data.assignments | Where-Object { $_.principalUpn -eq 'emergency@contoso.onmicrosoft.com' })) { $row.principalDisplayName = 'Sam Example' }
+            $before = Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A4'
+            $after = Get-TestResult -Snapshot $snapshot -Id 'A4'
+            $after[0].Status | Should -Be $before[0].Status
+            $after[0].Detail | Should -Be $before[0].Detail
+            (@($after[0].Evidence) -join ' ') | Should -Not -Match '(?i)break.?glass|looks like an emergency account by name'
+        }
+        It 'lists the accounts also when no policy could be looked at' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A4'
+            $evidence = @($result[0].Evidence)
+            $evidence[0] | Should -Match '^Cloud-only users with an active Global Administrator assignment: 1\.'
+            $evidence[1] | Should -Match '^Cara Example \(cara@example\.org\) \[active\]$'
+            $evidence[2] | Should -Be "Of these, signing in on the tenant's onmicrosoft.com domain: 0."
+        }
+    }
+
     Context 'Check 5. Multi-factor sign-in' {
         It 'passes with an enabled policy for all users and all apps' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A5'
@@ -291,6 +344,25 @@ Describe 'Group A. Accounts and sign-in' {
             }
             $result = Get-TestResult -Snapshot $snapshot -Id 'A7'
             $result[0].Status | Should -Be 'Warning'
+        }
+    }
+
+    Context 'Check 7. The order of the evidence' {
+        It 'puts the fact the status rests on first, and what the logs add last' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.securityDefaults.data.isEnabled = $true
+            $snapshot.sections.signIns = [pscustomobject]@{ status = 'Unavailable'; reason = 'The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.'; data = $null; code = 'Licence' }
+            $result = Get-TestResult -Snapshot $snapshot -Id 'A7'
+            $result[0].Status | Should -Be 'Pass'
+            $evidence = @($result[0].Evidence)
+            $evidence[0] | Should -Be 'Security defaults are on.'
+            $evidence[-1] | Should -Match '^Sign-in logs were not read, so the tool could not look for sign-ins with an older method\.'
+        }
+        It 'keeps the same order when the logs were read' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A7'
+            $evidence = @($result[0].Evidence)
+            $evidence[0] | Should -Not -Match 'Sign-ins with an older method'
+            $evidence[-1] | Should -Match '^Sign-ins with an older method in the logs read: \d+, of which successful: \d+\.$'
         }
     }
 
@@ -544,6 +616,25 @@ Describe 'Group B. Applications' {
 }
 
 Describe 'Group C. Mail' {
+
+    Context 'Check 12. The policy that Microsoft manages for mail applications' {
+        It 'knows the policy under the spelling <_>' -ForEach @('microsoft-user-default-allow-consent-apps', 'microsoft-user-allow-default-consent-apps', 'microsoft-user-default-consent-apps', 'Microsoft-User-Default-Allow-Consent-Apps') {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.authorizationPolicy.data.permissionGrantPoliciesAssigned = @("ManagePermissionGrantsForSelf.$_")
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B12'
+            $result[0].Status | Should -Be 'Warning'
+            $text = @($result[0].Evidence) -join ' '
+            $text | Should -Match 'A built-in policy that Microsoft manages\. Microsoft describes it as letting users approve popular mail applications for mail permissions, under conditions that Microsoft updates\.'
+            $text | Should -Match ([regex]::Escape("(Microsoft policy '$_')"))
+            $text | Should -Not -Match 'which this tool does not know|custom policy'
+        }
+        It 'still says so when Microsoft ships a policy that the tool does not know' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.authorizationPolicy.data.permissionGrantPoliciesAssigned = @('ManagePermissionGrantsForSelf.microsoft-user-something-new')
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B12'
+            (@($result[0].Evidence) -join ' ') | Should -Match 'which this tool does not know'
+        }
+    }
 
     Context 'Check 13. SPF' {
         It 'passes with one record ending in -all' {

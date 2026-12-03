@@ -564,7 +564,8 @@ Describe 'What the reports say about each check' {
         $table | Should -Match '<td>14d82eec</td><td>Microsoft</td>'
         $table | Should -Match 'Microsoft application\. This tool signs in through it\.'
         $table | Should -Match '<strong>full_access_as_app</strong>'
-        $table | Should -Match 'Microsoft Graph\. 2 users, each for themselves:</span> Mail\.Read, offline_access'
+        $table | Should -Match 'Microsoft Graph:</span> Mail\.Read, offline_access<br /><span class="small">Consented by 2 users, each for themselves</span>'
+        $table | Should -Match '<th scope="col">Last sign-in</th>'
         $table | Should -Match '2023-02-01, more than 90 days ago'
         $table | Should -Match '<td colspan="6"><span class="label">No permissions granted \(2\):</span> Old Notes Tool \(ID cccc0006\); Team Wiki \(ID cccc0007\)</td>'
     }
@@ -579,7 +580,90 @@ Describe 'What the reports say about each check' {
         $helper = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.displayName -eq 'Calendar Helper' })[0]
         $helper.delegatedPermissions[0] | Add-Member -NotePropertyName principalUpn -NotePropertyValue 'cara@example.org'
         $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Markdown
-        $markdown | Should -Match 'Users, each for themselves: cara@example\.org'
+        $markdown | Should -Match 'Microsoft Graph: [^|;]*\. Consented by cara@example\.org, for themselves'
+        # No name is followed by a second colon.
+        $markdown | Should -Not -Match 'cara@example\.org:'
+        $markdown | Should -Not -Match 'each for themselves:'
+    }
+    It 'reads well when an administrator, one user or several users consented' {
+        $poorMarkdown | Should -Match 'Consented by an administrator, for all users'
+        $poorMarkdown | Should -Match 'Consented by 2 users, each for themselves'
+        ($poorMarkdown -cmatch 'Consented by An ') | Should -BeFalse
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $helper = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.displayName -eq 'Calendar Helper' })[0]
+        $own = @($helper.delegatedPermissions | Where-Object { $_.consentType -ne 'AllPrincipals' })
+        $own.Count | Should -BeGreaterThan 1
+        $own[0] | Add-Member -NotePropertyName principalUpn -NotePropertyValue 'cara@example.org'
+        $own[1] | Add-Member -NotePropertyName principalUpn -NotePropertyValue 'dan@example.org'
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Html
+        $html | Should -Match 'Consented by cara@example\.org, dan@example\.org, each for themselves'
+    }
+    It 'puts no full stop inside the brackets after the name of an application' {
+        $poorMarkdown | Should -Match '\(Microsoft application\. This tool signs in through it\) \|'
+        $poorMarkdown | Should -Not -Match '\.\) \|'
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $tool = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.appId -eq '14d82eec-204b-4c2f-b7e8-296a70dab67e' })[0]
+        $tool.appId = '00000003-0000-0000-c000-000000000000'
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Markdown
+        $markdown | Should -Match '\(Microsoft application\) \|'
+        $markdown | Should -Not -Match 'Microsoft application\.\)'
+    }
+    It 'leaves the last sign-in column out, and says once why, when no sign-in is known' {
+        $partial = Get-TestPartialSnapshot
+        $partialResult = @(Test-M365Checklist -Snapshot $partial)
+        $partialHtml = ConvertTo-M365ChecklistReport -Snapshot $partial -Result $partialResult -Format Html
+        $partialMarkdown = ConvertTo-M365ChecklistReport -Snapshot $partial -Result $partialResult -Format Markdown
+        foreach ($text in @($partialHtml, $partialMarkdown)) {
+            # 'Not known' was the text of every cell in the column.
+            ($text -cmatch '(\| |<td>)Not known') | Should -BeFalse
+            @([regex]::Matches($text, 'The last sign-in of each application is not shown, because the sign-in activity report could not be used\.')).Count | Should -Be 1
+        }
+        $partialMarkdown | Should -Match '(?m)^\| Application \| Short ID \| Publisher \| Application permissions \| Delegated permissions, and who consented \|$'
+        $partialMarkdown | Should -Match 'Check 10 says why\.'
+        $partialHtml | Should -Not -Match '<th scope="col">Last sign-in</th>'
+        $partialHtml | Should -Match '<a href="#check-10">Check 10</a> says why\.'
+        $partialHtml | Should -Match '<td colspan="5"><span class="label">No permissions granted'
+        # Every row of the table has as many cells as the head.
+        $table = $partialMarkdown.Substring($partialMarkdown.IndexOf('| Application | Short ID'))
+        $table = ($table -split "`n`n", 2)[0]
+        foreach ($line in @($table -split "`n")) { @([regex]::Matches($line, '(?<!\\)\|')).Count | Should -Be 6 }
+        # With sign-ins known, the column is there and the sentence is not.
+        $poorMarkdown | Should -Match '\| Last sign-in \|'
+        $poorMarkdown | Should -Not -Match 'is not shown, because'
+    }
+    It 'says the label of the missed steps once under About this read' {
+        $partial = Get-TestPartialSnapshot
+        $partialResult = @(Test-M365Checklist -Snapshot $partial)
+        $partialHtml = ConvertTo-M365ChecklistReport -Snapshot $partial -Result $partialResult -Format Html
+        $partialMarkdown = ConvertTo-M365ChecklistReport -Snapshot $partial -Result $partialResult -Format Markdown
+        $partialMarkdown | Should -Match '(?m)^- Steps not read: the report of registered sign-in methods and sign-in logs; Exchange Online settings; eligible \(just in time\) role assignments\.$'
+        $partialMarkdown | Should -Match '(?m)^- Out of date: application sign-in activity\.$'
+        $partialMarkdown | Should -Not -Match 'Steps not read: Not read'
+        $facts = $partialHtml.Substring($partialHtml.IndexOf('<dl class="facts">'))
+        $facts = $facts.Substring(0, $facts.IndexOf('</dl>'))
+        $facts | Should -Match '<dt>Steps not read</dt><dd>the report of registered sign-in methods and sign-in logs;<br />Exchange Online settings;<br />eligible \(just in time\) role assignments\.</dd>'
+        $facts | Should -Match '<dt>Out of date</dt><dd>application sign-in activity\.</dd>'
+        $facts | Should -Not -Match 'Not read:|Out of date:'
+        # The full section keeps its own labels.
+        $partialMarkdown | Should -Match '\*\*Not read: Exchange Online settings\.\*\*'
+        $goodMarkdown = ConvertTo-M365ChecklistReport -Snapshot (Get-TestSnapshot) -Result @(Test-M365Checklist -Snapshot (Get-TestSnapshot)) -Format Markdown
+        $goodMarkdown | Should -Match '(?m)^- Steps not read: None\. Every step was read\.$'
+        $goodMarkdown | Should -Not -Match '(?m)^- Out of date:'
+    }
+    It 'says once under About this read when the reading account is a Global Administrator' {
+        $snapshot = Get-TestSnapshot
+        $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue 'ada@example.com' -Force
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html
+        $markdown | Should -Match '(?m)^- Read by: ada@example\.com\. This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough\.$'
+        $html | Should -Match '<dt>Read by</dt><dd>ada@example\.com<br />This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough\.</dd>'
+        foreach ($text in @($markdown, $html)) {
+            @([regex]::Matches($text, 'This account holds the Global Administrator role')).Count | Should -Be 1
+            @([regex]::Matches($text, 'is one of these Global Administrators')).Count | Should -Be 1
+        }
+        $snapshot | Add-Member -NotePropertyName signedInAs -NotePropertyValue 'reader@example.com' -Force
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Markdown) | Should -Not -Match 'Global Reader role is enough'
     }
     It 'gives checks 9 to 11 their own status and a short finding' {
         foreach ($number in 9..11) {

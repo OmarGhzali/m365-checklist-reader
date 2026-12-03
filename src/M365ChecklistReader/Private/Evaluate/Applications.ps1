@@ -182,13 +182,17 @@ function Get-ApplicationRow {
                 $forAll = ($first.consentType -eq 'AllPrincipals')
                 $scopes = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-ItemList $_.scopes } | ForEach-Object { [string]$_ }))
                 $users = @(Get-DistinctText -Text @($group.Group | ForEach-Object { [string]$_.principalUpn }))
+                # Who consented. ConsentBy reads on after the words 'Consented by'.
                 $consent = 'An administrator, for all users'
+                $consentBy = 'an administrator, for all users'
                 $userCount = 0
                 if (-not $forAll) {
                     $userCount = $group.Group.Count
-                    if ($users.Count -gt 0) { $consent = "Users, each for themselves: $($users -join ', ')" }
-                    elseif ($userCount -eq 1) { $consent = '1 user, for themselves' }
-                    else { $consent = "$userCount users, each for themselves" }
+                    if ($users.Count -eq 1) { $consentBy = "$($users[0]), for themselves" }
+                    elseif ($users.Count -gt 1) { $consentBy = "$($users -join ', '), each for themselves" }
+                    elseif ($userCount -eq 1) { $consentBy = '1 user, for themselves' }
+                    else { $consentBy = "$userCount users, each for themselves" }
+                    $consent = $consentBy
                 }
                 $broad = @()
                 if ($forAll) { $broad = @($scopes | Where-Object { Test-IsBroadPermission $_ }) }
@@ -196,6 +200,7 @@ function Get-ApplicationRow {
                     Resource    = $resource
                     ForAllUsers = $forAll
                     Consent     = $consent
+                    ConsentBy   = $consentBy
                     UserCount   = $userCount
                     Scopes      = $scopes
                     Broad       = $broad

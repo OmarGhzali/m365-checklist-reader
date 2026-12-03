@@ -115,6 +115,26 @@ function Get-ReportMissedPart {
     }
 }
 
+function Get-ReportMissedSummary {
+    # The short form of what was missed, for 'About this read'. The label is said
+    # once by the report, so the 'Not read:' and 'Out of date:' at the start of
+    # each entry are taken off here.
+    param($Missed)
+
+    $notRead = @()
+    $outOfDate = @()
+    foreach ($part in @(Get-ItemList $Missed)) {
+        $what = ([string]$part.What).Trim()
+        if ($what -match '^Out of date:\s*(.+?)\.?$') { $outOfDate += $Matches[1] }
+        elseif ($what -match '^Not read:\s*(.+?)\.?$') { $notRead += $Matches[1] }
+        elseif ($what -ne '') { $notRead += $what.TrimEnd('.') }
+    }
+    return [pscustomobject]@{
+        NotRead   = @($notRead)
+        OutOfDate = @($outOfDate)
+    }
+}
+
 function Get-ReportOptionText {
     # The options the read was made with, one line each.
     param($Snapshot)
@@ -165,6 +185,15 @@ function Get-ReportModel {
     if ($null -ne $tableOwner) {
         $applications = @(Get-ItemList $tableOwner.Data.Applications)
     }
+    # When no application has a known last sign-in, the table leaves the column out
+    # and says once why, in place of 'Not known' on every row.
+    $signInKnown = (@(Get-ItemList $applications | Where-Object { [string]$_.SignInState -ne 'NotKnown' -and -not [string]::IsNullOrWhiteSpace([string]$_.SignInState) }).Count -gt 0)
+
+    $readerNote = ''
+    if (Test-ReaderHoldsGlobalAdmin -Snapshot $Snapshot) {
+        $readerNote = 'This account holds the Global Administrator role. The read needs only read access. The Global Reader role is enough.'
+    }
+    $missed = @(Get-ReportMissedPart -Snapshot $Snapshot -Result $all)
 
     return [pscustomobject]@{
         TenantName    = $tenantName
@@ -174,15 +203,28 @@ function Get-ReportModel {
         ReadAtIso     = [string](ConvertTo-IsoText $Snapshot.collectedAt)
         ToolVersion   = $toolVersion
         SignedInAs    = $signedInAs
+        ReaderNote    = $readerNote
         Options       = @(Get-ReportOptionText -Snapshot $Snapshot)
         Counts        = $counts
         Sentence      = (Get-SummarySentence -Result $all)
         FirstLook     = $first
-        Missed        = @(Get-ReportMissedPart -Snapshot $Snapshot -Result $all)
+        Missed        = $missed
+        MissedSummary = (Get-ReportMissedSummary -Missed $missed)
         Results       = $all
         Applications  = $applications
+        SignInKnown   = $signInKnown
         TableOwner    = $tableOwner
     }
+}
+
+function Get-ReportConsentText {
+    # Who consented to a group of delegated permissions, to read on after the words
+    # 'Consented by'. Results from an older version have the Consent field only.
+    param($Entry)
+
+    $text = [string]$Entry.ConsentBy
+    if ([string]::IsNullOrWhiteSpace($text)) { $text = [string]$Entry.Consent }
+    return $text
 }
 
 function Get-ReportNextStep {
