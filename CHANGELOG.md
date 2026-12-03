@@ -6,6 +6,24 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The changes made after that run are listed first.
 
+### After a second read of a live tenant
+
+In that read the sign-in to Exchange Online ended with "User canceled authentication", although nobody cancelled. The cause is not known. Nothing here is known to fix it.
+
+- The report and the app no longer say that the sign-in was cancelled. They say that it did not finish, that Microsoft's sign-in window reported it as cancelled, and what to try, in order. Older snapshots show the new words too.
+- Both sign-ins come at the start of a read, Microsoft Graph and then Exchange Online, before anything is read. The tenant of the Exchange Online session is still checked before anything is read through it.
+- New: `-OlderExchangeSignIn`, and the box "Use the older sign-in window for Exchange Online" in the app. It passes `-DisableWAM` to the Exchange Online sign-in when the installed module has that switch. It is something to try. The choice is recorded in the snapshot and shown under "About this read".
+- The app shows a lasting notice on the running screen as soon as the sign-in to Exchange Online does not finish, and the same next steps on the results screen. The note about the sign-in window says that there are two sign-ins.
+- The account name is no longer passed to the Exchange Online sign-in.
+- The report says once when the account that made the read is a Global Administrator. Global Reader is enough.
+- "Steps not read" is said once in the run facts. What is out of date has its own line.
+- Check 4 lists the cloud-only Global Administrators it counted, and how many sign in on the `onmicrosoft.com` domain.
+- Check 7 gives the fact its status rests on first.
+- Application table: no full stop inside the brackets after a name, "Consented by ..." in place of a second colon, and no "Last sign-in" column when no sign-in is known. The reason is said once above the table.
+- Check 12 knows the built-in policy that Microsoft manages for popular mail applications, under the three spellings of its ID.
+- Check 14 says why the signing configuration is missing when Exchange Online was not read.
+- A read that fails before anything is written no longer leaves an empty folder. Only a folder that the same run made is removed, and only while it is empty.
+
 ### After a review before release
 
 - Exchange Online is read only when its session is for the same tenant as the Microsoft Graph session. Before, a session that was open for another tenant was reused, and its mailboxes could be written into the wrong report. If the tenants differ, or cannot be established, nothing is read from Exchange Online, and the report says so with a next step.

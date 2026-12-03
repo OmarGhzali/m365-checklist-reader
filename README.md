@@ -64,10 +64,10 @@ The start screen has two main buttons.
 1. Look at the line under the button. It says "Ready to read", or "Set-up needed".
 2. If set-up is needed, the screen shows "Set-up for reading a tenant", with the command to install each missing module and a **Copy** button beside it. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command, press Enter and answer Yes if asked. Then choose **Check again**. If only the Exchange Online module is missing, you can choose **Skip the mail checks** in place of installing it.
 3. Check "Where the report is saved". See [Where the report is saved](#where-the-report-is-saved).
-4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, leave out the HTML report, give a tenant ID, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
+4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
 5. Choose **Read a tenant**. If a box holds something that cannot be used, the app says so beside that box and reads nothing.
-6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. The app never sees, asks for or stores your password.
-7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. **Cancel** stops the read. If a sign-in window is open, you must close that window yourself.
+6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. The app never sees, asks for or stores your password. There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. Both come before anything is read, so a sign-in that does not finish is known in the first minute.
+7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. If the sign-in to Exchange Online does not finish, a notice above the steps says so at once. You can let the read finish without the mail checks, or cancel and read again. **Cancel** stops the read. If a sign-in window is open, you must close that window yourself.
 8. If you close the app during a read, it asks first. If you choose to stop, it stops the read, signs out and closes.
 
 **Open a saved snapshot** works offline. Nobody signs in and nothing is read from a tenant. Choose a `snapshot.json` file from an earlier output folder. The app evaluates it again and writes new results to the folder shown under "Where the report is saved".
@@ -116,6 +116,18 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 - **Nothing happens, and the folder has an unusual name.** Windows changes some folder names before the launcher starts, so the launcher cannot put this right. A name with a word between two percent signs, such as `%TEMP%`, is one. Move the extracted folder to a place with a plain name, such as `C:\Tools\m365-checklist-reader`. Names with spaces, brackets, `&`, `^`, `!`, `'`, `,`, `;`, `=` or a single `%` were tested and work.
 - **A console window says "Microsoft 365 Checklist Reader could not start".** PowerShell could not run the app, and the app could not show a message box. The reason is in the other console window, which is minimised on the taskbar.
 - **Anything else.** A message box says why, and the console window stays open with the same message. Find it on the taskbar. Copy the message when you report the problem, and leave out anything that names your tenant.
+
+### If the sign-in to Exchange Online does not finish
+
+The PowerShell console may show `Error Acquiring Token: User canceled authentication.` although you did not cancel. Microsoft's sign-in window reports the same thing when you close it and when it closes by itself. This has been seen on Windows PowerShell 5.1 with ExchangeOnlineManagement 3.11.1, when a passkey was chosen at the Exchange Online sign-in. We do not know the cause.
+
+The read carries on without Exchange Online. Checks 16 to 18 are then `NotAvailable`, and check 14 looks at DNS only. Things to try, in this order:
+
+1. Read again.
+2. At the Exchange Online sign-in, choose another sign-in method, if the account has one.
+3. Tick **Use the older sign-in window for Exchange Online** under Options, or pass `-OlderExchangeSignIn` on the command line. The tool then passes `-DisableWAM` to `Connect-ExchangeOnline`, which Microsoft documents for sign-in problems with the Windows account broker. Nobody has confirmed that this lets a passkey sign-in finish. It is something to try, not a fix.
+
+If none of these works, the rest of the report is still good. Please report what you saw, and leave out anything that names your tenant.
 
 ### Starting the app from PowerShell
 
@@ -215,7 +227,7 @@ The tool signs in as you, with delegated permissions. It asks Microsoft Graph fo
 | `RoleManagement.Read.Directory` | Read admin role definitions, active role assignments and eligible role assignments. | A1 to A4 |
 | `AuditLog.Read.All` | Read sign-in logs, the authentication method registration report and application sign-in activity. | A6 to A8, B10 |
 
-A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it.
+A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it. When the account that made the read holds Global Administrator, the report says so once, under "About this read" and on check 1.
 
 For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them. If a read is refused, the check is reported as `NotAvailable` with the reason.
 
@@ -267,6 +279,7 @@ Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\exa
 | `-OutputPath` | Folder to write to. Created if it does not exist. Required. |
 | `-SnapshotPath` | A saved `snapshot.json` to evaluate. Nothing is read from a tenant. |
 | `-SkipExchange` | Do not connect to Exchange Online. Checks 16 to 18 become `NotAvailable`. |
+| `-OlderExchangeSignIn` | Ask the ExchangeOnlineManagement module for its older sign-in window, by its `-DisableWAM` switch. Something to try when the Exchange Online sign-in window closes by itself. It is not known to help. A module without that switch signs in as usual, and a warning says so. The choice is shown under "About this read". |
 | `-SkipDns` | Do not make DNS lookups. Checks 13 to 15 become `NotAvailable`. |
 | `-TenantId` | The tenant to sign in to. |
 | `-SignInLogDays` | Days of sign-in logs to read, 1 to 30. Default 30. The licence may keep fewer. |
@@ -353,6 +366,8 @@ In the Markdown report, an address in text from the tenant is written so that no
 - Exchange Online is read with `Get-` cmdlets only, and only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so.
 - DNS records are looked up with `Resolve-DnsName`, for the verified domains of the tenant only. This is the one connection that does not go through Microsoft's modules. It goes to the DNS server that this computer uses, or the one you name.
 - The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer.
+- The tool removes no file. It removes one thing only: the output folder that the same run made, when the run ends before anything was written into it. The call it uses cannot remove a folder that holds anything, and the scan holds it to that one form in one file.
+- Both sign-ins get fixed arguments. The tool names no account and passes no secret. The only argument that a choice of yours adds is the tenant for Microsoft Graph, and `-DisableWAM` for Exchange Online when you ask for the older sign-in window. A test fails if another argument is added.
 - The tool can sign out. `Disconnect-MgGraph` and `Disconnect-ExchangeOnline -Confirm:$false` are called in one file, `Invoke-SessionSignOut.ps1`, in that exact form, and only for a session that the tool opened itself. Signing out ends the session in PowerShell. It changes nothing in the tenant. The scan fails if either command appears anywhere else or in another form.
 - A test, the scan, reads the module source as a syntax tree. It fails when the source uses a command, a type, a method or a construct that is not on its lists. The lists are in `tests/ReadOnlyScan.ps1`.
   - Every command is listed by name. There is no rule for all `Get-` commands. The Graph request, the DNS lookup, the two sign-ins and the file commands must each be written in one exact form, in one named file.
@@ -375,7 +390,9 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - Exchange Online is read only when the tool can see that its session is for the same tenant as the Microsoft Graph session. This was tested with stand-ins. With a real session it depends on what `Get-ConnectionInformation` reports, which has not been tried.
 - If the output folder holds a `report.html` or a `snapshot.json` that the run would not write, the run stops and asks for another folder. The tool removes no file.
 - The printed HTML report was checked as a PDF made by one browser. Other browsers and printers may lay it out differently.
-- **The app window has been used for one real read.** In that read the sign-in to Microsoft Graph worked and the reports were written. The sign-in to Exchange Online was cancelled, so reading Exchange Online through the app has not been tried on a live tenant. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
+- **The sign-in to Exchange Online has not yet finished in any real read.** The app window has been used for real reads of one tenant. Each time the sign-in to Microsoft Graph worked and the reports were written. Each time the sign-in to Exchange Online ended with "User canceled authentication", although nobody cancelled. The cause is not known. So reading Exchange Online has not been tried on a live tenant, and nothing in this version is known to make that sign-in work. The older sign-in window is an option to try. See [If the sign-in to Exchange Online does not finish](#if-the-sign-in-to-exchange-online-does-not-finish).
+- Both sign-ins now come at the start of a read. This order, the notice in the app, and the older sign-in window were tested with stand-ins only.
+- A read that fails before anything is written leaves no empty folder. If the path had parent folders that did not exist, those stay. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
 - The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
 - Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
 - Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. The tool asks Microsoft Graph to keep its sign-in inside its own process, so that other PowerShell windows are not affected. This has not yet been confirmed with a live sign-in.
