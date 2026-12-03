@@ -1300,7 +1300,7 @@ Describe 'App window: the window file' {
         $start | Should -Match 'Only reads'
         $start | Should -Match 'Nothing in the tenant is created, changed or removed'
         $start | Should -Match 'never sees or stores your password'
-        $start | Should -Match 'Nothing is sent anywhere else'
+        $start | Should -Match 'The report is saved here and sent nowhere'
         $start | Should -Match 'Works offline, with no sign-in'
         $run = Get-TestScreenText -ScreenName 'RunPanel'
         $run | Should -Match 'You sign in to Microsoft, not to this app'

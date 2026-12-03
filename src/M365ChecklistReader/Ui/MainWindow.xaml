@@ -846,7 +846,7 @@
                         <Path Grid.Column="0" Style="{StaticResource TrustShape}" Data="{StaticResource Shape.Computer}"/>
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="Stays on this computer" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock Style="{StaticResource TrustLine}" Text="Nothing is sent anywhere else."/>
+                            <TextBlock Style="{StaticResource TrustLine}" Text="The report is saved here and sent nowhere."/>
                         </StackPanel>
                     </Grid>
                 </UniformGrid>
