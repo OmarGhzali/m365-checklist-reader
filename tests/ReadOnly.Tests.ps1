@@ -76,6 +76,7 @@ Describe 'The scanner catches what it should' {
         @{ Name = 'an Exchange Get- cmdlet'; File = 'Exchange.ps1'; Code = 'Get-Mailbox -ResultSize Unlimited | ForEach-Object { $_.Name }' }
         @{ Name = 'the DNS lookup'; File = 'Dns.ps1'; Code = 'Resolve-DnsName @parameters' }
         @{ Name = 'a local folder'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'New-Item -ItemType Directory -Path $OutputPath | Out-Null' }
+        @{ Name = 'the empty folder of this run taken away'; File = 'Invoke-M365ChecklistReader.ps1'; Code = '[System.IO.Directory]::Delete($createdFolder)' }
         @{ Name = 'a list'; File = 'Example.ps1'; Code = "`$list = New-Object 'System.Collections.Generic.List[string]'; `$list.Add('a')" }
         @{ Name = 'text work on data already read'; File = 'Example.ps1'; Code = 'if ([string]::IsNullOrWhiteSpace($a)) { $b = [regex]::Replace($a.Trim(), "x", "y") }' }
         @{ Name = 'a field chosen by name'; File = 'Example.ps1'; Code = '$value = [string]$entry.$field' }
@@ -117,6 +118,11 @@ Describe 'The scanner catches what it should' {
         @{ Name = 'a method reached through ForEach-Object by position'; Code = '$a | ForEach-Object Delete' }
         @{ Name = 'a folder made on another computer'; Code = 'New-Item -ItemType Directory -Path \\host\share\x' }
         @{ Name = 'a folder made outside the one allowed form'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'New-Item -ItemType Directory -Path $OutputPath -Force' }
+        @{ Name = 'a folder removed with everything in it'; File = 'Invoke-M365ChecklistReader.ps1'; Code = '[System.IO.Directory]::Delete($createdFolder, $true)' }
+        @{ Name = 'another folder removed'; File = 'Invoke-M365ChecklistReader.ps1'; Code = '[System.IO.Directory]::Delete($OutputPath)' }
+        @{ Name = 'a folder removed in another file'; File = 'Save-TextFile.ps1'; Code = '[System.IO.Directory]::Delete($createdFolder)' }
+        @{ Name = 'a file removed through .NET'; File = 'Invoke-M365ChecklistReader.ps1'; Code = '[System.IO.File]::Delete($createdFolder)' }
+        @{ Name = 'a folder removed with a command'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'Remove-Item -LiteralPath $createdFolder' }
         @{ Name = 'a file written to another computer'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath ''\\host\share\x'' -Value $Text -Encoding UTF8' }
         @{ Name = 'a file written in another form'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath $Path -Value $Text -Encoding UTF8 -Stream Zone.Identifier' }
         @{ Name = 'a path on another computer in a string'; Code = '$p = "\\host\share\x"' }

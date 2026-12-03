@@ -97,10 +97,15 @@ function Invoke-M365ChecklistReader {
 
     # The output folder is made before anything is read from a tenant, so that a
     # folder that cannot be made is found before the long read, not after it.
-    if (-not (Test-Path -LiteralPath $OutputPath -PathType Container)) {
+    $createdFolder = ''
+    $folderIsNew = (-not (Test-Path -LiteralPath $OutputPath -PathType Container))
+    if ($folderIsNew) {
         New-Item -ItemType Directory -Path $OutputPath | Out-Null
     }
     $folder = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
+    # Remembered only when this run made the folder, so that it can be taken away
+    # again if the run ends before anything was written into it.
+    if ($folderIsNew) { $createdFolder = $folder }
     $snapshotFile = Join-Path -Path $folder -ChildPath 'snapshot.json'
     $resultFile = Join-Path -Path $folder -ChildPath 'results.json'
     $markdownFile = Join-Path -Path $folder -ChildPath 'report.md'
@@ -132,40 +137,57 @@ function Invoke-M365ChecklistReader {
     }
 
     $signedOut = @()
-    if ($null -eq $snapshot) {
-        try {
-            $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer -OlderExchangeSignIn:$OlderExchangeSignIn
+    $finished = $false
+    try {
+        if ($null -eq $snapshot) {
+            try {
+                $live = Get-M365ChecklistSnapshot -TenantId $TenantId -SkipExchange:$SkipExchange -SkipDns:$SkipDns -SignInLogDays $SignInLogDays -MaxSignIns $MaxSignIns -DnsServer $DnsServer -OlderExchangeSignIn:$OlderExchangeSignIn
+            }
+            finally {
+                # Runs when the read ends, fails or is stopped.
+                if ($SignOut) {
+                    $signedOut = @(Invoke-SessionSignOut)
+                }
+            }
+            Invoke-StepNote -Step SaveSnapshot
+            $json = ConvertTo-Json -InputObject $live -Depth 30 -Compress
+            Save-TextFile -Path $snapshotFile -Text $json -Force:$Force
+            # Evaluate what was saved, so that a later run from the file gives the same answer.
+            $snapshot = ConvertFrom-Json -InputObject $json
         }
-        finally {
-            # Runs when the read ends, fails or is stopped.
-            if ($SignOut) {
-                $signedOut = @(Invoke-SessionSignOut)
+
+        Invoke-StepNote -Step Evaluate
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        Invoke-StepNote -Step WriteReports
+
+        $resultDocument = [pscustomobject][ordered]@{
+            schemaVersion = $script:SnapshotSchemaVersion
+            tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
+            collectedAt   = ConvertTo-IsoText $snapshot.collectedAt
+            tenant        = $snapshot.tenant
+            results       = $results
+        }
+        Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth 10) -Force:$Force
+        Save-TextFile -Path $markdownFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) -Force:$Force
+        if ($Html) {
+            Save-TextFile -Path $htmlFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html) -Force:$Force
+        }
+        $finished = $true
+    }
+    finally {
+        # A read that fails or is stopped before anything was written would leave
+        # an empty folder behind. The folder is removed only if this run made it,
+        # and only while it is empty: this call does not remove a folder that holds
+        # anything. It is the one thing the tool ever removes.
+        if (-not $finished -and $createdFolder -ne '') {
+            try {
+                [System.IO.Directory]::Delete($createdFolder)
+            }
+            catch {
+                Write-Verbose 'The output folder holds files or could not be removed, so it was left in place.'
             }
         }
-        Invoke-StepNote -Step SaveSnapshot
-        $json = ConvertTo-Json -InputObject $live -Depth 30 -Compress
-        Save-TextFile -Path $snapshotFile -Text $json -Force:$Force
-        # Evaluate what was saved, so that a later run from the file gives the same answer.
-        $snapshot = ConvertFrom-Json -InputObject $json
     }
-
-    Invoke-StepNote -Step Evaluate
-    $results = @(Test-M365Checklist -Snapshot $snapshot)
-    Invoke-StepNote -Step WriteReports
-
-    $resultDocument = [pscustomobject][ordered]@{
-        schemaVersion = $script:SnapshotSchemaVersion
-        tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
-        collectedAt   = ConvertTo-IsoText $snapshot.collectedAt
-        tenant        = $snapshot.tenant
-        results       = $results
-    }
-    Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth 10) -Force:$Force
-    Save-TextFile -Path $markdownFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) -Force:$Force
-    if ($Html) {
-        Save-TextFile -Path $htmlFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html) -Force:$Force
-    }
-
     Write-Verbose "Output written to $folder."
     if ($PassThru) {
         return $results

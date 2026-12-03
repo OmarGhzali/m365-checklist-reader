@@ -106,6 +106,10 @@ function Get-ReadOnlyStaticRule {
         'System.Net.WebUtility'               = @{ Member = @('HtmlEncode') }
         'System.Globalization.CultureInfo'    = @{ Member = @('InvariantCulture') }
         'System.Globalization.DateTimeStyles' = @{ Member = @('AdjustToUniversal', 'AssumeUniversal') }
+        # Takes away the output folder that the same run made, when the run ends
+        # before anything was written into it. This form of Delete takes one
+        # argument and does not remove a folder that holds anything.
+        'System.IO.Directory'                 = @{ Member = @('Delete'); File = @('Invoke-M365ChecklistReader.ps1'); Text = '[System.IO.Directory]::Delete($createdFolder)' }
     }
 }
 

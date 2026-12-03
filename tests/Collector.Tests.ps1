@@ -571,6 +571,62 @@ Describe 'The older sign-in window for Exchange Online' {
     }
 }
 
+Describe 'An output folder that a failed run would leave empty' {
+    BeforeAll {
+        $notSnapshot = Join-Path -Path $TestDrive -ChildPath 'not-a-snapshot.json'
+        Set-Content -LiteralPath $notSnapshot -Value '{ "schemaVersion": 1, "sections": { } }' -Encoding UTF8
+    }
+    AfterEach {
+        Uninstall-CollectorStub
+    }
+
+    It 'takes away the folder it made when the read fails before anything is written' {
+        # The stand-ins have no session and refuse a sign-in, so the read fails at its start.
+        Install-CollectorStub
+        $global:M365StubSession.Graph = $false
+        $folder = Join-Path -Path $TestDrive -ChildPath 'left-empty\2026-12-03 0900'
+        { Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue } | Should -Throw
+        Test-Path -LiteralPath $folder | Should -BeFalse
+        # Only the folder itself. A parent folder that was made on the way stays.
+        Test-Path -LiteralPath (Split-Path -Path $folder -Parent) | Should -BeTrue
+    }
+    It 'leaves a folder that was there before, even when it is empty' {
+        Install-CollectorStub
+        $global:M365StubSession.Graph = $false
+        $folder = Join-Path -Path $TestDrive -ChildPath 'was-there'
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        { Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue } | Should -Throw
+        Test-Path -LiteralPath $folder -PathType Container | Should -BeTrue
+    }
+    It 'leaves the folder when it holds anything, and removes no file' {
+        Install-CollectorStub
+        $folder = Join-Path -Path $TestDrive -ChildPath 'holds-snapshot'
+        # The read works and the snapshot is saved. Then the evaluation fails.
+        $module = Get-Module -Name M365ChecklistReader
+        & $module { function script:Test-M365Checklist { throw 'The evaluation failed in this test.' } }
+        try {
+            { Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -WarningAction SilentlyContinue } | Should -Throw
+        }
+        finally {
+            Import-Module (Get-TestModuleManifest) -Force
+        }
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') | Should -BeTrue
+    }
+    It 'keeps the folder of a run that finished' {
+        Install-CollectorStub
+        $folder = Join-Path -Path $TestDrive -ChildPath 'finished'
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -WarningAction SilentlyContinue | Out-Null
+        @(Get-ChildItem -LiteralPath $folder).Count | Should -Be 3
+    }
+    It 'removes a folder in one place only, by a call that cannot remove a folder that holds anything' {
+        $source = Get-TestSourceFolder
+        $hits = @(Get-ChildItem -LiteralPath $source -Recurse -File -Include '*.ps1', '*.psm1' | Select-String -Pattern 'Remove-Item|::Delete\(|\.Delete\(|rmdir|\bdel\b' )
+        $hits | Should -HaveCount 1
+        $hits[0].Line.Trim() | Should -BeExactly '[System.IO.Directory]::Delete($createdFolder)'
+        $hits[0].Path | Should -Match 'Invoke-M365ChecklistReader\.ps1$'
+    }
+}
+
 Describe 'The plan of steps' {
     BeforeAll {
         $module = Get-Module -Name M365ChecklistReader
