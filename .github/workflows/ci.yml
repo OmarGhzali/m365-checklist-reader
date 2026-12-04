@@ -37,10 +37,24 @@ jobs:
       # pinned. Review and raise it by hand.
       - name: Install PSScriptAnalyzer
         run: |
-          # The runner sometimes starts without the gallery registered.
-          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default }
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
+          # The runner sometimes starts without the gallery registered, and the
+          # gallery commands of Windows PowerShell sometimes fail once for no
+          # reason of ours. So the install is tried up to three times.
+          $done = $false
+          foreach ($try in 1..3) {
+            try {
+              if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default -ErrorAction Stop }
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop
+              Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force -ErrorAction Stop
+              $done = $true
+              break
+            }
+            catch {
+              Write-Host "Try $try failed: $($_.Exception.Message)"
+              Start-Sleep -Seconds 15
+            }
+          }
+          if (-not $done) { throw 'PSScriptAnalyzer could not be installed.' }
 
       - name: Parser, PSScriptAnalyzer and Pester
         run: ./tools/Invoke-LocalCheck.ps1 -Strict
