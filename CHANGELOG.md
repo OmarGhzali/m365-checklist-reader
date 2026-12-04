@@ -6,6 +6,21 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The changes made after that run are listed first.
 
+### A new look, and whose app it is
+
+Nothing here changes what the tool reads, how it signs in or what a check reports.
+
+- The app window is drawn from one set of named parts: two fonts with Segoe UI to fall back on, one scale of corners, three control heights, line icons with one stroke, hairlines in place of shadows, and short eased motion. When Windows is set to show no animation, the app shows none.
+- Start screen: the two actions are two rows of one group, "A live tenant" and "A saved snapshot", each with its button at the end. The folder and Options follow. At 1000 by 680 nothing needs scrolling.
+- The remembered tenant has a strip of its own under "Ready to read", with "Forget" at its end. The long tenant ID no longer wraps in half a card.
+- Results screen: the seven tiles are now one filter bar with a large numeral in each segment. The chosen segment is raised, with a border and a bar. The list shows the shape of a status first and its name under the title.
+- The header says "by Nexa Core Security" beside the mark. The window icon is the mark.
+- New: About, opened with the round i button or F1. It gives the name, the version, "Made and owned by Nexa Core Security", the copyright, the MIT licence and the web address as plain text, and says that the app is not made, endorsed or supported by Microsoft. While it is open, the keys of the screen under it do nothing.
+- The HTML report has the same fonts, corners and status shapes, large numerals for the counts, and tables with hairlines. It is still one file with no script and nothing loaded, and still prints in black on white.
+- Both reports end with "Made with Microsoft 365 Checklist Reader by Nexa Core Security."
+- The border of a button or a box is lighter than before. It still has a contrast of 3 to 1 on every surface it sits on.
+- There is no dark theme yet.
+
 ### Remembering the tenant
 
 - New in the app: the box "Remember this tenant on this computer" under Options. It is off by default. When it is ticked, a read that got as far as knowing the tenant keeps the tenant ID, its default domain and the name of the account that read it, in one small file under `%LOCALAPPDATA%\M365 Checklist Reader`. No password, token or sign-in is kept. You still sign in each time.

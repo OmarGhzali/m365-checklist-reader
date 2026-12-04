@@ -15,7 +15,7 @@ There are two ways to use it. Both do the same work and write the same files.
 
 ## Use the app
 
-The app is called Microsoft 365 Checklist Reader. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
+The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its header, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
 
 The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
 
@@ -53,15 +53,15 @@ Choose these only if you downloaded the ZIP from this repository yourself. You w
 
 The launcher starts PowerShell for this one run. It does not change the script setting of your PC or of your account.
 
-Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed in its usual place, `C:\Program Files\PowerShell\7`, and the Microsoft Graph module is found there and not in Windows PowerShell. The launcher starts each program by its full path and does not search for one. The app says which one it runs in, under **Details** on the "Read a tenant" card or in the set-up steps. Install the modules from that same PowerShell.
+Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed in its usual place, `C:\Program Files\PowerShell\7`, and the Microsoft Graph module is found there and not in Windows PowerShell. The launcher starts each program by its full path and does not search for one. The app says which one it runs in, under **Details** in the "A live tenant" row or in the set-up steps. Install the modules from that same PowerShell.
 
 ### Step 3. Read a tenant, or open a saved snapshot
 
-The start screen has two main buttons.
+The start screen has one group with two rows, "A live tenant" and "A saved snapshot". Each row ends with its button. Under the group are three short lines on what the app does with your data, then the folder the report is saved in, then **Options**. At the usual window size all of it is in view without scrolling.
 
 **Read a tenant** signs in and reads the settings. It takes a few minutes.
 
-1. Look at the line under the button. It says "Ready to read", or "Set-up needed".
+1. Look at the line in the "A live tenant" row. It says "Ready to read", or "Set-up needed".
 2. If set-up is needed, the screen shows "Set-up for reading a tenant", with the command to install each missing module and a **Copy** button beside it. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command, press Enter and answer Yes if asked. Then choose **Check again**. If only the Exchange Online module is missing, you can choose **Skip the mail checks** in place of installing it.
 3. Check "Where the report is saved". See [Where the report is saved](#where-the-report-is-saved).
 4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, ask the app to remember the tenant, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
@@ -86,9 +86,9 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 ### Step 4. Look at the results
 
 - The sentence at the top sums up the results, worst first. For example: "9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check."
-- The tiles under it count the checks for each status. Choose a tile to show only those checks. **All** shows every check. A tile with no checks cannot be chosen.
+- The filter under it is one bar with a segment for each status. Each segment shows how many checks have that status, as a large numeral with the shape and the name of the status. Choose a segment to show only those checks. **All** shows every check. A segment with no checks cannot be chosen. The chosen segment is raised, with a border and a bar under it.
 - Each status is shown as words and a shape, not as a colour alone.
-- The list shows the checks in groups A to D. Choose a check to see what it means, the evidence, how it is checked, the related CIS reference and any licence note. **Copy** copies the detail of that check as text.
+- The list at the left shows the checks in groups A to D, each with the shape of its status first and the name of the status under its title. Choose a check to see what it means, the evidence, how it is checked, the related CIS reference and any licence note. **Copy** copies the detail of that check as text.
 - **Open the report** opens the HTML report in your browser. The report is a file on your PC.
 - **Open the folder** shows the files in File Explorer.
 - **Start again** goes back to the start screen.
@@ -103,9 +103,10 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 
 - Every control can be reached with the Tab key. Hold Alt to see the underlined letter of each button and box, then press that letter.
 - Enter starts **Read a tenant** on the start screen. Escape cancels a read.
-- On the results screen, the status tiles work as one group. Tab moves to the group, and the arrow keys move between the tiles. In the list, the arrow keys move between the checks, and typing a number jumps to that check.
+- F1, or the round **i** button at the top right, opens **About**. It names the app, its version, its owner, the copyright and the licence, and gives the web address of Nexa Core Security as text to read. The app opens nothing on the web. Escape or **Close** closes it. While it is open, the keys of the screen under it do nothing, and a read that is going carries on.
+- On the results screen, the segments of the status filter work as one group. Tab moves to the group, and the arrow keys move between the segments. In the list, the arrow keys move between the checks, and typing a number jumps to that check.
 - When a message appears, the keyboard focus moves to it. When it is closed, the focus goes back.
-- The app has its own light colours. In a high-contrast theme it uses the colours of Windows in their place. It follows the display scaling of Windows. The window can be resized: in a narrow window, the list and the detail are placed one above the other. See [Limitations](#limitations) for what has not been tested yet.
+- The app has its own light colours. In a high-contrast theme it uses the colours of Windows in their place. It follows the display scaling of Windows. The window can be resized: in a narrow window, each button of the start screen goes under its words, and the list and the detail are placed one above the other. A control answers the pointer with a short fade, and a screen fades in. When Windows is set to show no animation, the app shows none. There is no dark theme yet. See [Limitations](#limitations) for what has not been tested yet.
 
 ### If the app does not start
 
@@ -154,8 +155,8 @@ If you read the same tenant often, tick **Remember this tenant on this computer*
 - **What is kept:** three values, after a read that got as far as knowing the tenant. They are the tenant ID, the tenant's default domain and the name of the account that read it. The tick itself is kept too.
 - **What is not kept:** no password, no token and no sign-in. You still sign in each time, and the app still signs out after each read.
 - **Where:** one small file, `remembered-tenant.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It is for your Windows account only and is not copied to OneDrive. It is plain text. Anyone who can read your Windows profile can read it.
-- **What it does:** at the next start the Tenant box holds the tenant ID, and a line under "Ready to read" says which tenant was read last and by which account. The tenant ID is given to the Microsoft Graph sign-in, as a tenant that you type is. The account name is only shown. It is not passed to either sign-in.
-- **How to forget:** choose **Forget** beside that line, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time.
+- **What it does:** at the next start the Tenant box holds the tenant ID, and a strip under "Ready to read" says which tenant was read last and by which account. The tenant ID is given to the Microsoft Graph sign-in, as a tenant that you type is. The account name is only shown. It is not passed to either sign-in.
+- **How to forget:** choose **Forget** at the end of that strip, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time.
 
 If the app cannot write to that folder, it says so in one line under the box and carries on. The read and the report are not affected.
 
@@ -348,8 +349,9 @@ The Markdown and HTML reports hold the same content, in this order.
 6. A table of all 24 checks. In the HTML report each row links to its check, and each check links back.
 7. The checks, group by group. Checks 9 to 11 share one table of applications. It gives each application's name, the start of its application ID, its publisher, its application permissions, its delegated permissions with who consented, and its last sign-in. Applications with broad access across the tenant and no recent sign-in come first. Applications with no permissions are in one line.
 8. Checks 19 to 24 as one sign-off table, with room to write who confirmed each one, the date and a note.
+9. One last line: "Made with Microsoft 365 Checklist Reader by Nexa Core Security." It says whose tool made the report. The report itself is yours.
 
-The HTML report can be printed. It prints in black on white, and a status is told by its shape and its words.
+The HTML report uses the same fonts, corners, status shapes and colours as the app window. It can be printed. It prints in black on white, and a status is told by its shape and its words.
 
 ### Fields of a result
 
@@ -410,7 +412,9 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - The printed HTML report was checked as a PDF made by one browser. Other browsers and printers may lay it out differently.
 - **The sign-in to Exchange Online has not yet finished in any real read.** The app window has been used for real reads of one tenant. Each time the sign-in to Microsoft Graph worked and the reports were written. Each time the sign-in to Exchange Online ended with "User canceled authentication", although nobody cancelled. The cause is not known. So reading Exchange Online has not been tried on a live tenant, and nothing in this version is known to make that sign-in work. The older sign-in window is an option to try. See [If the sign-in to Exchange Online does not finish](#if-the-sign-in-to-exchange-online-does-not-finish).
 - Both sign-ins now come at the start of a read. This order, the notice in the app, and the older sign-in window were tested with stand-ins only.
-- A read that fails before anything is written leaves no empty folder. If the path had parent folders that did not exist, those stay. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Please report what you find.
+- A read that fails before anything is written leaves no empty folder. If the path had parent folders that did not exist, those stay. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Its look was checked in pictures drawn from the window at 100% scaling, with the example data. Please report what you find.
+- The app has a light theme only. A dark theme is left for later.
+- On the taskbar the app can be grouped with PowerShell, because PowerShell runs it. The window itself carries the mark of Nexa Core Security as its icon.
 - The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
 - Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
 - Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. The tool asks Microsoft Graph to keep its sign-in inside its own process, so that other PowerShell windows are not affected. This has not yet been confirmed with a live sign-in.
@@ -457,7 +461,8 @@ This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and
 - output files with no token-like strings;
 - the collector, run against stand-ins that record every call;
 - signing out: only when the tool connected, and never when a session was open already;
-- the app window: its logic, the names that screen readers use, the contrast of every pair of colours it uses, access keys that are not used twice on a screen, and opening a saved snapshot through the window code.
+- the app window: its logic, the names that screen readers use, the contrast of every pair of colours it uses, access keys that are not used twice on a screen, and opening a saved snapshot through the window code;
+- the look of the app and of the report: the named fonts, corners and lengths of motion, no motion when Windows shows none, and the owner in the header, in About and at the foot of both reports.
 
 ## Security
 
@@ -466,5 +471,7 @@ To report a security problem in this tool privately, see [SECURITY.md](SECURITY.
 ## Licence
 
 MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Nexa Core Security.
+
+Microsoft 365 Checklist Reader is made and owned by Nexa Core Security. It is not made, endorsed or supported by Microsoft.
 
 This tool is not made, endorsed or supported by Microsoft. Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.
