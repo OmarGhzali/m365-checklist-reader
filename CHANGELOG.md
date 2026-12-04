@@ -6,6 +6,15 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The changes made after that run are listed first.
 
+### Remembering the tenant
+
+- New in the app: the box "Remember this tenant on this computer" under Options. It is off by default. When it is ticked, a read that got as far as knowing the tenant keeps the tenant ID, its default domain and the name of the account that read it, in one small file under `%LOCALAPPDATA%\M365 Checklist Reader`. No password, token or sign-in is kept. You still sign in each time.
+- At the next start the Tenant box is filled from that file, and a line says which tenant was read last, with a "Forget" action. Forgetting, or unticking the box, empties the values in the file. The app deletes nothing.
+- The file is checked each time it is read. A file that fails a check is ignored. If the folder cannot be written, the app says so in one line and carries on.
+- The account name is not passed to either sign-in.
+- `results.json` names the account that made the read, in `signedInAs`. The report and `snapshot.json` already did.
+- The command line is not changed. The module commands keep nothing.
+
 ### After a second read of a live tenant
 
 In that read the sign-in to Exchange Online ended with "User canceled authentication", although nobody cancelled. The cause is not known. Nothing here is known to fix it.

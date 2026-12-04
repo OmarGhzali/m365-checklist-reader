@@ -64,7 +64,7 @@ The start screen has two main buttons.
 1. Look at the line under the button. It says "Ready to read", or "Set-up needed".
 2. If set-up is needed, the screen shows "Set-up for reading a tenant", with the command to install each missing module and a **Copy** button beside it. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command, press Enter and answer Yes if asked. Then choose **Check again**. If only the Exchange Online module is missing, you can choose **Skip the mail checks** in place of installing it.
 3. Check "Where the report is saved". See [Where the report is saved](#where-the-report-is-saved).
-4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
+4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, ask the app to remember the tenant, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
 5. Choose **Read a tenant**. If a box holds something that cannot be used, the app says so beside that box and reads nothing.
 6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. The app never sees, asks for or stores your password. There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. Both come before anything is read, so a sign-in that does not finish is known in the first minute.
 7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. If the sign-in to Exchange Online does not finish, a notice above the steps says so at once. You can let the read finish without the mail checks, or cancel and read again. **Cancel** stops the read. If a sign-in window is open, you must close that window yourself.
@@ -145,8 +145,25 @@ This opens the same window, in the PowerShell you typed the commands in.
 - Evaluates the snapshot against the 24 checks. This step works offline, so a saved snapshot can be evaluated again later.
 - Writes one result for each check, as JSON, as a Markdown report and, if asked, as one HTML file.
 
+## Remembering the tenant
+
+The app keeps nothing between runs unless you ask it to. The Tenant box is empty at each start, and you choose the tenant when you sign in.
+
+If you read the same tenant often, tick **Remember this tenant on this computer** under Options. It is off by default.
+
+- **What is kept:** three values, after a read that got as far as knowing the tenant. They are the tenant ID, the tenant's default domain and the name of the account that read it. The tick itself is kept too.
+- **What is not kept:** no password, no token and no sign-in. You still sign in each time, and the app still signs out after each read.
+- **Where:** one small file, `remembered-tenant.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It is for your Windows account only and is not copied to OneDrive. It is plain text. Anyone who can read your Windows profile can read it.
+- **What it does:** at the next start the Tenant box holds the tenant ID, and a line under "Ready to read" says which tenant was read last and by which account. The tenant ID is given to the Microsoft Graph sign-in, as a tenant that you type is. The account name is only shown. It is not passed to either sign-in.
+- **How to forget:** choose **Forget** beside that line, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time.
+
+If the app cannot write to that folder, it says so in one line under the box and carries on. The read and the report are not affected.
+
+The app checks the file each time it reads it. A file that is not exactly what the app writes is ignored as a whole. The command line never reads or writes this file: `Invoke-M365ChecklistReader` keeps nothing.
+
 ## What it does not do
 
+- It keeps nothing between runs, unless you tick "Remember this tenant on this computer" in the app. See [Remembering the tenant](#remembering-the-tenant).
 - It does not change anything. See [How read-only is kept](#how-read-only-is-kept).
 - It does not fix findings.
 - It does not check the backup. Checks 19 to 24 are about a system outside the tenant, so they are always reported as `Manual`.
@@ -351,7 +368,7 @@ Version 0.2.0 adds these fields after them. No field was renamed or removed.
 
 **The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
 
-The tool never asks for, reads or stores a token, password or application secret. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
+The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 
 - Names and facts read from the tenant, such as the name of an application, lose only two shapes: a JSON Web Token, and the word `Bearer` followed by a long value. Each is replaced by `[removed]`. Nothing else in a name is changed, so an application called "Password: reset portal" is shown under that name.
 - Error text and messages from a service are cleaned further. The value after an `Authorization` header is removed. So is the value after `password`, `pwd`, `secret`, `client_secret`, `client_assertion`, `access_token`, `refresh_token`, `id_token` or `api_key`, when it is followed by `=` or `:`. In an address, the values of `sig=` and `code=` are removed.
@@ -366,6 +383,7 @@ In the Markdown report, an address in text from the tenant is written so that no
 - Exchange Online is read with `Get-` cmdlets only, and only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so.
 - DNS records are looked up with `Resolve-DnsName`, for the verified domains of the tenant only. This is the one connection that does not go through Microsoft's modules. It goes to the DNS server that this computer uses, or the one you name.
 - The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer.
+- The app window writes one more file, and only when you tick "Remember this tenant on this computer": `remembered-tenant.json` in its own folder under `%LOCALAPPDATA%`. See [Remembering the tenant](#remembering-the-tenant). The scan holds that write, and the making of that folder, to one exact form each in one file, `UiMemory.ps1`. The window code can make no other folder and write no other file.
 - The tool removes no file. It removes one thing only: the output folder that the same run made, when the run ends before anything was written into it. The call it uses cannot remove a folder that holds anything, and the scan holds it to that one form in one file.
 - Both sign-ins get fixed arguments. The tool names no account and passes no secret. The only argument that a choice of yours adds is the tenant for Microsoft Graph, and `-DisableWAM` for Exchange Online when you ask for the older sign-in window. A test fails if another argument is added.
 - The tool can sign out. `Disconnect-MgGraph` and `Disconnect-ExchangeOnline -Confirm:$false` are called in one file, `Invoke-SessionSignOut.ps1`, in that exact form, and only for a session that the tool opened itself. Signing out ends the session in PowerShell. It changes nothing in the tenant. The scan fails if either command appears anywhere else or in another form.
