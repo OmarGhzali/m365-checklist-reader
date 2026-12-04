@@ -6,7 +6,7 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.0, not yet released. It has been run against one live tenant. The faults that run showed have been fixed, and the fixes were tested against saved example data only. See [Limitations](#limitations).
+Status: version 0.2.0, not yet released. It has been run against one live tenant, and one of those reads was complete, with Exchange Online. The faults those reads showed have been fixed, and the fixes were tested against saved example data only. See [Limitations](#limitations).
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -120,13 +120,32 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 
 ### If the sign-in to Exchange Online does not finish
 
-The PowerShell console may show `Error Acquiring Token: User canceled authentication.` although you did not cancel. Microsoft's sign-in window reports the same thing when you close it and when it closes by itself. This has been seen on Windows PowerShell 5.1 with ExchangeOnlineManagement 3.11.1, when a passkey was chosen at the Exchange Online sign-in. We do not know the cause.
+The PowerShell console may show `Error Acquiring Token: User canceled authentication.` although you did not cancel. Microsoft's sign-in window reports the same thing when you close it and when it closes by itself. The read carries on without Exchange Online. Checks 16 to 18 are then `NotAvailable`, and check 14 looks at DNS only.
 
-The read carries on without Exchange Online. Checks 16 to 18 are then `NotAvailable`, and check 14 looks at DNS only. Things to try, in this order:
+This is what was seen on one PC. It is not a rule, and the cause is not known.
 
-1. Read again.
-2. At the Exchange Online sign-in, choose another sign-in method, if the account has one.
-3. Tick **Use the older sign-in window for Exchange Online** under Options, or pass `-OlderExchangeSignIn` on the command line. The tool then passes `-DisableWAM` to `Connect-ExchangeOnline`, which Microsoft documents for sign-in problems with the Windows account broker. Nobody has confirmed that this lets a passkey sign-in finish. It is something to try, not a fix.
+- The PC ran Windows PowerShell 5.1 with ExchangeOnlineManagement 3.11.1. The account signed in with a passkey.
+- Every read from the app ended this way at the Exchange Online sign-in, on several days. The sign-in to Microsoft Graph worked each time.
+- Then the same person signed in to Exchange Online once from a plain PowerShell window, with the two commands below. That sign-in worked.
+- After that, the app signed in to Exchange Online at the first try. The app had not been changed.
+
+Tests on the same PC ruled some causes out. The sign-in also worked from a minimised console, from a background worker, after the Microsoft Graph sign-in in the same process, and with another window in front. So none of those was the cause. We do not know why the first sign-in from a plain window made the difference, or whether it would on another PC.
+
+Things to try, in this order:
+
+1. Sign in to Exchange Online once from a plain PowerShell window, then sign out again, then read again from the app. Open Windows PowerShell and type:
+
+   ```powershell
+   Connect-ExchangeOnline -ShowBanner:$false
+   Disconnect-ExchangeOnline
+   ```
+
+   The first command opens Microsoft's sign-in window. The second asks you to confirm, and ends the session. Neither changes anything in the tenant. This helped on the one PC above. It is not known to help on any other.
+2. Read again.
+3. At the Exchange Online sign-in, choose another sign-in method, if the account has one.
+4. Tick **Use the older sign-in window for Exchange Online** under Options, or pass `-OlderExchangeSignIn` on the command line. The tool then passes `-DisableWAM` to `Connect-ExchangeOnline`, which Microsoft documents for sign-in problems with the Windows account broker. On the PC above it did not help. It is something to try, not a fix.
+
+The tool signs in to Microsoft Graph first and to Exchange Online second, and that order stays. In a test, signing in to Exchange Online first broke the Microsoft Graph module in the same PowerShell process, because the two modules load different versions of the same library.
 
 If none of these works, the rest of the report is still good. Please report what you saw, and leave out anything that names your tenant.
 
@@ -368,7 +387,7 @@ Version 0.2.0 adds these fields after them. No field was renamed or removed.
 | `ReasonCode` | For `NotAvailable`, a short code for the cause, such as `SignInCancelled`, `Licence`, `Permission`, `Skipped` or `StaleData`. |
 | `Data` | Structured data for the report, or nothing. Check 9 holds the rows of the application table in `Data.Applications`. Checks 9 to 11 hold their short summary lines in `Data.Summary`. |
 
-**The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
+**The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. For each mailbox the snapshot keeps its address, display name, alias and Exchange IDs. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
 
 The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 
@@ -403,14 +422,14 @@ This shows what the code asks for. It cannot control what the signed-in account 
 
 ## Limitations
 
-- **Run against one live tenant only.** That run was made through the app window. It showed faults in the report, which have been fixed. The fixes were tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. They have not yet been tried in a new read of a live tenant. Expect more faults. Please report them.
+- **Run against one live tenant only.** The reads were made through the app window. One of them was complete: Microsoft Graph, Exchange Online and DNS were all read, so checks 14 and 16 to 18 had real data for the first time. Each read showed faults in the report, which have been fixed. The fixes were tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. The latest fixes, to the mail checks, have not yet been tried in a new read of a live tenant. One tenant is a small sample. Expect more faults. Please report them.
 - The tool knows a short list of Microsoft's own applications by their application IDs. An application that is not on the list is marked as Microsoft's only when Microsoft Graph says that a Microsoft tenant owns it.
 - Application sign-in activity is often out of date or empty in a tenant without Microsoft Entra ID P1 or P2. When the newest sign-in in the whole report is more than 30 days older than the read, check 10 is reported as `NotAvailable` and no application is called unused.
 - Microsoft's modules may keep their own temporary or cache files outside the output folder, for example for sign-in. The tool does not control that and does not remove them.
 - Exchange Online is read only when the tool can see that its session is for the same tenant as the Microsoft Graph session. This was tested with stand-ins. With a real session it depends on what `Get-ConnectionInformation` reports, which has not been tried.
 - If the output folder holds a `report.html` or a `snapshot.json` that the run would not write, the run stops and asks for another folder. The tool removes no file.
 - The printed HTML report was checked as a PDF made by one browser. Other browsers and printers may lay it out differently.
-- **The sign-in to Exchange Online has not yet finished in any real read.** The app window has been used for real reads of one tenant. Each time the sign-in to Microsoft Graph worked and the reports were written. Each time the sign-in to Exchange Online ended with "User canceled authentication", although nobody cancelled. The cause is not known. So reading Exchange Online has not been tried on a live tenant, and nothing in this version is known to make that sign-in work. The older sign-in window is an option to try. See [If the sign-in to Exchange Online does not finish](#if-the-sign-in-to-exchange-online-does-not-finish).
+- **The sign-in to Exchange Online has failed on one PC for a reason that is not known.** In the first reads of one tenant, the sign-in to Exchange Online ended each time with "User canceled authentication", although nobody cancelled. It began to work after the same person had signed in to Exchange Online once from a plain PowerShell window. The app was not changed in between. Nothing in this version is known to prevent the fault. See [If the sign-in to Exchange Online does not finish](#if-the-sign-in-to-exchange-online-does-not-finish).
 - Both sign-ins now come at the start of a read. This order, the notice in the app, and the older sign-in window were tested with stand-ins only.
 - A read that fails before anything is written leaves no empty folder. If the path had parent folders that did not exist, those stay. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Its look was checked in pictures drawn from the window at 100% scaling, with the example data. Please report what you find.
 - The app has a light theme only. A dark theme is left for later.
@@ -427,7 +446,11 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - Check 5 and check 7: the tool reads the main conditions of a Conditional Access policy. It does not model every combination of conditions. An unusual policy may be read wrongly.
 - Check 8: only interactive user sign-ins are read, and only a summary is given. A person must read the logs.
 - Check 10: sign-in activity comes from a beta Microsoft Graph endpoint, which can change without notice. Some applications work without signing in.
-- Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete.
+- Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete. It goes by the name of a permission only. Permissions that only read the directory, such as `Directory.Read.All`, are not counted as broad.
+- Check 16: a forwarding target is shown with an address only when it is an address already, or when it is one of the mailboxes that were read. The tool does not read mail contacts, mail users or groups. A target that is one of those is listed under "a recipient the tool could not place", and the check is then a `Warning`, because such a target may lead outside the business. The display name of a target is never used to match it to a mailbox, because a contact outside can carry the same name.
+- Check 16: the tool reports the forwarding mode of each outbound spam policy. It does not know what Microsoft does with the mode `Automatic` in a given tenant.
+- Check 17: a mailbox that Microsoft 365 makes for itself, such as the discovery search mailbox, is known by its type or by the start of its address. Such a mailbox does not count against the check.
+- Check 18: the tool does not read the rules of anti-phishing policies, so it cannot say whether a custom policy is applied, or to whom. It does not read the preset security policies, which take the place of these settings for the people they cover.
 - Check 13: the tool cannot tell whether the SPF record lists every service that sends mail for the business. It does not count DNS lookups or follow `include` and `redirect`.
 - Check 14: only the Microsoft 365 selectors, `selector1` and `selector2`, are looked up.
 - Checks 13 to 15: lookups use the DNS server of the computer that runs the tool, unless `-DnsServer` is given. A filtered or internal DNS server can give a different answer from the public one.

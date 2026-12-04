@@ -4,7 +4,20 @@ All notable changes to this tool are listed here.
 
 ## 0.2.0 (unreleased)
 
-No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The changes made after that run are listed first.
+No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. One of those reads was complete, with Exchange Online. The changes made after the latest read are listed first.
+
+### After the first complete read of a live tenant
+
+In this read the sign-in to Exchange Online worked, so checks 14 and 16 to 18 had real data for the first time. The faults below were all in how that data was reported.
+
+- Check 16: a forwarding target is shown as a name and an address, such as "Dana Example (dana@example.org)". Exchange Online gives some targets as a name, an ID or an older Exchange address. Those are matched to the mailboxes that were read. The older Exchange address is never shown. A target that cannot be matched is said to be not resolved.
+- Check 16: a target counts as inside the business only when it is an address on a domain of the tenant, or one of the mailboxes that were read. Before, every target with no address in it counted as inside. Targets that cannot be placed have their own count, and the check is then a `Warning`.
+- Check 16: the forwarding mode of an outbound spam policy is said in words.
+- Check 17: mailboxes that Microsoft 365 makes for itself, such as the discovery search mailbox, are listed apart and do not cause a `Warning`. The count says how many mailboxes are of each kind. Whether auditing is on for the organisation is a sentence.
+- Check 18: settings read "on", "off" or "not set" in place of `True` and `False`. A threshold that was not reported is left out. The "enabled" field of an anti-phishing policy is no longer shown as on or off: Microsoft documents it as reserved for its own use.
+- Checks 9 and 11: more permissions count as broad. They include `Directory.AccessAsUser.All`, the shared and whole-mailbox permissions, and the families that manage roles, privileged access and tenant-wide policy.
+- The snapshot keeps the display name, alias and Exchange IDs of each mailbox, so that forwarding targets can be matched. A snapshot from before does not hold them, and says so under check 16.
+- README: what was seen of the Exchange Online sign-in on one PC, and a first thing to try. The cause is still not known.
 
 ### A new look, and whose app it is
 
