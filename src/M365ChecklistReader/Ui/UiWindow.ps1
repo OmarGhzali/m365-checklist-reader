@@ -13,6 +13,8 @@ function Initialize-UiWindow {
 
     $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Ui\MainWindow.xaml'
     $markup = Get-Content -LiteralPath $path -Raw -Encoding UTF8
+    # No motion when Windows is set to show none.
+    $markup = Get-UiMarkup -Markup $markup -Animate ([bool][System.Windows.SystemParameters]::ClientAreaAnimation)
     $window = [System.Windows.Markup.XamlReader]::Parse($markup)
 
     $control = @{}
@@ -40,6 +42,7 @@ function Initialize-UiWindow {
         ThemeHandler      = $null
         HighContrast      = $false
         ReturnFocus       = $null
+        AboutReturnFocus  = $null
         CloseWhenStopped  = $false
         # The results document of the last run, and the remembered tenant, if any.
         Document          = $null
@@ -52,7 +55,12 @@ function Initialize-UiWindow {
     if ($window.Width -gt $area.Width) { $window.Width = [System.Math]::Max($window.MinWidth, $area.Width) }
     if ($window.Height -gt $area.Height) { $window.Height = [System.Math]::Max($window.MinHeight, $area.Height) }
 
-    $control.VersionText.Text = "Version $($script:ToolVersion). This app makes no update check and sends no usage data."
+    $control.VersionText.Text = "Version $($script:ToolVersion), by Nexa Core Security. This app makes no update check and sends no usage data."
+    $about = Get-UiAbout
+    $control.AboutTitle.Text = [string]$about.Title
+    $control.AboutOwner.Text = [string]$about.Owner
+    $control.AboutList.ItemsSource = @($about.Row)
+    $control.AboutNote.Text = [string]$about.Note
 
     Add-UiHandler
     Show-UiTheme
@@ -94,6 +102,8 @@ function Add-UiHandler {
     $control.MaxSignInsBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field MaxSignIns } catch { Show-UiError -ErrorObject $_ } })
     $control.DnsServerBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field DnsServer } catch { Show-UiError -ErrorObject $_ } })
 
+    $control.AboutButton.Add_Click({ try { Show-UiAbout } catch { Show-UiError -ErrorObject $_ } })
+    $control.AboutCloseButton.Add_Click({ try { Hide-UiAbout } catch { Show-UiError -ErrorObject $_ } })
     $control.MessageCloseButton.Add_Click({ try { Hide-UiMessage } catch { Show-UiError -ErrorObject $_ } })
     $control.MessageAction1.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction1.Tag) } catch { Show-UiError -ErrorObject $_ } })
     $control.MessageAction2.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction2.Tag) } catch { Show-UiError -ErrorObject $_ } })
@@ -144,6 +154,23 @@ function Add-UiHandler {
             catch { Show-UiError -ErrorObject $_ }
         })
     $window.Add_SizeChanged({ try { Show-UiLayout } catch { Show-UiError -ErrorObject $_ } })
+    # F1 opens the About sheet. While it is open, Escape closes it and goes no further,
+    # so that it cannot also cancel a read.
+    $window.Add_PreviewKeyDown({
+            try {
+                $open = ($script:UiState.Control.AboutPanel.Visibility -eq 'Visible')
+                $key = [string]$args[1].Key
+                if ($key -eq 'F1' -and -not $open) {
+                    Show-UiAbout
+                    $args[1].Handled = $true
+                }
+                elseif ($key -eq 'Escape' -and $open) {
+                    Hide-UiAbout
+                    $args[1].Handled = $true
+                }
+            }
+            catch { Show-UiError -ErrorObject $_ }
+        })
     # Closing the window during a read asks first, in the window itself.
     $window.Add_Closing({
             try {
@@ -251,6 +278,57 @@ function Show-UiScreen {
     # reads it. Tab then goes to the tiles and the list.
     $focus = @{ Start = $control.ReadButton; Run = $control.CancelButton; Result = $control.ResultSummary }
     [void]$focus[$Name].Focus()
+}
+
+function Get-UiAboutCover {
+    # Everything the About sheet covers.
+    param()
+
+    $control = $script:UiState.Control
+    return @($control.HeaderBar, $control.MessagePanel, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
+}
+
+function Show-UiAbout {
+    # Opens the About sheet over the window. Everything under it is switched off until
+    # it is closed, so that no access key, Enter or Escape reaches a control it hides.
+    # A read that is going carries on.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    if ($control.AboutPanel.Visibility -eq 'Visible') {
+        return
+    }
+    $state.AboutReturnFocus = [System.Windows.Input.Keyboard]::FocusedElement
+    foreach ($part in @(Get-UiAboutCover)) { $part.IsEnabled = $false }
+    $control.AboutPanel.Visibility = 'Visible'
+    $control.AboutScroll.ScrollToTop()
+    $state.Window.UpdateLayout()
+    # The focus starts on the title, so that a screen reader reads whose app this is.
+    [System.Windows.Automation.AutomationProperties]::SetName($control.AboutTitle, "About $($control.AboutTitle.Text). $($control.AboutOwner.Text)")
+    [void]$control.AboutTitle.Focus()
+}
+
+function Hide-UiAbout {
+    # Closes the About sheet and gives the focus back to where it was.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    if ($control.AboutPanel.Visibility -ne 'Visible') {
+        return
+    }
+    $control.AboutPanel.Visibility = 'Collapsed'
+    foreach ($part in @(Get-UiAboutCover)) { $part.IsEnabled = $true }
+    $back = $state.AboutReturnFocus
+    $state.AboutReturnFocus = $null
+    $usable = ($null -ne $back -and $null -ne $back.PSObject.Properties['IsVisible'] -and $back.IsVisible -and $back.IsEnabled)
+    if ($usable) {
+        [void]$back.Focus()
+    }
+    else {
+        [void]$control.AboutButton.Focus()
+    }
 }
 
 function Show-UiStart {

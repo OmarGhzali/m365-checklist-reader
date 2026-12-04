@@ -2061,3 +2061,177 @@ Describe 'App window: remembering the tenant' {
         $result[0].Message | Should -Be 'Collapsed'
     }
 }
+
+Describe 'App window: the design system, the owner and the About sheet' {
+    BeforeAll {
+        $document = Get-TestXamlDocument
+        $elements = @($document.SelectNodes('//*') | Where-Object { $_.NodeType -eq 'Element' })
+        $xamlText = Get-TestXamlText
+        $about = & $module { Get-UiAbout }
+    }
+
+    It 'names its type, radius, space and motion as resources' {
+        foreach ($key in @('Font.Text', 'Font.Display', 'Font.Mono', 'Radius.Small', 'Radius.Control', 'Radius.Group', 'Space.Page', 'Space.Group', 'Motion.Fast', 'Motion.Base', 'Motion.Ease')) {
+            $xamlText | Should -Match ('x:Key="' + [regex]::Escape($key) + '"')
+        }
+        # One radius scale: a corner is rounded by a named radius, or is a small fixed part of a shape.
+        $loose = @([regex]::Matches($xamlText, 'CornerRadius="(?!\{StaticResource Radius\.)([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+        ($loose | Sort-Object) -join ' | ' | Should -Be '1.5 | 11 | 11,0,0,11 | 3 | 4'
+    }
+    It 'uses fonts that are on Windows, with Segoe UI to fall back on, and none of another maker' {
+        foreach ($key in @('Font.Text', 'Font.Display')) {
+            $font = @($elements | Where-Object { $_.LocalName -eq 'FontFamily' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq $key })
+            $font | Should -HaveCount 1
+            $font[0].InnerText | Should -Match '^Segoe UI Variable (Text|Display), Segoe UI$'
+        }
+        $xamlText | Should -Not -Match '(?i)SF Pro|San Francisco|Helvetica|-apple-system|SF Symbols'
+        @([regex]::Matches($xamlText, 'FontFamily="(?!\{)[^"]*"')) | Should -HaveCount 0
+    }
+    It 'draws every line icon the same way, in a box of 16 by 16' {
+        $icons = @($elements | Where-Object { $_.LocalName -eq 'Geometry' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -like 'Icon.*' })
+        $icons.Count | Should -BeGreaterThan 8
+        foreach ($icon in $icons) {
+            foreach ($number in @([regex]::Matches($icon.InnerText, '\d+(\.\d+)?') | ForEach-Object { [double]$_.Value })) {
+                $number | Should -BeLessThan 16.01
+            }
+        }
+        # An icon is drawn through the one Icon style, which sets the stroke. None sets a fill.
+        foreach ($path in @($elements | Where-Object { $_.LocalName -eq 'Path' -and $_.GetAttribute('Data') -like '{StaticResource Icon.*' })) {
+            $path.GetAttribute('Style') | Should -BeIn @('{StaticResource Icon}', '{StaticResource TrustShape}')
+            $path.GetAttribute('Fill') | Should -BeNullOrEmpty
+        }
+    }
+    It 'keeps motion short, and takes it away when Windows shows no animation' {
+        $durations = @([regex]::Matches($xamlText, '<Duration x:Key="Motion\.[A-Za-z]+">0:0:0\.(\d+)</Duration>') | ForEach-Object { [double]("0." + $_.Groups[1].Value) })
+        $durations | Should -HaveCount 2
+        foreach ($seconds in $durations) {
+            $seconds | Should -BeGreaterThan 0.149
+            $seconds | Should -BeLessThan 0.251
+        }
+        # Every animation takes its time from a named duration. The one exception is the
+        # turning mark of the step in progress, which the code switches off by itself.
+        $fixed = @([regex]::Matches($xamlText, ' Duration="(?!\{StaticResource Motion\.)([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
+        ($fixed -join ',') | Should -Be '0:0:1.2'
+        $still = & $module { param($text) Get-UiMarkup -Markup $text -Animate $false } $xamlText
+        @([regex]::Matches($still, '<Duration x:Key="Motion\.[A-Za-z]+">0:0:0</Duration>')) | Should -HaveCount 2
+        (& $module { param($text) Get-UiMarkup -Markup $text -Animate $true } $xamlText) | Should -BeExactly $xamlText
+        (Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8) | Should -Match 'Get-UiMarkup -Markup \$markup -Animate \(\[bool\]\[System\.Windows\.SystemParameters\]::ClientAreaAnimation\)'
+    }
+    It 'draws no shadow, and nothing that looks like the window of another system' {
+        @($elements | Where-Object { $_.LocalName -match 'Effect$' }) | Should -HaveCount 0
+        $document.DocumentElement.GetAttribute('WindowStyle') | Should -BeIn @('', 'SingleBorderWindow')
+        $document.DocumentElement.GetAttribute('AllowsTransparency') | Should -BeIn @('', 'False')
+    }
+    It 'says in the header whose app this is' {
+        $header = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'HeaderBar' })[0]
+        $header | Should -Not -BeNullOrEmpty
+        @($header.SelectNodes('.//*') | Where-Object { $_.GetAttribute('Text') -ceq 'by Nexa Core Security' }) | Should -HaveCount 1
+        # The mark is drawn from paths. No picture is loaded.
+        @([regex]::Matches($xamlText, 'Template="\{StaticResource Mark\}"')).Count | Should -Be 2
+        $xamlText | Should -Not -Match '(?i)Nexacore|Nexa-Core Security|NexaCore Security'
+    }
+    It 'says in the About sheet whose app this is, its version and its licence' {
+        $about.Title | Should -BeExactly 'Microsoft 365 Checklist Reader'
+        $about.Owner | Should -BeExactly 'Made and owned by Nexa Core Security.'
+        $rows = @{}
+        foreach ($row in $about.Row) { $rows[[string]$row.Label] = [string]$row.Value }
+        $rows['Version'] | Should -Be (& $module { $script:ToolVersion })
+        $rows['Made by'] | Should -BeExactly 'Nexa Core Security'
+        $rows['Copyright'] | Should -BeExactly '(c) 2026 Nexa Core Security'
+        $rows['Licence'] | Should -Match '^MIT licence'
+        # The web address is words to read. It has no scheme, and nothing opens it.
+        $rows['Website'] | Should -BeExactly 'www.nexa-coresolutions.com'
+        $about.Note | Should -Match 'not made, endorsed or supported by Microsoft'
+        foreach ($row in $about.Row) { $row.AccessibleName | Should -Be "$($row.Label): $($row.Value)" }
+    }
+    It 'names the same owner in the module manifest' {
+        $manifest = Import-PowerShellDataFile -LiteralPath (Get-TestModuleManifest)
+        $manifest.Author | Should -BeExactly 'Nexa Core Security'
+        $manifest.CompanyName | Should -BeExactly 'Nexa Core Security'
+        $manifest.Copyright | Should -Match '^\(c\) 2026 Nexa Core Security'
+    }
+    It 'gives the About sheet no key of its own that could clash with a screen' {
+        $sheet = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutPanel' })[0]
+        $sheet.GetAttribute('Visibility') | Should -Be 'Collapsed'
+        foreach ($element in @($sheet.SelectNodes('.//*'))) {
+            foreach ($attributeName in @('Content', 'Header', 'Text')) {
+                ([string]$element.GetAttribute($attributeName) -replace '__', '') | Should -Not -Match '_\w'
+            }
+        }
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutButton' })[0].GetAttribute('AutomationProperties.Name') | Should -Be 'About this app'
+    }
+    It 'opens the About sheet over the window, switches off what it covers and gives the focus back' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('about-' + [guid]::NewGuid().ToString('N'))
+        $script = {
+            param($Manifest, $Folder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder)
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder $Folder
+                try {
+                    $control = $script:UiState.Control
+                    $out.Title = [string]$control.AboutTitle.Text
+                    $out.Owner = [string]$control.AboutOwner.Text
+                    $out.Rows = @($control.AboutList.ItemsSource).Count
+                    $out.Version = [string]$control.VersionText.Text
+                    $out.Before = [string]$control.AboutPanel.Visibility
+                    # The window is not shown in a test, so lay it out by hand. A control hears
+                    # that it is switched off through the tree that the layout builds.
+                    $window.Content.Measure([System.Windows.Size]::new(1000, 680))
+                    $window.Content.Arrange([System.Windows.Rect]::new(0, 0, 1000, 680))
+                    Show-UiAbout
+                    $out.Open = [string]$control.AboutPanel.Visibility
+                    # A control that is switched off takes no access key, no Enter and no Escape.
+                    $out.ReadWhileOpen = [bool]$control.ReadButton.IsEnabled
+                    $out.CancelWhileOpen = [bool]$control.RunPanel.IsEnabled
+                    $out.TileWhileOpen = [bool]$control.ResultPanel.IsEnabled
+                    $out.MessageWhileOpen = [bool]$control.MessageCloseButton.IsEnabled
+                    $out.AboutButtonWhileOpen = [bool]$control.AboutButton.IsEnabled
+                    $out.CloseWhileOpen = [bool]$control.AboutCloseButton.IsEnabled
+                    Show-UiAbout
+                    Hide-UiAbout
+                    $out.Closed = [string]$control.AboutPanel.Visibility
+                    $out.ReadAfter = [bool]$control.ReadButton.IsEnabled
+                    $out.CancelAfter = [bool]$control.RunPanel.IsEnabled
+                    $out.AboutButtonAfter = [bool]$control.AboutButton.IsEnabled
+                    Hide-UiAbout
+                    $out.ClosedTwice = [string]$control.AboutPanel.Visibility
+                    $out.Screen = [string]$script:UiState.Screen
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder))
+        $result | Should -HaveCount 1
+        $result[0].Title | Should -Be 'Microsoft 365 Checklist Reader'
+        $result[0].Owner | Should -Be 'Made and owned by Nexa Core Security.'
+        $result[0].Rows | Should -Be 5
+        $result[0].Version | Should -Match 'by Nexa Core Security\. This app makes no update check and sends no usage data\.$'
+        $result[0].Before | Should -Be 'Collapsed'
+        $result[0].Open | Should -Be 'Visible'
+        $result[0].ReadWhileOpen | Should -BeFalse
+        $result[0].CancelWhileOpen | Should -BeFalse
+        $result[0].TileWhileOpen | Should -BeFalse
+        $result[0].MessageWhileOpen | Should -BeFalse
+        $result[0].AboutButtonWhileOpen | Should -BeFalse
+        $result[0].CloseWhileOpen | Should -BeTrue
+        $result[0].Closed | Should -Be 'Collapsed'
+        $result[0].ReadAfter | Should -BeTrue
+        $result[0].CancelAfter | Should -BeTrue
+        $result[0].AboutButtonAfter | Should -BeTrue
+        $result[0].ClosedTwice | Should -Be 'Collapsed'
+        $result[0].Screen | Should -Be 'Start'
+    }
+    It 'opens the About sheet with F1 and closes it with Escape, and Escape then goes no further' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $text | Should -Match "(?s)\`$window\.Add_PreviewKeyDown\(\{.*?if \(\`$key -eq 'F1' -and -not \`$open\) \{\s+Show-UiAbout\s+\`$args\[1\]\.Handled = \`$true.*?elseif \(\`$key -eq 'Escape' -and \`$open\) \{\s+Hide-UiAbout\s+\`$args\[1\]\.Handled = \`$true"
+    }
+}

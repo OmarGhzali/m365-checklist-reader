@@ -14,7 +14,8 @@ function Get-UiHighContrastMap {
     # In high-contrast mode Windows chooses every colour. This says which colour of
     # Windows stands in for each brush. There are no tints: text and backgrounds use
     # the window colours only, borders use the text colour, and a status is told by
-    # its shape and its words.
+    # its shape and its words. The core point of the mark uses the highlight colour,
+    # so that it stays in view on the icon.
     param()
 
     $map = [ordered]@{}
@@ -22,7 +23,7 @@ function Get-UiHighContrastMap {
         if ($name -match '^Brush\.(Paper|Raised|Hover|Pressed|Selected|DisabledFill)$' -or $name -like 'Brush.Tint.*') {
             $map[$name] = 'Window'
         }
-        elseif ($name -match '^Brush\.(Primary|PrimaryDeep)$') {
+        elseif ($name -match '^Brush\.(Primary|PrimaryDeep|MarkCore)$') {
             $map[$name] = 'Highlight'
         }
         elseif ($name -eq 'Brush.OnPrimary') {
@@ -76,7 +77,9 @@ function Get-UiPalettePair {
         $pair.Add(@('Brush.Accent', $surface, 4.5, 'Quiet button text'))
     }
     $pair.Add(@('Brush.OnPrimary', 'Brush.Primary', 4.5, 'Primary button text'))
-    $pair.Add(@('Brush.OnPrimary', 'Brush.PrimaryDeep', 4.5, 'Primary button text, hover and pressed'))
+    $pair.Add(@('Brush.OnPrimary', 'Brush.PrimaryDeep', 4.5, 'Primary button text, under the pointer'))
+    # A pressed primary button is darkened with ink, so its fill lies between these two.
+    $pair.Add(@('Brush.OnPrimary', 'Brush.Ink', 4.5, 'Primary button text, pressed'))
     $pair.Add(@('Brush.DisabledText', 'Brush.DisabledFill', 4.5, 'Disabled button text'))
     $pair.Add(@('Brush.DisabledText', 'Brush.Paper', 4.5, 'Tile with no checks'))
     foreach ($status in @('Pass', 'Warning', 'Fail', 'Manual', 'NotAvailable', 'Error')) {
@@ -88,9 +91,15 @@ function Get-UiPalettePair {
     foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected')) {
         $pair.Add(@('Brush.Focus', $surface, 3.0, 'Focus ring'))
     }
-    foreach ($surface in @('Brush.Paper', 'Brush.Raised')) {
-        $pair.Add(@('Brush.ControlBorder', $surface, 3.0, 'Border of a button, a box or a tile'))
-        $pair.Add(@('Brush.Primary', $surface, 3.0, 'Primary button, progress bar and selected-row bar'))
+    foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected')) {
+        $pair.Add(@('Brush.ControlBorder', $surface, 3.0, 'Border of a button, a box, a tag or the chosen segment of the filter'))
+        $pair.Add(@('Brush.Primary', $surface, 3.0, 'Primary button, progress bar, selected-row bar and the bar of the chosen segment'))
+    }
+    $pair.Add(@('Brush.Paper', 'Brush.Ink', 3.0, 'The letter of the mark on the icon'))
+    $pair.Add(@('Brush.MarkCore', 'Brush.Ink', 3.0, 'The core point of the mark on the icon'))
+    foreach ($status in @('Manual', 'Warning')) {
+        $pair.Add(@('Brush.Ink', "Brush.Tint.$status", 4.5, 'Text of a notice'))
+        $pair.Add(@('Brush.InkMuted', "Brush.Tint.$status", 4.5, 'Secondary text of a notice'))
     }
 
     $palette = Get-UiPalette
@@ -131,6 +140,48 @@ function Get-UiLayout {
         Start  = $start
         Short  = $short
         Result = $result
+    }
+}
+
+function Get-UiMarkup {
+    # The text of the window file, ready to load. The window file names how long its
+    # two kinds of motion last. When Windows is set to show no animation, both are
+    # set to nothing here, so that every change is shown at once.
+    param(
+        [Parameter(Mandatory = $true)][string]$Markup,
+        [bool]$Animate = $true
+    )
+
+    if ($Animate) {
+        return $Markup
+    }
+    return [regex]::Replace($Markup, '(<Duration x:Key="Motion\.[A-Za-z]+">)[^<]*(</Duration>)', '${1}0:0:0${2}')
+}
+
+function Get-UiAbout {
+    # What the About sheet says: whose app this is, its version and its licence.
+    # The web address is plain text. The app opens nothing on the web.
+    param([string]$Version = [string]$script:ToolVersion)
+
+    $owner = 'Nexa Core Security'
+    $row = [ordered]@{
+        'Version'   = $Version
+        'Made by'   = $owner
+        'Copyright' = "(c) 2026 $owner"
+        'Licence'   = 'MIT licence. The full text is in the LICENSE file.'
+        'Website'   = 'www.nexa-coresolutions.com'
+    }
+    return [pscustomobject][ordered]@{
+        Title = 'Microsoft 365 Checklist Reader'
+        Owner = "Made and owned by $owner."
+        Row   = @(foreach ($label in $row.Keys) {
+                [pscustomobject][ordered]@{
+                    Label          = [string]$label
+                    Value          = [string]$row[$label]
+                    AccessibleName = "$($label): $($row[$label])"
+                }
+            })
+        Note  = 'This app only reads. It makes no update check and sends no usage data. It is not made, endorsed or supported by Microsoft.'
     }
 }
 
