@@ -201,24 +201,149 @@ function Test-CheckC15 {
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
 
+function Get-MailboxLookup {
+    # A lookup of the mailboxes that were read, by every name Exchange Online may
+    # use for one: address, name, alias, IDs and the older Exchange address.
+    # A key that two mailboxes share is not used, so that nothing is guessed.
+    # The display name is left out on purpose: it is not unique, and a contact
+    # outside the business can carry the same one.
+    param([object[]]$Mailbox)
+
+    $lookup = @{}
+    foreach ($item in @(Get-ItemList $Mailbox)) {
+        foreach ($text in @(
+                [string]$item.primarySmtpAddress, [string]$item.name, [string]$item.alias, [string]$item.identity,
+                [string]$item.guid, [string]$item.exchangeGuid, [string]$item.externalDirectoryObjectId, [string]$item.legacyExchangeDN
+            )) {
+            $key = $text.Trim().ToLowerInvariant()
+            if ($key -eq '') { continue }
+            if (-not $lookup.ContainsKey($key)) {
+                $lookup[$key] = $item
+            }
+            elseif ($null -ne $lookup[$key] -and [string]$lookup[$key].primarySmtpAddress -ne [string]$item.primarySmtpAddress) {
+                $lookup[$key] = $null
+            }
+        }
+    }
+    return $lookup
+}
+
+function Get-MailboxLabel {
+    # A mailbox of this tenant, as "Name (address)".
+    param($Mailbox)
+
+    $address = ([string]$Mailbox.primarySmtpAddress).Trim()
+    $name = ([string]$Mailbox.displayName).Trim()
+    if ($name -eq '' -or $name -eq $address) {
+        return $address
+    }
+    if ($address -eq '') {
+        return $name
+    }
+    return "$name ($address)"
+}
+
+function Get-ForwardTarget {
+    # Says where one forwarding target leads: Inside, Outside or Unplaced.
+    # Exchange Online gives a target in several shapes: an address, a name, an ID,
+    # or a display name with an address of some type in square brackets.
+    # A target is inside only when it is an address on a domain of this tenant, or
+    # when it is one of the mailboxes that were read. A target that is neither is
+    # outside when it is an address, and unplaced when the tool cannot tell.
+    # The older Exchange address (EX:/o=...) is never shown.
+    param([string]$Text, [hashtable]$Lookup, [string[]]$InternalDomain)
+
+    $addressPattern = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+    $value = ([string]$Text).Trim()
+    $label = ''
+    $kind = ''
+    if ($value -match '^"(?<label>[^"]*)"\s*\[(?<kind>[A-Za-z0-9]+):(?<value>.*)\]$') {
+        $label = ([string]$Matches['label']).Trim()
+        $kind = ([string]$Matches['kind']).ToLowerInvariant()
+        $value = ([string]$Matches['value']).Trim()
+    }
+    elseif ($value -match '^\[?(?<kind>smtp|ex|x500):(?<value>[^\]]*)\]?$') {
+        $kind = ([string]$Matches['kind']).ToLowerInvariant()
+        $value = ([string]$Matches['value']).Trim()
+    }
+    if ($label -match '/o=|/cn=|(?i)^ex:' -or $label -eq $value) {
+        $label = ''
+    }
+    $isOldAddress = ($kind -eq 'ex' -or $kind -eq 'x500' -or $value -match '^/o=' -or $value -match '/cn=')
+
+    if (-not $isOldAddress -and ($kind -eq 'smtp' -or $kind -eq '')) {
+        $addresses = @([regex]::Matches($value, $addressPattern) | ForEach-Object { $_.Value })
+        if ($addresses.Count -gt 0) {
+            foreach ($address in $addresses) {
+                $mailbox = $null
+                if ($null -ne $Lookup) { $mailbox = $Lookup[$address.ToLowerInvariant()] }
+                if ($null -ne $mailbox) {
+                    [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $mailbox) }
+                    continue
+                }
+                $shown = $address
+                if ($label -ne '' -and $addresses.Count -eq 1) { $shown = "$label ($address)" }
+                $place = 'Outside'
+                if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $place = 'Inside' }
+                [pscustomobject]@{ Place = $place; Text = $shown }
+            }
+            return
+        }
+    }
+
+    $mailbox = $null
+    if ($null -ne $Lookup -and $value -ne '') { $mailbox = $Lookup[$value.ToLowerInvariant()] }
+    if ($null -ne $mailbox) {
+        return [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $mailbox) }
+    }
+    if ($label -ne '') {
+        return [pscustomobject]@{ Place = 'Unplaced'; Text = "$label (address not resolved)" }
+    }
+    if ($isOldAddress -or $kind -ne '' -or $value -eq '') {
+        return [pscustomobject]@{ Place = 'Unplaced'; Text = 'a recipient the tool could not name' }
+    }
+    if ($value -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') {
+        return [pscustomobject]@{ Place = 'Unplaced'; Text = "a recipient the tool could not name (ID $(Get-ShortId $value))" }
+    }
+    return [pscustomobject]@{ Place = 'Unplaced'; Text = "$value (address not resolved)" }
+}
+
 function Get-ForwardTargetText {
-    # Splits forwarding targets into external addresses and everything else.
-    param([string[]]$Target, [string[]]$InternalDomain)
+    # Sorts forwarding targets into three lists of text: outside the business,
+    # inside it, and those the tool could not place.
+    param([string[]]$Target, [hashtable]$Lookup, [string[]]$InternalDomain)
 
     $external = @()
     $internal = @()
+    $unplaced = @()
     foreach ($item in @(Get-ItemList $Target)) {
-        $text = ([string]$item) -replace '^(?i)smtp:', ''
-        $addresses = @([regex]::Matches($text, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}') | ForEach-Object { $_.Value })
-        if ($addresses.Count -eq 0) {
-            $internal += $text
-            continue
-        }
-        foreach ($address in $addresses) {
-            if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $internal += $address } else { $external += $address }
+        foreach ($found in @(Get-ForwardTarget -Text ([string]$item) -Lookup $Lookup -InternalDomain $InternalDomain)) {
+            switch ($found.Place) {
+                'Inside' { $internal += [string]$found.Text }
+                'Outside' { $external += [string]$found.Text }
+                default { $unplaced += [string]$found.Text }
+            }
         }
     }
-    return [pscustomobject]@{ External = @($external); Internal = @($internal) }
+    return [pscustomobject]@{ External = @($external); Internal = @($internal); Unplaced = @($unplaced) }
+}
+
+function Get-AutoForwardingText {
+    # One sentence about the forwarding mode of an outbound spam policy. The three
+    # modes are worded after Microsoft's description of AutoForwardingMode. The
+    # tool promises nothing about what Microsoft does.
+    param([string]$Name, [string]$Mode)
+
+    $start = "Outbound spam policy '$Name':"
+    switch (([string]$Mode).Trim().ToLowerInvariant()) {
+        'automatic' {
+            return "$start automatic forwarding to outside addresses is left to Microsoft (mode Automatic). Microsoft documents that this acts as Off, which blocks it, in most tenants, but that it can still act as On in a tenant that already used it before 2021. The tool cannot tell which applies here. Microsoft advises setting On or Off."
+        }
+        'on' { return "$start automatic forwarding to outside addresses is not blocked by this policy (mode On)." }
+        'off' { return "$start automatic forwarding to outside addresses is blocked by this policy (mode Off)." }
+        '' { return "$start the mode for automatic forwarding was not reported." }
+    }
+    return "$start the mode for automatic forwarding is '$Mode', which the tool does not know."
 }
 
 function Test-CheckC16 {
@@ -241,15 +366,18 @@ function Test-CheckC16 {
 
     $externalLines = New-Object 'System.Collections.Generic.List[string]'
     $internalLines = New-Object 'System.Collections.Generic.List[string]'
+    $unplacedLines = New-Object 'System.Collections.Generic.List[string]'
     $mailboxes = @(Get-ItemList $mailboxSection.data)
+    $lookup = Get-MailboxLookup -Mailbox $mailboxes
 
     foreach ($mailbox in $mailboxes) {
         $targets = @()
         if (-not [string]::IsNullOrWhiteSpace([string]$mailbox.forwardingSmtpAddress)) { $targets += [string]$mailbox.forwardingSmtpAddress }
         if (-not [string]::IsNullOrWhiteSpace([string]$mailbox.forwardingAddress)) { $targets += [string]$mailbox.forwardingAddress }
         if ($targets.Count -eq 0) { continue }
-        $split = Get-ForwardTargetText -Target $targets -InternalDomain $internalDomains
+        $split = Get-ForwardTargetText -Target $targets -Lookup $lookup -InternalDomain $internalDomains
         if ($split.External.Count -gt 0) { $externalLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.External -join ', ').") }
+        if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.Unplaced -join ', ').") }
         if ($split.Internal.Count -gt 0) { $internalLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.Internal -join ', ').") }
     }
 
@@ -263,8 +391,9 @@ function Test-CheckC16 {
             if ($targets.Count -eq 0) { continue }
             $state = ''
             if ($rule.enabled -eq $false) { $state = ' (rule is disabled)' }
-            $split = Get-ForwardTargetText -Target $targets -InternalDomain $internalDomains
+            $split = Get-ForwardTargetText -Target $targets -Lookup $lookup -InternalDomain $internalDomains
             if ($split.External.Count -gt 0) { $externalLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.External -join ', ')$state.") }
+            if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.Unplaced -join ', ')$state.") }
             if ($split.Internal.Count -gt 0) { $internalLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.Internal -join ', ')$state.") }
         }
     }
@@ -272,9 +401,12 @@ function Test-CheckC16 {
     $transportSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoTransportRules'
     if (Test-SectionOk $transportSection) {
         foreach ($rule in @(Get-ItemList $transportSection.data)) {
-            $split = Get-ForwardTargetText -Target @(Get-ItemList $rule.targets) -InternalDomain $internalDomains
-            if ($split.External.Count -gt 0) { $externalLines.Add("Transport rule '$($rule.name)' ($($rule.state)) sends mail to $($split.External -join ', ').") }
-            if ($split.Internal.Count -gt 0) { $internalLines.Add("Transport rule '$($rule.name)' ($($rule.state)) sends mail to $($split.Internal -join ', ').") }
+            $state = ([string]$rule.state).Trim()
+            if ($state -ne '') { $state = " ($state)" }
+            $split = Get-ForwardTargetText -Target @(Get-ItemList $rule.targets) -Lookup $lookup -InternalDomain $internalDomains
+            if ($split.External.Count -gt 0) { $externalLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.External -join ', ').") }
+            if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.Unplaced -join ', ').") }
+            if ($split.Internal.Count -gt 0) { $internalLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.Internal -join ', ').") }
         }
     }
 
@@ -282,6 +414,14 @@ function Test-CheckC16 {
     $evidence.Add("Mailboxes read: $($mailboxes.Count).")
     $evidence.Add("Forwarding to an address outside the business: $($externalLines.Count).")
     foreach ($line in $externalLines) { $evidence.Add($line) }
+    $evidence.Add("Forwarding to a recipient the tool could not place: $($unplacedLines.Count).")
+    foreach ($line in $unplacedLines) { $evidence.Add($line) }
+    if ($unplacedLines.Count -gt 0) {
+        $evidence.Add('A recipient is placed inside the business only when it is an address on a domain of this tenant, or one of the mailboxes that were read. A mail contact or a group is not read, so it cannot be placed.')
+        if (@($mailboxes | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.name) }).Count -eq 0) {
+            $evidence.Add('This snapshot holds no mailbox names, so a recipient given by name could not be matched to a mailbox. A new read keeps them.')
+        }
+    }
     $evidence.Add("Forwarding inside the business: $($internalLines.Count).")
     foreach ($line in $internalLines) { $evidence.Add($line) }
     if (-not $rulesRead) {
@@ -296,13 +436,18 @@ function Test-CheckC16 {
     $outboundSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOutboundSpam'
     if (Test-SectionOk $outboundSection) {
         foreach ($policy in @(Get-ItemList $outboundSection.data)) {
-            $evidence.Add("Outbound spam policy '$($policy.name)': automatic forwarding mode $($policy.autoForwardingMode).")
+            $evidence.Add((Get-AutoForwardingText -Name ([string]$policy.name) -Mode ([string]$policy.autoForwardingMode)))
         }
     }
 
     $closing = 'Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.'
     if ($externalLines.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted.' -ToConfirm $closing
+        $detail = 'Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted.'
+        if ($unplacedLines.Count -gt 0) { $detail = "$detail Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads." }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
+    }
+    if ($unplacedLines.Count -gt 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded to a recipient that the tool could not place inside or outside the business. Find out where each one leads, and treat it as outside until that is known.' -ToConfirm $closing
     }
     if ($internalLines.Count -gt 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded inside the business only. Confirm that each rule is wanted.' -ToConfirm $closing
@@ -311,6 +456,23 @@ function Test-CheckC16 {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete.' -ToConfirm $closing
     }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Detail 'No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.' -ToConfirm $closing
+}
+
+function Get-SystemMailboxKind {
+    # Names the kind of a mailbox that Microsoft 365 makes for itself, or returns
+    # nothing for a mailbox of the business. It goes by the type that Exchange
+    # Online reports and by the fixed start of the address of such a mailbox.
+    param($Mailbox)
+
+    $type = ([string]$Mailbox.recipientTypeDetails).Trim().ToLowerInvariant()
+    $address = ([string]$Mailbox.primarySmtpAddress).Trim().ToLowerInvariant()
+    if ($type -eq 'discoverymailbox' -or $address.StartsWith('discoverysearchmailbox{')) { return 'discovery search mailbox' }
+    if ($type -eq 'arbitrationmailbox' -or $address.StartsWith('systemmailbox{')) { return 'system mailbox' }
+    if ($type -eq 'auditlogmailbox' -or $type -eq 'auxauditlogmailbox') { return 'audit log mailbox' }
+    if ($type -eq 'monitoringmailbox' -or $address.StartsWith('healthmailbox')) { return 'monitoring mailbox' }
+    if ($type -eq 'supervisoryreviewpolicymailbox') { return 'supervision mailbox' }
+    if ($address.StartsWith('federatedemail.') -or $address.StartsWith('migration.8f3e7716-2011-43e4-96b1-aba62d229136')) { return 'system mailbox' }
+    return ''
 }
 
 function Test-CheckC17 {
@@ -324,15 +486,32 @@ function Test-CheckC17 {
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
     $auditDisabled = ($orgSection.data.auditDisabled -eq $true)
-    $evidence.Add("Mailbox auditing switched off for the organisation: $auditDisabled.")
+    if ($auditDisabled) {
+        $evidence.Add('Mailbox auditing is switched off for the organisation.')
+    }
+    else {
+        $evidence.Add('Mailbox auditing is on for the organisation.')
+    }
 
     $notAudited = @()
+    $systemNotAudited = @()
     $mailboxSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoMailboxes'
     if (Test-SectionOk $mailboxSection) {
         $mailboxes = @(Get-ItemList $mailboxSection.data)
-        $notAudited = @($mailboxes | Where-Object { $_.auditEnabled -eq $false })
-        $evidence.Add("Mailboxes with auditing switched off on the mailbox: $($notAudited.Count) of $($mailboxes.Count).")
+        $system = @($mailboxes | Where-Object { (Get-SystemMailboxKind $_) -ne '' })
+        $own = @($mailboxes | Where-Object { (Get-SystemMailboxKind $_) -eq '' })
+        $notAudited = @($own | Where-Object { $_.auditEnabled -eq $false })
+        $systemNotAudited = @($system | Where-Object { $_.auditEnabled -eq $false })
+        $evidence.Add("Mailboxes read: $($mailboxes.Count). Mailboxes of the business, such as people's and shared ones: $($own.Count). Mailboxes that Microsoft 365 makes for itself: $($system.Count).")
+        $evidence.Add("Mailboxes of the business with auditing switched off on the mailbox: $($notAudited.Count) of $($own.Count).")
         foreach ($line in @($notAudited | ForEach-Object { [string]$_.primarySmtpAddress })) { $evidence.Add($line) }
+        if ($notAudited.Count -gt 0 -and -not $auditDisabled) {
+            $evidence.Add('Microsoft documents that, while auditing is on for the organisation, it overrides this setting on user and shared mailboxes. Review each one all the same.')
+        }
+        if ($system.Count -gt 0) {
+            $evidence.Add("Mailboxes that Microsoft 365 makes for itself with auditing switched off on the mailbox: $($systemNotAudited.Count) of $($system.Count). These do not count against this check.")
+            foreach ($item in $systemNotAudited) { $evidence.Add("$([string]$item.primarySmtpAddress) ($(Get-SystemMailboxKind $item))") }
+        }
     }
     else {
         $evidence.Add("Mailboxes were not read. $(Get-SectionReasonText $mailboxSection)")
@@ -353,12 +532,46 @@ function Test-CheckC17 {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is switched off for the whole organisation. After an incident, there would be no record of what was opened. The logs must be on beforehand.'
     }
     if ($notAudited.Count -gt 0 -or $bypass.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but some mailboxes have it switched off, or some accounts bypass it. Review each one.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but some mailboxes of the business have it switched off, or some accounts bypass it. Review each one.'
     }
     if (-not (Test-SectionOk $mailboxSection)) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but the mailboxes could not be read, so the check is not complete.'
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox the tool read has it switched off.' -ToConfirm 'The tool does not check how long the records are kept.'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox of the business that the tool read has it switched off.' -ToConfirm 'The tool does not check how long the records are kept.'
+}
+
+function Get-AntiPhishPolicyText {
+    # One anti-phishing policy in words. A value that was not reported is left out.
+    # The policy's own "enabled" field is not shown as on or off: Microsoft
+    # documents it as reserved for its own use. Whether a custom policy is applied
+    # is kept in its rule, which the tool does not read, and Microsoft documents
+    # that the default policy cannot be switched off.
+    param($Policy)
+
+    $name = "Anti-phishing policy '$($Policy.name)'"
+    if ($Policy.isDefault -eq $true) { $name = "$name (the default policy)" }
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    if ($null -ne $Policy.enableSpoofIntelligence) { $parts.Add("spoof intelligence $(ConvertTo-OnOffText $Policy.enableSpoofIntelligence)") }
+    if ($null -ne $Policy.enableMailboxIntelligence) { $parts.Add("mailbox intelligence $(ConvertTo-OnOffText $Policy.enableMailboxIntelligence)") }
+    $level = ([string]$Policy.phishThresholdLevel).Trim()
+    $levelNames = @{ '1' = 'standard'; '2' = 'aggressive'; '3' = 'more aggressive'; '4' = 'most aggressive' }
+    if ($levelNames.ContainsKey($level)) {
+        $parts.Add("phishing threshold $level ($($levelNames[$level]))")
+    }
+    elseif ($level -ne '') {
+        $parts.Add("phishing threshold $level")
+    }
+    $text = "$name."
+    if ($parts.Count -gt 0) { $text = "${name}: $($parts.ToArray() -join ', ')." }
+    if ($Policy.enabled -eq $false) {
+        if ($Policy.isDefault -eq $true) {
+            $text = "$text Its own 'enabled' field reads off. Microsoft documents that field as reserved for its own use, and that the default policy cannot be switched off, so the tool does not count it as off."
+        }
+        else {
+            $text = "$text Its own 'enabled' field reads off. Microsoft documents that field as reserved for its own use. Whether the policy is applied is kept in its rule, which the tool does not read, so the tool cannot tell."
+        }
+    }
+    return $text
 }
 
 function Test-CheckC18 {
@@ -378,7 +591,10 @@ function Test-CheckC18 {
         $policies = @(Get-ItemList $phishSection.data)
         $evidence.Add("Anti-phishing policies: $($policies.Count).")
         foreach ($policy in $policies) {
-            $evidence.Add("Anti-phishing policy '$($policy.name)': enabled $($policy.enabled), spoof intelligence $($policy.enableSpoofIntelligence), mailbox intelligence $($policy.enableMailboxIntelligence), threshold $($policy.phishThresholdLevel).")
+            $evidence.Add((Get-AntiPhishPolicyText -Policy $policy))
+        }
+        if ($policies.Count -gt 0) {
+            $evidence.Add('Mailbox intelligence and the phishing threshold are used only with Microsoft Defender for Office 365.')
         }
         $default = @($policies | Where-Object { $_.isDefault -eq $true }) | Select-Object -First 1
         if ($null -ne $default -and $default.enableSpoofIntelligence -eq $false) {
@@ -394,7 +610,10 @@ function Test-CheckC18 {
             $linkPolicies = @(Get-ItemList $linkSection.data.policies)
             $evidence.Add("Safe Links policies: $($linkPolicies.Count).")
             foreach ($policy in $linkPolicies) {
-                $evidence.Add("Safe Links policy '$($policy.name)': email $($policy.enableSafeLinksForEmail), Teams $($policy.enableSafeLinksForTeams), Office apps $($policy.enableSafeLinksForOffice), click-through allowed $($policy.allowClickThrough).")
+                $through = 'opening the original address from the warning page is not reported'
+                if ($policy.allowClickThrough -eq $true) { $through = 'people may open the original address from the warning page' }
+                elseif ($policy.allowClickThrough -eq $false) { $through = 'people may not open the original address from the warning page' }
+                $evidence.Add("Safe Links policy '$($policy.name)': email $(ConvertTo-OnOffText $policy.enableSafeLinksForEmail), Teams $(ConvertTo-OnOffText $policy.enableSafeLinksForTeams), Office apps $(ConvertTo-OnOffText $policy.enableSafeLinksForOffice), $through.")
             }
             $forEmail = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -eq $true })
             if ($forEmail.Count -eq 0) {

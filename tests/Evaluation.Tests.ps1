@@ -893,3 +893,265 @@ Describe 'Group D. Backup and recovery' {
         }
     }
 }
+
+Describe 'What the first complete read showed' {
+    BeforeAll {
+        . (Join-Path -Path $PSScriptRoot -ChildPath 'TestHelpers.ps1')
+        Import-Module (Get-TestModuleManifest) -Force
+        $module = Get-Module -Name M365ChecklistReader
+        $oldAddress = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn='
+        function Get-TestForwardTarget {
+            # Places one forwarding target against the mailboxes of the poor fixture.
+            param([string]$Text, [object[]]$Mailbox = @((Get-TestSnapshot -Name 'poor-tenant').sections.exoMailboxes.data))
+            return @(& (Get-Module -Name M365ChecklistReader) {
+                    param($Text, $Mailbox)
+                    Get-ForwardTarget -Text $Text -Lookup (Get-MailboxLookup -Mailbox $Mailbox) -InternalDomain @('example.org', 'fabrikam.onmicrosoft.com')
+                } $Text $Mailbox)
+        }
+    }
+
+    Context 'Check 16. Where a forwarding target leads' {
+        It 'places <Text> as <Place>, shown as <Shown>' -ForEach @(
+            @{ Text = 'smtp:cara.private@example.net'; Place = 'Outside'; Shown = 'cara.private@example.net' }
+            @{ Text = 'someone@example.org'; Place = 'Inside'; Shown = 'someone@example.org' }
+            @{ Text = 'DANA@example.org'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = '"Archive" [SMTP:collector@example.net]'; Place = 'Outside'; Shown = 'Archive (collector@example.net)' }
+            @{ Text = '"dana@example.org" [SMTP:collector@example.net]'; Place = 'Outside'; Shown = 'dana@example.org (collector@example.net)' }
+            @{ Text = 'Dana Forward20250101101010'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = 'dana'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = 'AAAAAAAA-0000-0000-0000-000000000003'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = 'aaaaaaaa-0000-0000-0000-000000000013'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = 'aaaaaaaa-0000-0000-0000-000000000023'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = '11111111-2222-3333-4444-555555555555'; Place = 'Unplaced'; Shown = 'a recipient the tool could not name (ID 11111111)' }
+            @{ Text = 'Erin Contact'; Place = 'Unplaced'; Shown = 'Erin Contact (address not resolved)' }
+            # The display name alone is never enough: a contact outside can carry the same one.
+            @{ Text = 'Dana Example'; Place = 'Unplaced'; Shown = 'Dana Example (address not resolved)' }
+            @{ Text = '"Cara Example" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=0123456789abcdef0123456789abcdef-01234567-89]'; Place = 'Inside'; Shown = 'Cara Example (cara@example.org)' }
+            @{ Text = '"Someone Else" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=22222222222222222222222222222222-Dana]'; Place = 'Inside'; Shown = 'Dana Example (dana@example.org)' }
+            @{ Text = '"Dana Example" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98]'; Place = 'Unplaced'; Shown = 'Dana Example (address not resolved)' }
+            @{ Text = 'EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98'; Place = 'Unplaced'; Shown = 'a recipient the tool could not name' }
+            @{ Text = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98'; Place = 'Unplaced'; Shown = 'a recipient the tool could not name' }
+            @{ Text = '"/o=ExchangeLabs/cn=Recipients/cn=x" [EX:/o=ExchangeLabs/cn=Recipients/cn=x]'; Place = 'Unplaced'; Shown = 'a recipient the tool could not name' }
+            @{ Text = '"Fax" [FAX:+44 20 7946 0000]'; Place = 'Unplaced'; Shown = 'Fax (address not resolved)' }
+        ) {
+            $found = Get-TestForwardTarget -Text $Text
+            $found | Should -HaveCount 1
+            $found[0].Place | Should -Be $Place
+            $found[0].Text | Should -BeExactly $Shown
+            $found[0].Text | Should -Not -Match '/o=|/cn=|EX:'
+        }
+        It 'does not use a name that two mailboxes share' {
+            $mailboxes = @(
+                [pscustomobject]@{ primarySmtpAddress = 'one@example.org'; displayName = 'One'; name = 'Shared Name'; alias = 'one' }
+                [pscustomobject]@{ primarySmtpAddress = 'two@example.org'; displayName = 'Two'; name = 'Shared Name'; alias = 'two' }
+            )
+            (Get-TestForwardTarget -Text 'Shared Name' -Mailbox $mailboxes)[0].Place | Should -Be 'Unplaced'
+            (Get-TestForwardTarget -Text 'two' -Mailbox $mailboxes)[0].Text | Should -Be 'Two (two@example.org)'
+        }
+        It 'counts a target that is only a name, an ID or an old address as unplaced, never as inside' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoMailboxes.data[0].forwardingAddress = 'Erin Contact'
+            $snapshot.sections.exoMailboxes.data[1].forwardingAddress = '11111111-2222-3333-4444-555555555555'
+            $snapshot.sections.exoInboxRules.data.rules = @([pscustomobject]@{ mailbox = 'accounts@example.com'; name = 'Copy'; enabled = $true; forwardTo = @("`"Erin Example`" [EX:${oldAddress}fedcba9876543210fedcba9876543210-76543210-98]"); forwardAsAttachmentTo = @(); redirectTo = @() })
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Warning'
+            $result[0].Finding | Should -Not -Match 'inside the business only'
+            $result[0].Finding | Should -Match 'could not place'
+            $evidence = $result[0].Evidence -join "`n"
+            $evidence | Should -Match 'Forwarding to an address outside the business: 0\.'
+            $evidence | Should -Match 'Forwarding to a recipient the tool could not place: 3\.'
+            $evidence | Should -Match 'Forwarding inside the business: 0\.'
+            $evidence | Should -Match 'Mailbox ada@example\.com forwards all mail to Erin Contact \(address not resolved\)\.'
+            $evidence | Should -Match 'forwards all mail to a recipient the tool could not name \(ID 11111111\)\.'
+            $evidence | Should -Match "Inbox rule 'Copy' on accounts@example\.com sends mail to Erin Example \(address not resolved\)\."
+            $evidence | Should -Not -Match '/o=|EX:'
+        }
+        It 'resolves a target to its mailbox, and says inside only when every target is placed there' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoMailboxes.data[0].forwardingAddress = 'Ben Example'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Manual'
+            $result[0].Finding | Should -Match 'inside the business only'
+            ($result[0].Evidence -join "`n") | Should -Match 'Mailbox ada@example\.com forwards all mail to Ben Example \(ben@example\.com\)\.'
+        }
+        It 'says so when a snapshot from before holds no mailbox names' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoMailboxes.data = @(
+                [pscustomobject]@{ primarySmtpAddress = 'ada@example.com'; recipientTypeDetails = 'UserMailbox'; forwardingSmtpAddress = ''; forwardingAddress = 'Ben Example'; deliverToMailboxAndForward = $false; auditEnabled = $true }
+                [pscustomobject]@{ primarySmtpAddress = 'ben@example.com'; recipientTypeDetails = 'UserMailbox'; forwardingSmtpAddress = ''; forwardingAddress = ''; deliverToMailboxAndForward = $false; auditEnabled = $true }
+            )
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Warning'
+            ($result[0].Evidence -join "`n") | Should -Match 'This snapshot holds no mailbox names'
+        }
+        It 'shows every shape of the poor example without the old Exchange address' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'C16'
+            $evidence = $result[0].Evidence -join "`n"
+            $evidence | Should -Match 'Forwarding to an address outside the business: 2\.'
+            $evidence | Should -Match 'Forwarding to a recipient the tool could not place: 2\.'
+            $evidence | Should -Match 'Forwarding inside the business: 2\.'
+            $evidence | Should -Match 'Mailbox sales@example\.org forwards all mail to Dana Example \(dana@example\.org\)\.'
+            $evidence | Should -Match "Inbox rule 'Copy to Cara' on dana@example\.org sends mail to Cara Example \(cara@example\.org\)\."
+            $evidence | Should -Match "sends mail to Erin Example \(address not resolved\) \(rule is disabled\)\."
+            $evidence | Should -Not -Match '/o=|EX:|FYDIBOHF'
+            $evidence | Should -Not -Match 'Dana Forward20250101101010'
+        }
+        It 'says what the forwarding mode <Mode> means' -ForEach @(
+            @{ Mode = 'Automatic'; Expected = 'is left to Microsoft \(mode Automatic\)\. Microsoft documents that .* The tool cannot tell which applies here\.' }
+            @{ Mode = 'On'; Expected = 'is not blocked by this policy \(mode On\)\.$' }
+            @{ Mode = 'Off'; Expected = 'is blocked by this policy \(mode Off\)\.$' }
+            @{ Mode = ''; Expected = 'the mode for automatic forwarding was not reported\.$' }
+            @{ Mode = 'Later'; Expected = "is 'Later', which the tool does not know\.$" }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoOutboundSpam.data = @([pscustomobject]@{ name = 'Default'; autoForwardingMode = $Mode })
+            $line = @((Get-TestResult -Snapshot $snapshot -Id 'C16')[0].Evidence | Where-Object { $_ -like 'Outbound spam policy*' })
+            $line | Should -HaveCount 1
+            $line[0] | Should -Match "^Outbound spam policy 'Default': "
+            $line[0] | Should -Match $Expected
+            $line[0] | Should -Not -Match 'forwarding mode (Automatic|On|Off)\.'
+        }
+        It 'keeps a transport rule with no state free of empty brackets' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoTransportRules.data = @([pscustomobject]@{ name = 'Copy all'; state = ''; targets = @('copy@example.net') })
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            ($result[0].Evidence -join "`n") | Should -Match "Transport rule 'Copy all' sends mail to copy@example\.net\."
+        }
+    }
+
+    Context 'Check 17. Mailboxes that Microsoft 365 makes for itself' {
+        It 'does not warn when only a system mailbox has auditing switched off' {
+            $snapshot = Get-TestSnapshot
+            @($snapshot.sections.exoMailboxes.data | Where-Object { $_.recipientTypeDetails -eq 'DiscoveryMailbox' -and $_.auditEnabled -eq $false }) | Should -HaveCount 1
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C17'
+            $result[0].Status | Should -Be 'Pass'
+            $evidence = $result[0].Evidence -join "`n"
+            $evidence | Should -Match "Mailboxes read: 4\. Mailboxes of the business, such as people's and shared ones: 3\. Mailboxes that Microsoft 365 makes for itself: 1\."
+            $evidence | Should -Match 'Mailboxes of the business with auditing switched off on the mailbox: 0 of 3\.'
+            $evidence | Should -Match 'makes for itself with auditing switched off on the mailbox: 1 of 1\. These do not count against this check\.'
+            $evidence | Should -Match 'DiscoverySearchMailbox\{BBBBBBBB-1111-2222-3333-444444444444\}@contoso\.onmicrosoft\.com \(discovery search mailbox\)'
+        }
+        It 'knows a discovery search mailbox by its address when the type is not recorded' {
+            $snapshot = Get-TestSnapshot
+            @($snapshot.sections.exoMailboxes.data | Where-Object { $_.recipientTypeDetails -eq 'DiscoveryMailbox' })[0].recipientTypeDetails = 'UserMailbox'
+            (Get-TestResult -Snapshot $snapshot -Id 'C17')[0].Status | Should -Be 'Pass'
+        }
+        It 'still warns for a mailbox of the business, and lists the two kinds apart' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoMailboxes.data[1].auditEnabled = $false
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C17'
+            $result[0].Status | Should -Be 'Warning'
+            $evidence = @($result[0].Evidence)
+            ($evidence -join "`n") | Should -Match 'Mailboxes of the business with auditing switched off on the mailbox: 1 of 3\.'
+            ($evidence -join "`n") | Should -Match 'Microsoft documents that, while auditing is on for the organisation, it overrides this setting'
+            $evidence.IndexOf('ben@example.com') | Should -BeLessThan $evidence.IndexOf(@($evidence | Where-Object { $_ -like 'Mailboxes that Microsoft 365 makes for itself with*' })[0])
+        }
+        It 'says in a sentence whether auditing is on for the organisation' {
+            (Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'C17')[0].Evidence[0] | Should -BeExactly 'Mailbox auditing is on for the organisation.'
+            (Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'C17')[0].Evidence[0] | Should -BeExactly 'Mailbox auditing is switched off for the organisation.'
+        }
+    }
+
+    Context 'Check 18. Settings in words' {
+        It 'writes the anti-phishing policy of the good example in words' {
+            $evidence = @((Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'C18')[0].Evidence)
+            $evidence | Should -Contain "Anti-phishing policy 'Office365 AntiPhish Default' (the default policy): spoof intelligence on, mailbox intelligence on, phishing threshold 1 (standard)."
+            $evidence | Should -Contain "Safe Links policy 'Built-In Protection Policy': email on, Teams on, Office apps on, people may not open the original address from the warning page."
+        }
+        It 'leaves out an empty threshold, and does not call the default policy off' {
+            $evidence = @((Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'C18')[0].Evidence)
+            $line = @($evidence | Where-Object { $_ -like "Anti-phishing policy '*" })[0]
+            $line | Should -Match '^Anti-phishing policy ''Office365 AntiPhish Default'' \(the default policy\): spoof intelligence off, mailbox intelligence off\. '
+            $line | Should -Not -Match 'threshold'
+            $line | Should -Match "Its own 'enabled' field reads off\. Microsoft documents that field as reserved for its own use, and that the default policy cannot be switched off, so the tool does not count it as off\.$"
+        }
+        It 'says that it cannot tell for a custom policy whose field reads off' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoAntiPhish.data = @($snapshot.sections.exoAntiPhish.data) + @([pscustomobject]@{ name = 'Directors'; isDefault = $false; enabled = $false; enableSpoofIntelligence = $true; enableMailboxIntelligence = $true; phishThresholdLevel = '3' })
+            $line = @((Get-TestResult -Snapshot $snapshot -Id 'C18')[0].Evidence | Where-Object { $_ -like "Anti-phishing policy 'Directors'*" })[0]
+            $line | Should -Match "^Anti-phishing policy 'Directors': spoof intelligence on, mailbox intelligence on, phishing threshold 3 \(more aggressive\)\. "
+            $line | Should -Match 'which the tool does not read, so the tool cannot tell\.$'
+        }
+        It 'copes with a policy that reports nothing but its name' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoAntiPhish.data = @([pscustomobject]@{ name = 'Bare' })
+            @((Get-TestResult -Snapshot $snapshot -Id 'C18')[0].Evidence) | Should -Contain "Anti-phishing policy 'Bare'."
+        }
+        It 'turns a yes or no value into a word' {
+            & $module { ConvertTo-OnOffText $true } | Should -BeExactly 'on'
+            & $module { ConvertTo-OnOffText $false } | Should -BeExactly 'off'
+            & $module { ConvertTo-OnOffText $null } | Should -BeExactly 'not set'
+        }
+    }
+
+    Context 'No raw value reaches the report' {
+        It 'has no True or False standing alone, and no stray punctuation, in the results of the <_> example' -ForEach @('good-tenant', 'poor-tenant') {
+            $results = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name $_))
+            $results | Should -HaveCount 24
+            foreach ($result in $results) {
+                $texts = @([string]$result.Finding) + @($result.Evidence | ForEach-Object { [string]$_ }) + @([string]$result.ToConfirm) + @([string]$result.NextStep) + @([string]$result.Licence)
+                foreach ($text in $texts) {
+                    ($text -cmatch '(?<![A-Za-z0-9_.=-])(True|False)(?![A-Za-z0-9_=-])') | Should -BeFalse -Because "check $($result.Number) says: $text"
+                    ($text -match '\s[.,;:](\s|$)|,\s*\.|:\s*\.|\(\s*\)|''''|\s{2,}\S') | Should -BeFalse -Because "check $($result.Number) says: $text"
+                }
+            }
+        }
+        It 'has none in either report of the <_> example' -ForEach @('good-tenant', 'poor-tenant') {
+            $snapshot = Get-TestSnapshot -Name $_
+            $results = @(Test-M365Checklist -Snapshot $snapshot)
+            $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+            $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html
+            $body = $html -replace '(?s)<style.*?</style>', '' -replace '<[^>]+>', ' '
+            foreach ($line in @($markdown -split "`n") + @($body -split "`n")) {
+                ($line -cmatch '(?<![A-Za-z0-9_.=-])(True|False)(?![A-Za-z0-9_=-])') | Should -BeFalse -Because "the report says: $line"
+            }
+            foreach ($line in @($markdown -split "`n")) {
+                ($line -match '\S\s[.,;](\s|$)|,\s*\.|\(\s*\)') | Should -BeFalse -Because "the report says: $line"
+            }
+        }
+        It 'would catch the faults that the read showed' {
+            foreach ($text in @('Mailbox auditing switched off for the organisation: False.', 'enabled False, spoof intelligence True')) {
+                ($text -cmatch '(?<![A-Za-z0-9_.=-])(True|False)(?![A-Za-z0-9_=-])') | Should -BeTrue
+            }
+            foreach ($text in @('mailbox intelligence False, threshold .', 'a, .', "Transport rule 'x' () sends")) {
+                ($text -match '\s[.,;:](\s|$)|,\s*\.|:\s*\.|\(\s*\)|''''|\s{2,}\S') | Should -BeTrue
+            }
+        }
+    }
+
+    Context 'Checks 9 and 11. Broad permissions' {
+        It 'counts <_> as broad' -ForEach @(
+            'Directory.AccessAsUser.All', 'Directory.ReadWrite.All', 'Application.ReadWrite.All', 'Application.ReadWrite.OwnedBy',
+            'AppRoleAssignment.ReadWrite.All', 'DelegatedPermissionGrant.ReadWrite.All', 'RoleManagement.ReadWrite.Directory',
+            'RoleManagement.ReadWrite.Exchange', 'PrivilegedAccess.ReadWrite.AzureAD', 'PrivilegedAccess.ReadWrite.AzureADGroup',
+            'RoleAssignmentSchedule.ReadWrite.Directory', 'RoleEligibilitySchedule.ReadWrite.Directory',
+            'PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup', 'Policy.ReadWrite.ConditionalAccess', 'Policy.ReadWrite.PermissionGrant',
+            'Policy.ReadWrite.AuthenticationMethod', 'Mail.ReadWrite', 'Mail.ReadWrite.Shared', 'Mail.Read.Shared', 'Mail.Send.Shared',
+            'MailboxItem.Read.All', 'MailboxItem.ImportExport.All', 'full_access_as_app', 'full_access_as_user', 'Exchange.Manage',
+            'Exchange.ManageAsApp', 'EWS.AccessAsUser.All', 'EAS.AccessAsUser.All', 'User.ReadWrite.All', 'Group.ReadWrite.All',
+            'UserAuthenticationMethod.ReadWrite.All', 'Sites.FullControl.All', 'Files.ReadWrite.All'
+        ) {
+            & $module { param($n) Test-IsBroadPermission -Name $n } $_ | Should -BeTrue
+        }
+        It 'does not count <_> as broad' -ForEach @('User.Read', 'openid', 'profile', 'email', 'offline_access', 'Calendars.Read', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'People.Read') {
+            & $module { param($n) Test-IsBroadPermission -Name $n } $_ | Should -BeFalse
+        }
+        It 'names acting as the user across the directory among the broad permissions of check 11' {
+            $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B11'
+            $line = @($result[0].Evidence | Where-Object { $_ -like 'Microsoft Graph Command Line Tools*' })[0]
+            $line | Should -Match 'Directory\.AccessAsUser\.All, Directory\.ReadWrite\.All'
+            $line | Should -Not -Match 'Policy\.Read\.All'
+        }
+        It 'warns under check 11 for an application whose only broad permission is acting as the user' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.servicePrincipals.data.items = @($snapshot.sections.servicePrincipals.data.items) + @([pscustomobject]@{
+                    id = 'dddd0099-0000-0000-0000-000000000099'; appId = 'cccc0099-0000-0000-0000-000000000099'; displayName = 'Made-up Sync Tool'
+                    servicePrincipalType = 'Application'; accountEnabled = $true; createdDateTime = '2024-01-01T00:00:00Z'; isMicrosoftOwned = $false
+                    applicationPermissions = @(); delegatedPermissions = @([pscustomobject]@{ resource = 'Microsoft Graph'; scopes = @('User.Read', 'Directory.AccessAsUser.All'); consentType = 'AllPrincipals' })
+                })
+            $result = Get-TestResult -Snapshot $snapshot -Id 'B11'
+            $result[0].Status | Should -Be 'Warning'
+            @($result[0].Evidence | Where-Object { $_ -like 'Made-up Sync Tool*' })[0] | Should -Match 'Directory\.AccessAsUser\.All'
+        }
+    }
+}

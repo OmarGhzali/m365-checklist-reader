@@ -31,8 +31,18 @@ function Get-ExchangeSectionSet {
     Invoke-StepNote -Step Mailboxes
     $sections.exoMailboxes = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-Mailbox -ResultSize Unlimited -ErrorAction Stop | ForEach-Object {
+            # The names and IDs are kept so that a forwarding target, which Exchange
+            # Online may give as any of them, can be matched to its mailbox.
             [pscustomobject][ordered]@{
                 primarySmtpAddress         = [string]$_.PrimarySmtpAddress
+                displayName                = [string]$_.DisplayName
+                name                       = [string]$_.Name
+                alias                      = [string]$_.Alias
+                identity                   = [string]$_.Identity
+                guid                       = [string]$_.Guid
+                exchangeGuid               = [string]$_.ExchangeGuid
+                externalDirectoryObjectId  = [string]$_.ExternalDirectoryObjectId
+                legacyExchangeDN           = [string]$_.LegacyExchangeDN
                 recipientTypeDetails       = [string]$_.RecipientTypeDetails
                 forwardingSmtpAddress      = [string]$_.ForwardingSmtpAddress
                 forwardingAddress          = [string]$_.ForwardingAddress

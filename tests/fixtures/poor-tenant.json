@@ -145,7 +145,7 @@
           {
             "id": "dddd0009-0000-0000-0000-000000000009", "appId": "14d82eec-204b-4c2f-b7e8-296a70dab67e", "displayName": "Microsoft Graph Command Line Tools", "servicePrincipalType": "Application", "accountEnabled": true, "createdDateTime": "2024-03-01T10:05:00Z", "isMicrosoftOwned": false,
             "applicationPermissions": [],
-            "delegatedPermissions": [ { "resource": "Microsoft Graph", "scopes": [ "User.Read", "offline_access", "openid", "Directory.Read.All", "Directory.ReadWrite.All", "Policy.Read.All" ], "consentType": "AllPrincipals" } ]
+            "delegatedPermissions": [ { "resource": "Microsoft Graph", "scopes": [ "User.Read", "offline_access", "openid", "Directory.Read.All", "Directory.AccessAsUser.All", "Directory.ReadWrite.All", "Policy.Read.All" ], "consentType": "AllPrincipals" } ]
           },
           {
             "id": "dddd0010-0000-0000-0000-000000000010", "appId": "de8bc8b5-d9f9-48b1-a8ad-b748da725064", "displayName": "Graph Explorer", "servicePrincipalType": "Application", "accountEnabled": true, "createdDateTime": "2024-03-01T10:05:00Z", "isMicrosoftOwned": false,
@@ -187,26 +187,30 @@
     "exoMailboxes": {
       "status": "Ok", "reason": "",
       "data": [
-        { "primarySmtpAddress": "cara@example.org", "recipientTypeDetails": "UserMailbox", "forwardingSmtpAddress": "smtp:cara.private@example.net", "forwardingAddress": "", "deliverToMailboxAndForward": true, "auditEnabled": false },
-        { "primarySmtpAddress": "sales@example.org", "recipientTypeDetails": "SharedMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": false }
+        { "primarySmtpAddress": "cara@example.org", "displayName": "Cara Example", "name": "Cara Example", "alias": "cara", "identity": "Cara Example", "guid": "aaaaaaaa-0000-0000-0000-000000000001", "exchangeGuid": "aaaaaaaa-0000-0000-0000-000000000011", "externalDirectoryObjectId": "aaaaaaaa-0000-0000-0000-000000000021", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=0123456789abcdef0123456789abcdef-01234567-89", "recipientTypeDetails": "UserMailbox", "forwardingSmtpAddress": "smtp:cara.private@example.net", "forwardingAddress": "", "deliverToMailboxAndForward": true, "auditEnabled": false },
+        { "primarySmtpAddress": "sales@example.org", "displayName": "Sales", "name": "Sales", "alias": "sales", "identity": "Sales", "guid": "aaaaaaaa-0000-0000-0000-000000000002", "exchangeGuid": "aaaaaaaa-0000-0000-0000-000000000012", "externalDirectoryObjectId": "", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=11111111111111111111111111111111-Sales", "recipientTypeDetails": "SharedMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "Dana Forward20250101101010", "deliverToMailboxAndForward": false, "auditEnabled": false },
+        { "primarySmtpAddress": "dana@example.org", "displayName": "Dana Example", "name": "Dana Forward20250101101010", "alias": "dana", "identity": "Dana Forward20250101101010", "guid": "aaaaaaaa-0000-0000-0000-000000000003", "exchangeGuid": "aaaaaaaa-0000-0000-0000-000000000013", "externalDirectoryObjectId": "aaaaaaaa-0000-0000-0000-000000000023", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=22222222222222222222222222222222-Dana", "recipientTypeDetails": "UserMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "11111111-2222-3333-4444-555555555555", "deliverToMailboxAndForward": true, "auditEnabled": true },
+        { "primarySmtpAddress": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}@fabrikam.onmicrosoft.com", "displayName": "Discovery Search Mailbox", "name": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}", "alias": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}", "identity": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}", "guid": "aaaaaaaa-0000-0000-0000-000000000004", "exchangeGuid": "aaaaaaaa-0000-0000-0000-000000000014", "externalDirectoryObjectId": "", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=33333333333333333333333333333333-Discovery", "recipientTypeDetails": "DiscoveryMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": false }
       ]
     },
     "exoInboxRules": {
       "status": "Ok", "reason": "",
       "data": {
         "rules": [
-          { "mailbox": "sales@example.org", "name": ".", "enabled": true, "forwardTo": [], "forwardAsAttachmentTo": [], "redirectTo": [ "\"Archive\" [SMTP:collector@example.net]" ] }
+          { "mailbox": "sales@example.org", "name": ".", "enabled": true, "forwardTo": [], "forwardAsAttachmentTo": [], "redirectTo": [ "\"Archive\" [SMTP:collector@example.net]" ] },
+          { "mailbox": "dana@example.org", "name": "Copy to Cara", "enabled": true, "forwardTo": [ "\"Cara Example\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=0123456789abcdef0123456789abcdef-01234567-89]" ], "forwardAsAttachmentTo": [], "redirectTo": [] },
+          { "mailbox": "dana@example.org", "name": "Old supplier", "enabled": false, "forwardTo": [ "\"Erin Example\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98]" ], "forwardAsAttachmentTo": [], "redirectTo": [] }
         ],
         "failedMailboxes": []
       }
     },
     "exoTransportRules": { "status": "Ok", "reason": "", "data": [] },
-    "exoOutboundSpam": { "status": "Ok", "reason": "", "data": [ { "name": "Default", "autoForwardingMode": "On" } ] },
+    "exoOutboundSpam": { "status": "Ok", "reason": "", "data": [ { "name": "Default", "autoForwardingMode": "On" }, { "name": "Finance", "autoForwardingMode": "Automatic" } ] },
     "exoAuditBypass": { "status": "Ok", "reason": "", "data": [ "svc-archive" ] },
     "exoDkim": { "status": "Ok", "reason": "", "data": [ { "domain": "example.org", "enabled": false } ] },
     "exoAntiPhish": {
       "status": "Ok", "reason": "",
-      "data": [ { "name": "Office365 AntiPhish Default", "isDefault": true, "enabled": true, "enableSpoofIntelligence": false, "enableMailboxIntelligence": false, "phishThresholdLevel": "1" } ]
+      "data": [ { "name": "Office365 AntiPhish Default", "isDefault": true, "enabled": false, "enableSpoofIntelligence": false, "enableMailboxIntelligence": false, "phishThresholdLevel": "" } ]
     },
     "exoSafeLinks": { "status": "Ok", "reason": "", "data": { "available": false, "policies": [] } }
   }

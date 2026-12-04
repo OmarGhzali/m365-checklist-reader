@@ -240,8 +240,8 @@ function Install-CollectorStub {
     function global:Get-Mailbox {
         param($ResultSize)
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-Mailbox' })
-        [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = 'smtp:ada.home@example.net'; ForwardingAddress = $null; DeliverToMailboxAndForward = $true; AuditEnabled = $true }
-        [pscustomobject]@{ PrimarySmtpAddress = 'ben@example.com'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = $null; ForwardingAddress = $null; DeliverToMailboxAndForward = $false; AuditEnabled = $true }
+        [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; DisplayName = 'Ada Example'; Name = 'Ada Example20250101101010'; Alias = 'ada'; Identity = 'Ada Example20250101101010'; Guid = [guid]'cccccccc-0000-0000-0000-000000000001'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000011'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000021'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=11111111111111111111111111111111-Ada'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = 'smtp:ada.home@example.net'; ForwardingAddress = $null; DeliverToMailboxAndForward = $true; AuditEnabled = $true }
+        [pscustomobject]@{ PrimarySmtpAddress = 'ben@example.com'; DisplayName = 'Ben Example'; Name = 'Ben Example'; Alias = 'ben'; Identity = 'Ben Example'; Guid = [guid]'cccccccc-0000-0000-0000-000000000002'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000012'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000022'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=22222222222222222222222222222222-Ben'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = $null; ForwardingAddress = 'Ada Example20250101101010'; DeliverToMailboxAndForward = $false; AuditEnabled = $true }
     }
     function global:Get-InboxRule {
         param($Mailbox)

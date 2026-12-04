@@ -360,3 +360,13 @@ function Get-SummarySentence {
     }
     return ("$lead $text.").Trim()
 }
+
+function ConvertTo-OnOffText {
+    # A yes or no value in words, for the report. A raw True or False must never
+    # reach a reader, and a value that was not reported is said to be not set.
+    param($Value)
+
+    if ($Value -eq $true) { return 'on' }
+    if ($Value -eq $false) { return 'off' }
+    return 'not set'
+}

@@ -161,6 +161,25 @@ Describe 'Reading a tenant through stand-ins' {
         $rules | Should -HaveCount 1
         $rules[0].name | Should -Be 'Copy to accounts'
     }
+    It 'keeps the names and IDs of each mailbox, so that a forwarding target can be matched to it' {
+        $mailboxes = @($snapshot.sections.exoMailboxes.data)
+        $mailboxes | Should -HaveCount 2
+        (@($mailboxes[0].PSObject.Properties.Name) -join ',') | Should -Be 'primarySmtpAddress,displayName,name,alias,identity,guid,exchangeGuid,externalDirectoryObjectId,legacyExchangeDN,recipientTypeDetails,forwardingSmtpAddress,forwardingAddress,deliverToMailboxAndForward,auditEnabled'
+        $mailboxes[0].displayName | Should -Be 'Ada Example'
+        $mailboxes[0].name | Should -Be 'Ada Example20250101101010'
+        $mailboxes[0].guid | Should -Be 'cccccccc-0000-0000-0000-000000000001'
+        $mailboxes[0].legacyExchangeDN | Should -Match '^/o=ExchangeLabs/'
+        $mailboxes[1].forwardingAddress | Should -Be 'Ada Example20250101101010'
+        # Every value is plain text, whatever type Exchange Online returned.
+        foreach ($name in @('displayName', 'name', 'alias', 'identity', 'guid', 'exchangeGuid', 'externalDirectoryObjectId', 'legacyExchangeDN')) {
+            ($mailboxes[0].$name -is [string]) | Should -BeTrue
+        }
+    }
+    It 'shows a forwarding target that Exchange Online gave as a name with the address of its mailbox' {
+        $sixteen = @($resultDocument.results | Where-Object { $_.Id -eq 'C16' })[0]
+        ($sixteen.Evidence -join "`n") | Should -Match 'Mailbox ben@example\.com forwards all mail to Ada Example \(ada@example\.com\)\.'
+        ($sixteen.Evidence -join "`n") | Should -Not -Match 'Ada Example20250101101010'
+    }
     It 'evaluates the data it read' {
         $status = @{}
         foreach ($result in @($resultDocument.results)) { $status[$result.Id] = $result.Status }
