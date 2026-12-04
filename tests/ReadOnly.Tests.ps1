@@ -275,6 +275,35 @@ Describe 'The scanner holds the window code to its rules' {
         $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet 'Ui')
         ($violations -join "`n") | Should -BeNullOrEmpty
     }
+    It 'holds the one write of the app outside the output folder to one file and one form: <Name>' -ForEach @(
+        @{ Name = 'the file written from another window file'; File = 'UiWindow.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop' }
+        @{ Name = 'another file written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $path -Value $json -Encoding UTF8 -ErrorAction Stop' }
+        @{ Name = 'a fixed path written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath ''C:\Windows\x.json'' -Value $json -Encoding UTF8 -ErrorAction Stop' }
+        @{ Name = 'other text written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $snapshot -Encoding UTF8 -ErrorAction Stop' }
+        @{ Name = 'a stream of the file written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop -Stream Zone.Identifier' }
+        @{ Name = 'the file added to'; File = 'UiMemory.ps1'; Code = 'Add-Content -LiteralPath $memoryFile -Value $json' }
+        @{ Name = 'the file written with Out-File'; File = 'UiMemory.ps1'; Code = '$json | Out-File -LiteralPath $memoryFile' }
+        @{ Name = 'the file written by redirection'; File = 'UiMemory.ps1'; Code = '$json > $memoryFile' }
+        @{ Name = 'the file written through .NET'; File = 'UiMemory.ps1'; Code = '[System.IO.File]::WriteAllText($memoryFile, $json)' }
+        @{ Name = 'the file removed'; File = 'UiMemory.ps1'; Code = 'Remove-Item -LiteralPath $memoryFile' }
+        @{ Name = 'the folder removed'; File = 'UiMemory.ps1'; Code = '[System.IO.Directory]::Delete($memoryFolder)' }
+        @{ Name = 'another folder made'; File = 'UiMemory.ps1'; Code = 'New-Item -ItemType Directory -Path $Folder -ErrorAction Stop' }
+        @{ Name = 'a file made with New-Item'; File = 'UiMemory.ps1'; Code = 'New-Item -ItemType File -Path $memoryFolder -ErrorAction Stop' }
+        @{ Name = 'the folder made with -Force'; File = 'UiMemory.ps1'; Code = 'New-Item -ItemType Directory -Path $memoryFolder -Force' }
+        @{ Name = 'the folder made from another window file'; File = 'UiLogic.ps1'; Code = 'New-Item -ItemType Directory -Path $memoryFolder -ErrorAction Stop' }
+        @{ Name = 'the output folder made by the window code'; File = 'UiWindow.ps1'; Code = 'New-Item -ItemType Directory -Path $OutputPath' }
+        @{ Name = 'a registry value set'; File = 'UiMemory.ps1'; Code = 'Set-ItemProperty -Path HKCU:\Software\X -Name Tenant -Value $json' }
+    ) {
+        @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet Ui).Count | Should -BeGreaterThan 0
+    }
+    It 'accepts the two exact forms in the one file, and not in the rest of the module' {
+        foreach ($code in @('Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop', 'New-Item -ItemType Directory -Path $memoryFolder -ErrorAction Stop | Out-Null')) {
+            (@(Get-ReadOnlyViolation -ScriptText $code -FileName 'UiMemory.ps1' -RuleSet Ui) -join "`n") | Should -BeNullOrEmpty
+            # A core file named the same gets no such rule.
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'UiMemory.ps1').Count | Should -BeGreaterThan 0
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Graph.ps1').Count | Should -BeGreaterThan 0
+        }
+    }
     It 'does not give the additions to the rest of the module' {
         foreach ($code in @('Start-Process -FilePath $target', 'Add-Type -AssemblyName PresentationFramework', 'Import-Module -Name $ManifestPath -ErrorAction Stop', '[System.Windows.Clipboard]::SetText($t)', '[powershell]::Create()')) {
             foreach ($file in @('Open-UiLocalPath.ps1', 'Show-M365ChecklistReader.ps1', 'UiRun.ps1', 'Graph.ps1')) {
@@ -283,7 +312,7 @@ Describe 'The scanner holds the window code to its rules' {
         }
     }
     It 'keeps the list of additions short' {
-        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Get-ChildItem,Get-Content,Get-Date,Get-Module,Import-Module,Split-Path,Start-Process,Write-Output'
+        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Get-ChildItem,Get-Content,Get-Date,Get-Module,Import-Module,New-Item,Set-Content,Split-Path,Start-Process,Write-Output'
         @((Get-ReadOnlyUiStaticRule).Keys).Count | Should -BeLessThan 25
     }
 }

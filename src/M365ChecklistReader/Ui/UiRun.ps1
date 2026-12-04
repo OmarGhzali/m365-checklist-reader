@@ -314,6 +314,9 @@ function Complete-UiRun {
     }
     Hide-UiMessage -KeepFocus
     Show-UiResult -OutputPath $outputPath -SignedOut $signedOut -WroteReport:$wroteReport
+    if ($mode -eq 'Read') {
+        Invoke-UiRemember
+    }
     # The same next steps as the report gives, for a sign-in that did not finish.
     $notice = Get-UiResultNotice -Result $state.Result
     if ($null -ne $notice) {

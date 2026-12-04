@@ -165,6 +165,9 @@ function Invoke-M365ChecklistReader {
             tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
             collectedAt   = ConvertTo-IsoText $snapshot.collectedAt
             tenant        = $snapshot.tenant
+            # The account that made the read, as the report shows it. Empty for a
+            # snapshot from before the account was recorded.
+            signedInAs    = [string]$snapshot.signedInAs
             results       = $results
         }
         Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth 10) -Force:$Force

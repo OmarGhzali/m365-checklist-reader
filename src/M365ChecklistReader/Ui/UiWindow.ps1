@@ -7,7 +7,9 @@ $script:UiState = $null
 function Initialize-UiWindow {
     # Loads the window from MainWindow.xaml, connects the buttons and returns the window.
     # It does not show it.
-    param()
+    # -MemoryFolder is where the remembered tenant is kept. It is the app's own
+    # folder unless a test names another one.
+    param([string]$MemoryFolder = (Get-UiMemoryFolder))
 
     $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Ui\MainWindow.xaml'
     $markup = Get-Content -LiteralPath $path -Raw -Encoding UTF8
@@ -39,6 +41,10 @@ function Initialize-UiWindow {
         HighContrast      = $false
         ReturnFocus       = $null
         CloseWhenStopped  = $false
+        # The results document of the last run, and the remembered tenant, if any.
+        Document          = $null
+        MemoryFolder      = $MemoryFolder
+        Memory            = $null
     }
 
     # Keep the window inside the screen. At 200% scaling a small screen has less room than the window asks for.
@@ -52,6 +58,7 @@ function Initialize-UiWindow {
     Show-UiTheme
     Show-UiLayout
     Show-UiPrerequisite
+    Show-UiMemory
     Show-UiOptionSummary
     Show-UiStart
     return $window
@@ -79,6 +86,9 @@ function Add-UiHandler {
     $control.SkipDnsBox.Add_Click({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field DnsServer } catch { Show-UiError -ErrorObject $_ } })
     $control.HtmlBox.Add_Click({ try { Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
     $control.OlderSignInBox.Add_Click({ try { Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
+    # Unticking the box forgets. Ticking it keeps nothing until a read has finished.
+    $control.RememberBox.Add_Click({ try { if ($script:UiState.Control.RememberBox.IsChecked -ne $true) { Invoke-UiForget }; Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
+    $control.ForgetButton.Add_Click({ try { Invoke-UiForget; Show-UiOptionSummary } catch { Show-UiError -ErrorObject $_ } })
     $control.TenantIdBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field TenantId } catch { Show-UiError -ErrorObject $_ } })
     $control.SignInDaysBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field SignInLogDays } catch { Show-UiError -ErrorObject $_ } })
     $control.MaxSignInsBox.Add_TextChanged({ try { Show-UiOptionSummary; Hide-UiFieldProblem -Field MaxSignIns } catch { Show-UiError -ErrorObject $_ } })
@@ -263,6 +273,73 @@ function Show-UiStart {
     Show-UiOutputFolder
     $control.StartPanel.ScrollToTop()
     Show-UiScreen -Name Start
+}
+
+function Show-UiMemory {
+    # Shows the remembered tenant on the start screen, if there is one: the box is
+    # ticked, the Tenant box is filled when it is empty, and a quiet line says which
+    # tenant it is. The values were checked when the file was read. They are only
+    # ever set as the text of a control.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    $memory = Get-UiMemory -Folder ([string]$state.MemoryFolder)
+    $state.Memory = $memory
+    if ($null -eq $memory) {
+        $control.MemoryPanel.Visibility = 'Collapsed'
+        return
+    }
+    $control.RememberBox.IsChecked = $true
+    if (([string]$control.TenantIdBox.Text).Trim() -eq '') {
+        $control.TenantIdBox.Text = [string]$memory.TenantId
+    }
+    $control.MemoryText.Text = Get-UiMemoryLine -Memory $memory
+    $control.MemoryPanel.Visibility = 'Visible'
+}
+
+function Invoke-UiRemember {
+    # After a read: keeps the tenant, when the box is ticked and the read got as far
+    # as knowing the tenant. A folder that cannot be written is said quietly.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    $control.MemoryNote.Visibility = 'Collapsed'
+    if ($control.RememberBox.IsChecked -ne $true -or $null -eq $state.Document -or $null -eq $state.Document.tenant) {
+        return
+    }
+    $saved = Save-UiMemory -Folder ([string]$state.MemoryFolder) -TenantId ([string]$state.Document.tenant.id) -DefaultDomain ([string]$state.Document.tenant.defaultDomain) -Account ([string]$state.Document.signedInAs)
+    $note = Get-UiMemoryNote -Reason ([string]$saved.Reason) -Folder ([string]$state.MemoryFolder)
+    if ($note -ne '') {
+        $control.MemoryNote.Text = $note
+        $control.MemoryNote.Visibility = 'Visible'
+    }
+    if ($saved.Saved) {
+        # The Tenant box takes the tenant that was read, so that the next read asks for the same one.
+        $control.TenantIdBox.Text = ''
+        Show-UiMemory
+    }
+}
+
+function Invoke-UiForget {
+    # The Forget action, and unticking the box. The values in the file are emptied.
+    # Nothing is deleted.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    $old = $state.Memory
+    $saved = Save-UiMemory -Folder ([string]$state.MemoryFolder) -Forget
+    if ($null -ne $old -and ([string]$control.TenantIdBox.Text).Trim() -eq [string]$old.TenantId) {
+        $control.TenantIdBox.Text = ''
+    }
+    $state.Memory = $null
+    $control.RememberBox.IsChecked = $false
+    $control.MemoryPanel.Visibility = 'Collapsed'
+    $note = Get-UiMemoryNote -Reason ([string]$saved.Reason) -Forget -Folder ([string]$state.MemoryFolder)
+    $control.MemoryNote.Text = $note
+    $control.MemoryNote.Visibility = $(if ($note -eq '') { 'Collapsed' } else { 'Visible' })
 }
 
 function Show-UiOutputFolder {
@@ -639,7 +716,7 @@ function Show-UiOptionSummary {
         # The older sign-in window for Exchange Online, when its box is ticked.
         OlderExchangeSignIn = ($control.OlderSignInBox.IsChecked -eq $true)
     }
-    $summary = Get-UiOptionSummary @option
+    $summary = Get-UiOptionSummary @option -Remember:($control.RememberBox.IsChecked -eq $true)
     $control.OptionSummaryText.Text = $summary
     [System.Windows.Automation.AutomationProperties]::SetName($control.OptionsExpander, "Options. $summary.")
 }
@@ -743,6 +820,7 @@ function Show-UiResult {
     $document = Get-UiResultDocument -OutputPath $OutputPath
 
     $state.OutputPath = $OutputPath
+    $state.Document = $document
     $state.Result = @(Get-ItemList $document.results)
     $state.Row = @(ConvertTo-UiResultRow -Result $state.Result)
 

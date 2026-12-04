@@ -486,7 +486,8 @@ function Get-UiOptionSummary {
         [switch]$SkipExchange,
         [switch]$SkipDns,
         [switch]$Html,
-        [switch]$OlderExchangeSignIn
+        [switch]$OlderExchangeSignIn,
+        [switch]$Remember
     )
 
     $part = New-Object 'System.Collections.Generic.List[string]'
@@ -495,6 +496,7 @@ function Get-UiOptionSummary {
     if ($SkipDns) { $part.Add('Skipping DNS lookups') }
     if (-not $Html) { $part.Add('No HTML report') }
     if (([string]$TenantId).Trim() -ne '') { $part.Add('Tenant chosen') }
+    if ($Remember) { $part.Add('Remembering the tenant') }
     $days = ([string]$SignInLogDays).Trim()
     if ($days -ne '' -and $days -ne '30') { $part.Add("$days days of sign-in logs") }
     $max = ([string]$MaxSignIns).Trim()

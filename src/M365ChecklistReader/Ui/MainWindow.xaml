@@ -900,6 +900,12 @@
                                 </Path>
                                 <TextBlock x:Name="ReadyText" Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             </Grid>
+                            <!-- Shown only when the person asked the app to remember the tenant. -->
+                            <StackPanel x:Name="MemoryPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                                <TextBlock x:Name="MemoryText" Style="{StaticResource Text.Muted}"/>
+                                <Button x:Name="ForgetButton" Style="{StaticResource Button.Quiet}" HorizontalAlignment="Left" Margin="-10,2,0,0" Content="For_get"
+                                        AutomationProperties.Name="Forget the remembered tenant"/>
+                            </StackPanel>
 
                             <!-- Shown when everything is ready. -->
                             <Expander x:Name="ModuleDetailExpander" Margin="-6,4,0,-8" Header="Details" AutomationProperties.Name="Details of the set-up">
@@ -1051,6 +1057,13 @@
                             <TextBox x:Name="TenantIdBox" Width="420" MaxLength="253"/>
                             <TextBlock x:Name="TenantIdError" Style="{StaticResource Text.FieldError}" AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0" Text="Leave empty to choose the tenant when you sign in."/>
+                            <CheckBox x:Name="RememberBox" Margin="0,10,0,0" AutomationProperties.Name="Remember this tenant on this computer. Keeps the tenant ID, its default domain and the name of the account that read it. No password, token or sign-in is kept. You still sign in each time.">
+                                <StackPanel>
+                                    <AccessText Text="Remem_ber this tenant on this computer"/>
+                                    <TextBlock Style="{StaticResource Text.Muted}" Text="Keeps the tenant ID, its default domain and the name of the account that read it. No password, token or sign-in is kept. You still sign in each time."/>
+                                </StackPanel>
+                            </CheckBox>
+                            <TextBlock x:Name="MemoryNote" Style="{StaticResource Text.Muted}" Visibility="Collapsed" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
 
                             <Label x:Name="SignInDaysLabel" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=SignInDaysBox}" Content="Days of sign-in _logs to read"/>
                             <TextBox x:Name="SignInDaysBox" Width="88" MaxLength="2" Text="30"/>

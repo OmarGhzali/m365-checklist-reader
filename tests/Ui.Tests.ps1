@@ -1768,3 +1768,296 @@ Describe 'App window: a sign-in to Exchange Online that did not finish' {
         $result[0].Advice | Should -Not -Match '(?i)you cancell?ed|User canceled'
     }
 }
+
+Describe 'App window: remembering the tenant' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $tenantId = '00000000-0000-0000-0000-00000000bbbb'
+        function Get-TestMemoryFolder {
+            return (Join-Path -Path $TestDrive -ChildPath ('memory-' + [guid]::NewGuid().ToString('N')))
+        }
+        function Set-TestMemoryFile {
+            param([string]$Folder, [string]$Text)
+            New-Item -ItemType Directory -Path $Folder -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path -Path $Folder -ChildPath 'remembered-tenant.json') -Value $Text -Encoding UTF8
+        }
+    }
+
+    It 'keeps its file in a folder of its own under the local application data of the user' {
+        $folder = & $module { Get-UiMemoryFolder }
+        $folder | Should -Be (Join-Path -Path ([Environment]::GetFolderPath('LocalApplicationData')) -ChildPath 'M365 Checklist Reader')
+    }
+    It 'remembers nothing when there is no file' {
+        $folder = Get-TestMemoryFolder
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder) | Should -BeNullOrEmpty
+        Test-Path -LiteralPath $folder | Should -BeFalse
+    }
+    It 'saves the three values and the tick, and loads them again' {
+        $folder = Get-TestMemoryFolder
+        $saved = & $module { param($f, $id) Save-UiMemory -Folder $f -TenantId $id.ToUpperInvariant() -DefaultDomain 'example.org' -Account 'reader@example.org' } $folder $tenantId
+        $saved.Saved | Should -BeTrue
+        $file = Join-Path -Path $folder -ChildPath 'remembered-tenant.json'
+        $document = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+        (@($document.PSObject.Properties.Name) -join ',') | Should -Be 'schemaVersion,remember,tenantId,defaultDomain,account'
+        $document.remember | Should -BeTrue
+        @(Get-ChildItem -LiteralPath $folder) | Should -HaveCount 1
+        (Get-Item -LiteralPath $file).Length | Should -BeLessThan 400
+        $memory = & $module { param($f) Get-UiMemory -Folder $f } $folder
+        $memory.TenantId | Should -Be $tenantId
+        $memory.DefaultDomain | Should -Be 'example.org'
+        $memory.Account | Should -Be 'reader@example.org'
+        (& $module { param($m) Get-UiMemoryLine -Memory $m } $memory) | Should -Be "Last read: example.org (tenant $tenantId), as reader@example.org."
+    }
+    It 'keeps no password, token or sign-in, whatever the read returned' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiMemory.ps1') -Raw
+        # The file is built from a fixed list of names.
+        $text | Should -Match "\`$values = \[ordered\]@\{ schemaVersion = 1; remember = \`$false; tenantId = ''; defaultDomain = ''; account = '' \}"
+        @([regex]::Matches($text, '\$values\.([A-Za-z]+) =') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',' | Should -Be 'account,defaultDomain,remember,tenantId'
+        $code = (@($text -split "\r?\n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n")
+        $code | Should -Not -Match '(?i)token|password|secret|credential|cookie|Get-MgContext|Connect-'
+    }
+    It 'does not save without a tenant ID, and leaves out a value that is not in the usual shape' {
+        $folder = Get-TestMemoryFolder
+        $none = & $module { param($f) Save-UiMemory -Folder $f -TenantId '' -DefaultDomain 'example.org' -Account 'reader@example.org' } $folder
+        $none.Saved | Should -BeFalse
+        $none.Reason | Should -Be 'NoTenant'
+        Test-Path -LiteralPath $folder | Should -BeFalse
+        & $module { param($f, $id) Save-UiMemory -Folder $f -TenantId $id -DefaultDomain 'not a domain' -Account 'An app, not a person' } $folder $tenantId | Out-Null
+        $memory = & $module { param($f) Get-UiMemory -Folder $f } $folder
+        $memory.TenantId | Should -Be $tenantId
+        $memory.DefaultDomain | Should -Be ''
+        $memory.Account | Should -Be ''
+        (& $module { param($m) Get-UiMemoryLine -Memory $m } $memory) | Should -Be "Last read: tenant $tenantId."
+    }
+    It 'forgets by emptying the values, and deletes nothing' {
+        $folder = Get-TestMemoryFolder
+        & $module { param($f, $id) Save-UiMemory -Folder $f -TenantId $id -DefaultDomain 'example.org' -Account 'reader@example.org' } $folder $tenantId | Out-Null
+        $result = & $module { param($f) Save-UiMemory -Folder $f -Forget } $folder
+        $result.Saved | Should -BeTrue
+        $file = Join-Path -Path $folder -ChildPath 'remembered-tenant.json'
+        Test-Path -LiteralPath $file | Should -BeTrue
+        $text = Get-Content -LiteralPath $file -Raw
+        $text | Should -Not -Match 'example|bbbb'
+        ($text | ConvertFrom-Json).remember | Should -BeFalse
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder) | Should -BeNullOrEmpty
+        # Forgetting when nothing was ever kept writes nothing.
+        $empty = Get-TestMemoryFolder
+        (& $module { param($f) Save-UiMemory -Folder $f -Forget } $empty).Saved | Should -BeTrue
+        Test-Path -LiteralPath $empty | Should -BeFalse
+    }
+    It 'ignores a file with <Name>' -ForEach @(
+        @{ Name = 'text that is not JSON'; Text = 'remember me' }
+        @{ Name = 'a list in place of an object'; Text = '[ { "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "", "account": "" }, 1 ]' }
+        @{ Name = 'the tick missing'; Text = '{ "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader@example.org" }' }
+        @{ Name = 'the tick as text'; Text = '{ "remember": "true", "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader@example.org" }' }
+        @{ Name = 'a tenant that is not an ID'; Text = '{ "remember": true, "tenantId": "example.org", "defaultDomain": "example.org", "account": "reader@example.org" }' }
+        @{ Name = 'a tenant with a command after it'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb; calc", "defaultDomain": "example.org", "account": "reader@example.org" }' }
+        @{ Name = 'a tenant that is an object'; Text = '{ "remember": true, "tenantId": { "a": 1 }, "defaultDomain": "example.org", "account": "reader@example.org" }' }
+        @{ Name = 'a domain that is a path'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "..\\\\..\\\\x.y", "account": "reader@example.org" }' }
+        @{ Name = 'a domain that is a path on another computer'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "\\\\\\\\host\\\\share.x", "account": "reader@example.org" }' }
+        @{ Name = 'a domain with markup'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "<Button/>.example.org", "account": "reader@example.org" }' }
+        @{ Name = 'an account with markup'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "<a>@example.org" }' }
+        @{ Name = 'an account with a subexpression'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "$(calc)@example.org" }' }
+        @{ Name = 'an account with a line break'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader@example.org\nSigned in as admin" }' }
+        @{ Name = 'an account that is not an address'; Text = '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader" }' }
+        @{ Name = 'an account that is too long'; Text = ('{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "' + ('a' * 80) + '@example.org" }') }
+        @{ Name = 'a domain that is too long'; Text = ('{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "' + ('a' * 260) + '.org", "account": "" }') }
+        @{ Name = 'more text than the app ever writes'; Text = ('{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader@example.org", "padding": "' + ('x' * 3000) + '" }') }
+    ) {
+        $folder = Get-TestMemoryFolder
+        Set-TestMemoryFile -Folder $folder -Text $Text
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder) | Should -BeNullOrEmpty
+        (& $module { param($t) ConvertTo-UiMemory -Text $t } $Text) | Should -BeNullOrEmpty
+    }
+    It 'takes only the values it knows from a file that holds more' {
+        $folder = Get-TestMemoryFolder
+        Set-TestMemoryFile -Folder $folder -Text '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader@example.org", "token": "abc", "outputPath": "C:\\\\x" }'
+        $memory = & $module { param($f) Get-UiMemory -Folder $f } $folder
+        (@($memory.PSObject.Properties.Name) -join ',') | Should -Be 'TenantId,DefaultDomain,Account'
+    }
+    It 'carries on, and says so quietly, when its folder cannot be written' {
+        # A file stands where the folder would have to be.
+        $blocker = Join-Path -Path $TestDrive -ChildPath ('blocker-' + [guid]::NewGuid().ToString('N'))
+        Set-Content -LiteralPath $blocker -Value 'a file, not a folder'
+        $folder = Join-Path -Path $blocker -ChildPath 'M365 Checklist Reader'
+        $result = $null
+        { $script:memoryResult = & $module { param($f, $id) Save-UiMemory -Folder $f -TenantId $id -DefaultDomain 'example.org' -Account 'reader@example.org' } $folder $tenantId } | Should -Not -Throw
+        $script:memoryResult.Saved | Should -BeFalse
+        $script:memoryResult.Reason | Should -Be 'NotWritable'
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder) | Should -BeNullOrEmpty
+        $note = & $module { param($f) Get-UiMemoryNote -Reason 'NotWritable' -Folder $f } $folder
+        $note | Should -Match '^The tenant was not remembered, because the app could not write to '
+        $note | Should -Match 'Nothing else is affected\.$'
+        (& $module { Get-UiMemoryNote -Reason '' -Folder 'C:\x' }) | Should -Be ''
+        (& $module { Get-UiMemoryNote -Reason 'NotWritable' -Forget -Folder 'C:\x' }) | Should -Match 'could not be cleared.*delete the file remembered-tenant\.json'
+    }
+    It 'writes only its one file, in the folder the window was given, and the module commands never call it' {
+        $memoryText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiMemory.ps1') -Raw
+        $memoryText | Should -Match '\$memoryFolder = \$Folder\r?\n\s+\$memoryFile = Join-Path -Path \$memoryFolder -ChildPath \$script:UiMemoryFileName'
+        @([regex]::Matches($memoryText, '\$memory(File|Folder) =')).Count | Should -Be 2
+        $windowText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw
+        @([regex]::Matches($windowText, 'Save-UiMemory ')).Count | Should -Be 2
+        @([regex]::Matches($windowText, 'Save-UiMemory -Folder \(\[string\]\$state\.MemoryFolder\) ')).Count | Should -Be 2
+        $windowText | Should -Match 'param\(\[string\]\$MemoryFolder = \(Get-UiMemoryFolder\)\)'
+        $source = Get-TestSourceFolder
+        foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -File -Filter '*.ps1' | Where-Object { $_.FullName -notmatch '[\\/]Ui[\\/]' })) {
+            (Get-Content -LiteralPath $file.FullName -Raw) | Should -Not -Match 'UiMemory|remembered-tenant'
+        }
+    }
+    It 'names the option beside the Options heading when it is on' {
+        (& $module { Get-UiOptionSummary -Html -Remember }) | Should -Be 'Remembering the tenant'
+        (& $module { Get-UiOptionSummary -Html }) | Should -Be 'Standard settings'
+    }
+    It 'is off by default, and its second line says exactly what is kept' {
+        [xml]$xaml = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw
+        $box = @($xaml.SelectNodes('//*[local-name()="CheckBox"]') | Where-Object { $_.GetAttribute('x:Name') -eq 'RememberBox' })
+        $box | Should -HaveCount 1
+        $box[0].GetAttribute('IsChecked') | Should -Not -Be 'True'
+        @($box[0].SelectNodes('.//*[local-name()="AccessText"]'))[0].GetAttribute('Text') | Should -Be 'Remem_ber this tenant on this computer'
+        @($box[0].SelectNodes('.//*[local-name()="TextBlock"]'))[0].GetAttribute('Text') | Should -BeExactly 'Keeps the tenant ID, its default domain and the name of the account that read it. No password, token or sign-in is kept. You still sign in each time.'
+    }
+    It 'starts with nothing remembered, then remembers after a read, fills the start screen and forgets' -Skip:$NoWpf {
+        $folder = Get-TestMemoryFolder
+        $script = {
+            param($Manifest, $Folder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder)
+                $out = [ordered]@{}
+                $document = [pscustomobject]@{ tenant = [pscustomobject]@{ id = '00000000-0000-0000-0000-00000000bbbb'; displayName = 'Example Supplies Ltd'; defaultDomain = 'example.org' }; signedInAs = 'reader@example.org' }
+                $window = Initialize-UiWindow -MemoryFolder $Folder
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $out.FirstBox = [bool]($control.RememberBox.IsChecked -eq $true)
+                    $out.FirstPanel = [string]$control.MemoryPanel.Visibility
+                    $out.FirstTenant = [string]$control.TenantIdBox.Text
+                    # A read with the box not ticked keeps nothing.
+                    $state.Document = $document
+                    Invoke-UiRemember
+                    $out.KeptUnticked = [bool](Test-Path -LiteralPath $Folder)
+                    # A read with the box ticked.
+                    $control.RememberBox.IsChecked = $true
+                    Invoke-UiRemember
+                    $out.KeptTicked = [bool](Test-Path -LiteralPath (Join-Path -Path $Folder -ChildPath 'remembered-tenant.json'))
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                # The app is started again.
+                $window = Initialize-UiWindow -MemoryFolder $Folder
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $out.SecondBox = [bool]($control.RememberBox.IsChecked -eq $true)
+                    $out.SecondPanel = [string]$control.MemoryPanel.Visibility
+                    $out.SecondLine = [string]$control.MemoryText.Text
+                    $out.SecondTenant = [string]$control.TenantIdBox.Text
+                    $out.SecondSummary = [string]$control.OptionSummaryText.Text
+                    $option = Get-UiRunOption
+                    $out.TenantParameter = [string]$option.Parameter.TenantId
+                    $out.ParameterNames = (@($option.Parameter.Keys | Sort-Object) -join ',')
+                    Invoke-UiForget
+                    $out.ForgotBox = [bool]($control.RememberBox.IsChecked -eq $true)
+                    $out.ForgotPanel = [string]$control.MemoryPanel.Visibility
+                    $out.ForgotTenant = [string]$control.TenantIdBox.Text
+                    $out.ForgotFile = [string](Get-Content -LiteralPath (Join-Path -Path $Folder -ChildPath 'remembered-tenant.json') -Raw)
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                $window = Initialize-UiWindow -MemoryFolder $Folder
+                try {
+                    $out.ThirdBox = [bool]($script:UiState.Control.RememberBox.IsChecked -eq $true)
+                    $out.ThirdTenant = [string]$script:UiState.Control.TenantIdBox.Text
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder))
+        $result | Should -HaveCount 1
+        $result[0].FirstBox | Should -BeFalse
+        $result[0].FirstPanel | Should -Be 'Collapsed'
+        $result[0].FirstTenant | Should -Be ''
+        $result[0].KeptUnticked | Should -BeFalse
+        $result[0].KeptTicked | Should -BeTrue
+        $result[0].SecondBox | Should -BeTrue
+        $result[0].SecondPanel | Should -Be 'Visible'
+        $result[0].SecondLine | Should -Be 'Last read: example.org (tenant 00000000-0000-0000-0000-00000000bbbb), as reader@example.org.'
+        $result[0].SecondTenant | Should -Be '00000000-0000-0000-0000-00000000bbbb'
+        $result[0].SecondSummary | Should -Be 'Tenant chosen. Remembering the tenant'
+        # The remembered tenant goes to the sign-in as a typed tenant does. No account is passed.
+        $result[0].TenantParameter | Should -Be '00000000-0000-0000-0000-00000000bbbb'
+        $result[0].ParameterNames | Should -Be 'Html,MaxSignIns,OutputPath,SignInLogDays,SignOut,TenantId'
+        $result[0].ForgotBox | Should -BeFalse
+        $result[0].ForgotPanel | Should -Be 'Collapsed'
+        $result[0].ForgotTenant | Should -Be ''
+        $result[0].ForgotFile | Should -Not -Match 'example|bbbb'
+        $result[0].ThirdBox | Should -BeFalse
+        $result[0].ThirdTenant | Should -Be ''
+    }
+    It 'shows nothing from a hostile file, and still opens' -Skip:$NoWpf {
+        $folder = Get-TestMemoryFolder
+        Set-TestMemoryFile -Folder $folder -Text '{ "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "<Button xmlns=\"x\"/>@example.org" }'
+        $blocker = Join-Path -Path $TestDrive -ChildPath ('blocker-' + [guid]::NewGuid().ToString('N'))
+        Set-Content -LiteralPath $blocker -Value 'a file, not a folder'
+        $script = {
+            param($Manifest, $Folder, $Unwritable)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder, $Unwritable)
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder $Folder
+                try {
+                    $control = $script:UiState.Control
+                    $out.Box = [bool]($control.RememberBox.IsChecked -eq $true)
+                    $out.Panel = [string]$control.MemoryPanel.Visibility
+                    $out.Tenant = [string]$control.TenantIdBox.Text
+                    $out.Line = [string]$control.MemoryText.Text
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                $window = Initialize-UiWindow -MemoryFolder $Unwritable
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $control.RememberBox.IsChecked = $true
+                    $state.Document = [pscustomobject]@{ tenant = [pscustomobject]@{ id = '00000000-0000-0000-0000-00000000bbbb'; defaultDomain = 'example.org' }; signedInAs = 'reader@example.org' }
+                    Invoke-UiRemember
+                    $out.Note = [string]$control.MemoryNote.Text
+                    $out.NoteShown = [string]$control.MemoryNote.Visibility
+                    $out.Message = [string]$control.MessagePanel.Visibility
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder $Unwritable
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder, (Join-Path -Path $blocker -ChildPath 'sub')))
+        $result | Should -HaveCount 1
+        $result[0].Box | Should -BeFalse
+        $result[0].Panel | Should -Be 'Collapsed'
+        $result[0].Tenant | Should -Be ''
+        $result[0].Line | Should -Be ''
+        $result[0].NoteShown | Should -Be 'Visible'
+        $result[0].Note | Should -Match '^The tenant was not remembered'
+        # Quietly: no message panel.
+        $result[0].Message | Should -Be 'Collapsed'
+    }
+}

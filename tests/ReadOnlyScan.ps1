@@ -173,8 +173,17 @@ function Get-ReadOnlyUiCommandRule {
         'Get-Module'    = @{ File = @('UiLogic.ps1'); Pattern = '^Get-Module -ListAvailable -Name @\(\$wanted \| ForEach-Object \{ \$_\.Name \}\) -ErrorAction SilentlyContinue$' }
         # Whether the chosen folder is empty, and the text of the window file and of
         # a results file that this tool wrote.
-        'Get-ChildItem' = @{ File = @('UiLogic.ps1'); Pattern = '^Get-ChildItem -LiteralPath \$Path -Force$' }
-        'Get-Content'   = @{ File = @('UiLogic.ps1', 'UiWindow.ps1'); Pattern = '^Get-Content -LiteralPath \$(file|path) -Raw -Encoding UTF8$' }
+        # And the size and the text of the app's own small file, see below.
+        'Get-ChildItem' = @{ File = @('UiLogic.ps1', 'UiMemory.ps1'); Pattern = '^Get-ChildItem -LiteralPath \$Path -Force$' }
+        'Get-Content'   = @{ File = @('UiLogic.ps1', 'UiWindow.ps1', 'UiMemory.ps1'); Pattern = '^Get-Content -LiteralPath \$(file|path) -Raw -Encoding UTF8$' }
+        # The one write of the app outside the output folder: a small file that
+        # holds which tenant was read last, kept only when the person asks for it.
+        # One file, UiMemory.ps1, makes the app's own folder and writes that file,
+        # each in one exact form. Nothing is deleted: forgetting writes empty values.
+        # In the window code these two rules take the place of the core rules, so the
+        # window code cannot make any other folder or write any other file.
+        'New-Item'      = @{ File = @('UiMemory.ps1'); Pattern = '^New-Item -ItemType Directory -Path \$memoryFolder -ErrorAction Stop$' }
+        'Set-Content'   = @{ File = @('UiMemory.ps1'); Pattern = '^Set-Content -LiteralPath \$memoryFile -Value \$json -Encoding UTF8 -ErrorAction Stop$' }
     }
 }
 
