@@ -10,11 +10,30 @@ $script:ActivityReportMaxAgeDays = 30
 
 # Permissions that reach mail, files or the directory across the whole tenant.
 # The list is a starting point for review. It is not complete.
+# A name that ends in ReadWrite, ReadWrite.All or ReadWrite.Directory, or that
+# holds FullControl, is broad without being listed. That covers, for example,
+# Directory.ReadWrite.All, Application.ReadWrite.All,
+# AppRoleAssignment.ReadWrite.All and RoleManagement.ReadWrite.Directory.
 $script:BroadPermissionNames = @(
-    'Mail.Read', 'Mail.ReadBasic.All', 'Mail.Send', 'MailboxSettings.ReadWrite',
+    # Mail and mailboxes.
+    'Mail.Read', 'Mail.Read.Shared', 'Mail.ReadBasic.All', 'Mail.Send', 'Mail.Send.Shared', 'Mail.ReadWrite.Shared',
+    'MailboxSettings.ReadWrite', 'MailboxItem.Read.All', 'MailboxItem.ImportExport.All',
+    'full_access_as_app', 'full_access_as_user', 'Exchange.Manage', 'Exchange.ManageAsApp',
+    'EWS.AccessAsUser.All', 'EAS.AccessAsUser.All', 'IMAP.AccessAsUser.All', 'POP.AccessAsUser.All', 'SMTP.Send',
+    # Files and sites.
     'Files.Read.All', 'Sites.Read.All', 'Sites.FullControl.All', 'Sites.Manage.All',
-    'full_access_as_app', 'Exchange.ManageAsApp', 'EWS.AccessAsUser.All',
-    'IMAP.AccessAsUser.All', 'POP.AccessAsUser.All', 'SMTP.Send'
+    # Acting as the signed-in user across the directory.
+    'Directory.AccessAsUser.All',
+    # Applications that the app owns.
+    'Application.ReadWrite.OwnedBy'
+)
+# Families of permissions that manage roles, privileged access or tenant-wide
+# policy, whatever the last part of the name is.
+$script:BroadPermissionPatterns = @(
+    '^RoleManagement\.ReadWrite\.',
+    '^Privileged(Access|AssignmentSchedule|EligibilitySchedule)\.ReadWrite\.',
+    '^Role(Assignment|Eligibility)Schedule\.ReadWrite\.',
+    '^Policy\.ReadWrite\.'
 )
 
 function Test-IsBroadPermission {
@@ -25,6 +44,11 @@ function Test-IsBroadPermission {
     }
     if ($script:BroadPermissionNames -contains $Name) {
         return $true
+    }
+    foreach ($pattern in $script:BroadPermissionPatterns) {
+        if ($Name -match $pattern) {
+            return $true
+        }
     }
     return ($Name -match 'ReadWrite(\.All|\.Directory)?$' -or $Name -match 'FullControl')
 }
