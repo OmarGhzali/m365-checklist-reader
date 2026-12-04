@@ -11,7 +11,7 @@ No version has been released yet. This is the first version, with the app window
 Nothing here changes what the tool reads, how it signs in or what a check reports.
 
 - The app window is drawn from one set of named parts: two fonts with Segoe UI to fall back on, one scale of corners, three control heights, line icons with one stroke, hairlines in place of shadows, and short eased motion. When Windows is set to show no animation, the app shows none.
-- Start screen: the two actions are two rows of one group, "A live tenant" and "A saved snapshot", each with its button at the end. The folder and Options follow. At 1000 by 680 nothing needs scrolling.
+- Start screen: the two actions are two rows of one group, "A live tenant" and "A saved snapshot", each with its button at the end. The folder and Options follow. At 1000 by 680 both buttons, the folder and Options are in view without scrolling.
 - The remembered tenant has a strip of its own under "Ready to read", with "Forget" at its end. The long tenant ID no longer wraps in half a card.
 - Results screen: the seven tiles are now one filter bar with a large numeral in each segment. The chosen segment is raised, with a border and a bar. The list shows the shape of a status first and its name under the title.
 - The header says "by Nexa Core Security" beside the mark. The window icon is the mark.

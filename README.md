@@ -57,7 +57,7 @@ Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is par
 
 ### Step 3. Read a tenant, or open a saved snapshot
 
-The start screen has one group with two rows, "A live tenant" and "A saved snapshot". Each row ends with its button. Under the group are three short lines on what the app does with your data, then the folder the report is saved in, then **Options**. At the usual window size all of it is in view without scrolling.
+The start screen has one group with two rows, "A live tenant" and "A saved snapshot". Each row ends with its button. Under the group are three short lines on what the app does with your data, then the folder the report is saved in, then **Options**. At the usual window size both buttons, the folder and Options are in view without scrolling.
 
 **Read a tenant** signs in and reads the settings. It takes a few minutes.
 
