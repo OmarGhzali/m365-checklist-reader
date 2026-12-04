@@ -257,6 +257,14 @@ function Test-ReportUsesTable {
     return ($null -ne $Model.Applications -and @('B9', 'B10', 'B11') -contains [string]$Item.Id)
 }
 
+function Get-ReportFooterText {
+    # The one line at the foot of both reports that says whose tool made them. It
+    # makes no claim on the report itself, which belongs to whoever ran the read.
+    param()
+
+    return 'Made with Microsoft 365 Checklist Reader by Nexa Core Security.'
+}
+
 function Get-ReportColourPair {
     # Every pair of colours the HTML report puts together on screen, with the least
     # contrast it must have. A test fails when a pair falls short.
@@ -267,7 +275,7 @@ function Get-ReportColourPair {
         $pair.Add(@('Brush.Ink', $surface, 4.5, 'Text'))
         $pair.Add(@('Brush.InkMuted', $surface, 4.5, 'Secondary text'))
         $pair.Add(@('Brush.PrimaryDeep', $surface, 4.5, 'Link'))
-        $pair.Add(@('Brush.Primary', $surface, 4.5, 'Link under the pointer, and the rule under a heading'))
+        $pair.Add(@('Brush.Primary', $surface, 4.5, 'Link under the pointer, the bar of a notice and the core point of the mark'))
         $pair.Add(@('Brush.Focus', $surface, 3.0, 'Focus ring'))
     }
     foreach ($status in $script:StatusOrder) {

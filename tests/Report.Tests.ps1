@@ -99,6 +99,10 @@ Describe 'The Markdown report makes no link out of text from the tenant' {
         }
     }
 
+    It 'ends the <_> report by saying whose tool made it' -ForEach @('good-tenant', 'poor-tenant') {
+        $reports[$_].TrimEnd() | Should -Match '(?s)\n\n---\n\nMade with Microsoft 365 Checklist Reader by Nexa Core Security\.$'
+        @([regex]::Matches($reports[$_], 'Nexa Core Security')).Count | Should -Be 1
+    }
     It 'has no address that a viewer would turn into a link, in the <_> report' -ForEach @('good-tenant', 'poor-tenant') {
         $markdown = $reports[$_]
         # The hostile text did reach the report, many times over, and in many places.
@@ -305,7 +309,9 @@ Describe 'The HTML report is one safe, well-formed file' {
     }
     It 'has no script, no event handler and nothing that loads a file, for the <_> snapshot' -ForEach @('good-tenant', 'poor-tenant', 'tainted', 'partial') {
         $document = Get-TestHtmlDocument -Html $reports[$_]
-        $allowed = @('html', 'head', 'meta', 'title', 'style', 'body', 'main', 'header', 'section', 'div', 'h1', 'h2', 'h3', 'h4', 'p', 'ul', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'strong', 'br', 'svg', 'path')
+        # 'footer' holds the one line that says whose tool made the report. It is a
+        # landmark that a screen reader can jump to. It holds fixed text and a drawn mark.
+        $allowed = @('html', 'head', 'meta', 'title', 'style', 'body', 'main', 'header', 'footer', 'section', 'div', 'h1', 'h2', 'h3', 'h4', 'p', 'ul', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'strong', 'br', 'svg', 'path')
         foreach ($element in $document.SelectNodes('//*')) {
             $allowed | Should -Contain $element.LocalName
             foreach ($attribute in $element.Attributes) {
@@ -411,6 +417,34 @@ Describe 'The HTML report is one safe, well-formed file' {
         $print | Should -Match 'break-inside:avoid'
         $print | Should -Match 'span\.tag\{background:#fff;color:#000\}'
         $print | Should -Match 'p\.back\{display:none\}'
+    }
+    It 'ends by saying whose tool made the report, once, in fixed words, for the <_> snapshot' -ForEach @('good-tenant', 'poor-tenant', 'tainted', 'partial') {
+        $document = Get-TestHtmlDocument -Html $reports[$_]
+        $footers = @($document.SelectNodes('//footer'))
+        $footers | Should -HaveCount 1
+        # It is the last thing in the page, after the main part, and holds nothing from the tenant.
+        $footers[0].ParentNode.LocalName | Should -Be 'body'
+        $footers[0].PreviousSibling.LocalName | Should -Be 'main'
+        $footers[0].NextSibling | Should -BeNullOrEmpty
+        $footers[0].InnerText.Trim() | Should -BeExactly 'Made with Microsoft 365 Checklist Reader by Nexa Core Security.'
+        @($footers[0].SelectNodes('.//a')) | Should -HaveCount 0
+        # The mark is drawn. It is hidden from screen readers, because the words say whose it is.
+        $mark = @($footers[0].SelectNodes('svg'))
+        $mark | Should -HaveCount 1
+        $mark[0].GetAttribute('aria-hidden') | Should -Be 'true'
+        @($mark[0].SelectNodes('path')) | Should -HaveCount 2
+    }
+    It 'shares its fonts and its corners with the app window, and prints the owner line in black' {
+        $style = (Get-TestHtmlDocument -Html $reports['good-tenant']).SelectSingleNode('//style').InnerText
+        $style | Should -Match 'font-family:"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif'
+        $style | Should -Match '"Segoe UI Variable Display","Segoe UI"'
+        $style | Should -Not -Match '(?i)SF Pro|San Francisco|Helvetica|-apple-system|BlinkMacSystemFont'
+        $screen = $style.Substring(0, $style.IndexOf('@media print'))
+        (@([regex]::Matches($screen, 'border-radius:([^;}]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',') | Should -Be '12px,4px,6px,8px'
+        $screen | Should -Not -Match 'box-shadow|text-shadow|gradient|animation|transition'
+        $print = $style.Substring($style.IndexOf('@media print'))
+        $print | Should -Match 'path\.mark-n,path\.mark-core\{fill:#000\}'
+        $print | Should -Match 'footer\.foot\{color:#000'
     }
     It 'puts the privacy line before everything but the title' {
         $html = $reports['good-tenant']

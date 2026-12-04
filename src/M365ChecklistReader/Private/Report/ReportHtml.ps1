@@ -17,55 +17,67 @@ function Get-ReportStyleSheet {
     $deep = $p['Brush.PrimaryDeep']
     $focus = $p['Brush.Focus']
 
+    # The same language as the app window: its two fonts with Segoe UI to fall back
+    # on, groups with a hairline and a corner of 12, tags with a corner of 6, large
+    # numerals for the counts, and hairlines in place of heavy table borders.
+    $text = '"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif'
+    $display = '"Segoe UI Variable Display","Segoe UI",system-ui,Arial,sans-serif'
+
     $css = New-Object 'System.Collections.Generic.List[string]'
     $css.Add('*{box-sizing:border-box}')
-    $css.Add("body{margin:0;background:$paper;color:$ink;font-family:""Segoe UI"",system-ui,Arial,sans-serif;font-size:1rem;line-height:1.5}")
-    $css.Add('main{max-width:70rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}')
-    $css.Add('h1{font-size:1.75rem;line-height:1.2;margin:0 0 .25rem;font-weight:600}')
-    $css.Add("h2{font-size:1.3rem;line-height:1.25;margin:2.5rem 0 .75rem;padding-bottom:.3rem;border-bottom:2px solid $primary;font-weight:600}")
-    $css.Add('section.card h2{margin-top:0}')
-    $css.Add('h3{font-size:1.05rem;line-height:1.35;margin:0 0 .5rem;font-weight:600}')
-    $css.Add('h4{font-size:1rem;line-height:1.35;margin:1rem 0 .25rem;font-weight:600}')
+    $css.Add("body{margin:0;background:$paper;color:$ink;font-family:$text;font-size:1rem;line-height:1.5}")
+    $css.Add('main{max-width:64rem;margin:0 auto;padding:2rem 1.5rem 1.5rem}')
+    $css.Add("h1,h2,p.headline,ul.counts strong{font-family:$display}")
+    $css.Add('h1{font-size:2rem;line-height:1.15;margin:0 0 .25rem;font-weight:600}')
+    $css.Add('h2{font-size:1.375rem;line-height:1.25;margin:2.5rem 0 .75rem;font-weight:600}')
+    $css.Add('section.card h2{font-size:1.25rem;margin-top:0}')
+    $css.Add('h3{font-size:1.0625rem;line-height:1.35;margin:0 0 .5rem;font-weight:600}')
+    $css.Add("h4{font-size:.875rem;line-height:1.35;margin:1rem 0 .25rem;font-weight:600;color:$muted}")
     $css.Add('p{margin:.4rem 0}')
     $css.Add("a{color:$deep;text-decoration:underline;text-underline-offset:2px}")
     $css.Add("a:hover{color:$primary}")
-    $css.Add("a:focus-visible{outline:2px solid $focus;outline-offset:2px;border-radius:2px}")
+    $css.Add("a:focus-visible{outline:2px solid $focus;outline-offset:2px;border-radius:4px}")
     $css.Add("section:target,tr:target{outline:2px solid $focus;outline-offset:2px}")
-    $css.Add("header.top p{color:$muted;margin:0 0 1rem}")
-    $css.Add("section.card{background:$raised;border:1px solid $rule;border-radius:6px;padding:1rem 1.25rem;margin:1rem 0}")
+    $css.Add("header.top p{color:$muted;margin:0 0 1.25rem}")
+    $css.Add("section.card,section.check{background:$raised;border:1px solid $rule;border-radius:12px;padding:1.25rem 1.5rem;margin:1rem 0}")
+    $css.Add('section.check{scroll-margin-top:1rem}')
     $css.Add("section.notice{border-left:4px solid $primary}")
-    $css.Add('dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1.25rem;margin:0}')
+    $css.Add('dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:0}')
     $css.Add("dl.facts dt{color:$muted}")
     $css.Add('dl.facts dd{margin:0;overflow-wrap:anywhere}')
-    $css.Add('p.headline{font-size:1.2rem;font-weight:600;margin:0 0 .75rem}')
-    $css.Add('ul.counts{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}')
-    $css.Add("ul.counts li{display:flex;align-items:center;gap:.5rem;border:1px solid $rule;border-radius:6px;padding:.3rem .6rem;background:$raised}")
-    $css.Add('ul.counts strong{font-size:1.1rem}')
+    $css.Add('p.headline{font-size:1.25rem;line-height:1.3;font-weight:600;margin:0 0 1rem}')
+    $css.Add('ul.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin:0;padding:0;list-style:none}')
+    $css.Add("ul.counts li{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;border:1px solid $rule;border-radius:8px;padding:.5rem .75rem .65rem;background:$paper}")
+    $css.Add('ul.counts strong{font-size:1.75rem;line-height:1.1;font-weight:600}')
     $css.Add('ul.first{margin:.5rem 0 0;padding:0;list-style:none}')
-    $css.Add("ul.first li{padding:.5rem 0;border-top:1px solid $rule}")
+    $css.Add("ul.first li{padding:.6rem 0;border-top:1px solid $rule}")
     $css.Add('ul.first li:first-child{border-top:0}')
     $css.Add('ul.first span.tag{margin-right:.5rem}')
     $css.Add('ul.first p{margin:.2rem 0 0}')
-    $css.Add('span.tag{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .5rem;border:1px solid currentColor;border-radius:4px;font-weight:600;font-size:.9rem;vertical-align:middle}')
+    $css.Add('span.tag{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .55rem .15rem .5rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}')
     $css.Add('span.tag svg{flex:none;fill:currentColor}')
     foreach ($status in $script:StatusOrder) {
         $css.Add("span.s-$status{color:$($p["Brush.Status.$status"]);background:$($p["Brush.Tint.$status"])}")
     }
     $css.Add('span.label{font-weight:600}')
-    $css.Add("table{border-collapse:collapse;width:100%;background:$raised}")
-    $css.Add("th,td{border:1px solid $rule;padding:.4rem .6rem;text-align:left;vertical-align:top}")
-    $css.Add("th{background:$paper;font-weight:600}")
+    # A table sits in a rounded frame. Inside it there are hairlines only.
+    $css.Add("div.wide{overflow-x:auto;margin:.75rem 0;border:1px solid $rule;border-radius:8px;background:$raised}")
+    $css.Add('table{border-collapse:collapse;width:100%}')
+    $css.Add("th,td{border:0;border-top:1px solid $rule;padding:.5rem .75rem;text-align:left;vertical-align:top}")
+    $css.Add("th+th,th+td,td+td{border-left:1px solid $rule}")
+    $css.Add('thead th{border-top:0;font-size:.875rem}')
+    $css.Add("thead th{background:$paper;font-weight:600}")
+    $css.Add('tbody th{font-weight:600}')
+    $css.Add('tbody th span.tag{margin-top:.3rem}')
     $css.Add('td.num,th.num{text-align:right;white-space:nowrap}')
     $css.Add('td.status{white-space:nowrap}')
-    $css.Add('div.wide{overflow-x:auto;margin:.75rem 0}')
-    $css.Add("section.check{background:$raised;border:1px solid $rule;border-radius:6px;padding:1rem 1.25rem;margin:1rem 0;scroll-margin-top:1rem}")
     $css.Add('div.status-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem .75rem;margin:.25rem 0 .5rem}')
     $css.Add('div.status-line p{flex:1 1 22rem;margin:0}')
     $css.Add('ul.evidence{margin:.25rem 0 0;padding-left:1.25rem}')
     $css.Add('ul.evidence li{overflow-wrap:anywhere;margin:.15rem 0}')
-    $css.Add("ul.meta{color:$muted;font-size:.9rem;margin:.75rem 0 0;padding:0;list-style:none}")
-    $css.Add('p.back{font-size:.9rem;margin:.75rem 0 0}')
-    $css.Add("p.small,span.small{color:$muted;font-size:.9rem}")
+    $css.Add("ul.meta{color:$muted;font-size:.875rem;margin:.9rem 0 0;padding:.75rem 0 0;border-top:1px solid $rule;list-style:none}")
+    $css.Add('p.back{font-size:.875rem;margin:.75rem 0 0}')
+    $css.Add("p.small,span.small{color:$muted;font-size:.875rem}")
     # The application table has fixed column widths, so that a long permission name
     # wraps inside its own column and does not squeeze the others.
     $css.Add('table.apps{table-layout:fixed;min-width:52rem}')
@@ -74,24 +86,32 @@ function Get-ReportStyleSheet {
     $css.Add('table.apps thead th:nth-child(3){width:12%}')
     $css.Add('table.apps thead th:nth-child(4){width:24%}')
     $css.Add('table.apps thead th:nth-child(6){width:11%}')
-    $css.Add('table.apps th,table.apps td{font-size:.9rem;overflow-wrap:anywhere}')
+    $css.Add('table.apps th,table.apps td{font-size:.875rem;overflow-wrap:anywhere}')
     $css.Add('table.apps th span.small{font-weight:400;font-size:inherit}')
     $css.Add('table.apps td p{margin:0 0 .3rem}')
     $css.Add('table.signoff td.fill{min-width:7rem;height:3.5rem}')
+    # Whose tool made the report: the mark of Nexa Core Security, drawn as paths, and one line.
+    $css.Add("footer.foot{max-width:64rem;margin:0 auto;padding:.5rem 1.5rem 3rem;display:flex;align-items:center;gap:.6rem;color:$muted;font-size:.875rem}")
+    $css.Add('footer.foot svg{flex:none}')
+    $css.Add('footer.foot p{margin:0}')
+    $css.Add("path.mark-n{fill:$ink}")
+    $css.Add("path.mark-core{fill:$primary}")
     # Print. Black on white. A status is told by its shape and its words, so it reads
     # the same without colour. Tables are never clipped: a wide table wraps its text.
     $css.Add('@page{margin:15mm}')
     $css.Add('@media print{')
     $css.Add('body{background:#fff;color:#000;font-size:10pt}')
     $css.Add('main{max-width:none;padding:0}')
-    $css.Add('section.card,section.check,ul.counts li,table,th{background:#fff;border-color:#000}')
+    $css.Add('section.card,section.check,ul.counts li,div.wide,table,th{background:#fff;border-color:#000}')
+    $css.Add('ul.meta,ul.first li{border-color:#000}')
     $css.Add('span.tag{background:#fff;color:#000}')
     $css.Add('a{color:#000;text-decoration:none}')
     $css.Add('p.back{display:none}')
-    $css.Add('header.top p,dl.facts dt,ul.meta,p.small,span.small{color:#000}')
-    $css.Add('h2{border-bottom-color:#000}')
+    $css.Add('header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,footer.foot{color:#000}')
+    $css.Add('path.mark-n,path.mark-core{fill:#000}')
+    $css.Add('footer.foot{max-width:none;padding:1rem 0 0}')
     $css.Add('h2,h3,h4,div.status-line{break-after:avoid;page-break-after:avoid}')
-    $css.Add('tr,li,dl.facts,section.notice,div.status-line{break-inside:avoid;page-break-inside:avoid}')
+    $css.Add('tr,li,dl.facts,section.notice,div.status-line,footer.foot{break-inside:avoid;page-break-inside:avoid}')
     $css.Add('thead{display:table-header-group}')
     $css.Add('div.wide{overflow:visible}')
     $css.Add('th,td{border-color:#000;overflow-wrap:anywhere;word-break:break-word}')
@@ -120,6 +140,17 @@ function Get-ReportStatusTag {
         $fill = ' fill-rule="evenodd"'
     }
     return "<span class=""tag s-$class""><svg viewBox=""0 0 16 16"" width=""14"" height=""14"" aria-hidden=""true"" focusable=""false""><path d=""$path""$fill /></svg>$(ConvertTo-HtmlText $Label)</span>"
+}
+
+function Get-ReportFooterHtml {
+    # The last thing in the report: whose tool made it. The mark is inline SVG, hidden
+    # from screen readers, because the words beside it say the same thing. Fixed text only.
+    param()
+
+    $letter = 'M40,40 L84,40 L84,216 L40,216 Z M172,40 L216,40 L216,216 L172,216 Z M40,40 L88,40 L122.91,88 L74.91,88 Z M216,216 L168,216 L133.09,168 L181.09,168 Z'
+    $core = 'M100,100 L156,100 L156,156 L100,156 Z'
+    $mark = "<svg viewBox=""0 0 256 256"" width=""20"" height=""20"" aria-hidden=""true"" focusable=""false""><path class=""mark-n"" d=""$letter"" /><path class=""mark-core"" d=""$core"" /></svg>"
+    return "<footer class=""foot"">$mark<p>$(ConvertTo-HtmlText (Get-ReportFooterText))</p></footer>"
 }
 
 function Get-ReportCheckAnchor {
@@ -429,6 +460,7 @@ function ConvertTo-HtmlReport {
     $html.Add('<h2>About the CIS references</h2>')
     $html.Add('<p>CIS numbers refer to the CIS Microsoft 365 Foundations Benchmark. They are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation. Numbers can change between versions of the benchmark.</p>')
     $html.Add('</main>')
+    $html.Add((Get-ReportFooterHtml))
     $html.Add('</body>')
     $html.Add('</html>')
     return ($html.ToArray() -join "`n")

@@ -244,5 +244,10 @@ function ConvertTo-MarkdownReport {
     $lines.Add('')
     $lines.Add('CIS numbers refer to the CIS Microsoft 365 Foundations Benchmark. They are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation. Numbers can change between versions of the benchmark.')
     $lines.Add('')
+    # Whose tool made the report. The same line ends the HTML report.
+    $lines.Add('---')
+    $lines.Add('')
+    $lines.Add((Get-ReportFooterText))
+    $lines.Add('')
     return ($lines.ToArray() -join "`n")
 }
