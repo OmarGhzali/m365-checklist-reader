@@ -99,8 +99,12 @@ function Get-MarkdownCheckSection {
         $lines.Add('')
         $lines.Add('Evidence:')
         $lines.Add('')
-        foreach ($fact in $evidence) {
-            $lines.Add("- $(ConvertTo-MarkdownText $fact)")
+        foreach ($fact in @(Get-EvidenceTree -Evidence $evidence)) {
+            $lines.Add("- $(ConvertTo-MarkdownText $fact.Text)")
+            # The lines that belong to a count are a list of their own under it.
+            foreach ($inner in @($fact.Items)) {
+                $lines.Add("  - $(ConvertTo-MarkdownText $inner)")
+            }
         }
     }
     if (Test-ReportUsesTable -Item $Item -Model $Model) {
@@ -127,6 +131,8 @@ function Get-MarkdownSignOffTable {
     $lines.Add('')
     $lines.Add('The tool reads nothing for these checks, because the backup is outside the tenant. A person confirms each one and writes down who, when and what they saw.')
     $lines.Add('')
+    $lines.Add('To sign this table on paper, print the HTML report, report.html. It prints the table with room to write in.')
+    $lines.Add('')
     $lines.Add('| Check | Status | What to confirm | Confirmed by | Date | Note |')
     $lines.Add('| --- | --- | --- | --- | --- | --- |')
     foreach ($check in @(Get-ItemList $Item)) {
@@ -146,6 +152,13 @@ function ConvertTo-MarkdownReport {
     $lines.Add('')
     $lines.Add("$(ConvertTo-MarkdownText $model.TenantName). Read on $(ConvertTo-MarkdownText $model.ReadAt).")
     $lines.Add('')
+    # A few plain sentences for someone who reads no further.
+    $lines.Add('## In plain words')
+    $lines.Add('')
+    foreach ($line in $model.PlainWords) {
+        $lines.Add((ConvertTo-MarkdownText $line))
+        $lines.Add('')
+    }
     $lines.Add('**This report holds details of the tenant. Store it privately.**')
     $lines.Add('')
     $lines.Add('A passing report does not mean that the tenant is secure. The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.')
@@ -159,7 +172,7 @@ function ConvertTo-MarkdownReport {
     $readBy = "- Read by: $(ConvertTo-MarkdownText $model.SignedInAs)"
     if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = "$readBy. $(ConvertTo-MarkdownText ([string]$model.ReaderNote))" }
     $lines.Add($readBy)
-    $lines.Add("- Tool: $(ConvertTo-MarkdownText $script:ToolName) $(ConvertTo-MarkdownText $model.ToolVersion)")
+    $lines.Add("- Tool: $(ConvertTo-MarkdownText $model.ToolLine)")
     $lines.Add("- Options: $(@($model.Options | ForEach-Object { ConvertTo-MarkdownText $_ }) -join ' ')")
     $notRead = @(Get-ItemList $model.MissedSummary.NotRead)
     $outOfDate = @(Get-ItemList $model.MissedSummary.OutOfDate)
@@ -188,7 +201,25 @@ function ConvertTo-MarkdownReport {
         $lines.Add('## What to look at first')
         $lines.Add('')
         foreach ($item in $model.FirstLook) {
-            $lines.Add("- **$(ConvertTo-MarkdownText (Get-ResultField $item 'StatusLabel'))**, check $([int]$item.Number). $(ConvertTo-MarkdownText $item.Title) $(ConvertTo-MarkdownText (Get-ReportNextStep $item))")
+            $lines.Add("- **$(ConvertTo-MarkdownText (Get-AttentionHeadline -Item $item))** $(ConvertTo-MarkdownText (Get-ReportNextStep $item))")
+        }
+        if ($model.AlsoLook.Count -gt 0) {
+            $lines.Add('')
+            $lines.Add('### Also needs attention')
+            $lines.Add('')
+            foreach ($item in $model.AlsoLook) {
+                $lines.Add("- $(ConvertTo-MarkdownText (Get-AttentionHeadline -Item $item))")
+            }
+        }
+    }
+    elseif ($model.ByHand.Count -gt 0) {
+        $lines.Add('')
+        $lines.Add('## Still to do by hand')
+        $lines.Add('')
+        $lines.Add('The tool cannot prove these. A person confirms each one. The detail of each check says what to confirm.')
+        $lines.Add('')
+        foreach ($item in $model.ByHand) {
+            $lines.Add("- $([int]$item.Number). $(ConvertTo-MarkdownText $item.Title)")
         }
     }
 

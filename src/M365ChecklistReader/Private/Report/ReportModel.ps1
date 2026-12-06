@@ -173,12 +173,17 @@ function Get-ReportModel {
     $toolVersion = [string]$Snapshot.tool.version
     if ([string]::IsNullOrWhiteSpace($toolVersion)) { $toolVersion = 'not recorded' }
 
-    # What to look at first: failed checks, then faults, then warnings, in checklist order.
-    $first = @(
-        foreach ($status in @('Fail', 'Error', 'Warning')) {
-            $all | Where-Object { $_.Status -eq $status } | Sort-Object -Property Number
-        }
-    )
+    # What to look at first: the checks that failed, met a fault or need a look,
+    # in the fixed order of the checklist data. The first five lead. The rest
+    # follow under 'Also needs attention'.
+    $attention = @(Get-AttentionList -Result $all)
+    $first = @($attention | Select-Object -First $script:FirstLookCount)
+    $also = @($attention | Select-Object -Skip $script:FirstLookCount)
+    # With nothing to put right, the checks a person must still make are the headline.
+    $byHand = @()
+    if ($attention.Count -eq 0) {
+        $byHand = @($all | Where-Object { [string]$_.Status -eq 'Manual' } | Sort-Object -Property Number)
+    }
 
     $applications = $null
     $tableOwner = @($all | Where-Object { $null -ne $_.Data -and $null -ne $_.Data.Applications }) | Select-Object -First 1
@@ -202,6 +207,10 @@ function Get-ReportModel {
         ReadAt        = (Get-ReportDateText $Snapshot.collectedAt)
         ReadAtIso     = [string](ConvertTo-IsoText $Snapshot.collectedAt)
         ToolVersion   = $toolVersion
+        ToolLine      = (Get-ReportToolLine -ReadVersion $toolVersion)
+        PlainWords    = @(Get-ReportPlainWords -Result $all -Attention $attention -MissedCount $missed.Count)
+        AlsoLook      = $also
+        ByHand        = $byHand
         SignedInAs    = $signedInAs
         ReaderNote    = $readerNote
         Options       = @(Get-ReportOptionText -Snapshot $Snapshot)
@@ -262,7 +271,158 @@ function Get-ReportFooterText {
     # makes no claim on the report itself, which belongs to whoever ran the read.
     param()
 
-    return 'Made with Microsoft 365 Checklist Reader by Nexa Core Security.'
+    return "Made with $($script:ProductName) by Nexa Core Security. Not made or endorsed by Microsoft. The 24-point checklist is by Nexa Core Security."
+}
+
+# How many checks 'What to look at first' leads with.
+$script:FirstLookCount = 5
+
+function Get-CheckDefinition {
+    # The entry of the checklist data for a result, found by its ID. Nothing, for
+    # a result whose ID the data does not know.
+    param($Item)
+
+    return (@((Get-ChecklistData).Checks | Where-Object { [string]$_.Id -eq [string]$Item.Id }) | Select-Object -First 1)
+}
+
+function Get-CheckPriority {
+    # The fixed place of a check in 'What to look at first'. 1 comes first.
+    param($Item)
+
+    $definition = Get-CheckDefinition -Item $Item
+    if ($null -ne $definition -and $null -ne $definition.Priority) {
+        return [int]$definition.Priority
+    }
+    return (100 + [int]$Item.Number)
+}
+
+function Get-AttentionList {
+    # The checks that failed, met a fault or need a look, in the fixed order of
+    # the checklist data. The app window lists them in the same order.
+    param([object[]]$Result)
+
+    $items = @(Get-ItemList $Result | Where-Object { @('Fail', 'Error', 'Warning') -contains [string]$_.Status })
+    return @($items | Sort-Object -Property @{ Expression = { Get-CheckPriority -Item $_ } }, @{ Expression = { [int]$_.Number } })
+}
+
+function Get-AttentionHeadline {
+    # One entry of 'What to look at first', worded by the result: 'Check 5 failed:
+    # multi-factor sign-in is not required for everyone.' The title of a check is
+    # worded as a goal that has been met, so it is not used beside a failure.
+    # Each sentence is whole, with {0} for the number and {1} for what is wrong.
+    param($Item)
+
+    $number = [int]$Item.Number
+    $status = [string]$Item.Status
+    $wrong = ''
+    $definition = Get-CheckDefinition -Item $Item
+    if ($null -ne $definition -and $null -ne $definition.Headline -and $definition.Headline.ContainsKey($status)) {
+        $wrong = [string]$definition.Headline[$status]
+    }
+    switch ($status) {
+        'Fail' {
+            if ($wrong -eq '') { return ('Check {0} failed.' -f $number) }
+            return ('Check {0} failed: {1}' -f $number, $wrong)
+        }
+        'Warning' {
+            if ($wrong -eq '') { return ('Check {0} needs a look.' -f $number) }
+            return ('Check {0} needs a look: {1}' -f $number, $wrong)
+        }
+        'Error' { return ('Check {0} could not be evaluated, because of a fault in the tool.' -f $number) }
+        'Manual' { return ('Check {0} is for a person to confirm.' -f $number) }
+    }
+    return ('Check {0}.' -f $number)
+}
+
+function Get-AttentionOrderText {
+    # The same order in one sentence, for the summary of the app window:
+    # 'Look at these first: checks 5, 1, 7, 16 and 4.' The numbers keep their order.
+    param([object[]]$Result)
+
+    $all = @(Get-ItemList $Result)
+    $attention = @(Get-AttentionList -Result $all)
+    if ($attention.Count -eq 0) {
+        $manual = @($all | Where-Object { [string]$_.Status -eq 'Manual' }).Count
+        if ($manual -eq 0) { return '' }
+        if ($manual -eq 1) { return 'Nothing failed or needs a look. 1 check is still to do by hand.' }
+        return ('Nothing failed or needs a look. {0} checks are still to do by hand.' -f $manual)
+    }
+    $numbers = @($attention | Select-Object -First $script:FirstLookCount | ForEach-Object { [int]$_.Number })
+    if ($numbers.Count -eq 1) {
+        return ('Look at this first: check {0}.' -f $numbers[0])
+    }
+    $head = @($numbers | Select-Object -First ($numbers.Count - 1)) -join ', '
+    return ('Look at these first: checks {0} and {1}.' -f $head, $numbers[$numbers.Count - 1])
+}
+
+function Get-ReportPlainWords {
+    # The few sentences at the very top of a report, for someone who reads no
+    # further: the counts, the first two things to do, and what else to know.
+    param([object[]]$Result, [object[]]$Attention, [int]$MissedCount = 0)
+
+    $all = @(Get-ItemList $Result)
+    $list = @(Get-ItemList $Attention)
+    $lines = New-Object 'System.Collections.Generic.List[string]'
+    $lines.Add((Get-SummarySentence -Result $all))
+    if ($list.Count -gt 0) {
+        $lines.Add(('First, check {0}: {1}' -f [int]$list[0].Number, (Get-ReportNextStep $list[0])))
+    }
+    if ($list.Count -gt 1) {
+        $lines.Add(('Then, check {0}: {1}' -f [int]$list[1].Number, (Get-ReportNextStep $list[1])))
+    }
+    if ($list.Count -eq 3) {
+        $lines.Add('1 more check needs attention. It is listed under "What to look at first".')
+    }
+    elseif ($list.Count -gt 3) {
+        $lines.Add(('{0} more checks need attention. They are listed under "What to look at first".' -f ($list.Count - 2)))
+    }
+    if ($list.Count -eq 0) {
+        $manual = @($all | Where-Object { [string]$_.Status -eq 'Manual' }).Count
+        if ($manual -eq 1) { $lines.Add('1 check is for a person to confirm. It is listed under "Still to do by hand".') }
+        elseif ($manual -gt 1) { $lines.Add(('{0} checks are for a person to confirm. They are listed under "Still to do by hand".' -f $manual)) }
+    }
+    if ($MissedCount -gt 0) {
+        $lines.Add('Parts of the read were missed, so this report is not complete.')
+    }
+    return $lines.ToArray()
+}
+
+function Get-ReportToolLine {
+    # Which version read the tenant, and which version worked out the results and
+    # when. The two differ when a saved snapshot is evaluated again later.
+    param(
+        [string]$ReadVersion,
+        [datetime]$Now = [datetime]::UtcNow
+    )
+
+    return ('{0}. Read with version {1}. Evaluated with version {2} on {3}.' -f $script:ProductName, $ReadVersion, $script:ToolVersion, (Get-DateWords -Date $Now))
+}
+
+function Get-EvidenceTree {
+    # The evidence lines of a check, with the lines that belong to a count put
+    # under it. A line such as 'Forwarding inside the business: 3.' is followed by
+    # its three items. The count is read from the line, and the items are nested
+    # only when at least that many lines follow before the next line with a count.
+    # Any other line stands on its own, as before.
+    param([string[]]$Evidence)
+
+    $lines = @(Get-ItemList $Evidence | ForEach-Object { [string]$_ })
+    $countPattern = '^[^:]{3,}: (?<count>\d+)( of \d+)?\.(\s|$)'
+    $index = 0
+    while ($index -lt $lines.Count) {
+        $line = $lines[$index]
+        $items = @()
+        if ($line -match $countPattern) {
+            $wanted = [int]$Matches['count']
+            $run = 0
+            while (($index + 1 + $run) -lt $lines.Count -and $lines[$index + 1 + $run] -notmatch $countPattern) { $run++ }
+            if ($wanted -gt 0 -and $run -ge $wanted) {
+                $items = @($lines[($index + 1)..($index + $wanted)])
+            }
+        }
+        [pscustomobject]@{ Text = $line; Items = $items }
+        $index += 1 + $items.Count
+    }
 }
 
 function Get-ReportColourPair {

@@ -37,7 +37,7 @@ function Test-M365Checklist {
             }
         }
         catch {
-            ConvertTo-CheckResult -Definition $definition -Status 'Error' -Detail "The check could not be evaluated. $($_.Exception.Message)"
+            ConvertTo-CheckResult -Definition $definition -Status 'Error' -Detail "The check could not be evaluated, because of a fault in the tool. Tell the person who ran the tool. $($_.Exception.Message)"
         }
     }
     return @($results)

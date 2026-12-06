@@ -16,6 +16,30 @@ function Get-DnsCheckInput {
     return [pscustomobject]@{ Domains = $domains; Result = $null }
 }
 
+function Get-DomainFinding {
+    # The main sentence of a DNS check: what was found, and for which domains.
+    # The check has the status of its worst domain, so the sentence is chosen by
+    # that status and names the domains that have it. {0} in a sentence stands for
+    # their names. How the check works is not said here. It is in the checklist
+    # data, and the reports show it under 'How it is checked'.
+    param(
+        [object[]]$Domain,
+        [object[]]$PerDomain,
+        [Parameter(Mandatory = $true)][string]$Status,
+        [Parameter(Mandatory = $true)][hashtable]$Sentence
+    )
+
+    $names = @(
+        for ($index = 0; $index -lt @($PerDomain).Count; $index++) {
+            if ([string]$PerDomain[$index].Status -eq $Status) { [string]$Domain[$index].domain }
+        }
+    )
+    if (-not $Sentence.ContainsKey($Status)) {
+        return ''
+    }
+    return ([string]$Sentence[$Status] -f ($names -join ', '))
+}
+
 function Get-SpfDomainResult {
     param($Domain)
 
@@ -73,7 +97,13 @@ function Test-CheckC13 {
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
 
-    $detail = 'The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.'
+    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Sentence @{
+        Pass         = 'Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers.'
+        Fail         = 'SPF is missing, or allows any server, for: {0}.'
+        Warning      = 'The SPF record is weaker than it should be for: {0}.'
+        Manual       = 'The SPF record hands the decision to another domain, which the tool does not follow, for: {0}.'
+        NotAvailable = 'The SPF lookup failed for: {0}. The check is not complete.'
+    }
     $confirm = 'The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.'
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
@@ -156,7 +186,13 @@ function Test-CheckC14 {
         $evidence += "The Exchange Online DKIM signing configuration was not read, so only DNS was checked. $(Get-SectionReasonText $dkimSection)"
     }
 
-    $detail = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.'
+    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Sentence @{
+        Pass         = 'Outgoing mail is signed for every domain that was checked: both Microsoft 365 selectors publish a key, and signing is switched on.'
+        Fail         = 'DKIM signing is not in place for: {0}.'
+        Warning      = 'DKIM signing is only partly in place, or cannot be confirmed, for: {0}.'
+        Manual       = 'The keys are published, but whether signing is switched on was not read, for: {0}.'
+        NotAvailable = 'The DKIM lookup failed for: {0}. The check is not complete.'
+    }
     $confirm = 'A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.'
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
@@ -229,7 +265,12 @@ function Test-CheckC15 {
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
 
-    $detail = 'The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.'
+    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Sentence @{
+        Pass         = 'Every domain that was checked tells receivers to reject fake mail: the DMARC policy is reject for all mail.'
+        Fail         = 'There is no usable DMARC record for: {0}.'
+        Warning      = 'DMARC is published, but it does not yet tell receivers to reject all fake mail, for: {0}.'
+        NotAvailable = 'The DMARC lookup failed for: {0}. The check is not complete.'
+    }
     $confirm = 'Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.'
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
@@ -761,10 +802,11 @@ function Test-CheckC18 {
         $evidence.Add("Safe Links policies were not read. $(Get-SectionReasonText $linkSection)")
     }
 
-    $closing = 'The tool lists the settings. A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'
+    $closing = 'A person must review the settings against what the licence offers, and say if something needs a different one. No filter catches everything.'
     if ($weak.Count -gt 0) {
         foreach ($line in $weak) { $evidence.Add($line) }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail 'The tool found a setting that needs attention.' -ToConfirm $closing
+        # Lead with what was found. Each line is a whole sentence.
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail ($weak.ToArray() -join ' ') -ToConfirm $closing
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Licence $licence -Detail 'The tool lists the settings.' -ToConfirm 'A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Licence $licence -Detail 'The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review.' -ToConfirm 'A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'
 }

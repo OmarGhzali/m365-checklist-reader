@@ -400,6 +400,7 @@ function Invoke-UiStartAgain {
     $control.DetailEvidenceList.ItemsSource = $null
     $control.DetailPanel.Visibility = 'Hidden'
     $control.ResultSummary.Text = ''
+    $control.ResultFirstLook.Text = ''
     $control.OutputPathText.Text = ''
     $control.SignedOutNote.Text = ''
     $control.SignedOutNote.Visibility = 'Collapsed'
@@ -1022,6 +1023,10 @@ function Show-UiResult {
     $state.Row = @(ConvertTo-UiResultRow -Result $state.Result)
 
     $control.ResultSummary.Text = Get-UiSummarySentence -Result $state.Result
+    # Which checks to look at first, in the same order as the report.
+    $firstLook = Get-AttentionOrderText -Result $state.Result
+    $control.ResultFirstLook.Text = $firstLook
+    $control.ResultFirstLook.Visibility = $(if ($firstLook -eq '') { 'Collapsed' } else { 'Visible' })
     $control.OutputPathText.Text = Get-UiSavedText -OutputPath $OutputPath -SnapshotPath $SnapshotPath
     $signedOutText = Get-UiSignedOutText -Service $SignedOut
     $control.SignedOutNote.Text = $signedOutText

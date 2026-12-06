@@ -3232,3 +3232,37 @@ Describe 'App window: the folder the person chose is kept' {
         $text | Should -Match '(?s)function Select-UiOutputFolder \{.*?\$box\.Text = \$dialog\.SelectedPath.*?EditFolderPanel\.Visibility = ''Collapsed'''
     }
 }
+
+Describe 'App window: the summary names the checks to look at first, in the order of the report' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $poorResults = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant'))
+        $goodResults = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'good-tenant'))
+    }
+    It 'gives the first five in the fixed order' {
+        (& $module { param($r) Get-AttentionOrderText -Result $r } $poorResults) | Should -BeExactly 'Look at these first: checks 5, 1, 7, 16 and 2.'
+        $order = @(& $module { param($r) Get-AttentionList -Result $r | Select-Object -First 5 | ForEach-Object { [int]$_.Number } } $poorResults)
+        ($order -join ',') | Should -Be '5,1,7,16,2'
+    }
+    It 'says so when nothing failed, and counts what is still to do by hand' {
+        (& $module { param($r) Get-AttentionOrderText -Result $r } $goodResults) | Should -BeExactly 'Nothing failed or needs a look. 13 checks are still to do by hand.'
+    }
+    It 'names one check on its own' {
+        $one = @($poorResults | Where-Object { $_.Number -eq 12 })
+        (& $module { param($r) Get-AttentionOrderText -Result $r } $one) | Should -BeExactly 'Look at this first: check 12.'
+        (& $module { Get-AttentionOrderText -Result @() }) | Should -BeExactly ''
+    }
+    It 'has a line for it under the summary, and fills it when results are shown' {
+        $names = @((Get-TestXamlDocument).SelectNodes('//*') | ForEach-Object { Get-TestXamlName -Element $_ })
+        $names | Should -Contain 'ResultFirstLook'
+        $names.IndexOf('ResultFirstLook') | Should -BeGreaterThan $names.IndexOf('ResultSummary')
+        $names.IndexOf('ResultFirstLook') | Should -BeLessThan $names.IndexOf('TilePanel')
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $text | Should -Match '\$firstLook = Get-AttentionOrderText -Result \$state\.Result\s+\$control\.ResultFirstLook\.Text = \$firstLook'
+    }
+    It 'shows the extra sentence about the method of a check, as the reports do' {
+        $row = @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $poorResults | Where-Object { $_.Id -eq 'C13' })[0]
+        $row.Method | Should -Match 'The tool checks that each domain has one SPF record'
+        $row.Finding | Should -Not -Match '^The tool checks'
+    }
+}

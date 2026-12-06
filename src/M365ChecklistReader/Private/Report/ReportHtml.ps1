@@ -37,10 +37,12 @@ function Get-ReportStyleSheet {
     $css.Add("a{color:$deep;text-decoration:underline;text-underline-offset:2px}")
     $css.Add("a:hover{color:$primary}")
     $css.Add("a:focus-visible{outline:2px solid $focus;outline-offset:2px;border-radius:4px}")
-    $css.Add("section:target,tr:target{outline:2px solid $focus;outline-offset:2px}")
+    $css.Add("article:target,section:target,tr:target{outline:2px solid $focus;outline-offset:2px}")
     $css.Add("header.top p{color:$muted;margin:0 0 1.25rem}")
-    $css.Add("section.card,section.check{background:$raised;border:1px solid $rule;border-radius:12px;padding:1.25rem 1.5rem;margin:1rem 0}")
-    $css.Add('section.check{scroll-margin-top:1rem}')
+    $css.Add("section.card,article.check{background:$raised;border:1px solid $rule;border-radius:12px;padding:1.25rem 1.5rem;margin:1rem 0}")
+    $css.Add('article.check{scroll-margin-top:1rem}')
+    $css.Add('section.plain p{margin:.5rem 0;font-size:1.0625rem}')
+    $css.Add('section.plain p:first-of-type{font-weight:600}')
     $css.Add("section.notice{border-left:4px solid $primary}")
     $css.Add('dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:0}')
     $css.Add("dl.facts dt{color:$muted}")
@@ -54,6 +56,9 @@ function Get-ReportStyleSheet {
     $css.Add('ul.first li:first-child{border-top:0}')
     $css.Add('ul.first span.tag{margin-right:.5rem}')
     $css.Add('ul.first p{margin:.2rem 0 0}')
+    $css.Add('h3.also{margin:1.25rem 0 0}')
+    $css.Add("caption{caption-side:top;text-align:left;padding:.5rem .75rem;font-size:.875rem;color:$muted}")
+    $css.Add('ul.evidence ul{margin:.15rem 0 .3rem;padding-left:1.25rem}')
     $css.Add('span.tag{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .55rem .15rem .5rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}')
     $css.Add('span.tag svg{flex:none;fill:currentColor}')
     foreach ($status in $script:StatusOrder) {
@@ -102,12 +107,12 @@ function Get-ReportStyleSheet {
     $css.Add('@media print{')
     $css.Add('body{background:#fff;color:#000;font-size:10pt}')
     $css.Add('main{max-width:none;padding:0}')
-    $css.Add('section.card,section.check,ul.counts li,div.wide,table,th{background:#fff;border-color:#000}')
+    $css.Add('section.card,article.check,ul.counts li,div.wide,table,th{background:#fff;border-color:#000}')
     $css.Add('ul.meta,ul.first li{border-color:#000}')
     $css.Add('span.tag{background:#fff;color:#000}')
     $css.Add('a{color:#000;text-decoration:none}')
     $css.Add('p.back{display:none}')
-    $css.Add('header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,footer.foot{color:#000}')
+    $css.Add('header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,caption,footer.foot{color:#000}')
     $css.Add('path.mark-n,path.mark-core{fill:#000}')
     $css.Add('footer.foot{max-width:none;padding:1rem 0 0}')
     $css.Add('h2,h3,h4,div.status-line{break-after:avoid;page-break-after:avoid}')
@@ -120,7 +125,7 @@ function Get-ReportStyleSheet {
     $css.Add('table.apps th,table.apps td{font-size:8pt;padding:.25rem .35rem}')
     $css.Add('table.signoff td.fill{height:1.6cm}')
     $css.Add('section.signoff{break-before:page;page-break-before:always}')
-    $css.Add('section:target,tr:target{outline:none}')
+    $css.Add('article:target,section:target,tr:target{outline:none}')
     $css.Add('}')
     return ($css.ToArray() -join "`n")
 }
@@ -241,7 +246,9 @@ function Get-HtmlCheckSection {
 
     $html = New-Object 'System.Collections.Generic.List[string]'
     $anchor = Get-ReportCheckAnchor $Item
-    $html.Add("<section class=""check"" id=""$anchor"" aria-labelledby=""$anchor-title"">")
+    # An article, not a section with a name: 18 named sections would be 18 landmarks
+    # for a screen reader to step through. The heading is how a check is found.
+    $html.Add("<article class=""check"" id=""$anchor"">")
     $html.Add("<h3 id=""$anchor-title"">$([int]$Item.Number). $(ConvertTo-HtmlText $Item.Title)</h3>")
     $html.Add('<div class="status-line">')
     $html.Add((Get-ReportStatusTag -Status ([string]$Item.Status) -Label (Get-ResultField $Item 'StatusLabel')))
@@ -261,8 +268,15 @@ function Get-HtmlCheckSection {
     if ($evidence.Count -gt 0) {
         $html.Add('<h4>Evidence</h4>')
         $html.Add('<ul class="evidence">')
-        foreach ($fact in $evidence) {
-            $html.Add("<li>$(ConvertTo-HtmlText $fact)</li>")
+        foreach ($fact in @(Get-EvidenceTree -Evidence $evidence)) {
+            # The lines that belong to a count are a list of their own under it.
+            if (@($fact.Items).Count -gt 0) {
+                $inner = (@($fact.Items | ForEach-Object { "<li>$(ConvertTo-HtmlText $_)</li>" }) -join '')
+                $html.Add("<li>$(ConvertTo-HtmlText $fact.Text)<ul>$inner</ul></li>")
+            }
+            else {
+                $html.Add("<li>$(ConvertTo-HtmlText $fact.Text)</li>")
+            }
         }
         $html.Add('</ul>')
     }
@@ -279,8 +293,18 @@ function Get-HtmlCheckSection {
     }
     $html.Add('</ul>')
     $html.Add('<p class="back"><a href="#summary">Back to summary</a></p>')
-    $html.Add('</section>')
+    $html.Add('</article>')
     return $html.ToArray()
+}
+
+function Get-HtmlAttentionItem {
+    # One entry of 'What to look at first': the status, what is wrong as a link to
+    # the check, and with -NextStep the first thing to do about it.
+    param($Item, [switch]$NextStep)
+
+    $text = "$(Get-ReportStatusTag -Status ([string]$Item.Status) -Label (Get-ResultField $Item 'StatusLabel'))<a href=""#$(Get-ReportCheckAnchor $Item)"">$(ConvertTo-HtmlText (Get-AttentionHeadline -Item $Item))</a>"
+    if ($NextStep) { $text = "$text<p>$(ConvertTo-HtmlText (Get-ReportNextStep $Item))</p>" }
+    return "<li>$text</li>"
 }
 
 function Get-HtmlSignOffTable {
@@ -337,6 +361,13 @@ function ConvertTo-HtmlReport {
     $html.Add('<h1>Microsoft 365 checklist report</h1>')
     $html.Add("<p>$(ConvertTo-HtmlText $model.TenantName). Read on $(ConvertTo-HtmlText $model.ReadAt).</p>")
     $html.Add('</header>')
+    # A few plain sentences for someone who reads no further.
+    $html.Add('<section class="card plain" aria-labelledby="plain-title">')
+    $html.Add('<h2 id="plain-title">In plain words</h2>')
+    foreach ($line in $model.PlainWords) {
+        $html.Add("<p>$(ConvertTo-HtmlText $line)</p>")
+    }
+    $html.Add('</section>')
     $html.Add('<section class="card notice" aria-label="Privacy and limits">')
     $html.Add('<p><span class="label">This report holds details of the tenant. Store it privately.</span></p>')
     $html.Add('<p>A passing report does not mean that the tenant is secure. The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.</p>')
@@ -351,7 +382,7 @@ function ConvertTo-HtmlReport {
     $readBy = ConvertTo-HtmlText $model.SignedInAs
     if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = "$readBy<br />$(ConvertTo-HtmlText ([string]$model.ReaderNote))" }
     $html.Add("<dt>Read by</dt><dd>$readBy</dd>")
-    $html.Add("<dt>Tool</dt><dd>$(ConvertTo-HtmlText $script:ToolName) $(ConvertTo-HtmlText $model.ToolVersion)</dd>")
+    $html.Add("<dt>Tool</dt><dd>$(ConvertTo-HtmlText $model.ToolLine)</dd>")
     $html.Add("<dt>Options</dt><dd>$(@($model.Options | ForEach-Object { ConvertTo-HtmlText $_ }) -join '<br />')</dd>")
     $notRead = @(Get-ItemList $model.MissedSummary.NotRead)
     $outOfDate = @(Get-ItemList $model.MissedSummary.OutOfDate)
@@ -382,7 +413,28 @@ function ConvertTo-HtmlReport {
         $html.Add('<h2 id="first-title">What to look at first</h2>')
         $html.Add('<ul class="first">')
         foreach ($item in $model.FirstLook) {
-            $html.Add("<li>$(Get-ReportStatusTag -Status ([string]$item.Status) -Label (Get-ResultField $item 'StatusLabel'))<a href=""#$(Get-ReportCheckAnchor $item)"">$([int]$item.Number). $(ConvertTo-HtmlText $item.Title)</a><p>$(ConvertTo-HtmlText (Get-ReportNextStep $item))</p></li>")
+            $html.Add((Get-HtmlAttentionItem -Item $item -NextStep))
+        }
+        $html.Add('</ul>')
+        if ($model.AlsoLook.Count -gt 0) {
+            $html.Add('<h3 class="also">Also needs attention</h3>')
+            $html.Add('<ul class="first">')
+            foreach ($item in $model.AlsoLook) {
+                $html.Add((Get-HtmlAttentionItem -Item $item))
+            }
+            $html.Add('</ul>')
+        }
+        $html.Add('</section>')
+    }
+    elseif ($model.ByHand.Count -gt 0) {
+        # Nothing failed or needs a look. So that 'No check failed' is not the only
+        # headline, the checks a person must still make are listed here.
+        $html.Add('<section class="card" aria-labelledby="hand-title">')
+        $html.Add('<h2 id="hand-title">Still to do by hand</h2>')
+        $html.Add('<p>The tool cannot prove these. A person confirms each one. The detail of each check says what to confirm.</p>')
+        $html.Add('<ul class="first">')
+        foreach ($item in $model.ByHand) {
+            $html.Add("<li><a href=""#$(Get-ReportCheckAnchor $item)"">$([int]$item.Number). $(ConvertTo-HtmlText $item.Title)</a></li>")
         }
         $html.Add('</ul>')
         $html.Add('</section>')
@@ -411,10 +463,11 @@ function ConvertTo-HtmlReport {
     $html.Add('<h2 id="all-title">All 24 checks</h2>')
     $html.Add('<div class="wide">')
     $html.Add('<table>')
+    $html.Add('<caption>Each check with its status. The title of a check leads to its detail.</caption>')
     $html.Add('<thead><tr><th scope="col" class="num">Check</th><th scope="col">Status</th><th scope="col">Title</th></tr></thead>')
     $html.Add('<tbody>')
     foreach ($item in $model.Results) {
-        $html.Add("<tr><td class=""num"">$([int]$item.Number)</td><td class=""status"">$(Get-ReportStatusTag -Status ([string]$item.Status) -Label (Get-ResultField $item 'StatusLabel'))</td><td><a href=""#$(Get-ReportCheckAnchor $item)"">$(ConvertTo-HtmlText $item.Title)</a></td></tr>")
+        $html.Add("<tr><th scope=""row"" class=""num"">$([int]$item.Number)</th><td class=""status"">$(Get-ReportStatusTag -Status ([string]$item.Status) -Label (Get-ResultField $item 'StatusLabel'))</td><td><a href=""#$(Get-ReportCheckAnchor $item)"">$(ConvertTo-HtmlText $item.Title)</a></td></tr>")
     }
     $html.Add('</tbody>')
     $html.Add('</table>')

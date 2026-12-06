@@ -8,7 +8,7 @@ $script:StatusMeaning = [ordered]@{
     Warning      = 'The tool found something that needs a person to look at it.'
     Manual       = 'The tool cannot prove this. A person must check it. Any facts the tool could read are listed.'
     NotAvailable = 'The data could not be read, for example because of a missing permission or licence, or a skipped step.'
-    Error        = 'The check could not be evaluated because of a fault. Please report it.'
+    Error        = 'The check could not be evaluated because of a fault in the tool. Tell the person who ran the tool.'
 }
 
 function ConvertTo-MarkdownText {
@@ -54,5 +54,12 @@ function Get-ReportMethodText {
     if ([string]$Item.Automation -eq 'Manual') {
         return 'By a person. The tool reads nothing for this check, because the backup is outside the tenant.'
     }
-    return "$($Item.Automation). $($Item.DataSource)"
+    $text = "$($Item.Automation). $($Item.DataSource)"
+    # Some checks say more about how they work. That comes from the checklist
+    # data, by the ID of the check, so that the finding itself can say what was found.
+    $definition = @((Get-ChecklistData).Checks | Where-Object { [string]$_.Id -eq [string]$Item.Id }) | Select-Object -First 1
+    if ($null -ne $definition -and -not [string]::IsNullOrWhiteSpace([string]$definition.Method)) {
+        $text = "$text $($definition.Method)"
+    }
+    return $text
 }

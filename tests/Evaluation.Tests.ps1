@@ -1776,3 +1776,52 @@ Describe 'Wording: counts, dates and next steps for a part that was not read' {
         $denied[0].Detail | Should -Match 'Global Reader role'
     }
 }
+
+Describe 'Checks 13, 14, 15 and 18 lead with what was found' {
+    BeforeAll {
+        $good = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'good-tenant'))
+        $poor = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant'))
+        $poorSnapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $poorSnapshot -Result $poor -Format Markdown
+        $html = ConvertTo-M365ChecklistReport -Snapshot $poorSnapshot -Result $poor -Format Html
+    }
+    It 'says something else for a pass than for a fail: check <_>' -ForEach @(13, 14, 15) {
+        $number = $_
+        $passed = @($good | Where-Object { $_.Number -eq $number })[0]
+        $failed = @($poor | Where-Object { $_.Number -eq $number })[0]
+        $passed.Status | Should -Be 'Pass'
+        $failed.Status | Should -Be 'Fail'
+        $passed.Finding | Should -Not -Be $failed.Finding
+        # The finding says what was found, and names the domain. It does not describe the method.
+        $failed.Finding | Should -Match 'for: example\.org\.'
+        $passed.Finding | Should -Match '^(Every domain|Outgoing mail)'
+        foreach ($finding in @($passed.Finding, $failed.Finding)) {
+            $finding | Should -Not -Match '^The (tool|check) (checks|looks|passes)'
+        }
+    }
+    It 'keeps the sentence about the method, under "How it is checked": check <Number>' -ForEach @(
+        @{ Number = 13; Method = 'The tool checks that each domain has one SPF record that ends in -all or' }
+        @{ Number = 14; Method = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2\.' }
+        @{ Number = 15; Method = 'The check passes only when the policy is reject for all mail\.' }
+        @{ Number = 18; Method = 'The tool lists the settings\. It tests two of them' }
+    ) {
+        $markdown | Should -Match "(?m)^- How it is checked: [^\n]*$Method"
+        $html | Should -Match "<li>How it is checked: [^<]*$Method"
+        @([regex]::Matches($markdown, $Method)).Count | Should -Be 1
+    }
+    It 'names the setting that needs attention in check 18, and says what a pass of the two tests covers' {
+        $warned = @($poor | Where-Object { $_.Number -eq 18 })[0]
+        $warned.Status | Should -Be 'Warning'
+        $warned.Finding | Should -BeExactly 'Spoof intelligence is off in the default anti-phishing policy.'
+        $listed = @($good | Where-Object { $_.Number -eq 18 })[0]
+        $listed.Status | Should -Be 'Manual'
+        $listed.Finding | Should -Match '^The two settings that the tool tests are in order'
+    }
+    It 'names only the domains with the worst status' {
+        $module = Get-Module -Name M365ChecklistReader
+        $text = & $module {
+            Get-DomainFinding -Domain @([pscustomobject]@{ domain = 'a.example' }, [pscustomobject]@{ domain = 'b.example' }, [pscustomobject]@{ domain = 'c.example' }) -PerDomain @([pscustomobject]@{ Status = 'Fail' }, [pscustomobject]@{ Status = 'Pass' }, [pscustomobject]@{ Status = 'Fail' }) -Status 'Fail' -Sentence @{ Fail = 'Missing for: {0}.'; Pass = 'All good.' }
+        }
+        $text | Should -BeExactly 'Missing for: a.example, c.example.'
+    }
+}

@@ -100,8 +100,8 @@ Describe 'The Markdown report makes no link out of text from the tenant' {
     }
 
     It 'ends the <_> report by saying whose tool made it' -ForEach @('good-tenant', 'poor-tenant') {
-        $reports[$_].TrimEnd() | Should -Match '(?s)\n\n---\n\nMade with Microsoft 365 Checklist Reader by Nexa Core Security\.$'
-        @([regex]::Matches($reports[$_], 'Nexa Core Security')).Count | Should -Be 1
+        $reports[$_].TrimEnd() | Should -Match '(?s)\n\n---\n\nMade with Microsoft 365 Checklist Reader by Nexa Core Security\. Not made or endorsed by Microsoft\. The 24-point checklist is by Nexa Core Security\.$'
+        @([regex]::Matches($reports[$_], 'Nexa Core Security')).Count | Should -Be 2
     }
     It 'has no address that a viewer would turn into a link, in the <_> report' -ForEach @('good-tenant', 'poor-tenant') {
         $markdown = $reports[$_]
@@ -244,7 +244,7 @@ Describe 'Reports say what they are' {
     It 'lists all 24 checks in both formats' {
         foreach ($number in 1..18) {
             $markdown | Should -Match "(?m)^### $number\. "
-            $html | Should -Match "<section class=""check"" id=""check-$number"""
+            $html | Should -Match "<article class=""check"" id=""check-$number"">"
         }
         # Checks 19 to 24 are rows of the sign-off table.
         foreach ($number in 19..24) {
@@ -311,7 +311,7 @@ Describe 'The HTML report is one safe, well-formed file' {
         $document = Get-TestHtmlDocument -Html $reports[$_]
         # 'footer' holds the one line that says whose tool made the report. It is a
         # landmark that a screen reader can jump to. It holds fixed text and a drawn mark.
-        $allowed = @('html', 'head', 'meta', 'title', 'style', 'body', 'main', 'header', 'footer', 'section', 'div', 'h1', 'h2', 'h3', 'h4', 'p', 'ul', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'strong', 'br', 'svg', 'path')
+        $allowed = @('html', 'head', 'meta', 'title', 'style', 'body', 'main', 'header', 'footer', 'section', 'article', 'div', 'h1', 'h2', 'h3', 'h4', 'p', 'ul', 'li', 'dl', 'dt', 'dd', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'strong', 'br', 'svg', 'path')
         foreach ($element in $document.SelectNodes('//*')) {
             $allowed | Should -Contain $element.LocalName
             foreach ($attribute in $element.Attributes) {
@@ -426,7 +426,7 @@ Describe 'The HTML report is one safe, well-formed file' {
         $footers[0].ParentNode.LocalName | Should -Be 'body'
         $footers[0].PreviousSibling.LocalName | Should -Be 'main'
         $footers[0].NextSibling | Should -BeNullOrEmpty
-        $footers[0].InnerText.Trim() | Should -BeExactly 'Made with Microsoft 365 Checklist Reader by Nexa Core Security.'
+        $footers[0].InnerText.Trim() | Should -BeExactly 'Made with Microsoft 365 Checklist Reader by Nexa Core Security. Not made or endorsed by Microsoft. The 24-point checklist is by Nexa Core Security.'
         @($footers[0].SelectNodes('.//a')) | Should -HaveCount 0
         # The mark is drawn. It is hidden from screen readers, because the words say whose it is.
         $mark = @($footers[0].SelectNodes('svg'))
@@ -477,9 +477,137 @@ Describe 'What the reports say near the top' {
             $text | Should -Match 'Bring the number of Global Administrators to between 2 and 4\.'
             $text | Should -Match 'Stop users approving applications on their own'
         }
-        $first = $poorHtml.Substring($poorHtml.IndexOf('What to look at first'), $poorHtml.IndexOf('All 24 checks') - $poorHtml.IndexOf('What to look at first'))
-        @([regex]::Matches($first, 'href="#check-\d+"')).Count | Should -BeGreaterThan 14
-        $first.IndexOf('#check-17"') | Should -BeLessThan $first.IndexOf('#check-2"')
+        $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
+        # Every check that failed or needs a look is there once: five lead, the rest follow.
+        @([regex]::Matches($first, 'href="#check-\d+"')).Count | Should -Be 15
+    }
+    It 'leads with five checks in the fixed order, and puts the rest under their own heading' {
+        $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
+        $cut = $first.IndexOf('Also needs attention')
+        $cut | Should -BeGreaterThan 0
+        $lead = $first.Substring(0, $cut)
+        $rest = $first.Substring($cut)
+        # Sign-in and admin checks and outside forwarding lead, whatever their number.
+        (@([regex]::Matches($lead, 'href="#check-(\d+)"') | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should -Be '5,1,7,16,2'
+        (@([regex]::Matches($rest, 'href="#check-(\d+)"') | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should -Be '3,6,12,11,17,15,13,14,18,10'
+        # The five have a next step each. The rest are one line each.
+        @([regex]::Matches($lead, '</a><p>')).Count | Should -Be 5
+        @([regex]::Matches($rest, '</a><p>')).Count | Should -Be 0
+        $poorMarkdown | Should -Match '(?s)## What to look at first\n\n(- \*\*Check \d+ [^\n]+\n){5}\n### Also needs attention\n\n(- Check \d+ [^\n]+\n){10}'
+    }
+    It 'words each entry by its result, not by the title of the check' {
+        $poorHtml | Should -Match '<a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone\.</a><p>Require multi-factor sign-in for everyone'
+        $poorHtml | Should -Match '<a href="#check-16">Check 16 needs a look: mail is forwarded outside the business'
+        $poorMarkdown | Should -Match '(?m)^- \*\*Check 5 failed: multi-factor sign-in is not required for everyone\.\*\* Require multi-factor sign-in for everyone'
+        $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
+        # The title of check 5 says that the goal is met. It is not put beside a failure.
+        $first | Should -Not -Match 'Multi-factor sign-in is required for everyone\.'
+    }
+    It 'has wording and a place in the order for every check that can fail or warn' {
+        $data = Import-PowerShellDataFile -Path (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Checklist.psd1')
+        (@($data.Checks | ForEach-Object { [int]$_.Priority } | Sort-Object) -join ',') | Should -Be ((1..24) -join ',')
+        foreach ($check in $data.Checks) {
+            if ($null -eq $check.NextStep) { continue }
+            foreach ($status in @($check.NextStep.Keys)) {
+                $check.Headline[$status] | Should -Not -BeNullOrEmpty
+                # Read after 'Check 5 failed:', so it starts in lower case, or with a name, and ends a sentence.
+                ([string]$check.Headline[$status] -cmatch '^([a-z]|DKIM|DMARC|SPF).*\.$') | Should -BeTrue
+            }
+        }
+        # Sign-in and admin checks and outside forwarding come first.
+        (@($data.Checks | Sort-Object { [int]$_.Priority } | Select-Object -First 5 | ForEach-Object { $_.Id }) -join ',') | Should -Be 'A5,A1,A7,C16,A4'
+    }
+    It 'words a fault and an unknown check without a title' {
+        $module = Get-Module -Name M365ChecklistReader
+        (& $module { Get-AttentionHeadline -Item ([pscustomobject]@{ Id = 'A5'; Number = 5; Status = 'Error' }) }) | Should -BeExactly 'Check 5 could not be evaluated, because of a fault in the tool.'
+        (& $module { Get-AttentionHeadline -Item ([pscustomobject]@{ Id = 'Z9'; Number = 99; Status = 'Fail' }) }) | Should -BeExactly 'Check 99 failed.'
+        (& $module { Get-AttentionHeadline -Item ([pscustomobject]@{ Id = 'A8'; Number = 8; Status = 'Warning' }) }) | Should -BeExactly 'Check 8 needs a look.'
+    }
+    It 'starts with a few plain sentences, built from the counts and the first things to do' {
+        $module = Get-Module -Name M365ChecklistReader
+        $lines = @(& $module { param($r) Get-ReportPlainWords -Result $r -Attention @(Get-AttentionList -Result $r) -MissedCount 2 } $poorResults)
+        $lines | Should -HaveCount 5
+        $lines[0] | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
+        $lines[1] | Should -BeExactly 'First, check 5: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.'
+        $lines[2] | Should -BeExactly 'Then, check 1: Bring the number of Global Administrators to between 2 and 4.'
+        $lines[3] | Should -BeExactly '13 more checks need attention. They are listed under "What to look at first".'
+        $lines[4] | Should -BeExactly 'Parts of the read were missed, so this report is not complete.'
+        # It is the first thing after the title, before the facts of the read.
+        $poorHtml.IndexOf('id="plain-title"') | Should -BeGreaterThan 0
+        $poorHtml.IndexOf('id="plain-title"') | Should -BeLessThan $poorHtml.IndexOf('id="facts-title"')
+        $poorHtml.IndexOf('id="plain-title"') | Should -BeLessThan $poorHtml.IndexOf('Store it privately')
+        $poorMarkdown.IndexOf('## In plain words') | Should -BeLessThan $poorMarkdown.IndexOf('## About this read')
+        $poorMarkdown | Should -Match '(?m)^First, check 5: Require multi-factor sign-in for everyone'
+    }
+    It 'lists what is still to do by hand when nothing failed and nothing needs a look' {
+        $snapshot = Get-TestSnapshot
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+        $html | Should -Match '<h2 id="hand-title">Still to do by hand</h2>'
+        $start = $html.IndexOf('id="hand-title"')
+        $hand = $html.Substring($start, $html.IndexOf('id="all-title"') - $start)
+        @([regex]::Matches($hand, 'href="#check-\d+"')).Count | Should -Be 13
+        $markdown | Should -Match '(?s)## Still to do by hand\n\n[^\n]+\n\n(- \d+\. [^\n]+\n){13}'
+        foreach ($text in @($html, $markdown)) {
+            $text | Should -Match '13 checks are for a person to confirm\. They are listed under (&quot;|")Still to do by hand(&quot;|")\.'
+        }
+    }
+    It 'says which version read the tenant and which one worked out the results, by the name people know' {
+        foreach ($text in @($poorHtml, $poorMarkdown)) {
+            $text | Should -Match 'Microsoft 365 Checklist Reader\. Read with version \S+\. Evaluated with version \d+\.\d+\.\d+ on \d{1,2} [A-Z][a-z]+ \d{4}\.'
+            $text | Should -Not -Match 'm365-checklist-reader'
+        }
+        $module = Get-Module -Name M365ChecklistReader
+        (& $module { Get-ReportToolLine -ReadVersion '0.1.0' -Now ([datetime]::new(2026, 12, 6)) }) | Should -Match '^Microsoft 365 Checklist Reader\. Read with version 0\.1\.0\. Evaluated with version \d+\.\d+\.\d+ on 6 December 2026\.$'
+    }
+    It 'points to the person who ran the tool, not to nowhere, when a check met a fault' {
+        foreach ($text in @($poorHtml, $poorMarkdown)) {
+            $text | Should -Not -Match '(?i)please report it'
+            $text | Should -Match 'because of a fault in the tool\. Tell the person who ran the tool\.'
+        }
+    }
+    It 'does not make a landmark of every check' {
+        $document = New-Object System.Xml.XmlDocument
+        $document.LoadXml(($poorHtml -replace '^<!DOCTYPE html>\s*', ''))
+        @($document.SelectNodes('//article[@class="check"]')) | Should -HaveCount 18
+        @($document.SelectNodes('//article[@aria-label or @aria-labelledby]')) | Should -HaveCount 0
+        # The named sections that are left are few.
+        @($document.SelectNodes('//section[@aria-label or @aria-labelledby]')).Count | Should -BeLessThan 12
+    }
+    It 'gives the table of all 24 checks a caption and a header for each row' {
+        $document = New-Object System.Xml.XmlDocument
+        $document.LoadXml(($poorHtml -replace '^<!DOCTYPE html>\s*', ''))
+        $table = $document.SelectSingleNode('//section[@aria-labelledby="all-title"]//table')
+        $table.SelectSingleNode('caption').InnerText | Should -Match 'Each check with its status'
+        $rows = @($table.SelectNodes('tbody/tr'))
+        $rows | Should -HaveCount 24
+        foreach ($row in $rows) {
+            $row.FirstChild.LocalName | Should -Be 'th'
+            $row.FirstChild.GetAttribute('scope') | Should -Be 'row'
+        }
+    }
+    It 'puts the lines that belong to a count under it' {
+        $module = Get-Module -Name M365ChecklistReader
+        $tree = @(& $module { Get-EvidenceTree -Evidence @('Mailboxes read: 4.', 'Forwarding outside: 2.', 'one', 'two', 'A note.', 'Entries in the report: 57.', 'Newest: today.', 'Holders: 1 of 3. These count.', 'x') })
+        (@($tree | ForEach-Object { "$($_.Text)=$(@($_.Items).Count)" }) -join '|') | Should -Be 'Mailboxes read: 4.=0|Forwarding outside: 2.=2|A note.=0|Entries in the report: 57.=0|Newest: today.=0|Holders: 1 of 3. These count.=1'
+        # No line is lost and none is said twice.
+        (@($tree | ForEach-Object { $_.Text; $_.Items }).Count) | Should -Be 9
+        $sixteen = $poorHtml.Substring($poorHtml.IndexOf('id="check-16"'))
+        $sixteen = $sixteen.Substring(0, $sixteen.IndexOf('</article>'))
+        $sixteen | Should -Match '<li>Forwarding to an address outside the business: 3\.<ul><li>Mailbox cara@example\.org forwards all mail'
+        @([regex]::Matches($sixteen, '<ul><li>')).Count | Should -Be 3
+        $poorMarkdown | Should -Match '(?m)^- Forwarding to an address outside the business: 3\.\n  - Mailbox cara@example\.org forwards'
+    }
+    It 'keeps every evidence line of every check in both reports' {
+        foreach ($result in @($poorResults | Where-Object { $_.Automation -ne 'Manual' -and @('B9', 'B11') -notcontains $_.Id })) {
+            foreach ($line in @($result.Evidence)) {
+                $poorHtml.Contains([System.Net.WebUtility]::HtmlEncode($line)) | Should -BeTrue
+            }
+        }
+    }
+    It 'says in the Markdown sign-off that the HTML report is the one to print and sign' {
+        $poorMarkdown | Should -Match '(?s)### Sign-off\n\n[^\n]+\n\nTo sign this table on paper, print the HTML report, report\.html\.'
     }
     It 'gives every failed check and warning a next step' {
         foreach ($name in @('good-tenant', 'poor-tenant')) {
@@ -528,7 +656,6 @@ Describe 'What the reports say near the top' {
             $text | Should -Match 'Example Supplies Ltd'
             $text | Should -Match 'example\.org'
             $text | Should -Match '30 November 2026, 09:00 UTC'
-            $text | Should -Match 'm365-checklist-reader'
             $text | Should -Match 'Sign-in logs: the last 30 days, up to 5000 entries\.'
         }
         $poorMarkdown | Should -Match '(?m)^- Read by: not recorded$'
@@ -573,8 +700,8 @@ Describe 'What the reports say about each check' {
         $goodHtml | Should -Match 'Pass: the part the tool can measure</span>\n<p><span class="label">Still to confirm:</span> The tool cannot tell'
     }
     It 'says the same in the table of all 24 checks, in both formats' {
-        $goodHtml | Should -Match '<td class="num">1</td><td class="status"><span class="tag s-Pass">.*?Pass: the part the tool can measure</span></td>'
-        $goodHtml | Should -Match '<td class="num">6</td><td class="status"><span class="tag s-Pass">.*?</svg>Pass</span></td>'
+        $goodHtml | Should -Match '<th scope="row" class="num">1</th><td class="status"><span class="tag s-Pass">.*?Pass: the part the tool can measure</span></td>'
+        $goodHtml | Should -Match '<th scope="row" class="num">6</th><td class="status"><span class="tag s-Pass">.*?</svg>Pass</span></td>'
         $goodMarkdown | Should -Match '(?m)^\| 1 \| Pass: the part the tool can measure \| '
         $goodMarkdown | Should -Match '(?m)^\| 6 \| Pass \| '
     }
@@ -708,18 +835,18 @@ Describe 'What the reports say about each check' {
     It 'gives checks 9 to 11 their own status and a short finding' {
         foreach ($number in 9..11) {
             $section = $poorHtml.Substring($poorHtml.IndexOf("id=""check-$number"""))
-            $section = $section.Substring(0, $section.IndexOf('</section>'))
+            $section = $section.Substring(0, $section.IndexOf('</article>'))
             $section | Should -Match '<span class="tag s-(Manual|Warning)">'
             $section | Should -Match 'application table'
         }
         $nine = $poorHtml.Substring($poorHtml.IndexOf('id="check-9"'))
-        $nine = $nine.Substring(0, $nine.IndexOf('</section>'))
+        $nine = $nine.Substring(0, $nine.IndexOf('</article>'))
         $nine | Should -Not -Match 'Sales Connector'
         $nine | Should -Match 'Applications listed: 9\.'
         # Check 10 keeps its own lines, because the table has no sign-in date for an
         # application with no permissions.
         $ten = $poorHtml.Substring($poorHtml.IndexOf('id="check-10"'))
-        $ten = $ten.Substring(0, $ten.IndexOf('</section>'))
+        $ten = $ten.Substring(0, $ten.IndexOf('</article>'))
         $ten | Should -Match 'With no sign-in in the last 90 days: 2\.'
         $ten | Should -Match '\(ID cccc'
     }

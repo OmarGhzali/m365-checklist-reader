@@ -725,6 +725,11 @@ function ConvertTo-UiResultRow {
         if (-not [string]::IsNullOrWhiteSpace([string]$item.DataSource)) {
             $method = "$method. Data source: $($item.DataSource)"
         }
+        # The same extra sentence about the method as the reports give.
+        $definition = @((Get-ChecklistData).Checks | Where-Object { [string]$_.Id -eq [string]$item.Id }) | Select-Object -First 1
+        if ($null -ne $definition -and -not [string]::IsNullOrWhiteSpace([string]$definition.Method)) {
+            $method = "$method $($definition.Method)"
+        }
         $listTitle = "$($item.Number). $($item.Title)"
 
         [pscustomobject][ordered]@{

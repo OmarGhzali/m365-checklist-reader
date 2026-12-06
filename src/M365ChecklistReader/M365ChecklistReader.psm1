@@ -4,6 +4,8 @@
 
 $script:ModuleRoot = $PSScriptRoot
 $script:ToolName = 'm365-checklist-reader'
+# The name people know the tool by. The reports and the app window show this one.
+$script:ProductName = 'Microsoft 365 Checklist Reader'
 $script:ToolVersion = '0.2.0'
 $script:SnapshotSchemaVersion = 1
 # Tag on the information stream messages that say which step has started.

@@ -39,9 +39,17 @@
 
     # NextStep gives the first thing to do when a check fails or warns. The reports
     # list these near the top.
+    # Priority is the fixed order in which checks that failed or need a look are
+    # listed: 1 comes first. Sign-in and admin checks and outside forwarding lead,
+    # because that is where a break-in most often starts or shows.
+    # Headline says what is wrong when a check fails or warns. It is read after
+    # 'Check 5 failed:' or 'Check 5 needs a look:', so it starts in lower case.
+    # Method is an extra sentence about how a check works, for 'How it is checked'.
     Checks = @(
         @{
             Id           = 'A1'
+            Priority     = 2
+            Headline     = @{ Fail = 'the number of Global Administrators is outside the range the tool uses.'; Warning = 'a guest, an application or an unidentified holder has full admin rights.' }
             Number       = 1
             Group        = 'A'
             Title        = 'Everyone with full admin rights is listed, and cut to the people who should hold them.'
@@ -52,6 +60,8 @@
         }
         @{
             Id           = 'A2'
+            Priority     = 6
+            Headline     = @{ Warning = 'a guest or an unidentified holder has an admin role.' }
             Number       = 2
             Group        = 'A'
             Title        = 'Every other admin role is listed and cut to need.'
@@ -62,6 +72,8 @@
         }
         @{
             Id           = 'A3'
+            Priority     = 7
+            Headline     = @{ Warning = 'there are signs that an IT provider or reseller has standing access.' }
             Number       = 3
             Group        = 'A'
             Title        = 'Standing access held by an IT provider or reseller is listed, and removed where unjustified.'
@@ -72,6 +84,8 @@
         }
         @{
             Id           = 'A4'
+            Priority     = 5
+            Headline     = @{ Warning = 'an emergency account could not be confirmed.' }
             Number       = 4
             Group        = 'A'
             Title        = 'An emergency account is created and handed to the business.'
@@ -82,6 +96,8 @@
         }
         @{
             Id           = 'A5'
+            Priority     = 1
+            Headline     = @{ Fail = 'multi-factor sign-in is not required for everyone.'; Warning = 'multi-factor sign-in is required, but the policy has gaps.' }
             Number       = 5
             Group        = 'A'
             Title        = 'Multi-factor sign-in is required for everyone.'
@@ -92,6 +108,8 @@
         }
         @{
             Id           = 'A6'
+            Priority     = 8
+            Headline     = @{ Fail = 'text-message codes are still on, or no authenticator app or passkey is on.'; Warning = 'voice calls or the older method settings are still in use.' }
             Number       = 6
             Group        = 'A'
             Title        = 'Text-message codes are off, and an authenticator app or passkey is on.'
@@ -102,6 +120,8 @@
         }
         @{
             Id           = 'A7'
+            Priority     = 3
+            Headline     = @{ Fail = 'older sign-in methods that skip multi-factor are not blocked.'; Warning = 'older sign-in methods are blocked with gaps, or something still uses them.' }
             Number       = 7
             Group        = 'A'
             Title        = 'Older sign-in methods that skip multi-factor are blocked.'
@@ -112,6 +132,7 @@
         }
         @{
             Id           = 'A8'
+            Priority     = 18
             Number       = 8
             Group        = 'A'
             Title        = 'Sign-in logs are read for the period the licence covers.'
@@ -121,6 +142,7 @@
         }
         @{
             Id           = 'B9'
+            Priority     = 17
             Number       = 9
             Group        = 'B'
             Title        = 'Every registered application is listed with its permissions.'
@@ -130,6 +152,8 @@
         }
         @{
             Id           = 'B10'
+            Priority     = 16
+            Headline     = @{ Warning = 'some applications have had no sign-in for a long time.' }
             Number       = 10
             Group        = 'B'
             Title        = 'Unused applications are removed.'
@@ -140,6 +164,8 @@
         }
         @{
             Id           = 'B11'
+            Priority     = 10
+            Headline     = @{ Warning = 'some applications hold broad permissions.' }
             Number       = 11
             Group        = 'B'
             Title        = 'Permissions are cut to what each app uses.'
@@ -150,6 +176,8 @@
         }
         @{
             Id           = 'B12'
+            Priority     = 9
+            Headline     = @{ Fail = 'users can approve new applications on their own.'; Warning = 'users can approve some applications on their own.' }
             Number       = 12
             Group        = 'B'
             Title        = 'User consent to new apps is restricted.'
@@ -160,36 +188,47 @@
         }
         @{
             Id           = 'C13'
+            Priority     = 13
+            Headline     = @{ Fail = 'a domain has no usable SPF record.'; Warning = 'an SPF record is weaker than it should be.' }
             Number       = 13
             Group        = 'C'
             Title        = 'The domain lists which servers may send its mail (SPF).'
             CisReference = ''
             Automation   = 'Automated'
             DataSource   = 'DNS: TXT records of each verified domain.'
+            Method       = 'The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.'
             NextStep     = @{ Fail = 'Publish one SPF record for each domain, ending in -all or ~all.'; Warning = 'End the SPF record in -all or ~all.' }
         }
         @{
             Id           = 'C14'
+            Priority     = 14
+            Headline     = @{ Fail = 'outgoing mail is not signed (DKIM) for a domain.'; Warning = 'DKIM signing is only partly in place.' }
             Number       = 14
             Group        = 'C'
             Title        = 'Outgoing mail is signed (DKIM).'
             CisReference = ''
             Automation   = 'Automated'
             DataSource   = 'DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration.'
+            Method       = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.'
             NextStep     = @{ Fail = 'Switch DKIM signing on for each domain.'; Warning = 'Publish the second DKIM selector.' }
         }
         @{
             Id           = 'C15'
+            Priority     = 12
+            Headline     = @{ Fail = 'a domain has no usable DMARC record.'; Warning = 'DMARC does not yet tell receivers to reject fake mail.' }
             Number       = 15
             Group        = 'C'
             Title        = 'Fake email in the business''s name is rejected, switched on in two steps (DMARC).'
             CisReference = ''
             Automation   = 'Automated'
             DataSource   = 'DNS: _dmarc TXT record of each verified domain.'
+            Method       = 'The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.'
             NextStep     = @{ Fail = 'Publish a DMARC record. Start with p=none and a report address.'; Warning = 'Move DMARC on towards p=reject, once genuine senders pass.' }
         }
         @{
             Id           = 'C16'
+            Priority     = 4
+            Headline     = @{ Warning = 'mail is forwarded outside the business, or to a place the tool could not identify.' }
             Number       = 16
             Group        = 'C'
             Title        = 'Every forwarding rule on every mailbox is listed, and suspicious ones are removed.'
@@ -200,6 +239,8 @@
         }
         @{
             Id           = 'C17'
+            Priority     = 11
+            Headline     = @{ Fail = 'mailbox auditing is switched off for the organisation.'; Warning = 'some mailboxes or accounts are not recorded by mailbox auditing.' }
             Number       = 17
             Group        = 'C'
             Title        = 'A record is kept of who opens each mailbox.'
@@ -210,16 +251,20 @@
         }
         @{
             Id           = 'C18'
+            Priority     = 15
+            Headline     = @{ Warning = 'an anti-phishing or link protection setting needs attention.' }
             Number       = 18
             Group        = 'C'
             Title        = 'Anti-phishing and link protection are reviewed.'
             CisReference = 'CIS 2.1'
             Automation   = 'Partly automated'
             DataSource   = 'Exchange Online: anti-phishing policies, Safe Links policies and rules.'
+            Method       = 'The tool lists the settings. It tests two of them: whether spoof intelligence is on in the default anti-phishing policy, and whether a Safe Links policy covers email.'
             NextStep     = @{ Warning = 'Review the anti-phishing and link protection settings that the tool points at.' }
         }
         @{
             Id                = 'D19'
+            Priority     = 19
             Number            = 19
             Group             = 'D'
             Title             = 'Every mailbox is copied every 15 minutes to locked storage outside Microsoft.'
@@ -230,6 +275,7 @@
         }
         @{
             Id                = 'D20'
+            Priority     = 20
             Number            = 20
             Group             = 'D'
             Title             = 'The storage account is in the business''s name, and its country is written in the scope.'
@@ -240,6 +286,7 @@
         }
         @{
             Id                = 'D21'
+            Priority     = 21
             Number            = 21
             Group             = 'D'
             Title             = 'The time that copies are kept is set, and the key that writes them cannot read or delete them.'
@@ -250,6 +297,7 @@
         }
         @{
             Id                = 'D22'
+            Priority     = 22
             Number            = 22
             Group             = 'D'
             Title             = 'SharePoint and OneDrive are covered the same way.'
@@ -260,6 +308,7 @@
         }
         @{
             Id                = 'D23'
+            Priority     = 23
             Number            = 23
             Group             = 'D'
             Title             = 'A daily signal and any failures are sent to an address outside Microsoft 365.'
@@ -270,6 +319,7 @@
         }
         @{
             Id                = 'D24'
+            Priority     = 24
             Number            = 24
             Group             = 'D'
             Title             = 'One mailbox is restored with the business, and the date is recorded.'
