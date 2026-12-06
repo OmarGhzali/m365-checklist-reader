@@ -24,8 +24,13 @@ function Get-ExchangeSectionSet {
     }
 
     $sections.exoOrganizationConfig = Invoke-CollectorStep -ScriptBlock {
-        $config = Get-OrganizationConfig -ErrorAction Stop
-        [pscustomobject][ordered]@{ auditDisabled = ($config.AuditDisabled -eq $true) }
+        $found = @(Get-OrganizationConfig -ErrorAction Stop)
+        # Nothing returned, or no yes or no for auditing, is not "auditing is on".
+        if ($found.Count -eq 0 -or $null -eq $found[0]) { throw 'Exchange Online returned no organisation configuration.' }
+        $config = $found[0]
+        $auditText = ([string]$config.AuditDisabled).Trim()
+        if ($auditText -notmatch '^(?i)(true|false)$') { throw 'The organisation configuration did not say whether mailbox auditing is switched off.' }
+        [pscustomobject][ordered]@{ auditDisabled = ($auditText -match '^(?i)true$') }
     }
 
     Invoke-StepNote -Step Mailboxes

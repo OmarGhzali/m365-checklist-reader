@@ -34,11 +34,30 @@ function Get-SpfDomainResult {
     if ($record -match '(?i)\s\+?all\s*$') {
         return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: the record ends in +all, which allows any server. Record: $record" }
     }
+    # A receiver stops at the first "all" it meets. One that allows, anywhere in
+    # the record, allows any server, whatever comes after it.
+    if ($record -match '(?i)\s\+?all\s') {
+        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: the record holds +all before its end, which allows any server. Record: $record" }
+    }
+    # A range that covers a very large part of the internet allows nearly any
+    # server, even when the record ends in -all.
+    $wide = @(
+        foreach ($term in @($record -split '\s+')) {
+            if ($term -match '^(?i)[+]?ip4:[^/]*/(?<bits>\d+)$' -and [int]$Matches['bits'] -lt 8) { $term }
+            elseif ($term -match '^(?i)[+]?ip6:[^/]*/(?<bits>\d+)$' -and [int]$Matches['bits'] -lt 16) { $term }
+            elseif ($term -match '^(?i)[+]?(a|mx)(:[^/]*)?/(?<bits>\d+)(//\d+)?$' -and [int]$Matches['bits'] -lt 8) { $term }
+            elseif ($term -match '^(?i)[+]?(a|mx)(:[^/]*)?(/\d+)?//(?<bits>\d+)$' -and [int]$Matches['bits'] -lt 16) { $term }
+        }
+    )
+    if ($wide.Count -gt 0) {
+        return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: the record allows a very large range of addresses ($($wide -join ', ')), so nearly any server may send for the domain. Record: $record" }
+    }
     if ($record -match '(?i)\s[-~]all\s*$') {
         return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: $record" }
     }
     if ($record -match '(?i)\sredirect=\S+') {
-        return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: the record redirects to another domain, which the tool does not follow. Record: $record" }
+        # The answer is in the record of the other domain, which was not read.
+        return [pscustomobject]@{ Status = 'Manual'; Text = "${name}: the record hands the decision to another domain (redirect), which the tool does not follow. Look at the SPF record of that domain. Record: $record" }
     }
     return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: the record does not end in -all or ~all, so it does not tell receivers to distrust other servers. Record: $record" }
 }
@@ -54,13 +73,16 @@ function Test-CheckC13 {
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
 
-    $detail = 'The tool checks that each domain has one SPF record that ends in -all or ~all.'
+    $detail = 'The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.'
     $confirm = 'The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.'
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
 
 function Get-DkimDomainResult {
-    param($Domain, $DkimConfig)
+    # -ConfigRead says whether the signing configuration of Exchange Online was
+    # read. Keys in DNS show that the domain is prepared. Only Exchange Online
+    # says whether signing is switched on, so keys alone never give a pass.
+    param($Domain, $DkimConfig, [bool]$ConfigRead = $true)
 
     $name = [string]$Domain.domain
     $selectors = @(Get-ItemList $Domain.dkim)
@@ -85,12 +107,22 @@ function Get-DkimDomainResult {
         return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: DKIM signing is switched off in Exchange Online. Selectors with a key in DNS: $($published.Count)." }
     }
     $signing = ''
-    if ($null -ne $config -and $config.enabled -eq $true) {
+    $signingOn = ($null -ne $config -and $config.enabled -eq $true)
+    if ($signingOn) {
         $signing = ' Signing is switched on in Exchange Online.'
     }
 
     if ($published.Count -ge 2) {
-        return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: selector1 and selector2 each publish a key.$signing" }
+        if ($signingOn) {
+            return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: selector1 and selector2 each publish a key.$signing" }
+        }
+        if (-not $ConfigRead) {
+            return [pscustomobject]@{ Status = 'Manual'; Text = "${name}: selector1 and selector2 each publish a key. Whether signing is switched on in Exchange Online was not read. Confirm it in the Microsoft Defender portal, under Email authentication settings, DKIM." }
+        }
+        if ($null -eq $config) {
+            return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: selector1 and selector2 each publish a key, but Exchange Online lists no DKIM signing configuration for this domain, so the tool cannot say that mail is signed with them." }
+        }
+        return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: selector1 and selector2 each publish a key, but the signing configuration in Exchange Online does not say whether signing is switched on." }
     }
     if ($published.Count -eq 1) {
         return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: only $($published[0]) publishes a key. Microsoft 365 uses two selectors so that keys can be changed.$signing" }
@@ -116,14 +148,15 @@ function Test-CheckC14 {
     if (Test-SectionOk $dkimSection) {
         $dkimConfig = @(Get-ItemList $dkimSection.data)
     }
-    $perDomain = @($inputData.Domains | ForEach-Object { Get-DkimDomainResult -Domain $_ -DkimConfig $dkimConfig })
+    $configRead = Test-SectionOk $dkimSection
+    $perDomain = @($inputData.Domains | ForEach-Object { Get-DkimDomainResult -Domain $_ -DkimConfig $dkimConfig -ConfigRead $configRead })
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
     if (-not (Test-SectionOk $dkimSection)) {
         $evidence += "The Exchange Online DKIM signing configuration was not read, so only DNS was checked. $(Get-SectionReasonText $dkimSection)"
     }
 
-    $detail = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2.'
+    $detail = 'The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.'
     $confirm = 'A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.'
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
 }
@@ -463,7 +496,8 @@ function Test-CheckC16 {
     }
 
     $transportSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoTransportRules'
-    if (Test-SectionOk $transportSection) {
+    $transportRead = Test-SectionOk $transportSection
+    if ($transportRead) {
         foreach ($rule in @(Get-ItemList $transportSection.data)) {
             $state = ([string]$rule.state).Trim()
             if ($state -ne '') { $state = " ($state)" }
@@ -509,7 +543,7 @@ function Test-CheckC16 {
     elseif ($ruleFailures -gt 0) {
         $evidence.Add("Inbox rules could not be read for $ruleFailures mailboxes.")
     }
-    if (-not (Test-SectionOk $transportSection)) {
+    if (-not $transportRead) {
         $evidence.Add("Transport rules were not read. $(Get-SectionReasonText $transportSection)")
     }
     $outboundSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOutboundSpam'
@@ -534,7 +568,12 @@ function Test-CheckC16 {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
     }
     if (-not $rulesRead -or $ruleFailures -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete.' -ToConfirm $closing
+        $detail = 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete.'
+        if (-not $transportRead) { $detail = 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, and transport rules could not be read, so the check is not complete.' }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
+    }
+    if (-not $transportRead) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail 'No forwarding was found in the mailbox settings or inbox rules, but transport rules could not be read, so the check is not complete.' -ToConfirm $closing
     }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Detail 'No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.' -ToConfirm $closing
 }
@@ -542,11 +581,14 @@ function Test-CheckC16 {
 function Get-SystemMailboxKind {
     # Names the kind of a mailbox that Microsoft 365 makes for itself, or returns
     # nothing for a mailbox of the business. It goes by the type that Exchange
-    # Online reports and by the fixed start of the address of such a mailbox.
+    # Online reports. The fixed start of the address of such a mailbox is used
+    # only when the type does not say that the mailbox is a person's or a shared
+    # one: anyone who can make a mailbox can give it such an address.
     param($Mailbox)
 
     $type = ([string]$Mailbox.recipientTypeDetails).Trim().ToLowerInvariant()
     $address = ([string]$Mailbox.primarySmtpAddress).Trim().ToLowerInvariant()
+    if ($type -eq 'usermailbox' -or $type -eq 'sharedmailbox') { return '' }
     if ($type -eq 'discoverymailbox' -or $address.StartsWith('discoverysearchmailbox{')) { return 'discovery search mailbox' }
     if ($type -eq 'arbitrationmailbox' -or $address.StartsWith('systemmailbox{')) { return 'system mailbox' }
     if ($type -eq 'auditlogmailbox' -or $type -eq 'auxauditlogmailbox') { return 'audit log mailbox' }
@@ -563,6 +605,12 @@ function Test-CheckC17 {
     $orgSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOrganizationConfig'
     if (-not (Test-SectionOk $orgSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $orgSection -What 'The Exchange Online organisation configuration' -Licence $licence
+    }
+
+    # A configuration that does not say whether auditing is off was not read.
+    # It must not be taken as "auditing is on".
+    if ($null -eq $orgSection.data -or -not ($orgSection.data.auditDisabled -is [bool])) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail 'The Exchange Online organisation configuration was read, but it did not say whether mailbox auditing is switched off for the organisation, so this check was not evaluated. Run the read again.'
     }
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
@@ -600,7 +648,8 @@ function Test-CheckC17 {
 
     $bypass = @()
     $bypassSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoAuditBypass'
-    if (Test-SectionOk $bypassSection) {
+    $bypassRead = Test-SectionOk $bypassSection
+    if ($bypassRead) {
         $bypass = @(Get-ItemList $bypassSection.data)
         $evidence.Add("Accounts whose mailbox access is not recorded (audit bypass): $($bypass.Count).")
         foreach ($line in @($bypass | ForEach-Object { [string]$_ })) { $evidence.Add($line) }
@@ -618,7 +667,10 @@ function Test-CheckC17 {
     if (-not (Test-SectionOk $mailboxSection)) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but the mailboxes could not be read, so the check is not complete.'
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox of the business that the tool read has it switched off.' -ToConfirm 'The tool does not check how long the records are kept.'
+    if (-not $bypassRead) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox of the business that the tool read has it switched off. The accounts that bypass auditing could not be read, so the check is not complete.'
+    }
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it.' -ToConfirm 'The tool does not check how long the records are kept.'
 }
 
 function Get-AntiPhishPolicyText {
