@@ -36,6 +36,25 @@ $script:BroadPermissionPatterns = @(
     '^Policy\.ReadWrite\.'
 )
 
+# Scopes that are broad by name but reach only the profile of the user who is
+# signed in: the user's own details, presence and activity feed. When one user
+# approves such a scope for themselves, nothing of anyone else is reached, so it
+# is not counted among the broad permissions that single users gave. Mail, files,
+# calendar and contacts are not here: they hold other people's data too.
+$script:OwnProfilePermissionNames = @(
+    'User.ReadWrite', 'Presence.ReadWrite', 'UserActivity.ReadWrite.CreatedByApp', 'UserNotification.ReadWrite.CreatedByApp'
+)
+
+function Test-IsBroadUserPermission {
+    # Whether a scope that one user approved for themselves counts as broad.
+    param([string]$Name)
+
+    if ($script:OwnProfilePermissionNames -contains $Name) {
+        return $false
+    }
+    return (Test-IsBroadPermission $Name)
+}
+
 function Test-IsBroadPermission {
     param([string]$Name)
 
@@ -224,7 +243,7 @@ function Get-ApplicationRow {
                 $broad = @()
                 $broadForUser = @()
                 if ($forAll) { $broad = @($scopes | Where-Object { Test-IsBroadPermission $_ }) }
-                else { $broadForUser = @($scopes | Where-Object { Test-IsBroadPermission $_ }) }
+                else { $broadForUser = @($scopes | Where-Object { Test-IsBroadUserPermission $_ }) }
                 [pscustomobject][ordered]@{
                     Resource    = $resource
                     ForAllUsers = $forAll

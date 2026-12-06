@@ -153,7 +153,11 @@ function Save-UiMemory {
         if (-not (Test-Path -LiteralPath $memoryFolder -PathType Container)) {
             New-Item -ItemType Directory -Path $memoryFolder -ErrorAction Stop | Out-Null
         }
-        Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop
+        # UTF-8 with no byte order mark, as the output files are. A file that an
+        # earlier version wrote with one is still read.
+        $content = $json + [System.Environment]::NewLine
+        $encoding = [System.Text.UTF8Encoding]::new($false)
+        [System.IO.File]::WriteAllText($memoryFile, $content, $encoding)
     }
     catch {
         return [pscustomobject]@{ Saved = $false; Reason = 'NotWritable' }

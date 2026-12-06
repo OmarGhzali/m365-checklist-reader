@@ -303,11 +303,13 @@ Describe 'The scanner holds the window code to its rules' {
         ($violations -join "`n") | Should -BeNullOrEmpty
     }
     It 'holds the one write of the app outside the output folder to one file and one form: <Name>' -ForEach @(
-        @{ Name = 'the file written from another window file'; File = 'UiWindow.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop' }
-        @{ Name = 'another file written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $path -Value $json -Encoding UTF8 -ErrorAction Stop' }
-        @{ Name = 'a fixed path written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath ''C:\Windows\x.json'' -Value $json -Encoding UTF8 -ErrorAction Stop' }
-        @{ Name = 'other text written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $snapshot -Encoding UTF8 -ErrorAction Stop' }
+        @{ Name = 'the file written from another window file'; File = 'UiWindow.ps1'; Code = '[System.IO.File]::WriteAllText($memoryFile, $content, $encoding)' }
+        @{ Name = 'another file written'; File = 'UiMemory.ps1'; Code = '[System.IO.File]::WriteAllText($path, $content, $encoding)' }
+        @{ Name = 'a fixed path written'; File = 'UiMemory.ps1'; Code = '[System.IO.File]::WriteAllText(''C:\Windows\x.json'', $content, $encoding)' }
+        @{ Name = 'other text written'; File = 'UiMemory.ps1'; Code = '[System.IO.File]::WriteAllText($memoryFile, $snapshot, $encoding)' }
+        @{ Name = 'the file written with a command'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop' }
         @{ Name = 'a stream of the file written'; File = 'UiMemory.ps1'; Code = 'Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop -Stream Zone.Identifier' }
+        @{ Name = 'the file written with another encoding'; File = 'UiMemory.ps1'; Code = '$encoding = [System.Text.UTF8Encoding]::new($true)' }
         @{ Name = 'the file added to'; File = 'UiMemory.ps1'; Code = 'Add-Content -LiteralPath $memoryFile -Value $json' }
         @{ Name = 'the file written with Out-File'; File = 'UiMemory.ps1'; Code = '$json | Out-File -LiteralPath $memoryFile' }
         @{ Name = 'the file written by redirection'; File = 'UiMemory.ps1'; Code = '$json > $memoryFile' }
@@ -324,7 +326,7 @@ Describe 'The scanner holds the window code to its rules' {
         @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet Ui).Count | Should -BeGreaterThan 0
     }
     It 'accepts the two exact forms in the one file, and not in the rest of the module' {
-        foreach ($code in @('Set-Content -LiteralPath $memoryFile -Value $json -Encoding UTF8 -ErrorAction Stop', 'New-Item -ItemType Directory -Path $memoryFolder -ErrorAction Stop | Out-Null')) {
+        foreach ($code in @('[System.IO.File]::WriteAllText($memoryFile, $content, $encoding)', 'New-Item -ItemType Directory -Path $memoryFolder -ErrorAction Stop | Out-Null')) {
             (@(Get-ReadOnlyViolation -ScriptText $code -FileName 'UiMemory.ps1' -RuleSet Ui) -join "`n") | Should -BeNullOrEmpty
             # A core file named the same gets no such rule.
             @(Get-ReadOnlyViolation -ScriptText $code -FileName 'UiMemory.ps1').Count | Should -BeGreaterThan 0
@@ -339,7 +341,7 @@ Describe 'The scanner holds the window code to its rules' {
         }
     }
     It 'keeps the list of additions short' {
-        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Get-ChildItem,Get-Content,Get-Date,Get-Module,Import-Module,New-Item,Set-Content,Split-Path,Start-Process,Write-Output'
+        @((Get-ReadOnlyUiCommandRule).Keys | Sort-Object) -join ',' | Should -Be 'Add-Type,Get-ChildItem,Get-Content,Get-Date,Get-Module,Import-Module,New-Item,Split-Path,Start-Process,Write-Output'
         @((Get-ReadOnlyUiStaticRule).Keys).Count | Should -BeLessThan 25
     }
 }

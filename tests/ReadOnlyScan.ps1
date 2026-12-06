@@ -187,10 +187,10 @@ function Get-ReadOnlyUiCommandRule {
         # holds which tenant was read last, kept only when the person asks for it.
         # One file, UiMemory.ps1, makes the app's own folder and writes that file,
         # each in one exact form. Nothing is deleted: forgetting writes empty values.
-        # In the window code these two rules take the place of the core rules, so the
-        # window code cannot make any other folder or write any other file.
+        # In the window code this rule takes the place of the core rule, so the
+        # window code cannot make any other folder. The write itself is one .NET
+        # call, held by Get-ReadOnlyUiStaticRule.
         'New-Item'      = @{ File = @('UiMemory.ps1'); Pattern = '^New-Item -ItemType Directory -Path \$memoryFolder -ErrorAction Stop$' }
-        'Set-Content'   = @{ File = @('UiMemory.ps1'); Pattern = '^Set-Content -LiteralPath \$memoryFile -Value \$json -Encoding UTF8 -ErrorAction Stop$' }
     }
 }
 
@@ -207,6 +207,11 @@ function Get-ReadOnlyUiPlainType {
 function Get-ReadOnlyUiStaticRule {
     # Extra types the window code may use with the [type]::member syntax.
     return @{
+        # The one write of the window code: the app's own small file, as UTF-8 with
+        # no byte order mark, in one exact form, in UiMemory.ps1. In the window code
+        # these rules take the place of the core rules for the same types.
+        'System.IO.File'                                          = @{ Member = @('WriteAllText'); File = @('UiMemory.ps1'); Text = '[System.IO.File]::WriteAllText($memoryFile, $content, $encoding)' }
+        'System.Text.UTF8Encoding'                                = @{ Member = @('new'); File = @('UiMemory.ps1'); Text = '[System.Text.UTF8Encoding]::new($false)' }
         # Loading the window from the module's own MainWindow.xaml, in one exact form.
         'System.Windows.Markup.XamlReader'                        = @{ Member = @('Parse'); File = @('UiWindow.ps1'); Text = '[System.Windows.Markup.XamlReader]::Parse($markup)' }
         'System.Windows.SystemParameters'                         = @{ Member = @('add_StaticPropertyChanged', 'remove_StaticPropertyChanged', 'ClientAreaAnimation', 'HighContrast', 'WorkArea') }
@@ -233,7 +238,7 @@ function Get-ReadOnlyUiStaticRule {
         'powershell'                                              = @{ Member = @('Create'); File = @('UiRun.ps1'); Text = '[powershell]::Create()' }
         'runspacefactory'                                         = @{ Member = @('CreateRunspace'); File = @('UiRun.ps1'); Text = '[runspacefactory]::CreateRunspace()' }
         # Local facts and small helpers. The environment is read, never set.
-        'System.Environment'                                      = @{ Member = @('GetFolderPath', 'OSVersion') }
+        'System.Environment'                                      = @{ Member = @('GetFolderPath', 'OSVersion', 'NewLine') }
         'System.Threading.Thread'                                 = @{ Member = @('CurrentThread') }
         'System.Math'                                             = @{ Member = @('Floor', 'Max', 'Min', 'Pow', 'Round') }
         'System.StringComparison'                                 = @{ Member = @('OrdinalIgnoreCase') }

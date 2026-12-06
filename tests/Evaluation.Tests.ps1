@@ -1624,6 +1624,40 @@ Describe 'What the audit found: a check must not pass on data that was not read'
             $text | Should -Not -Match 'openid'
             $result.Detail | Should -Not -Match 'No permission on the tool''s list'
         }
+        It 'does not warn for <Scope>, which reaches only the profile of the user who approved it' -ForEach @(
+            @{ Scope = 'User.ReadWrite' }
+            @{ Scope = 'UserActivity.ReadWrite.CreatedByApp' }
+            @{ Scope = 'Presence.ReadWrite' }
+            @{ Scope = 'UserNotification.ReadWrite.CreatedByApp' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.isMicrosoftOwned -ne $true })[0]
+            $app.delegatedPermissions = @($app.delegatedPermissions) + [pscustomobject]@{ resource = 'Microsoft Graph'; scopes = @($Scope, 'openid'); consentType = 'Principal'; principalUpn = 'ben@example.com' }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'B11')[0]
+            $result.Status | Should -Be 'Manual'
+            ($result.Evidence -join "`n") | Should -Match 'Applications with a broad permission that single users gave for themselves: 0\.'
+        }
+        It 'still warns for <Scope> that one user approved' -ForEach @(
+            @{ Scope = 'Mail.ReadWrite' }
+            @{ Scope = 'Mail.Read' }
+            @{ Scope = 'Mail.Send' }
+            @{ Scope = 'Files.ReadWrite' }
+            @{ Scope = 'Files.ReadWrite.All' }
+            @{ Scope = 'Calendars.ReadWrite' }
+            @{ Scope = 'Contacts.ReadWrite' }
+            @{ Scope = 'User.ReadWrite.All' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.isMicrosoftOwned -ne $true })[0]
+            $app.delegatedPermissions = @($app.delegatedPermissions) + [pscustomobject]@{ resource = 'Microsoft Graph'; scopes = @($Scope); consentType = 'Principal'; principalUpn = 'ben@example.com' }
+            (Get-TestResult -Snapshot $snapshot -Id 'B11')[0].Status | Should -Be 'Warning'
+        }
+        It 'still counts User.ReadWrite as broad when it was given for all users' {
+            $snapshot = Get-TestSnapshot
+            $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.isMicrosoftOwned -ne $true })[0]
+            $app.delegatedPermissions = @($app.delegatedPermissions) + [pscustomobject]@{ resource = 'Microsoft Graph'; scopes = @('User.ReadWrite'); consentType = 'AllPrincipals'; principalUpn = '' }
+            (Get-TestResult -Snapshot $snapshot -Id 'B11')[0].Status | Should -Be 'Warning'
+        }
     }
 
     Context 'Check 7. What the sign-in logs cover' {

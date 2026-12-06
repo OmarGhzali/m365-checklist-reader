@@ -2456,3 +2456,35 @@ Describe 'App window: the way back to the start screen' {
         $result[0].Closed | Should -Be 'Collapsed'
     }
 }
+
+Describe 'App window: the remembered tenant is written with no byte order mark' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+    It 'writes the file as UTF-8 with no byte order mark, and reads it back' {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('memory-mark-' + [guid]::NewGuid().ToString('N'))
+        $saved = & $module { param($f) Save-UiMemory -Folder $f -TenantId '00000000-0000-0000-0000-00000000bbbb' -DefaultDomain 'example.org' -Account 'reader@example.org' } $folder
+        $saved.Saved | Should -BeTrue
+        $bytes = [System.IO.File]::ReadAllBytes((Join-Path -Path $folder -ChildPath 'remembered-tenant.json'))
+        ('{0:X2}{1:X2}{2:X2}' -f $bytes[0], $bytes[1], $bytes[2]) | Should -Not -Be 'EFBBBF'
+        [char]$bytes[0] | Should -Be '{'
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder).TenantId | Should -Be '00000000-0000-0000-0000-00000000bbbb'
+    }
+    It 'still reads a file that an earlier version wrote with a byte order mark' {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('memory-mark-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $json = '{ "schemaVersion": 1, "remember": true, "tenantId": "00000000-0000-0000-0000-00000000bbbb", "defaultDomain": "example.org", "account": "reader@example.org" }'
+        [System.IO.File]::WriteAllText((Join-Path -Path $folder -ChildPath 'remembered-tenant.json'), $json, (New-Object System.Text.UTF8Encoding $true))
+        $bytes = [System.IO.File]::ReadAllBytes((Join-Path -Path $folder -ChildPath 'remembered-tenant.json'))
+        ('{0:X2}{1:X2}{2:X2}' -f $bytes[0], $bytes[1], $bytes[2]) | Should -Be 'EFBBBF'
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder).TenantId | Should -Be '00000000-0000-0000-0000-00000000bbbb'
+    }
+    It 'forgets by writing empty values, also with no byte order mark' {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('memory-mark-' + [guid]::NewGuid().ToString('N'))
+        & $module { param($f) Save-UiMemory -Folder $f -TenantId '00000000-0000-0000-0000-00000000bbbb' } $folder | Out-Null
+        (& $module { param($f) Save-UiMemory -Folder $f -Forget } $folder).Saved | Should -BeTrue
+        $bytes = [System.IO.File]::ReadAllBytes((Join-Path -Path $folder -ChildPath 'remembered-tenant.json'))
+        [char]$bytes[0] | Should -Be '{'
+        (& $module { param($f) Get-UiMemory -Folder $f } $folder) | Should -BeNullOrEmpty
+    }
+}
