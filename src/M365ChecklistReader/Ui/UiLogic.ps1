@@ -849,6 +849,72 @@ function Test-UiSignInExpected {
     return ($dataBefore -eq 0)
 }
 
+function Test-UiSignInFinished {
+    # True when at least one sign-in of the read lies behind the step in progress.
+    # From then on, stopping the read throws a sign-in away, so the app asks first.
+    param(
+        [object[]]$Plan,
+        [int]$CurrentIndex = -1
+    )
+
+    $steps = @(Get-ItemList $Plan)
+    for ($index = 0; $index -lt $CurrentIndex -and $index -lt $steps.Count; $index++) {
+        if ($steps[$index].SignIn) { return $true }
+    }
+    return $false
+}
+
+function Get-UiKeyAction {
+    # What a key does in the window, by a fixed name. '' leaves the key to the
+    # control that has the focus. Escape closes what is open on top first: the
+    # About sheet, then a message. Closing a question that way means "keep
+    # reading". Only when nothing is open does Escape ask to cancel a read.
+    param(
+        [string]$Key,
+        [bool]$AboutOpen,
+        [bool]$MessageOpen,
+        [string]$Screen,
+        [bool]$Running
+    )
+
+    if ($Key -eq 'F1') {
+        if ($AboutOpen) { return '' }
+        return 'OpenAbout'
+    }
+    if ($Key -ne 'Escape') {
+        return ''
+    }
+    if ($AboutOpen) { return 'CloseAbout' }
+    if ($MessageOpen) { return 'CloseMessage' }
+    if ($Screen -eq 'Run' -and $Running) { return 'RequestCancel' }
+    return ''
+}
+
+function Get-UiQuestion {
+    # A question the app asks during a read, with its two answers. The first
+    # answer stops the read, the second keeps reading.
+    param([Parameter(Mandatory = $true)][ValidateSet('CancelRead', 'CloseDuringRead')][string]$Kind)
+
+    if ($Kind -eq 'CancelRead') {
+        return [pscustomobject][ordered]@{
+            Kind   = 'CancelRead'
+            Level  = 'Warning'
+            Title  = 'Stop the read?'
+            Advice = 'You have signed in, and nothing has been saved yet. If you stop now, you sign in again for the next read. Stopping changes nothing in the tenant, and this app signs you out.'
+            Detail = ''
+            Action = @('StopRead', 'KeepReading')
+        }
+    }
+    return [pscustomobject][ordered]@{
+        Kind   = 'CloseDuringRead'
+        Level  = 'Warning'
+        Title  = 'A read is still going. Stop it and close?'
+        Advice = 'Nothing has been saved yet. Stopping changes nothing in the tenant. If you have signed in, this app signs you out.'
+        Detail = ''
+        Action = @('StopAndClose', 'KeepReading')
+    }
+}
+
 function Get-UiSignInCardText {
     # The first line of the card about the sign-in window. It says how many
     # sign-ins the read will ask for, so that the second one is not a surprise.
@@ -1034,6 +1100,7 @@ function Get-UiMessageAction {
         'CheckAgain' { return 'Check again' }
         'SkipMail' { return 'Skip the mail checks' }
         'StopAndClose' { return 'Stop the read and close' }
+        'StopRead' { return 'Stop the read' }
         'KeepReading' { return 'Keep reading' }
         default { throw "Unknown action '$Name'." }
     }

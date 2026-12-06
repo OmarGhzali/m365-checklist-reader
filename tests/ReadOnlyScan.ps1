@@ -256,7 +256,7 @@ function Get-ReadOnlyUiMethodRule {
             'BringIntoView', 'FindName', 'FindResource', 'Focus', 'RaiseAutomationEvent'
             'ScrollIntoView', 'ScrollToTop', 'SelectAll', 'UpdateLayout', 'GetApartmentState'
             # Hearing what the person does.
-            'Add_Checked', 'Add_Click', 'Add_Closed', 'Add_Closing', 'Add_GotKeyboardFocus', 'Add_Loaded'
+            'Add_Checked', 'Add_Click', 'Add_Closed', 'Add_Closing', 'Add_GotFocus', 'Add_GotKeyboardFocus', 'Add_Loaded'
             'Add_PreviewKeyDown', 'Add_SelectionChanged', 'Add_SizeChanged', 'Add_TextChanged', 'Add_Tick'
         )) {
         $rule[$name] = $any
@@ -289,7 +289,7 @@ function Get-ReadOnlyUiPropertyName {
     return @(
         # The controls of the window.
         'Columns', 'Content', 'DataContext', 'FontSize', 'Height', 'IsChecked', 'IsEnabled', 'IsExpanded', 'IsTabStop'
-        'ItemsSource', 'Margin', 'Maximum', 'MaxWidth', 'SelectedIndex', 'Style', 'Tag', 'Text', 'Topmost', 'Value'
+        'IsDefault', 'ItemsSource', 'Margin', 'Maximum', 'MaxWidth', 'SelectedIndex', 'Style', 'Tag', 'Text', 'Topmost', 'Value'
         'Visibility', 'Width'
         # A key press or a closing window that the code has dealt with.
         'Cancel', 'Handled'

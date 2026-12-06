@@ -1312,7 +1312,8 @@ Describe 'App window: the window file' {
     }
     It 'has a default button on the start screen and a cancel button on the running screen' {
         (@($elements | Where-Object { $_.GetAttribute('IsDefault') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'ReadButton'
-        (@($elements | Where-Object { $_.GetAttribute('IsCancel') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'CancelButton'
+        # Escape presses no button by itself. The window code decides what Escape does.
+        (@($elements | Where-Object { $_.GetAttribute('IsCancel') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be ''
     }
     It 'says in the header that the app is read-only' {
         @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Read-only' }) | Should -HaveCount 1
@@ -2263,7 +2264,9 @@ Describe 'App window: the design system, the owner and the About sheet' {
     }
     It 'opens the About sheet with F1 and closes it with Escape, and Escape then goes no further' {
         $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
-        $text | Should -Match "(?s)\`$window\.Add_PreviewKeyDown\(\{.*?if \(\`$key -eq 'F1' -and -not \`$open\) \{\s+Show-UiAbout\s+\`$args\[1\]\.Handled = \`$true.*?elseif \(\`$key -eq 'Escape' -and \`$open\) \{\s+Hide-UiAbout\s+\`$args\[1\]\.Handled = \`$true"
+        # The window hands every key to one function, and a key that was used up goes no further.
+        $text | Should -Match '(?s)\$window\.Add_PreviewKeyDown\(\{.*?if \(Invoke-UiKey -Key \(\[string\]\$args\[1\]\.Key\)\) \{ \$args\[1\]\.Handled = \$true \}'
+        $text | Should -Match "(?s)function Invoke-UiKey \{.*?'OpenAbout' \{ Show-UiAbout \}\s+'CloseAbout' \{ Hide-UiAbout \}.*?default \{ return \`$false \}\s+\}\s+return \`$true"
     }
 }
 
@@ -2486,5 +2489,247 @@ Describe 'App window: the remembered tenant is written with no byte order mark' 
         $bytes = [System.IO.File]::ReadAllBytes((Join-Path -Path $folder -ChildPath 'remembered-tenant.json'))
         [char]$bytes[0] | Should -Be '{'
         (& $module { param($f) Get-UiMemory -Folder $f } $folder) | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'App window: Escape, Enter and Cancel during a read' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $plan = @(
+            [pscustomobject]@{ Key = 'GraphSignIn'; SignIn = $true; Text = 'Signing in to Microsoft Graph.' }
+            [pscustomobject]@{ Key = 'ExchangeSignIn'; SignIn = $true; Text = 'Signing in to Exchange Online.' }
+            [pscustomobject]@{ Key = 'Users'; SignIn = $false; Text = 'Reading users.' }
+            [pscustomobject]@{ Key = 'Dns'; SignIn = $false; Text = 'Looking up DNS records.' }
+        )
+    }
+    It 'has no button that Escape presses by itself' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        @($elements | Where-Object { $_.GetAttribute('IsCancel') -ne '' }) | Should -HaveCount 0
+    }
+    It 'says that a sign-in has finished only when a sign-in step lies behind: step <Index>' -ForEach @(
+        @{ Index = -1; Expected = $false }
+        @{ Index = 0; Expected = $false }
+        @{ Index = 1; Expected = $true }
+        @{ Index = 2; Expected = $true }
+        @{ Index = 3; Expected = $true }
+    ) {
+        (& $module { param($p, $i) Test-UiSignInFinished -Plan $p -CurrentIndex $i } $plan $Index) | Should -Be $Expected
+    }
+    It 'never says so for a plan with no sign-in' {
+        $offline = @([pscustomobject]@{ Key = 'LoadSnapshot'; SignIn = $false; Text = 'Loading.' }, [pscustomobject]@{ Key = 'Evaluate'; SignIn = $false; Text = 'Evaluating.' })
+        (& $module { param($p) Test-UiSignInFinished -Plan $p -CurrentIndex 1 } $offline) | Should -BeFalse
+    }
+    It 'decides what a key does: <Name>' -ForEach @(
+        @{ Name = 'F1 opens About'; Key = 'F1'; About = $false; Message = $false; Screen = 'Start'; Running = $false; Expected = 'OpenAbout' }
+        @{ Name = 'F1 does nothing while About is open'; Key = 'F1'; About = $true; Message = $false; Screen = 'Start'; Running = $false; Expected = '' }
+        @{ Name = 'Escape closes About first'; Key = 'Escape'; About = $true; Message = $true; Screen = 'Run'; Running = $true; Expected = 'CloseAbout' }
+        @{ Name = 'Escape closes a message before anything else'; Key = 'Escape'; About = $false; Message = $true; Screen = 'Run'; Running = $true; Expected = 'CloseMessage' }
+        @{ Name = 'Escape closes a message on the start screen'; Key = 'Escape'; About = $false; Message = $true; Screen = 'Start'; Running = $false; Expected = 'CloseMessage' }
+        @{ Name = 'Escape asks to cancel a read when nothing is open'; Key = 'Escape'; About = $false; Message = $false; Screen = 'Run'; Running = $true; Expected = 'RequestCancel' }
+        @{ Name = 'Escape does nothing on the start screen'; Key = 'Escape'; About = $false; Message = $false; Screen = 'Start'; Running = $false; Expected = '' }
+        @{ Name = 'Escape does nothing on the results screen'; Key = 'Escape'; About = $false; Message = $false; Screen = 'Result'; Running = $false; Expected = '' }
+        @{ Name = 'Enter is left to the control with the focus'; Key = 'Return'; About = $false; Message = $false; Screen = 'Run'; Running = $true; Expected = '' }
+    ) {
+        (& $module { param($k, $a, $m, $s, $r) Get-UiKeyAction -Key $k -AboutOpen $a -MessageOpen $m -Screen $s -Running $r } $Key $About $Message $Screen $Running) | Should -BeExactly $Expected
+    }
+    It 'gives the two questions a kind, a title and two answers' {
+        $cancel = & $module { Get-UiQuestion -Kind CancelRead }
+        $cancel.Kind | Should -BeExactly 'CancelRead'
+        $cancel.Title | Should -BeExactly 'Stop the read?'
+        (@($cancel.Action) -join ',') | Should -BeExactly 'StopRead,KeepReading'
+        $cancel.Advice | Should -Match 'signed in'
+        $close = & $module { Get-UiQuestion -Kind CloseDuringRead }
+        $close.Kind | Should -BeExactly 'CloseDuringRead'
+        (@($close.Action) -join ',') | Should -BeExactly 'StopAndClose,KeepReading'
+        (& $module { Get-UiMessageAction -Name StopRead }) | Should -BeExactly 'Stop the read'
+    }
+    It 'walks through Escape, Enter and Cancel in the window' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('keys-' + [guid]::NewGuid().ToString('N'))
+        $script = {
+            param($Manifest, $Folder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder)
+                function Wait-TestTick {
+                    param([int]$Count = 3)
+                    for ($index = 0; $index -lt $Count; $index++) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 120
+                    }
+                }
+                function Send-TestKey {
+                    # What the window does with a key, as its own handler does it.
+                    param([string]$Name)
+                    [void](Invoke-UiKey -Key $Name)
+                    Wait-TestTick -Count 1
+                }
+                # A worker that reads nothing: it says its steps and then waits to be stopped.
+                $script:UiWorkerScript = {
+                    param([string]$ManifestPath, [hashtable]$Parameter)
+                    foreach ($text in @($Parameter.TestSteps)) {
+                        Write-Information -MessageData $text -Tags 'M365ChecklistReaderStep'
+                        Start-Sleep -Milliseconds 150
+                    }
+                    Start-Sleep -Seconds 90
+                }
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder (Join-Path -Path $Folder -ChildPath 'memory')
+                try {
+                    # Shown, so that the focus can move, but not brought to the front.
+                    $window.ShowActivated = $false
+                    $window.Show()
+                    Wait-TestTick -Count 2
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $plan = @(Get-StepPlan)
+                    $signIn = @($plan | Where-Object { $_.SignIn } | ForEach-Object { [string]$_.Text })
+                    $firstData = [string]@($plan | Where-Object { -not $_.SignIn })[0].Text
+
+                    # Run one: still in the first sign-in. Nothing to lose, so no question.
+                    Invoke-UiRun -Mode Read -Parameter @{ OutputPath = (Join-Path -Path $Folder -ChildPath 'one'); TestSteps = @($signIn[0]) }
+                    Wait-TestTick -Count 6
+                    $out.RunFocus = [bool]$control.RunStepText.IsFocused
+                    $out.CancelFocus = [bool]$control.CancelButton.IsFocused
+                    $out.CancelIsCancel = [bool]($control.CancelButton.IsCancel -or $control.CancelButton.IsDefault)
+                    Send-TestKey -Name Return
+                    $out.AfterEnterCancelled = [bool]$state.Run.CancelRequested
+                    Send-TestKey -Name Escape
+                    $out.EarlyEscapeCancelled = [bool]($null -eq $state.Run -or $state.Run.CancelRequested)
+                    $out.EarlyEscapeMessage = [string]$control.MessagePanel.Visibility
+                    $deadline = (Get-Date).AddSeconds(40)
+                    while ($null -ne $state.Run -and (Get-Date) -lt $deadline) { Wait-TestTick -Count 1 }
+                    $out.RunOneEnded = [bool]($null -eq $state.Run)
+                    Hide-UiMessage -KeepFocus
+
+                    # Run two: both sign-ins are behind. Escape asks first.
+                    Invoke-UiRun -Mode Read -Parameter @{ OutputPath = (Join-Path -Path $Folder -ChildPath 'two'); TestSteps = @($signIn + $firstData) }
+                    $deadline = (Get-Date).AddSeconds(20)
+                    while ([int]$state.Run.CurrentIndex -lt $signIn.Count -and (Get-Date) -lt $deadline) { Wait-TestTick -Count 1 }
+                    $out.StepReached = [bool]([int]$state.Run.CurrentIndex -ge $signIn.Count)
+                    Send-TestKey -Name Escape
+                    $out.AskTitle = [string]$control.MessageTitle.Text
+                    $out.AskShown = [string]$control.MessagePanel.Visibility
+                    $out.AskCancelled = [bool]$state.Run.CancelRequested
+                    $out.AskButtons = "$($control.MessageAction1.Tag),$($control.MessageAction2.Tag)"
+                    # Escape again closes the question and keeps reading.
+                    Send-TestKey -Name Escape
+                    $out.SecondEscapeShown = [string]$control.MessagePanel.Visibility
+                    $out.SecondEscapeCancelled = [bool]$state.Run.CancelRequested
+                    # The window is asked to close: a question, and Escape means keep reading.
+                    $out.MayClose = [bool](Invoke-UiCloseRequest)
+                    $out.CloseTitle = [string]$control.MessageTitle.Text
+                    Send-TestKey -Name Escape
+                    $out.CloseEscapeShown = [string]$control.MessagePanel.Visibility
+                    $out.CloseEscapeCancelled = [bool]$state.Run.CancelRequested
+                    $out.CloseEscapeWhenStopped = [bool]$state.CloseWhenStopped
+                    # The Cancel button asks too, and 'Stop the read' stops.
+                    $control.CancelButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    $out.ButtonAskTitle = [string]$control.MessageTitle.Text
+                    $out.ButtonAskCancelled = [bool]$state.Run.CancelRequested
+                    $control.MessageAction1.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    $out.StopCancelled = [bool]($null -eq $state.Run -or $state.Run.CancelRequested)
+                    $deadline = (Get-Date).AddSeconds(40)
+                    while ($null -ne $state.Run -and (Get-Date) -lt $deadline) { Wait-TestTick -Count 1 }
+                    $out.RunTwoEnded = [bool]($null -eq $state.Run)
+                    $out.EndScreen = [string]$state.Screen
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder))
+        $result | Should -HaveCount 1
+        # The focus starts on the words of the step, not on Cancel, so Enter cancels nothing.
+        $result[0].RunFocus | Should -BeTrue
+        $result[0].CancelFocus | Should -BeFalse
+        $result[0].CancelIsCancel | Should -BeFalse
+        $result[0].AfterEnterCancelled | Should -BeFalse
+        # Before any sign-in has finished there is nothing to lose: Escape cancels at once.
+        $result[0].EarlyEscapeCancelled | Should -BeTrue
+        $result[0].RunOneEnded | Should -BeTrue
+        # After a sign-in, Escape asks.
+        $result[0].StepReached | Should -BeTrue
+        $result[0].AskShown | Should -Be 'Visible'
+        $result[0].AskTitle | Should -Be 'Stop the read?'
+        $result[0].AskCancelled | Should -BeFalse
+        $result[0].AskButtons | Should -Be 'StopRead,KeepReading'
+        $result[0].SecondEscapeShown | Should -Be 'Collapsed'
+        $result[0].SecondEscapeCancelled | Should -BeFalse
+        # While the app asks whether to close, Escape keeps reading.
+        $result[0].MayClose | Should -BeFalse
+        $result[0].CloseTitle | Should -Match 'still going'
+        $result[0].CloseEscapeShown | Should -Be 'Collapsed'
+        $result[0].CloseEscapeCancelled | Should -BeFalse
+        $result[0].CloseEscapeWhenStopped | Should -BeFalse
+        $result[0].ButtonAskTitle | Should -Be 'Stop the read?'
+        $result[0].ButtonAskCancelled | Should -BeFalse
+        $result[0].StopCancelled | Should -BeTrue
+        $result[0].RunTwoEnded | Should -BeTrue
+        $result[0].EndScreen | Should -Be 'Start'
+        # Nothing was written.
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'one') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'two') | Should -BeFalse
+    }
+}
+
+Describe 'App window: the key for the filter moves the focus to it' {
+    It 'lets the group of segments take the focus, without making it a stop for Tab' {
+        $panel = @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'TilePanel' })[0]
+        $panel.GetAttribute('Focusable') | Should -Be 'True'
+        $panel.GetAttribute('KeyboardNavigation.IsTabStop') | Should -Be 'False'
+        $label = @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'TileLabel' })[0]
+        $label.GetAttribute('Target') | Should -Match 'ElementName=TilePanel'
+        $label.GetAttribute('Content') | Should -BeExactly '_Show checks by status'
+    }
+    It 'moves the focus to the chosen segment when the key of the label is used' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('filter-key-' + [guid]::NewGuid().ToString('N'))
+        $script = {
+            param($Manifest, $Folder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder)
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder (Join-Path -Path $Folder -ChildPath 'memory')
+                try {
+                    # Shown, so that the focus can move, but not brought to the front.
+                    $window.ShowActivated = $false
+                    $window.Show()
+                    $control = $script:UiState.Control
+                    Show-UiScreen -Name Result
+                    $control.TileManual.IsEnabled = $true
+                    $control.TileManual.IsChecked = $true
+                    [void]$control.StartAgainButton.Focus()
+                    $out.Before = [bool]$control.StartAgainButton.IsFocused
+                    # What the access key of a label does: it gives the focus to the target of the label.
+                    [void]$control.TilePanel.Focus()
+                    $out.After = [bool]$control.TileManual.IsFocused
+                    $out.PanelKeeps = [bool]$control.TilePanel.IsFocused
+                    $out.PanelTabStop = [bool][System.Windows.Input.KeyboardNavigation]::GetIsTabStop($control.TilePanel)
+                    $out.Target = [string]$control.TileLabel.Target.Name
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder
+        }.ToString()
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder))
+        $result[0].Before | Should -BeTrue
+        $result[0].After | Should -BeTrue
+        $result[0].PanelKeeps | Should -BeFalse
+        $result[0].PanelTabStop | Should -BeFalse
+        $result[0].Target | Should -Be 'TilePanel'
     }
 }

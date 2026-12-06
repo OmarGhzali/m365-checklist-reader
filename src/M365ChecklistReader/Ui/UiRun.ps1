@@ -324,8 +324,26 @@ function Complete-UiRun {
     }
 }
 
+function Invoke-UiCancelRequest {
+    # The Cancel button, and Escape on the running screen. Before any sign-in has
+    # finished there is nothing to lose, so the read stops at once. After that the
+    # app asks first, once, because stopping throws the sign-in away.
+    param()
+
+    $state = $script:UiState
+    $run = $state.Run
+    if ($null -eq $run -or $run.CancelRequested) {
+        return
+    }
+    if ($run.Mode -eq 'Read' -and (Test-UiSignInFinished -Plan $run.Plan -CurrentIndex ([int]$run.CurrentIndex))) {
+        Show-UiMessage -Message (Get-UiQuestion -Kind CancelRead)
+        return
+    }
+    Invoke-UiCancel
+}
+
 function Invoke-UiCancel {
-    # The Cancel button. Asks the other thread to stop and does not wait for it.
+    # Stops the read. Asks the other thread to stop and does not wait for it.
     # A sign-in window that is already open belongs to Microsoft's module. The person
     # must close it.
     param()

@@ -107,7 +107,7 @@ function Add-UiHandler {
     $control.MessageCloseButton.Add_Click({ try { Hide-UiMessage } catch { Show-UiError -ErrorObject $_ } })
     $control.MessageAction1.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction1.Tag) } catch { Show-UiError -ErrorObject $_ } })
     $control.MessageAction2.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction2.Tag) } catch { Show-UiError -ErrorObject $_ } })
-    $control.CancelButton.Add_Click({ try { Invoke-UiCancel } catch { Show-UiError -ErrorObject $_ } })
+    $control.CancelButton.Add_Click({ try { Invoke-UiCancelRequest } catch { Show-UiError -ErrorObject $_ } })
 
     foreach ($tile in @(Get-UiTile)) {
         $tile.Add_Checked({ try { Show-UiResultList } catch { Show-UiError -ErrorObject $_ } })
@@ -130,6 +130,8 @@ function Add-UiHandler {
             catch { Show-UiError -ErrorObject $_ }
         })
     $control.TilePanel.Add_GotKeyboardFocus({ try { Show-UiFocusedTile } catch { Show-UiError -ErrorObject $_ } })
+    # The key of the label gives the focus to the group. It goes on to the chosen segment.
+    $control.TilePanel.Add_GotFocus({ try { Show-UiFocusedTile } catch { Show-UiError -ErrorObject $_ } })
     $control.ResultList.Add_SelectionChanged({ try { Show-UiResultDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
@@ -154,20 +156,11 @@ function Add-UiHandler {
             catch { Show-UiError -ErrorObject $_ }
         })
     $window.Add_SizeChanged({ try { Show-UiLayout } catch { Show-UiError -ErrorObject $_ } })
-    # F1 opens the About sheet. While it is open, Escape closes it and goes no further,
-    # so that it cannot also cancel a read.
+    # F1 opens the About sheet. Escape closes what is open on top, and only then
+    # asks to cancel a read. See Get-UiKeyAction.
     $window.Add_PreviewKeyDown({
             try {
-                $open = ($script:UiState.Control.AboutPanel.Visibility -eq 'Visible')
-                $key = [string]$args[1].Key
-                if ($key -eq 'F1' -and -not $open) {
-                    Show-UiAbout
-                    $args[1].Handled = $true
-                }
-                elseif ($key -eq 'Escape' -and $open) {
-                    Hide-UiAbout
-                    $args[1].Handled = $true
-                }
+                if (Invoke-UiKey -Key ([string]$args[1].Key)) { $args[1].Handled = $true }
             }
             catch { Show-UiError -ErrorObject $_ }
         })
@@ -188,6 +181,24 @@ function Add-UiHandler {
         catch { Write-Verbose "The colours could not be changed. $($_.Exception.Message)" }
     }
     [System.Windows.SystemParameters]::add_StaticPropertyChanged($state.ThemeHandler)
+}
+
+function Invoke-UiKey {
+    # Does what a key does in the window. Returns true when the key was used up
+    # here, so that it goes no further.
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Key)
+
+    $state = $script:UiState
+    $control = $state.Control
+    $action = Get-UiKeyAction -Key $Key -AboutOpen ($control.AboutPanel.Visibility -eq 'Visible') -MessageOpen ($control.MessagePanel.Visibility -eq 'Visible') -Screen ([string]$state.Screen) -Running ($null -ne $state.Run)
+    switch ($action) {
+        'OpenAbout' { Show-UiAbout }
+        'CloseAbout' { Hide-UiAbout }
+        'CloseMessage' { Hide-UiMessage }
+        'RequestCancel' { Invoke-UiCancelRequest }
+        default { return $false }
+    }
+    return $true
 }
 
 function Show-UiTheme {
@@ -276,7 +287,11 @@ function Show-UiScreen {
     $script:UiState.Window.UpdateLayout()
     # On the results screen the focus starts on the summary, so that a screen reader
     # reads it. Tab then goes to the tiles and the list.
-    $focus = @{ Start = $control.ReadButton; Run = $control.CancelButton; Result = $control.ResultSummary }
+    # On the running screen the focus starts on the words of the step, not on
+    # Cancel, so that Enter or Space cannot stop a read by accident. Enter presses
+    # 'Read a tenant' on the start screen only.
+    $control.ReadButton.IsDefault = ($Name -eq 'Start')
+    $focus = @{ Start = $control.ReadButton; Run = $control.RunStepText; Result = $control.ResultSummary }
     [void]$focus[$Name].Focus()
 }
 
@@ -717,6 +732,10 @@ function Invoke-UiMessageAction {
             $script:UiState.CloseWhenStopped = $true
             Invoke-UiCancel
         }
+        'StopRead' {
+            Hide-UiMessage -KeepFocus
+            Invoke-UiCancel
+        }
         'KeepReading' {
             Hide-UiMessage
         }
@@ -912,7 +931,8 @@ function Show-UiFocusedTile {
         $tile.IsTabStop = ($tile.IsChecked -eq $true)
         if ($tile.IsChecked -eq $true) { $chosen = $tile }
     }
-    if ($null -ne $chosen -and $script:UiState.Control.TilePanel.IsKeyboardFocused) {
+    $panel = $script:UiState.Control.TilePanel
+    if ($null -ne $chosen -and ($panel.IsKeyboardFocused -or $panel.IsFocused)) {
         [void]$chosen.Focus()
     }
 }
@@ -1034,13 +1054,7 @@ function Invoke-UiCloseRequest {
         return $true
     }
     if (-not $state.CloseWhenStopped) {
-        Show-UiMessage -Message ([pscustomobject]@{
-                Level  = 'Warning'
-                Title  = 'A read is still going. Stop it and close?'
-                Advice = 'Nothing has been saved yet. Stopping changes nothing in the tenant. If you have signed in, this app signs you out.'
-                Detail = ''
-                Action = @('StopAndClose', 'KeepReading')
-            })
+        Show-UiMessage -Message (Get-UiQuestion -Kind CloseDuringRead)
     }
     return $false
 }

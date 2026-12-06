@@ -1433,7 +1433,9 @@
                                 <TextBlock x:Name="RunStepCount" Grid.Column="0" Style="{StaticResource Text.Muted}"/>
                                 <TextBlock x:Name="RunElapsedText" Grid.Column="1" Style="{StaticResource Text.Muted}" Margin="12,0,0,0"/>
                             </Grid>
-                            <TextBlock x:Name="RunStepText" Style="{StaticResource Text.Section}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"/>
+                            <!-- The focus starts here, not on Cancel, so that Enter or Space cannot stop a read by accident. -->
+                            <TextBlock x:Name="RunStepText" Style="{StaticResource Text.Section}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"
+                                       Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"/>
                             <ProgressBar x:Name="RunProgress" Margin="0,12,0,0" Minimum="0" Maximum="1" Value="0"
                                          AutomationProperties.Name="Progress of the read"/>
                             <Grid Margin="0,16,0,0">
@@ -1441,7 +1443,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Button x:Name="CancelButton" Grid.Column="0" IsCancel="True" Margin="0,0,12,0" VerticalAlignment="Top" Content="_Cancel"/>
+                                <Button x:Name="CancelButton" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Top" Content="_Cancel"/>
                                 <TextBlock x:Name="CancelNote" Grid.Column="1" Style="{StaticResource Text.Muted}" VerticalAlignment="Center"
                                            Text="Cancel stops the read. If a sign-in window is open, you must close that window yourself."/>
                             </Grid>
@@ -1553,7 +1555,9 @@
                            Foreground="{DynamicResource Brush.InkMuted}"/>
                     <Border CornerRadius="{StaticResource Radius.Group}" Padding="4" BorderThickness="1"
                             Background="{DynamicResource Brush.Selected}" BorderBrush="{DynamicResource Brush.Rule}">
-                        <UniformGrid x:Name="TilePanel" Rows="0" Focusable="False" AutomationProperties.Name="Show checks by status">
+                        <!-- The group can take the focus, so that the key of its label has somewhere to go.
+                             The code passes the focus on to the chosen segment. Tab does not stop here. -->
+                        <UniformGrid x:Name="TilePanel" Rows="0" Focusable="True" KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="Show checks by status">
                             <UniformGrid.Style>
                                 <Style TargetType="UniformGrid">
                                     <Setter Property="Columns" Value="7"/>
