@@ -58,26 +58,35 @@ function Install-CollectorStub {
         }
     }
 
+    # The stand-ins for the two sign-ins take the arguments that the tool is
+    # allowed to pass, and no other: an argument that is not declared here makes
+    # the call fail. Bound is every argument that was passed, with its value.
     function global:Connect-MgGraph {
-        param($Scopes, $TenantId, [switch]$NoWelcome)
+        [CmdletBinding()]
+        param($Scopes, $TenantId, [switch]$NoWelcome, $ContextScope)
         if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Microsoft Graph.' }
-        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-MgGraph'; Scopes = @($Scopes) })
+        $bound = @($PSBoundParameters.Keys | Sort-Object | ForEach-Object { "$_=$(@($PSBoundParameters[$_]) -join ',')" }) -join ';'
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-MgGraph'; Scopes = @($Scopes); Bound = $bound })
         $global:M365StubSession.Graph = $true
     }
 
     function global:Connect-ExchangeOnline {
+        [CmdletBinding()]
         param([switch]$ShowBanner, $UserPrincipalName, [switch]$DisableWAM)
         if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
-        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName; DisableWAM = [bool]$DisableWAM; Given = @($PSBoundParameters.Keys | Sort-Object) })
+        $bound = @($PSBoundParameters.Keys | Sort-Object | ForEach-Object { "$_=$(@($PSBoundParameters[$_]) -join ',')" }) -join ';'
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName; DisableWAM = [bool]$DisableWAM; Given = @($PSBoundParameters.Keys | Where-Object { $_ -ne 'ErrorAction' } | Sort-Object); Bound = $bound })
         if ($global:M365StubSession.CancelExchange) { throw (New-Object System.InvalidOperationException 'User canceled authentication.') }
         $global:M365StubSession.Exchange = $true
         $global:M365StubSession.ExchangeTenant = $global:M365StubSession.ConnectTenant
     }
     if ($NoOlderSignIn) {
         function global:Connect-ExchangeOnline {
+            [CmdletBinding()]
             param([switch]$ShowBanner, $UserPrincipalName)
             if (-not $global:M365StubSession.MayConnect) { throw 'The tests must never sign in to Exchange Online.' }
-            $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName; DisableWAM = $false; Given = @($PSBoundParameters.Keys | Sort-Object) })
+            $bound = @($PSBoundParameters.Keys | Sort-Object | ForEach-Object { "$_=$(@($PSBoundParameters[$_]) -join ',')" }) -join ';'
+            $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-ExchangeOnline'; UserPrincipalName = [string]$UserPrincipalName; DisableWAM = $false; Given = @($PSBoundParameters.Keys | Where-Object { $_ -ne 'ErrorAction' } | Sort-Object); Bound = $bound })
             $global:M365StubSession.Exchange = $true
             $global:M365StubSession.ExchangeTenant = $global:M365StubSession.ConnectTenant
         }

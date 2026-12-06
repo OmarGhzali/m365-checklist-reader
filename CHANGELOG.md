@@ -24,6 +24,15 @@ A review of the code found places where a check could pass although the data it 
 - Check 17: `NotAvailable` when the accounts that bypass auditing could not be read, or when the organisation configuration does not say whether auditing is off. The read fails that step when Exchange Online returns no configuration. A person's or a shared mailbox is never taken for one of Microsoft's own because of its address.
 - The example data still gives the same counts. These fixes were tested with the example data and with stand-ins only.
 
+The same review looked at the read-only scan. It found no forbidden call in the source, but it found ways in which one could have slipped past. The scan is now stricter.
+
+- A function of the module is trusted only when it is defined at the top of a file that the module loads. Before, a function defined anywhere, even in code that never runs, made every call to its name pass. A function may not carry the name of a command from outside.
+- Every call of `Save-TextFile` is held by a test to four fixed file names in the output folder.
+- The arguments of the two sign-ins are held by the syntax tree and by the stand-ins, not by a pattern over the text. `+=`, an index, `Add` and a second name for the same table are all caught.
+- In the window code, a property that is set must be on a list, and `Start`, `Stop`, `Close`, `Dispose`, `Clear`, `Activate` and `ShowDialog` may be called only on named values.
+- `MainWindow.xaml` is scanned. To pass, one style no longer names a type with `x:Type`. The window looks and works the same.
+- The module manifest may hold a fixed list of keys only, and its version must equal the version in the module file.
+
 ### The way back to the start screen
 
 - The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.

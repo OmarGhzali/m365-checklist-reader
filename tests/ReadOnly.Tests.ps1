@@ -423,3 +423,295 @@ Describe 'The arguments of the two sign-ins' {
         $connectText | Should -Match '(?s)if \(\$OlderSignIn\) \{\s+if \(Test-ExchangeOlderSignIn\) \{\s+\$parameters\.DisableWAM = \$true'
     }
 }
+
+Describe 'The scanner trusts a function of the module only when the module is sure to define it' {
+    It 'counts a function defined at the top of a file, and no other' {
+        $code = @'
+function Get-TopThing { }
+function Get-Outer { function Get-Inner { } }
+if ($false) { function Get-Conditional { } }
+$block = { function Get-InBlock { } }
+'@
+        (@(Get-SourceFunctionName -ScriptText $code) -join ',') | Should -Be 'Get-TopThing,Get-Outer'
+    }
+    It 'flags a function that is defined inside <Name>' -ForEach @(
+        @{ Name = 'another function'; Code = 'function Get-Outer { function Invoke-MgRestMethod { } }' }
+        @{ Name = 'an if'; Code = 'if ($false) { function Invoke-MgRestMethod { } }' }
+        @{ Name = 'a script block'; Code = '$block = { function Invoke-MgRestMethod { } }' }
+    ) {
+        (@(Get-ReadOnlyViolation -ScriptText $Code -FileName 'Example.ps1') -join "`n") | Should -Match 'inside another block'
+    }
+    It 'refuses <Name> as the name of a function of the module' -ForEach @(
+        @{ Name = 'Invoke-MgGraphRequest' }
+        @{ Name = 'Invoke-MgRestMethod' }
+        @{ Name = 'Get-MgUser' }
+        @{ Name = 'Get-EXOMailbox' }
+        @{ Name = 'Get-Mailbox' }
+        @{ Name = 'Connect-ExchangeOnline' }
+        @{ Name = 'Disconnect-MgGraph' }
+        @{ Name = 'Invoke-RestMethod' }
+        @{ Name = 'Invoke-Expression' }
+        @{ Name = 'Get-Content' }
+        @{ Name = 'Get-Item' }
+        @{ Name = 'Invoke-History' }
+    ) {
+        Get-ReadOnlyDeniedFunctionName -Name $Name | Should -Not -BeNullOrEmpty
+    }
+    It 'accepts <Name> as the name of a function of the module' -ForEach @(
+        @{ Name = 'Get-ItemList' }
+        @{ Name = 'Invoke-CollectorStep' }
+        @{ Name = 'Invoke-GraphGetRequest' }
+        @{ Name = 'Show-M365ChecklistReader' }
+        @{ Name = 'Test-M365Checklist' }
+    ) {
+        Import-Module (Get-TestModuleManifest) -Force
+        Get-ReadOnlyDeniedFunctionName -Name $Name | Should -BeNullOrEmpty
+    }
+    It 'does not let a function in dead code make a command from outside look like one of the module' {
+        # A function that is never defined when the module runs, and a call to its name.
+        $folder = Join-Path -Path $TestDrive -ChildPath 'scan-dead-code'
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'Private') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'M365ChecklistReader.psm1') -Value '$script:ModuleRoot = $PSScriptRoot' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'Private\Example.ps1') -Encoding UTF8 -Value @'
+function Get-Example {
+    if ($false) { function Invoke-MgRestMethod { } }
+    Invoke-MgRestMethod -Uri '/v1.0/users'
+}
+'@
+        $violations = @(Get-RepositoryReadOnlyViolation -SourceFolder $folder) -join "`n"
+        $violations | Should -Match "calls 'Invoke-MgRestMethod', which is not on the list of commands"
+        $violations | Should -Match 'inside another block'
+    }
+    It 'refuses a function at the top of a file that carries the name of a command from outside' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'scan-outside-name'
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'Private') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'M365ChecklistReader.psm1') -Value '$script:ModuleRoot = $PSScriptRoot' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'Private\Example.ps1') -Encoding UTF8 -Value @'
+function Invoke-MgRestMethod { }
+function Get-Example { Invoke-MgRestMethod -Uri '/v1.0/users' }
+'@
+        $violations = @(Get-RepositoryReadOnlyViolation -SourceFolder $folder) -join "`n"
+        $violations | Should -Match "defines the function 'Invoke-MgRestMethod', which may not have that name"
+        $violations | Should -Match "calls 'Invoke-MgRestMethod', which is not on the list of commands"
+    }
+    It 'does not count the functions of a file that the module does not load' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'scan-not-loaded'
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'Private') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'Spare') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'M365ChecklistReader.psm1') -Value '$script:ModuleRoot = $PSScriptRoot' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'Spare\Unused.ps1') -Value 'function Get-SpareThing { }' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'Private\Example.ps1') -Value 'function Get-Example { Get-SpareThing }' -Encoding UTF8
+        $violations = @(Get-RepositoryReadOnlyViolation -SourceFolder $folder) -join "`n"
+        $violations | Should -Match 'Unused\.ps1: is a script that the module does not load'
+        $violations | Should -Match "calls 'Get-SpareThing', which is not on the list of commands"
+    }
+    It 'knows the same folders as the module loads' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'M365ChecklistReader.psm1') -Raw
+        $quoted = (@(Get-ReadOnlyLoadedFolder) | ForEach-Object { "'$_'" }) -join ', '
+        $text | Should -Match ([regex]::Escape("foreach (`$folder in @($quoted)) {"))
+        @([regex]::Matches($text, '(?m)^\s*\. ')).Count | Should -Be 1
+    }
+    It 'finds nothing in the source but scripts, data files and the window markup' {
+        $other = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { @('.ps1', '.psm1', '.psd1', '.xaml') -notcontains $_.Extension })
+        (@($other | ForEach-Object { $_.Name }) -join ', ') | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'The module writes files in one place, to fixed names in the output folder' {
+    BeforeAll {
+        function Get-TestAst {
+            param([string]$Path)
+            $tokens = $null
+            $errors = $null
+            return [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$errors)
+        }
+        $sourceFiles = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -eq '.ps1' -or $_.Extension -eq '.psm1' })
+        $runFile = Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Public\Invoke-M365ChecklistReader.ps1'
+        $runAst = Get-TestAst -Path $runFile
+    }
+    It 'calls Save-TextFile in one file only, four times, each with one of the four fixed paths' {
+        $calls = @(
+            foreach ($file in $sourceFiles) {
+                foreach ($command in @((Get-TestAst -Path $file.FullName).FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+                    if ($command.GetCommandName() -eq 'Save-TextFile') { [pscustomobject]@{ File = $file.Name; Text = $command.Extent.Text } }
+                }
+            }
+        )
+        (@($calls | ForEach-Object { $_.File } | Sort-Object -Unique) -join ',') | Should -Be 'Invoke-M365ChecklistReader.ps1'
+        $targets = @($calls | ForEach-Object { if ($_.Text -cmatch '^Save-TextFile -Path (\$[A-Za-z]+) -Text .* -Force:\$Force$') { $Matches[1] } else { "not in the fixed form: $($_.Text)" } })
+        ($targets -join ',') | Should -Be '$snapshotFile,$resultFile,$markdownFile,$htmlFile'
+    }
+    It 'names Save-TextFile nowhere else, not even as text' {
+        foreach ($file in $sourceFiles) {
+            $count = @([regex]::Matches((Get-Content -LiteralPath $file.FullName -Raw), 'Save-TextFile')).Count
+            $expected = 0
+            if ($file.Name -eq 'Invoke-M365ChecklistReader.ps1') { $expected = 4 }
+            if ($file.Name -eq 'Save-TextFile.ps1') { $expected = 1 }
+            "$($file.Name): $count" | Should -Be "$($file.Name): $expected"
+        }
+    }
+    It 'builds each of the four paths once, from the output folder and a fixed file name' {
+        $assignments = @($runAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true))
+        $expected = [ordered]@{
+            folder       = '$folder = (Resolve-Path -LiteralPath $OutputPath).ProviderPath'
+            snapshotFile = '$snapshotFile = Join-Path -Path $folder -ChildPath ''snapshot.json'''
+            resultFile   = '$resultFile = Join-Path -Path $folder -ChildPath ''results.json'''
+            markdownFile = '$markdownFile = Join-Path -Path $folder -ChildPath ''report.md'''
+            htmlFile     = '$htmlFile = Join-Path -Path $folder -ChildPath ''report.html'''
+        }
+        foreach ($name in $expected.Keys) {
+            # Every statement that writes to the variable, in any way.
+            $written = @($assignments | Where-Object {
+                    @($_.Left.FindAll({ param($node) $node -is [System.Management.Automation.Language.VariableExpressionAst] }, $true) | Where-Object { $_.VariablePath.UserPath -eq $name }).Count -gt 0
+                } | ForEach-Object { $_.Extent.Text })
+            ($written -join ' | ') | Should -BeExactly $expected[$name]
+        }
+    }
+    It 'does not change the path inside Save-TextFile' {
+        $ast = Get-TestAst -Path (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Save-TextFile.ps1')
+        $function = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-TextFile' }, $true))[0]
+        $written = @($function.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true) | Where-Object { $_.Left.Extent.Text -match '(?i)^\$Path\b' })
+        $written | Should -HaveCount 0
+    }
+}
+
+Describe 'What the two sign-ins are given, held by the syntax tree' {
+    BeforeAll {
+        $connectText = (Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Collect\Connect.ps1') -Raw).Replace("`r`n", "`n")
+    }
+    It 'finds nothing wrong in the source as it is' {
+        (@(Get-SignInArgumentViolation -ScriptText $connectText) -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'catches <Name>' -ForEach @(
+        @{ Name = 'a scope added with +='; Old = '        Connect-MgGraph @parameters'; New = "        `$parameters.Scopes += 'Mail.Send'`n        Connect-MgGraph @parameters" }
+        @{ Name = 'a table added with +='; Old = '        Connect-MgGraph @parameters'; New = "        `$parameters += @{ ClientId = `$id }`n        Connect-MgGraph @parameters" }
+        @{ Name = 'an argument added by index'; Old = '        Connect-ExchangeOnline @parameters'; New = "        `$parameters['UserPrincipalName'] = `$name`n        Connect-ExchangeOnline @parameters" }
+        @{ Name = 'an argument added with Add'; Old = '        Connect-ExchangeOnline @parameters'; New = "        `$parameters.Add('Credential', `$c)`n        Connect-ExchangeOnline @parameters" }
+        @{ Name = 'an argument added through a second name'; Old = '        Connect-ExchangeOnline @parameters'; New = "        `$other = `$parameters`n        `$other.AccessToken = `$t`n        Connect-ExchangeOnline @parameters" }
+        @{ Name = 'another argument in the first table'; Old = 'NoWelcome = $true; ContextScope'; New = 'NoWelcome = $true; ClientId = $id; ContextScope' }
+        @{ Name = 'a scope added to the list'; Old = '    $scopes = @(Get-GraphScopeName)'; New = "    `$scopes = @(Get-GraphScopeName)`n    `$scopes += 'Mail.Send'" }
+        @{ Name = 'another list of scopes'; Old = '    $scopes = @(Get-GraphScopeName)'; New = "    `$scopes = @('Directory.ReadWrite.All')" }
+        @{ Name = 'a tenant that is not the one the person gave'; Old = '$parameters.TenantId = $TenantId'; New = '$parameters.TenantId = $other' }
+    ) {
+        $connectText.Contains($Old) | Should -BeTrue
+        $changed = $connectText.Replace($Old, $New)
+        @(Get-SignInArgumentViolation -ScriptText $changed).Count | Should -BeGreaterThan 0
+    }
+    It 'is part of the scan of the whole source' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'scan-sign-in'
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'Private') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'M365ChecklistReader.psm1') -Value '$script:ModuleRoot = $PSScriptRoot' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'Private\Connect.ps1') -Value $connectText.Replace('        Connect-MgGraph @parameters', "        `$parameters.Scopes += 'Mail.Send'`n        Connect-MgGraph @parameters") -Encoding UTF8
+        (@(Get-RepositoryReadOnlyViolation -SourceFolder $folder) -join "`n") | Should -Match 'of a sign-in in a form that is not allowed'
+    }
+}
+
+Describe 'The scanner holds what the window code sets and calls' {
+    It 'flags <Name>' -ForEach @(
+        @{ Name = 'a picture loaded from an address'; File = 'UiWindow.ps1'; Code = '$control.Logo.Source = $address' }
+        @{ Name = 'a link given an address'; File = 'UiWindow.ps1'; Code = '$link.NavigateUri = $address' }
+        @{ Name = 'a property whose name is held in a variable'; File = 'UiWindow.ps1'; Code = '$control.$name = $value' }
+        @{ Name = 'a property set in a list of targets'; File = 'UiWindow.ps1'; Code = '$a.Text, $b.Source = $one, $two' }
+        @{ Name = 'a property set behind a cast'; File = 'UiWindow.ps1'; Code = '[string]$frame.Source = $address' }
+        @{ Name = 'a property counted up that is not on the list'; File = 'UiRun.ps1'; Code = '$run.Other++' }
+        @{ Name = 'a program started through a value'; File = 'UiRun.ps1'; Code = '$process.Start()' }
+        @{ Name = 'a timer started outside its file'; File = 'UiLogic.ps1'; Code = '$state.Timer.Start()' }
+        @{ Name = 'Close on a value that is not the window'; File = 'UiRun.ps1'; Code = '$stream.Close()' }
+        @{ Name = 'Dispose on a value that is not listed'; File = 'UiWindow.ps1'; Code = '$client.Dispose()' }
+        @{ Name = 'Stop on a value that is not the timer'; File = 'UiWindow.ps1'; Code = '$service.Stop()' }
+        @{ Name = 'Clear on a value that is not listed'; File = 'UiWindow.ps1'; Code = '$log.Clear()' }
+        @{ Name = 'a dialog shown from a value that is not listed'; File = 'UiWindow.ps1'; Code = '$other.ShowDialog()' }
+    ) {
+        @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet Ui).Count | Should -BeGreaterThan 0
+    }
+    It 'accepts <Name>' -ForEach @(
+        @{ Name = 'text put into a control'; File = 'UiWindow.ps1'; Code = '$control.DetailTitle.Text = $text' }
+        @{ Name = 'a control shown'; File = 'UiWindow.ps1'; Code = '$tile[$index].IsEnabled = $true' }
+        @{ Name = 'the timer started in its file'; File = 'UiRun.ps1'; Code = '$state.Timer.Start()' }
+        @{ Name = 'the timer stopped'; File = 'UiWindow.ps1'; Code = '$state.Timer.Stop()' }
+        @{ Name = 'the window closed'; File = 'UiRun.ps1'; Code = '$state.Window.Close()' }
+        @{ Name = 'a picker freed'; File = 'UiWindow.ps1'; Code = '$dialog.Dispose()' }
+        @{ Name = 'a step counted'; File = 'UiRun.ps1'; Code = '$run.CurrentIndex++' }
+    ) {
+        (@(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet Ui) -join "`n") | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'The window markup can only draw a window' {
+    BeforeAll {
+        $xamlText = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Ui\MainWindow.xaml') -Raw -Encoding UTF8
+        $head = '<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"'
+    }
+    It 'finds nothing wrong in the markup as it is' {
+        (@(Get-XamlViolation -XamlText $xamlText -FileName 'MainWindow.xaml') -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'declares exactly the two standard namespaces' {
+        $declared = @([regex]::Matches($xamlText, 'xmlns(:[A-Za-z0-9]+)?="[^"]*"') | ForEach-Object { $_.Value })
+        ($declared -join ' ') | Should -BeExactly 'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"'
+    }
+    It 'flags <Name>' -ForEach @(
+        @{ Name = 'a third namespace'; Body = ' xmlns:sys="clr-namespace:System;assembly=mscorlib"><Grid/></Window>' }
+        @{ Name = 'a namespace declared further down'; Body = '><Grid xmlns:d="clr-namespace:System.Diagnostics;assembly=System"/></Window>' }
+        @{ Name = 'another default namespace'; Body = '><Grid xmlns="http://example.org/other"/></Window>' }
+        @{ Name = 'a provider of objects'; Body = '><Window.Resources><ObjectDataProvider x:Key="p" MethodName="Start"/></Window.Resources></Window>' }
+        @{ Name = 'a provider of XML from an address'; Body = '><Window.Resources><XmlDataProvider x:Key="p" Source="http://example.org/x.xml"/></Window.Resources></Window>' }
+        @{ Name = 'x:Static'; Body = '><TextBlock Text="{x:Static SystemParameters.CaptionHeight}"/></Window>' }
+        @{ Name = 'x:Type'; Body = '><Window.Resources><Style x:Key="s" TargetType="{x:Type Button}"/></Window.Resources></Window>' }
+        @{ Name = 'x:Type inside another extension'; Body = '><Window.Resources><Style x:Key="s" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"/></Window.Resources></Window>' }
+        @{ Name = 'x:Reference'; Body = '><TextBlock Tag="{x:Reference other}"/></Window>' }
+        @{ Name = 'code in markup'; Body = '><x:Code>void M() { }</x:Code></Window>' }
+        @{ Name = 'a class name'; Body = ' x:Class="Example.Window"><Grid/></Window>' }
+        @{ Name = 'a factory method'; Body = '><Grid x:FactoryMethod="Create"/></Window>' }
+        @{ Name = 'a picture from an address'; Body = '><Image Source="https://example.org/a.png"/></Window>' }
+        @{ Name = 'a frame'; Body = '><Frame Source="page.xaml"/></Window>' }
+        @{ Name = 'a web browser'; Body = '><WebBrowser/></Window>' }
+        @{ Name = 'a link'; Body = '><TextBlock><Hyperlink NavigateUri="https://example.org">x</Hyperlink></TextBlock></Window>' }
+        @{ Name = 'a command that is not a scroll bar command'; Body = '><Button Command="ApplicationCommands.Open"/></Window>' }
+        @{ Name = 'a binding to a source outside the control'; Body = '><TextBlock Text="{Binding Path=Name, Source=thing}"/></Window>' }
+        @{ Name = 'a resource dictionary from a file'; Body = '><Window.Resources><ResourceDictionary Source="other.xaml"/></Window.Resources></Window>' }
+        @{ Name = 'an address in a value'; Body = '><TextBlock Tag="file:///c:/x"/></Window>' }
+        @{ Name = 'an event setter'; Body = '><Window.Resources><Style x:Key="s" TargetType="Button"><EventSetter Event="Click" Handler="OnClick"/></Style></Window.Resources></Window>' }
+    ) {
+        @(Get-XamlViolation -XamlText ($head + $Body) -FileName 'Example.xaml').Count | Should -BeGreaterThan 0
+    }
+    It 'accepts plain markup with a style, a binding and a scroll bar command' {
+        $body = '><Window.Resources><Style x:Key="s" TargetType="Button" BasedOn="{StaticResource Other}"/></Window.Resources><Grid><TextBlock x:Name="T" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Button}}" Foreground="{DynamicResource Brush.Ink}"/><RepeatButton Command="ScrollBar.PageUpCommand"/></Grid></Window>'
+        (@(Get-XamlViolation -XamlText ($head + $body) -FileName 'Example.xaml') -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'is part of the scan of the whole source' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'scan-xaml'
+        New-Item -ItemType Directory -Path (Join-Path -Path $folder -ChildPath 'Ui') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'M365ChecklistReader.psm1') -Value '$script:ModuleRoot = $PSScriptRoot' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'Ui\MainWindow.xaml') -Value ($head + '><WebBrowser/></Window>') -Encoding UTF8
+        (@(Get-RepositoryReadOnlyViolation -SourceFolder $folder) -join "`n") | Should -Match 'WebBrowser'
+    }
+}
+
+Describe 'The module manifest' {
+    BeforeAll {
+        $manifestPath = Get-TestModuleManifest
+        $manifest = Import-PowerShellDataFile -Path $manifestPath
+    }
+    It 'holds exactly these keys, and none that loads or runs anything else' {
+        # No ScriptsToProcess, NestedModules, RequiredModules, RequiredAssemblies,
+        # TypesToProcess, FormatsToProcess or ModuleList: each of those would load
+        # code or files that the scan does not read.
+        $expected = @('AliasesToExport', 'Author', 'CmdletsToExport', 'CompanyName', 'Copyright', 'Description', 'FunctionsToExport', 'GUID', 'ModuleVersion', 'PowerShellVersion', 'PrivateData', 'RootModule', 'VariablesToExport')
+        (@($manifest.Keys | Sort-Object) -join ',') | Should -BeExactly ($expected -join ',')
+        (@($manifest.PrivateData.Keys) -join ',') | Should -BeExactly 'PSData'
+        (@($manifest.PrivateData.PSData.Keys | Sort-Object) -join ',') | Should -BeExactly 'LicenseUri,ProjectUri,Tags'
+    }
+    It 'loads the one module file, and exports functions only' {
+        $manifest.RootModule | Should -BeExactly 'M365ChecklistReader.psm1'
+        @($manifest.CmdletsToExport) | Should -HaveCount 0
+        @($manifest.VariablesToExport) | Should -HaveCount 0
+        @($manifest.AliasesToExport) | Should -HaveCount 0
+        @($manifest.FunctionsToExport | Where-Object { $_ -match '[*?]' }) | Should -HaveCount 0
+    }
+    It 'carries the same version as the module file' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'M365ChecklistReader.psm1') -Raw
+        $found = @([regex]::Matches($text, "(?m)^\`$script:ToolVersion = '([^']+)'\s*`$"))
+        $found | Should -HaveCount 1
+        $found[0].Groups[1].Value | Should -BeExactly ([string]$manifest.ModuleVersion)
+    }
+}

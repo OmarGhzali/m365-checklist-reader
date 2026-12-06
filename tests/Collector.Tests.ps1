@@ -338,6 +338,20 @@ Describe 'Signing out of the sessions the tool opened' {
         @($connect[0].Scopes).Count | Should -BeGreaterThan 0
         @($connect[0].Scopes | Where-Object { $_ -notmatch '\.Read(\.|$)' }) | Should -HaveCount 0
     }
+    It 'gives the two sign-ins exactly the fixed arguments, with their values' {
+        Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $graph = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-MgGraph' })
+        $graph | Should -HaveCount 1
+        $graph[0].Bound | Should -BeExactly 'ContextScope=Process;ErrorAction=Stop;NoWelcome=True;Scopes=Directory.Read.All,Policy.Read.All,RoleManagement.Read.Directory,AuditLog.Read.All'
+        $exchange = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })
+        $exchange | Should -HaveCount 1
+        $exchange[0].Bound | Should -BeExactly 'ErrorAction=Stop;ShowBanner=False'
+    }
+    It 'adds only the tenant, and only DisableWAM, when the person asks for them' {
+        Get-M365ChecklistSnapshot -SkipDns -TenantId '00000000-0000-0000-0000-00000000aaaa' -OlderExchangeSignIn -WarningAction SilentlyContinue | Out-Null
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-MgGraph' })[0].Bound | Should -BeExactly 'ContextScope=Process;ErrorAction=Stop;NoWelcome=True;Scopes=Directory.Read.All,Policy.Read.All,RoleManagement.Read.Directory,AuditLog.Read.All;TenantId=00000000-0000-0000-0000-00000000aaaa'
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' })[0].Bound | Should -BeExactly 'DisableWAM=True;ErrorAction=Stop;ShowBanner=False'
+    }
     It 'stays signed in without -SignOut, as on the command line before' {
         $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-none'
         $summary = Invoke-M365ChecklistReader -OutputPath $folder -WarningAction SilentlyContinue
