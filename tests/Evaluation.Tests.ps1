@@ -1741,7 +1741,7 @@ Describe 'Wording: counts, dates and next steps for a part that was not read' {
         $many | Should -BeExactly 'excludes 2 users, 3 groups, guests or external users'
     }
     It 'writes a date for people in one way' {
-        (& $module { Get-DateWords -Date ([datetime]::new(2026, 11, 30)) }) | Should -BeExactly '30 November 2026'
+        (& $module { Get-DateText -Date ([datetime]::new(2026, 11, 30)) }) | Should -BeExactly '30 November 2026'
         (& $module { Get-ReportDateText '2026-11-30T09:00:00Z' }) | Should -BeExactly '30 November 2026, 09:00 UTC'
     }
     It 'has no other date form in the text of a result or a report' {

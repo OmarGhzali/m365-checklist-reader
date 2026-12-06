@@ -41,7 +41,7 @@ function Get-ReportDateText {
     if ($null -eq $date) {
         return 'not recorded'
     }
-    return (Get-DateWords -Date $date) + $date.ToString(', HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) + ' UTC'
+    return (Get-DateText -Date $date) + $date.ToString(', HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) + ' UTC'
 }
 
 function Get-CheckListText {
@@ -208,7 +208,7 @@ function Get-ReportModel {
         ReadAtIso     = [string](ConvertTo-IsoText $Snapshot.collectedAt)
         ToolVersion   = $toolVersion
         ToolLine      = (Get-ReportToolLine -ReadVersion $toolVersion)
-        PlainWords    = @(Get-ReportPlainWords -Result $all -Attention $attention -MissedCount $missed.Count)
+        PlainWords    = @(Get-ReportPlainText -Result $all -Attention $attention -MissedCount $missed.Count)
         AlsoLook      = $also
         ByHand        = $byHand
         SignedInAs    = $signedInAs
@@ -355,7 +355,7 @@ function Get-AttentionOrderText {
     return ('Look at these first: checks {0} and {1}.' -f $head, $numbers[$numbers.Count - 1])
 }
 
-function Get-ReportPlainWords {
+function Get-ReportPlainText {
     # The few sentences at the very top of a report, for someone who reads no
     # further: the counts, the first two things to do, and what else to know.
     param([object[]]$Result, [object[]]$Attention, [int]$MissedCount = 0)
@@ -395,7 +395,7 @@ function Get-ReportToolLine {
         [datetime]$Now = [datetime]::UtcNow
     )
 
-    return ('{0}. Read with version {1}. Evaluated with version {2} on {3}.' -f $script:ProductName, $ReadVersion, $script:ToolVersion, (Get-DateWords -Date $Now))
+    return ('{0}. Read with version {1}. Evaluated with version {2} on {3}.' -f $script:ProductName, $ReadVersion, $script:ToolVersion, (Get-DateText -Date $Now))
 }
 
 function Get-EvidenceTree {

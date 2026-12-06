@@ -399,7 +399,7 @@ function Get-CountText {
     return "$Count $Many"
 }
 
-function Get-DateWords {
+function Get-DateText {
     # A date as a person reads it: 30 November 2026. Every date in the text of a
     # report or of the app is written this way. Dates in file names and in the
     # JSON files keep their own fixed forms.

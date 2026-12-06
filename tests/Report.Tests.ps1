@@ -525,7 +525,7 @@ Describe 'What the reports say near the top' {
     }
     It 'starts with a few plain sentences, built from the counts and the first things to do' {
         $module = Get-Module -Name M365ChecklistReader
-        $lines = @(& $module { param($r) Get-ReportPlainWords -Result $r -Attention @(Get-AttentionList -Result $r) -MissedCount 2 } $poorResults)
+        $lines = @(& $module { param($r) Get-ReportPlainText -Result $r -Attention @(Get-AttentionList -Result $r) -MissedCount 2 } $poorResults)
         $lines | Should -HaveCount 5
         $lines[0] | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
         $lines[1] | Should -BeExactly 'First, check 5: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.'
