@@ -1528,12 +1528,22 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Margin="24,18,24,0">
-                    <TextBlock x:Name="ResultSummary" Style="{StaticResource Text.Title}" FontSize="20" Focusable="True"
-                               FocusVisualStyle="{StaticResource FocusRing}"/>
-                    <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0"
-                               Text="A passing report does not mean that the tenant is secure. Read the detail of each check."/>
-                </StackPanel>
+                <!-- The way back to the start screen is at the top, where it is in view at every window size. -->
+                <Grid Grid.Row="0" Margin="24,18,24,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock x:Name="ResultSummary" Style="{StaticResource Text.Title}" FontSize="20" Focusable="True"
+                                   FocusVisualStyle="{StaticResource FocusRing}"/>
+                        <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0"
+                                   Text="A passing report does not mean that the tenant is secure. Read the detail of each check."/>
+                    </StackPanel>
+                    <!-- Second in the tab order, straight after the summary that takes the focus first. -->
+                    <Button x:Name="StartAgainButton" Grid.Column="1" VerticalAlignment="Top" Margin="16,0,0,0" Content="_Back to start"
+                            AutomationProperties.Name="Back to start" AutomationProperties.HelpText="Goes back to the start screen. The report stays saved."/>
+                </Grid>
 
                 <!-- The filter counts the checks and filters the list. Its segments act as one group of radio buttons. -->
                 <StackPanel Grid.Row="1" Margin="24,12,24,0">
@@ -1728,8 +1738,7 @@
                                 </Style>
                             </WrapPanel.Style>
                             <Button x:Name="OpenReportButton" Style="{StaticResource Button.Primary}" Margin="0,2,8,2" Content="Open the _report"/>
-                            <Button x:Name="OpenFolderButton" Margin="0,2,8,2" Content="_Open the folder"/>
-                            <Button x:Name="StartAgainButton" Style="{StaticResource Button.Quiet}" Margin="0,2,0,2" MinHeight="36" Content="Start _again"/>
+                            <Button x:Name="OpenFolderButton" Margin="0,2,0,2" Content="_Open the folder"/>
                         </WrapPanel>
                         <Grid VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
@@ -1761,8 +1770,9 @@
                     <StackPanel Margin="24,24,24,20">
                         <ContentControl Template="{StaticResource Mark}" Width="48" Height="48" HorizontalAlignment="Left"
                                         Focusable="False" IsTabStop="False" AutomationProperties.Name="The mark of Nexa Core Security"/>
-                        <TextBlock x:Name="AboutTitle" Style="{StaticResource Text.Title}" FontSize="20" Margin="0,14,0,0" Focusable="True"
-                                   FocusVisualStyle="{StaticResource FocusRing}"/>
+                        <!-- The title takes no focus: a ring round it looked heavy. The focus starts on Close,
+                             and the code gives Close the title to read out. -->
+                        <TextBlock x:Name="AboutTitle" Style="{StaticResource Text.Title}" FontSize="20" Margin="0,14,0,0"/>
                         <TextBlock x:Name="AboutOwner" Style="{StaticResource Text.Body}" Margin="0,4,0,0"/>
                         <!-- The facts, as rows of one group. The values can be selected and copied. -->
                         <Border Margin="0,16,0,0" Padding="12,4,12,4" CornerRadius="{StaticResource Radius.Control}" Background="{DynamicResource Brush.Paper}"

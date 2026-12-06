@@ -134,7 +134,7 @@ function Add-UiHandler {
     $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
     $control.OpenFolderButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item Folder } catch { Show-UiError -ErrorObject $_ -Context Open } })
-    $control.StartAgainButton.Add_Click({ try { Hide-UiMessage; Show-UiStart } catch { Show-UiError -ErrorObject $_ } })
+    $control.StartAgainButton.Add_Click({ try { Invoke-UiStartAgain } catch { Show-UiError -ErrorObject $_ } })
 
     $timer = [System.Windows.Threading.DispatcherTimer]::new()
     $timer.Interval = [timespan]::FromMilliseconds(200)
@@ -304,9 +304,11 @@ function Show-UiAbout {
     $control.AboutPanel.Visibility = 'Visible'
     $control.AboutScroll.ScrollToTop()
     $state.Window.UpdateLayout()
-    # The focus starts on the title, so that a screen reader reads whose app this is.
-    [System.Windows.Automation.AutomationProperties]::SetName($control.AboutTitle, "About $($control.AboutTitle.Text). $($control.AboutOwner.Text)")
-    [void]$control.AboutTitle.Focus()
+    # The focus starts on Close, which is what Enter and Space then press. A screen
+    # reader reads the name of the control with the focus, so the name of Close
+    # starts with the title of the sheet and whose app this is.
+    [System.Windows.Automation.AutomationProperties]::SetName($control.AboutCloseButton, "About $($control.AboutTitle.Text). $(([string]$control.AboutOwner.Text).TrimEnd('.')). Close")
+    [void]$control.AboutCloseButton.Focus()
 }
 
 function Hide-UiAbout {
@@ -351,6 +353,34 @@ function Show-UiStart {
     Show-UiOutputFolder
     $control.StartPanel.ScrollToTop()
     Show-UiScreen -Name Start
+}
+
+function Invoke-UiStartAgain {
+    # The way back from the results to the start screen. The results leave the
+    # window and the files stay where they are. What the person chose on the start
+    # screen is kept: the tenant and the options. The line about the remembered
+    # tenant is read again. A folder that has just been used is replaced by a new
+    # dated one, because a read does not write into a folder that holds a report.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    Hide-UiMessage -KeepFocus
+    # No run is left over at this point, but make sure, so that the next read starts clean.
+    if ($null -ne $state.Run) { Close-UiRun }
+    $state.Result = @()
+    $state.Row = @()
+    $state.Document = $null
+    $control.ResultList.ItemsSource = $null
+    $control.DetailEvidenceList.ItemsSource = $null
+    $control.DetailPanel.Visibility = 'Hidden'
+    $control.ResultSummary.Text = ''
+    $control.OutputPathText.Text = ''
+    $control.SignedOutNote.Text = ''
+    $control.SignedOutNote.Visibility = 'Collapsed'
+    Show-UiMemory
+    Show-UiOptionSummary
+    Show-UiStart
 }
 
 function Show-UiMemory {

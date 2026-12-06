@@ -2235,3 +2235,193 @@ Describe 'App window: the design system, the owner and the About sheet' {
         $text | Should -Match "(?s)\`$window\.Add_PreviewKeyDown\(\{.*?if \(\`$key -eq 'F1' -and -not \`$open\) \{\s+Show-UiAbout\s+\`$args\[1\]\.Handled = \`$true.*?elseif \(\`$key -eq 'Escape' -and \`$open\) \{\s+Hide-UiAbout\s+\`$args\[1\]\.Handled = \`$true"
     }
 }
+
+Describe 'App window: the way back to the start screen' {
+    It 'puts a labelled button at the top of the results screen, in tab order, with a key and a name' {
+        [xml]$xaml = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw
+        $all = @($xaml.SelectNodes('//*'))
+        $names = @($all | ForEach-Object { $_.GetAttribute('x:Name') })
+        $button = @($all | Where-Object { $_.GetAttribute('x:Name') -eq 'StartAgainButton' })
+        $button | Should -HaveCount 1
+        $button[0].GetAttribute('Content') | Should -BeExactly '_Back to start'
+        $button[0].GetAttribute('AutomationProperties.Name') | Should -Be 'Back to start'
+        $button[0].GetAttribute('AutomationProperties.HelpText') | Should -Match 'start screen.*report stays saved'
+        $button[0].GetAttribute('IsTabStop') | Should -Not -Be 'False'
+        $button[0].GetAttribute('Style') | Should -Not -Match 'Quiet'
+        # At the top: after the start of the results screen, before the filter and the list.
+        $names.IndexOf('StartAgainButton') | Should -BeGreaterThan $names.IndexOf('ResultPanel')
+        $names.IndexOf('StartAgainButton') | Should -BeLessThan $names.IndexOf('TilePanel')
+        $names.IndexOf('StartAgainButton') | Should -BeLessThan $names.IndexOf('ResultList')
+    }
+    It 'goes back and reads a second time in the same session, keeping the form and deleting nothing' -Skip:$NoWpf {
+        $first = Join-Path -Path $TestDrive -ChildPath ('again-1-' + [guid]::NewGuid().ToString('N'))
+        $second = Join-Path -Path $TestDrive -ChildPath ('again-2-' + [guid]::NewGuid().ToString('N'))
+        $memory = Join-Path -Path $TestDrive -ChildPath ('again-memory-' + [guid]::NewGuid().ToString('N'))
+        $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
+        $script = {
+            param($Manifest, $Snapshot, $First, $Second, $Memory)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Snapshot, $First, $Second, $Memory)
+                function Wait-TestRun {
+                    # Lets the window's thread work until the run has ended.
+                    $state = $script:UiState
+                    $deadline = (Get-Date).AddSeconds(120)
+                    while ($null -ne $state.Run -and (Get-Date) -lt $deadline) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                }
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder $Memory
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    # What the person chose on the start screen.
+                    $control.TenantIdBox.Text = 'example.org'
+                    $control.SkipDnsBox.IsChecked = $true
+                    $control.RememberBox.IsChecked = $true
+                    $control.OutputFolderBox.Text = $First
+                    # A read through the worker, with the saved example in place of a tenant. Nobody signs in.
+                    Invoke-UiRun -Mode Read -Parameter @{ OutputPath = $First; SnapshotPath = $Snapshot; Html = $true }
+                    $out.FirstRunScreen = [string]$state.Screen
+                    Wait-TestRun
+                    $out.FirstScreen = [string]$state.Screen
+                    $out.FirstRows = [int]$control.ResultList.Items.Count
+                    $out.FirstHeader = [string]$control.HeaderContext.Text
+                    $out.FirstMessage = [string]$control.MessageTitle.Text
+                    $out.ButtonShown = [bool]($control.StartAgainButton.Visibility -eq 'Visible' -and $control.StartAgainButton.IsEnabled)
+
+                    Invoke-UiStartAgain
+                    $out.BackScreen = [string]$state.Screen
+                    $out.BackRows = [int]$control.ResultList.Items.Count
+                    $out.BackResult = @($state.Result).Count
+                    $out.BackSummary = [string]$control.ResultSummary.Text
+                    $out.BackHeader = [string]$control.HeaderContext.Text
+                    $out.BackDetail = [string]$control.DetailPanel.Visibility
+                    $out.BackMessage = [string]$control.MessagePanel.Visibility
+                    $out.BackRun = [bool]($null -eq $state.Run)
+                    $out.BackTimer = [bool]$state.Timer.IsEnabled
+                    $out.BackSkipDns = [bool]($control.SkipDnsBox.IsChecked -eq $true)
+                    $out.BackRemember = [bool]($control.RememberBox.IsChecked -eq $true)
+                    $out.BackTenant = [string]$control.TenantIdBox.Text
+                    $out.BackMemoryLine = [string]$control.MemoryText.Text
+                    $out.BackMemoryShown = [string]$control.MemoryPanel.Visibility
+                    $out.BackFolder = [string]$control.OutputFolderBox.Text
+                    $out.BackSummaryLine = [string]$control.OptionSummaryText.Text
+                    $out.FirstFiles = (@(Get-ChildItem -LiteralPath $First -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+
+                    # The second read, in the same session.
+                    $control.OutputFolderBox.Text = $Second
+                    Invoke-UiRun -Mode Read -Parameter @{ OutputPath = $Second; SnapshotPath = $Snapshot; Html = $true }
+                    $out.SecondRunScreen = [string]$state.Screen
+                    $out.SecondCancel = [bool]$control.CancelButton.IsEnabled
+                    Wait-TestRun
+                    $out.SecondScreen = [string]$state.Screen
+                    $out.SecondRows = [int]$control.ResultList.Items.Count
+                    $out.SecondSaved = [string]$control.OutputPathText.Text
+                    $out.SecondFiles = (@(Get-ChildItem -LiteralPath $Second -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+                    $out.FirstFilesAfter = (@(Get-ChildItem -LiteralPath $First -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+                    $out.Runspace = [string]$state.Runspace.RunspaceAvailability
+
+                    # And back once more, through the button itself.
+                    $control.StartAgainButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    $out.LastScreen = [string]$state.Screen
+                    $out.LastRows = [int]$control.ResultList.Items.Count
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Snapshot $First $Second $Memory
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $fixture, $first, $second, $memory))
+        $result | Should -HaveCount 1
+        $result[0].FirstRunScreen | Should -Be 'Run'
+        $result[0].FirstMessage | Should -Be ''
+        $result[0].FirstScreen | Should -Be 'Result'
+        $result[0].FirstRows | Should -Be 24
+        $result[0].FirstHeader | Should -Match 'example\.org'
+        $result[0].ButtonShown | Should -BeTrue
+        # Back on the start screen, with the results gone from view.
+        $result[0].BackScreen | Should -Be 'Start'
+        $result[0].BackRows | Should -Be 0
+        $result[0].BackResult | Should -Be 0
+        $result[0].BackSummary | Should -Be ''
+        $result[0].BackHeader | Should -Be ''
+        $result[0].BackDetail | Should -Be 'Hidden'
+        $result[0].BackMessage | Should -Be 'Collapsed'
+        # The worker is cleaned up.
+        $result[0].BackRun | Should -BeTrue
+        $result[0].BackTimer | Should -BeFalse
+        # The form is as it was, and the line about the remembered tenant is fresh.
+        $result[0].BackSkipDns | Should -BeTrue
+        $result[0].BackRemember | Should -BeTrue
+        $result[0].BackTenant | Should -Be '00000000-0000-0000-0000-00000000bbbb'
+        $result[0].BackMemoryShown | Should -Be 'Visible'
+        $result[0].BackMemoryLine | Should -Match '^Last read: example\.org \(tenant 00000000-0000-0000-0000-00000000bbbb\)'
+        $result[0].BackSummaryLine | Should -Match 'DNS'
+        # A folder that holds a report is not offered again.
+        $result[0].BackFolder | Should -Not -Be $first
+        $result[0].BackFolder | Should -Not -Be ''
+        # Nothing was deleted.
+        $result[0].FirstFiles | Should -Be 'report.html,report.md,results.json'
+        $result[0].FirstFilesAfter | Should -Be 'report.html,report.md,results.json'
+        # The second read works.
+        $result[0].SecondRunScreen | Should -Be 'Run'
+        $result[0].SecondCancel | Should -BeTrue
+        $result[0].SecondScreen | Should -Be 'Result'
+        $result[0].SecondRows | Should -Be 24
+        $result[0].SecondSaved | Should -Be "Saved to $second"
+        $result[0].SecondFiles | Should -Be 'report.html,report.md,results.json'
+        $result[0].Runspace | Should -Be 'Available'
+        $result[0].LastScreen | Should -Be 'Start'
+        $result[0].LastRows | Should -Be 0
+    }
+    It 'starts the About sheet on its Close button, which reads out the title, and puts no ring on the title' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('about-focus-' + [guid]::NewGuid().ToString('N'))
+        $script = {
+            param($Manifest, $Folder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder)
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder $Folder
+                try {
+                    $control = $script:UiState.Control
+                    $window.Content.Measure([System.Windows.Size]::new(1000, 680))
+                    $window.Content.Arrange([System.Windows.Rect]::new(0, 0, 1000, 680))
+                    $out.TitleFocusable = [bool]$control.AboutTitle.Focusable
+                    $out.CloseFocusable = [bool]($control.AboutCloseButton.Focusable -and $control.AboutCloseButton.IsTabStop)
+                    Show-UiAbout
+                    $out.CloseName = [string][System.Windows.Automation.AutomationProperties]::GetName($control.AboutCloseButton)
+                    $out.Focused = [bool]$control.AboutCloseButton.IsFocused
+                    $out.TitleFocused = [bool]$control.AboutTitle.IsFocused
+                    Hide-UiAbout
+                    $out.Closed = [string]$control.AboutPanel.Visibility
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder
+        }.ToString()
+
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder))
+        $result[0].TitleFocusable | Should -BeFalse
+        $result[0].CloseFocusable | Should -BeTrue
+        $result[0].CloseName | Should -Be 'About Microsoft 365 Checklist Reader. Made and owned by Nexa Core Security. Close'
+        $result[0].TitleFocused | Should -BeFalse
+        $result[0].Closed | Should -Be 'Collapsed'
+    }
+}
