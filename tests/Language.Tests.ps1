@@ -24,3 +24,127 @@ Describe 'The English output is unchanged' {
         [string]::CompareOrdinal($now, $stored) | Should -Be 0
     }
 }
+
+Describe 'The table of strings' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $source = Get-TestSourceFolder
+        $english = & $module { Get-StringTable -Language 'en' }
+    }
+    It 'reads the English file, which is JSON in plain characters' {
+        $english.Count | Should -BeGreaterThan 10
+        $english['language.name'] | Should -BeExactly 'English'
+        $text = [System.IO.File]::ReadAllText((Join-Path -Path $source -ChildPath 'Data\Strings\en.json'))
+        ($text -cmatch '[^\x00-\x7F]') | Should -BeFalse
+    }
+    It 'reads a file with a byte order mark and letters outside ASCII the same way in both editions' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'strings'
+        $null = New-Item -ItemType Directory -Path $folder -Force
+        $file = Join-Path -Path $folder -ChildPath 'x.json'
+        $word = 'Fran' + [char]0xE7 + 'ais ' + [char]0x0627 + [char]0x0644
+        foreach ($mark in @($true, $false)) {
+            [System.IO.File]::WriteAllText($file, ('{ "language.name": "' + $word + '" }'), (New-Object System.Text.UTF8Encoding($mark)))
+            $table = & $module { param($f) ConvertTo-StringTable -Text ([string](Get-Content -LiteralPath $f -Raw -Encoding UTF8)) -Name 'x.json' } $file
+            $table['language.name'] | Should -BeExactly $word
+        }
+    }
+    It 'refuses a file that is not a table of sentences: <Name>' -ForEach @(
+        @{ Name = 'not JSON'; Text = 'Write-Output 1' }
+        @{ Name = 'a list'; Text = '["a", "b"]' }
+        @{ Name = 'a number as a value'; Text = '{ "a": 1 }' }
+        @{ Name = 'a plural with no other'; Text = '{ "a": { "one": "x" } }' }
+        @{ Name = 'a plural with an unknown form'; Text = '{ "a": { "other": "x", "lots": "y" } }' }
+        @{ Name = 'a nested table'; Text = '{ "a": { "other": { "b": "c" } } }' }
+    ) {
+        { & $module { param($t) ConvertTo-StringTable -Text $t -Name 'x.json' } $Text } | Should -Throw
+    }
+    It 'never runs what a language file holds' {
+        $loader = Get-Content -LiteralPath (Join-Path -Path $source -ChildPath 'Private\Strings.ps1') -Raw -Encoding UTF8
+        $loader | Should -Not -Match 'Invoke-Expression|Import-PowerShellDataFile|\[scriptblock\]|ExpandString|\. \$|& \$'
+        @([regex]::Matches($loader, 'Get-Content ')).Count | Should -Be 1
+        $loader | Should -Match 'Data\\Strings\\\$code\.json'
+    }
+    It 'falls back to English for a language with no file yet, and fails for an ID that English lacks' {
+        (& $module { Get-Text -Id 'date.month.3' -Language 'fr' }) | Should -BeExactly 'March'
+        (& $module { Get-Text -Id 'date.month.3' -Language 'xx' }) | Should -BeExactly 'March'
+        { & $module { Get-Text -Id 'no.such.text' } } | Should -Throw
+    }
+    It 'has every ID that the code asks for by name' {
+        $ids = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1')) {
+            $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
+            foreach ($match in [regex]::Matches($text, "Get-Text -Id '([^']+)'")) { $ids.Add($match.Groups[1].Value) }
+        }
+        $ids.Count | Should -BeGreaterThan 3
+        foreach ($id in $ids) { $english.ContainsKey($id) | Should -BeTrue -Because $id }
+    }
+    It 'chooses the plural form by the number, and puts values in their places' {
+        $table = @{ 'x' = @{ one = '{0} line'; other = '{0} lines' }; 'y' = 'A {1} and a {0}, with {{braces}}.' }
+        & $module { param($t) $script:StringTableCache['en'] = $t } $table
+        try {
+            (& $module { Get-Text -Id 'x' -Value 1 -Count 1 }) | Should -BeExactly '1 line'
+            (& $module { Get-Text -Id 'x' -Value 5 -Count 5 }) | Should -BeExactly '5 lines'
+            (& $module { Get-Text -Id 'x' -Value 0 -Count 0 -Language 'fr' }) | Should -BeExactly '0 line'
+            (& $module { Get-Text -Id 'x' -Value 3 -Count 3 -Language 'ar' }) | Should -BeExactly '3 lines'
+            (& $module { Get-Text -Id 'y' -Value 'b', 'a' }) | Should -BeExactly 'A a and a b, with {braces}.'
+        }
+        finally {
+            & $module { $script:StringTableCache.Clear() }
+        }
+    }
+}
+
+Describe 'Plurals, lists, dates and values that keep their direction' {
+    BeforeAll { $module = Get-Module -Name M365ChecklistReader }
+    It 'gives <Language> <Count> the category <Expected>' -ForEach @(
+        @{ Language = 'en'; Count = 0; Expected = 'other' }
+        @{ Language = 'en'; Count = 1; Expected = 'one' }
+        @{ Language = 'en'; Count = 2; Expected = 'other' }
+        @{ Language = 'fr'; Count = 0; Expected = 'one' }
+        @{ Language = 'fr'; Count = 1; Expected = 'one' }
+        @{ Language = 'fr'; Count = 2; Expected = 'other' }
+        @{ Language = 'ar'; Count = 0; Expected = 'zero' }
+        @{ Language = 'ar'; Count = 1; Expected = 'one' }
+        @{ Language = 'ar'; Count = 2; Expected = 'two' }
+        @{ Language = 'ar'; Count = 3; Expected = 'few' }
+        @{ Language = 'ar'; Count = 10; Expected = 'few' }
+        @{ Language = 'ar'; Count = 11; Expected = 'many' }
+        @{ Language = 'ar'; Count = 99; Expected = 'many' }
+        @{ Language = 'ar'; Count = 100; Expected = 'other' }
+        @{ Language = 'ar'; Count = 102; Expected = 'other' }
+        @{ Language = 'ar'; Count = 103; Expected = 'few' }
+        @{ Language = 'ar'; Count = 111; Expected = 'many' }
+    ) {
+        (& $module { param($c, $l) Get-PluralCategory -Count $c -Language $l } $Count $Language) | Should -BeExactly $Expected
+    }
+    It 'joins a list as English does' {
+        (& $module { Get-TextList -Item @() }) | Should -BeExactly ''
+        (& $module { Get-TextList -Item 'a' }) | Should -BeExactly 'a'
+        (& $module { Get-TextList -Item 'a', 'b' }) | Should -BeExactly 'a and b'
+        (& $module { Get-TextList -Item 'a', 'b', 'c' }) | Should -BeExactly 'a, b and c'
+        (& $module { Get-TextList -Item 5, 1, 7, 16, 2 }) | Should -BeExactly '5, 1, 7, 16 and 2'
+    }
+    It 'writes a date in words, as the reports already do' {
+        $date = [datetime]::new(2026, 12, 6)
+        (& $module { param($d) Get-TextDate -Date $d } $date) | Should -BeExactly '6 December 2026'
+        (& $module { param($d) Get-TextDate -Date $d } $date) | Should -BeExactly (& $module { param($d) Get-DateText -Date $d } $date)
+    }
+    It 'leaves a marked value as it is in a left-to-right language, and isolates it in a right-to-left one' {
+        $table = @{ 'z' = 'Mail goes to {0}.' }
+        & $module { param($t) $script:StringTableCache['en'] = $t } $table
+        try {
+            (& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text 'a@example.org') }) | Should -BeExactly 'Mail goes to a@example.org.'
+            $arabic = & $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text 'a@example.org') -Language 'ar' }
+            $arabic | Should -BeExactly ('Mail goes to ' + [char]0x2066 + 'a@example.org' + [char]0x2069 + '.')
+            (& $module { param($h) ConvertTo-HtmlIsolate -Html $h } $arabic) | Should -BeExactly 'Mail goes to <bdi dir="ltr">a@example.org</bdi>.'
+            (& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text '') -Language 'ar' }) | Should -BeExactly 'Mail goes to .'
+        }
+        finally {
+            & $module { $script:StringTableCache.Clear() }
+        }
+    }
+    It 'knows three languages, their tags and their direction' {
+        $list = @(& $module { Get-LanguageList })
+        (@($list | ForEach-Object { "$($_.Code)=$($_.Tag)=$($_.Direction)" }) -join ' ') | Should -Be 'en=en-GB=ltr fr=fr=ltr ar=ar=rtl'
+    }
+}

@@ -43,7 +43,7 @@ function Get-ReadOnlyCommandRule {
         'Get-Command'                        = @{ File = @(); Pattern = "^Get-Command -Name ('[A-Za-z]+-[A-Za-z]+' -ErrorAction SilentlyContinue|\('Test-Check' \+ \`$definition\.Id\) -CommandType Function -ErrorAction Stop)`$" }
         # Local files: the module's own function files, and a file the person named.
         'Get-ChildItem'                      = @{ File = @('M365ChecklistReader.psm1'); Pattern = "^Get-ChildItem -Path \`$folderPath -Filter '\*\.ps1' -Recurse`$" }
-        'Get-Content'                        = @{ File = @('Save-TextFile.ps1'); Pattern = '^Get-Content -LiteralPath \$Path -Raw -Encoding UTF8$' }
+        'Get-Content'                        = @{ File = @('Save-TextFile.ps1', 'Strings.ps1'); Pattern = '^Get-Content -LiteralPath \$Path -Raw -Encoding UTF8$' }
         'New-Item'                           = @{ File = @('Invoke-M365ChecklistReader.ps1'); Pattern = '^New-Item -ItemType Directory -Path \$OutputPath$' }
         'New-Object'                         = @{ File = @(); Pattern = "^New-Object 'System\.Collections\.Generic\.List\[(string|object)\]'`$" }
         # Says which step has started.
@@ -88,6 +88,9 @@ function Get-ReadOnlyPlainType {
     # wherever it stands.
     return @(
         'string', 'string[]', 'int', 'int[]', 'bool', 'double', 'datetime', 'switch'
+        # A cast from a number, to write a character that the source, which is plain
+        # ASCII, cannot hold: the marks that keep an address left to right.
+        'char'
         'object', 'object[]', 'hashtable', 'ordered', 'pscustomobject', 'ref', 'ValueType'
         # The type of a parameter that holds a script block of the module itself.
         'scriptblock'

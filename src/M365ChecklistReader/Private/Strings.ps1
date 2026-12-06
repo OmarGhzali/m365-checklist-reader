@@ -1,0 +1,231 @@
+# Every text that a person reads comes from a table of strings, one file for each
+# language, through Get-Text. Adding a language is adding a file to Data\Strings.
+#
+# A language file is JSON, read as UTF-8 whether or not it starts with a byte
+# order mark. JSON is data: reading it runs nothing. A .psd1 file would be read
+# wrongly by Windows PowerShell 5.1 when it holds French or Arabic letters and
+# has no byte order mark, so the strings are not kept in one.
+#
+# An entry is one whole sentence with numbered places, {0}, {1}. Where the
+# wording depends on a number, the entry holds one sentence for each plural
+# category of the language, and Get-Text chooses by the number.
+
+# The language of what is shown and written. English until something sets it.
+$script:Language = 'en'
+$script:StringTableCache = @{}
+$script:PluralCategories = @('zero', 'one', 'two', 'few', 'many', 'other')
+
+function Get-LanguageList {
+    # The languages the tool knows. Tag is for the lang attribute of a report.
+    # Direction says which way the text runs.
+    return @(
+        [pscustomobject]@{ Code = 'en'; Tag = 'en-GB'; Direction = 'ltr' }
+        [pscustomobject]@{ Code = 'fr'; Tag = 'fr'; Direction = 'ltr' }
+        [pscustomobject]@{ Code = 'ar'; Tag = 'ar'; Direction = 'rtl' }
+    )
+}
+
+function Get-LanguageInfo {
+    # The entry of one language. A code that is not known gives English.
+    param([string]$Language = $script:Language)
+
+    $found = @(Get-LanguageList | Where-Object { $_.Code -eq $Language }) | Select-Object -First 1
+    if ($null -eq $found) {
+        $found = @(Get-LanguageList)[0]
+    }
+    return $found
+}
+
+function ConvertTo-StringTable {
+    # Turns the text of a language file into a table, and refuses anything that
+    # is not what such a file holds: one object, whose values are sentences, or
+    # objects of sentences named by plural category.
+    param([string]$Text, [string]$Name)
+
+    $document = $null
+    try {
+        $document = ConvertFrom-Json -InputObject $Text
+    }
+    catch {
+        throw (Get-ToolFailure -Code StringsNotValid -Message "The language file '$Name' is not valid JSON.")
+    }
+    if ($null -eq $document -or $document -is [string] -or $document -is [object[]]) {
+        throw (Get-ToolFailure -Code StringsNotValid -Message "The language file '$Name' does not hold a table of strings.")
+    }
+    $table = @{}
+    foreach ($property in $document.PSObject.Properties) {
+        $id = [string]$property.Name
+        $value = $property.Value
+        if ($value -is [string]) {
+            $table[$id] = $value
+            continue
+        }
+        $forms = @{}
+        $valid = ($null -ne $value -and $value -is [pscustomobject])
+        if ($valid) {
+            foreach ($form in $value.PSObject.Properties) {
+                if ($script:PluralCategories -notcontains [string]$form.Name -or $form.Value -isnot [string]) { $valid = $false }
+                $forms[[string]$form.Name] = $form.Value
+            }
+        }
+        if (-not $valid -or -not $forms.ContainsKey('other')) {
+            throw (Get-ToolFailure -Code StringsNotValid -Message "The language file '$Name' has an entry, '$id', that is neither a sentence nor a set of plural forms with 'other'.")
+        }
+        $table[$id] = $forms
+    }
+    return $table
+}
+
+function Get-StringTable {
+    # The table of one language, read once. Only the files of the known
+    # languages are read, from the module's own Data\Strings folder.
+    param([string]$Language = $script:Language)
+
+    $code = [string](Get-LanguageInfo -Language $Language).Code
+    if ($script:StringTableCache.ContainsKey($code)) {
+        return $script:StringTableCache[$code]
+    }
+    $table = @{}
+    $Path = Join-Path -Path $script:ModuleRoot -ChildPath "Data\Strings\$code.json"
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        $table = ConvertTo-StringTable -Text ([string](Get-Content -LiteralPath $Path -Raw -Encoding UTF8)) -Name "$code.json"
+    }
+    elseif ($code -eq 'en') {
+        throw (Get-ToolFailure -Code StringsNotFound -Message 'The English language file, Data\Strings\en.json, was not found.')
+    }
+    $script:StringTableCache[$code] = $table
+    return $table
+}
+
+function Get-PluralCategory {
+    # The plural category of a whole number in a language, by the CLDR rules.
+    # English: one, other. French: one for 0 and 1, other. Arabic: zero, one, two,
+    # few for numbers ending in 03 to 10, many for 11 to 99, other.
+    param([int]$Count, [string]$Language = $script:Language)
+
+    $number = $Count
+    if ($number -lt 0) { $number = -$number }
+    switch ([string](Get-LanguageInfo -Language $Language).Code) {
+        'fr' {
+            if ($number -le 1) { return 'one' }
+            return 'other'
+        }
+        'ar' {
+            if ($number -eq 0) { return 'zero' }
+            if ($number -eq 1) { return 'one' }
+            if ($number -eq 2) { return 'two' }
+            $rest = $number % 100
+            if ($rest -ge 3 -and $rest -le 10) { return 'few' }
+            if ($rest -ge 11) { return 'many' }
+            return 'other'
+        }
+    }
+    if ($number -eq 1) { return 'one' }
+    return 'other'
+}
+
+function Get-TextEntry {
+    # The entry for an ID: from the language asked for, or from English when that
+    # language does not have it yet. An ID that English does not have is a fault
+    # in the tool, and a test finds it.
+    param([string]$Id, [string]$Language = $script:Language)
+
+    $table = Get-StringTable -Language $Language
+    if ($table.ContainsKey($Id)) {
+        return $table[$Id]
+    }
+    $english = Get-StringTable -Language 'en'
+    if ($english.ContainsKey($Id)) {
+        return $english[$Id]
+    }
+    throw (Get-ToolFailure -Code StringMissing -Message "There is no text with the ID '$Id'.")
+}
+
+function Get-Text {
+    # The text for an ID, with the values put in their numbered places.
+    # -Count chooses the plural form. It does not put the number in the text:
+    # pass it in -Value as well, where the sentence shows it.
+    param(
+        [Parameter(Mandatory = $true)][string]$Id,
+        [object[]]$Value = @(),
+        [AllowNull()][object]$Count = $null,
+        [string]$Language = $script:Language
+    )
+
+    $entry = Get-TextEntry -Id $Id -Language $Language
+    if ($entry -is [hashtable]) {
+        $category = 'other'
+        if ($null -ne $Count) { $category = Get-PluralCategory -Count ([int]$Count) -Language $Language }
+        if (-not $entry.ContainsKey($category)) { $category = 'other' }
+        $entry = $entry[$category]
+    }
+    $values = @(Get-ItemList $Value | ForEach-Object { ConvertTo-TextValue -Value $_ -Language $Language })
+    # Always formatted, so that a brace is written the same way in every entry.
+    return ([string]$entry -f $values)
+}
+
+function Get-TextList {
+    # Joins items into one list in the way of the language: 'a, b and c'.
+    param([object[]]$Item, [string]$Language = $script:Language)
+
+    $items = @(Get-ItemList $Item | ForEach-Object { ConvertTo-TextValue -Value $_ -Language $Language })
+    if ($items.Count -eq 0) { return '' }
+    if ($items.Count -eq 1) { return [string]$items[0] }
+    if ($items.Count -eq 2) {
+        return (Get-Text -Id 'list.two' -Value $items[0], $items[1] -Language $Language)
+    }
+    $text = Get-Text -Id 'list.end' -Value $items[$items.Count - 2], $items[$items.Count - 1] -Language $Language
+    for ($index = $items.Count - 3; $index -ge 1; $index--) {
+        $text = Get-Text -Id 'list.middle' -Value $items[$index], $text -Language $Language
+    }
+    return (Get-Text -Id 'list.start' -Value $items[0], $text -Language $Language)
+}
+
+function Get-TextDate {
+    # A date in words, such as 6 December 2026, with the month in the language.
+    # The digits are the Western ones in every language.
+    param([datetime]$Date, [string]$Language = $script:Language)
+
+    $month = Get-Text -Id ('date.month.' + [string]$Date.Month) -Language $Language
+    return (Get-Text -Id 'date.long' -Value ([string]$Date.Day), $month, ([string]$Date.Year) -Language $Language)
+}
+
+# A value that must keep running left to right inside right-to-left text: an
+# address, a domain name, an ID, the name of a permission, a path, a DNS record
+# or the name of a command. In such text it is put between the Unicode marks
+# 'left-to-right isolate' and 'pop directional isolate', U+2066 and U+2069.
+$script:LtrStart = [string][char]0x2066
+$script:LtrEnd = [string][char]0x2069
+
+function ConvertTo-LtrValue {
+    # Marks a value as one that runs left to right. Get-Text and Get-TextList
+    # isolate it when the language runs right to left, and leave it as it is
+    # otherwise.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    return [pscustomobject]@{ PSTypeName = 'M365ChecklistReader.LtrValue'; Text = [string]$Text }
+}
+
+function ConvertTo-TextValue {
+    # One value on its way into a sentence.
+    param([AllowNull()][object]$Value, [string]$Language = $script:Language)
+
+    if ($null -eq $Value) { return '' }
+    if ($Value.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') {
+        $text = [string]$Value.Text
+        if ($text -ne '' -and [string](Get-LanguageInfo -Language $Language).Direction -eq 'rtl') {
+            return ($script:LtrStart + $text + $script:LtrEnd)
+        }
+        return $text
+    }
+    return [string]$Value
+}
+
+function ConvertTo-HtmlIsolate {
+    # In HTML that is already escaped, turns each pair of isolate marks into an
+    # element that does the same and that every browser knows.
+    param([AllowNull()][AllowEmptyString()][string]$Html)
+
+    if ([string]::IsNullOrEmpty($Html)) { return '' }
+    return $Html.Replace($script:LtrStart, '<bdi dir="ltr">').Replace($script:LtrEnd, '</bdi>')
+}

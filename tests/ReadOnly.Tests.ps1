@@ -518,8 +518,20 @@ function Get-Example { Invoke-MgRestMethod -Uri '/v1.0/users' }
         @([regex]::Matches($text, '(?m)^\s*\. ')).Count | Should -Be 1
     }
     It 'finds nothing in the source but scripts, data files and the window markup' {
-        $other = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { @('.ps1', '.psm1', '.psd1', '.xaml') -notcontains $_.Extension })
+        # The language files are JSON, which is data and is never run. They are
+        # allowed in one folder only, under the codes of the three languages.
+        $strings = Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Strings'
+        $other = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object {
+                @('.ps1', '.psm1', '.psd1', '.xaml') -notcontains $_.Extension -and
+                -not ($_.DirectoryName -eq $strings -and @('en.json', 'fr.json', 'ar.json') -contains $_.Name)
+            })
         (@($other | ForEach-Object { $_.Name }) -join ', ') | Should -BeNullOrEmpty
+        @(Get-ChildItem -LiteralPath $strings -File | Where-Object { $_.Extension -ne '.json' }) | Should -HaveCount 0
+    }
+    It 'reads a language file in one place, in one exact form' {
+        $rule = (Get-ReadOnlyCommandRule)['Get-Content']
+        $rule.File | Should -Contain 'Strings.ps1'
+        $rule.Pattern | Should -BeExactly '^Get-Content -LiteralPath \$Path -Raw -Encoding UTF8$'
     }
 }
 

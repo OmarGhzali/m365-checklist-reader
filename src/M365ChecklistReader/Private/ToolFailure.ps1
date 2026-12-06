@@ -7,6 +7,7 @@ $script:ToolFailureCodes = @(
     'SnapshotNotFound', 'SnapshotNotJson', 'SnapshotNotSnapshot', 'SnapshotIsResults', 'SnapshotSchema'
     'FileExists', 'NotFullPath', 'ModuleMissing', 'ModuleVersion', 'OtherTenant', 'DnsServerNotValid'
     'ResultsNotFound', 'ResultsEmpty', 'FolderNotFound', 'ReportNotFound'
+    'StringsNotFound', 'StringsNotValid', 'StringMissing'
 )
 $script:ToolFailureKey = 'M365ChecklistReaderCode'
 
