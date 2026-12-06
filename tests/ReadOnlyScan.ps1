@@ -244,16 +244,24 @@ function Get-ReadOnlyUiMethodRule {
     $rule = @{}
     foreach ($name in @(
             # The window and its controls.
-            'Activate', 'BringIntoView', 'Clear', 'Close', 'FindName', 'FindResource', 'Focus', 'RaiseAutomationEvent'
-            'ScrollIntoView', 'ScrollToTop', 'SelectAll', 'ShowDialog', 'UpdateLayout', 'GetApartmentState'
+            'BringIntoView', 'FindName', 'FindResource', 'Focus', 'RaiseAutomationEvent'
+            'ScrollIntoView', 'ScrollToTop', 'SelectAll', 'UpdateLayout', 'GetApartmentState'
             # Hearing what the person does.
             'Add_Checked', 'Add_Click', 'Add_Closed', 'Add_Closing', 'Add_GotKeyboardFocus', 'Add_Loaded'
             'Add_PreviewKeyDown', 'Add_SelectionChanged', 'Add_SizeChanged', 'Add_TextChanged', 'Add_Tick'
-            # The timer, and freeing a picker or the second runspace.
-            'Start', 'Stop', 'Dispose'
         )) {
         $rule[$name] = $any
     }
+    # Names that many kinds of value have. Start on a timer starts a timer, and
+    # Start on a process starts a program. So each of these may be called only on
+    # the values named here. Target is what the text before the dot must match.
+    $rule['Start'] = @{ File = @('UiRun.ps1'); Target = '^\$state\.Timer$' }
+    $rule['Stop'] = @{ File = @('UiRun.ps1', 'UiWindow.ps1'); Target = '^\$state\.Timer$' }
+    $rule['Close'] = @{ File = @('UiRun.ps1'); Target = '^\$state\.Window$' }
+    $rule['Dispose'] = @{ File = @('UiRun.ps1', 'UiWindow.ps1'); Target = '^\$(dialog|state\.Run\.PowerShell|state\.Runspace)$' }
+    $rule['Clear'] = @{ File = @('UiWindow.ps1'); Target = '^\$view\.GroupDescriptions$' }
+    $rule['ShowDialog'] = @{ File = @('Show-M365ChecklistReader.ps1', 'UiWindow.ps1'); Target = '^\$(window|dialog)$' }
+    $rule['Activate'] = @{ File = @('UiWindow.ps1'); Target = '^\$script:UiState\.Window$' }
     # The second runspace. It runs one fixed script of the module, by these calls only.
     $rule['AddScript'] = @{ File = @('UiRun.ps1'); Text = '$shell.AddScript($script:UiWorkerScript.ToString())' }
     $rule['AddArgument'] = @{ File = @('UiRun.ps1') }
@@ -262,6 +270,214 @@ function Get-ReadOnlyUiMethodRule {
     $rule['EndInvoke'] = @{ File = @('UiRun.ps1') }
     $rule['BeginStop'] = @{ File = @('UiRun.ps1', 'UiWindow.ps1') }
     return $rule
+}
+
+function Get-ReadOnlyUiPropertyName {
+    # The properties that the window code may set on a value, by name. Setting a
+    # property can do more than it seems: the Source of a picture or a frame loads
+    # from an address, and a link has an address to open. So a name that is not
+    # here is refused. None of these loads or opens anything.
+    return @(
+        # The controls of the window.
+        'Columns', 'Content', 'DataContext', 'FontSize', 'Height', 'IsChecked', 'IsEnabled', 'IsExpanded', 'IsTabStop'
+        'ItemsSource', 'Margin', 'Maximum', 'MaxWidth', 'SelectedIndex', 'Style', 'Tag', 'Text', 'Topmost', 'Value'
+        'Visibility', 'Width'
+        # A key press or a closing window that the code has dealt with.
+        'Cancel', 'Handled'
+        # The file and folder pickers.
+        'CheckFileExists', 'Description', 'Filter', 'SelectedPath', 'ShowNewFolderButton', 'Title'
+        # The timer and the second runspace.
+        'Interval', 'ApartmentState', 'ThreadOptions', 'Runspace'
+        # The window's own notes about itself, and the options of a read.
+        'AboutReturnFocus', 'CancelRequested', 'CancelTime', 'CloseWhenStopped', 'CurrentIndex', 'DefaultOutputPath'
+        'DefaultRedirected', 'Document', 'Handle', 'HighContrast', 'LightBrush', 'Memory', 'Notice', 'NotRun'
+        'Prerequisite', 'Result', 'ReturnFocus', 'Row', 'Run', 'Screen', 'ThemeHandler', 'Timer'
+        'DnsServer', 'Html', 'MaxSignIns', 'OlderExchangeSignIn', 'OutputPath', 'SignInLogDays', 'SignOut'
+        'SkipDns', 'SkipExchange', 'SnapshotPath', 'TenantId', 'InformationIndex', 'WarningIndex'
+        # The three values of the remembered tenant, and the tick.
+        'account', 'defaultDomain', 'remember', 'tenantId'
+    )
+}
+
+function Get-ReadOnlyDeniedFunctionName {
+    # Why a function of the module may not have this name, or nothing when it may.
+    # A call to a function of the module is trusted by its name. So a function
+    # must not carry the name of a command from outside: one on the lists, one of
+    # Microsoft's modules, or one that PowerShell already knows on this computer.
+    # An alias of that name would even run in place of the function.
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    $listed = @((Get-ReadOnlyCommandRule).Keys) + @((Get-ReadOnlySessionCommandRule).Keys) + @((Get-ReadOnlyUiCommandRule).Keys)
+    if ($listed -contains $Name) {
+        return 'it is the name of a command on the lists'
+    }
+    if ($Name -match '^(?i)(Invoke-RestMethod|Invoke-WebRequest|Invoke-Expression|Invoke-Command|Invoke-Item|Start-Process|Add-Type)$') {
+        return 'it is the name of a command that is never allowed'
+    }
+    if ($Name -match '^(?i)[A-Za-z]+-(Mg|Exo|Az|AzureAD|Msol|PnP|SPO|Cs)[A-Z0-9]') {
+        return 'it looks like a command of one of Microsoft''s modules'
+    }
+    $ownModules = @('', 'M365ChecklistReader')
+    foreach ($found in @(Get-Command -Name $Name -All -ErrorAction SilentlyContinue)) {
+        $kind = [string]$found.CommandType
+        if ($kind -eq 'Function' -or $kind -eq 'Filter') {
+            if ($ownModules -contains [string]$found.Source) { continue }
+        }
+        return "PowerShell knows it on this computer as a command from outside ($kind)"
+    }
+    return ''
+}
+
+function Get-SignInArgumentViolation {
+    # Holds what the two sign-ins are given. The scan holds each sign-in to the
+    # form "Connect-... @parameters". This holds every use of $parameters and of
+    # $scopes in Connect.ps1 to the few exact forms below, so that nothing can be
+    # added to a sign-in by another route, such as += or a second name for the
+    # same table.
+    param([Parameter(Mandatory = $true)][string]$ScriptText, [string]$FileName = 'Connect.ps1')
+
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($ScriptText, [ref]$tokens, [ref]$errors)
+    $allowed = @{
+        parameters = @(
+            '$parameters = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = ''Process''; ErrorAction = ''Stop'' }'
+            '$parameters = @{ ShowBanner = $false; ErrorAction = ''Stop'' }'
+            '$parameters.TenantId = $TenantId'
+            '$parameters.DisableWAM = $true'
+            'Connect-MgGraph @parameters'
+            'Connect-ExchangeOnline @parameters'
+        )
+        scopes     = @(
+            '$scopes = @(Get-GraphScopeName)'
+            '$parameters = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = ''Process''; ErrorAction = ''Stop'' }'
+            # Reads only: which scopes the session lacks.
+            '$missing = @($scopes | Where-Object { $granted -notcontains $_ })'
+        )
+    }
+    foreach ($variable in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))) {
+        $name = ([string]$variable.VariablePath.UserPath).ToLowerInvariant()
+        if (-not $allowed.ContainsKey($name)) { continue }
+        # The statement or the command that the variable stands in.
+        $holder = $variable.Parent
+        while ($null -ne $holder -and $holder -isnot [System.Management.Automation.Language.AssignmentStatementAst] -and $holder -isnot [System.Management.Automation.Language.CommandAst]) {
+            $holder = $holder.Parent
+        }
+        $text = ''
+        if ($null -ne $holder) {
+            $text = $holder.Extent.Text
+            # A command on the right of an assignment is judged with the assignment.
+            $outer = $holder.Parent
+            while ($null -ne $outer -and $outer -isnot [System.Management.Automation.Language.AssignmentStatementAst] -and $outer -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $outer = $outer.Parent }
+            if ($outer -is [System.Management.Automation.Language.AssignmentStatementAst]) { $text = $outer.Extent.Text }
+        }
+        if (@($allowed[$name]) -cnotcontains $text) {
+            $shown = $text
+            if ($shown -eq '') { $shown = $variable.Parent.Extent.Text }
+            "${FileName}:$($variable.Extent.StartLineNumber): uses `$$($variable.VariablePath.UserPath) of a sign-in in a form that is not allowed: $shown"
+        }
+    }
+    # The two tables are each built once.
+    foreach ($form in @($allowed.parameters | Select-Object -First 2)) {
+        $count = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true) | Where-Object { $_.Extent.Text -ceq $form }).Count
+        if ($count -ne 1) { "${FileName}: builds the arguments of a sign-in $count times, not once: $form" }
+    }
+}
+
+function Get-ReadOnlyLoadedFolder {
+    # The folders whose files the module loads. A test holds this to the psm1.
+    return @('Private', 'Public', 'Ui')
+}
+
+function Get-XamlViolation {
+    # Returns one line for each thing in the window markup that could do more
+    # than draw a window. The markup is loaded with full trust, so a provider of
+    # objects, a type from outside or an address in it would run or load something.
+    param(
+        [Parameter(Mandatory = $true)][string]$XamlText,
+        [Parameter(Mandatory = $true)][string]$FileName
+    )
+
+    $violations = New-Object 'System.Collections.Generic.List[string]'
+    $presentation = 'http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    $language = 'http://schemas.microsoft.com/winfx/2006/xaml'
+    $document = New-Object System.Xml.XmlDocument
+    $document.XmlResolver = $null
+    try {
+        $document.LoadXml($XamlText)
+    }
+    catch {
+        return @("${FileName}: is not well-formed XML.")
+    }
+    if ($null -ne $document.DocumentType) {
+        $violations.Add("${FileName}: has a document type declaration.")
+    }
+
+    # Elements that draw, lay out, style or animate. Nothing else.
+    $elements = @(
+        'AccessText', 'BeginStoryboard', 'Border', 'Button', 'CheckBox', 'ColumnDefinition', 'ContentControl', 'ContentPresenter'
+        'ControlTemplate', 'CornerRadius', 'CubicEase', 'DataTemplate', 'DataTrigger', 'DockPanel', 'DoubleAnimation'
+        'DrawingGroup', 'DrawingImage', 'Duration', 'Ellipse', 'Expander', 'FontFamily', 'Geometry', 'GeometryDrawing', 'Grid'
+        'GroupStyle', 'ItemsControl', 'ItemsPresenter', 'Label', 'ListBox', 'Path', 'ProgressBar', 'RadioButton', 'Rectangle'
+        'RectangleGeometry', 'RepeatButton', 'RotateTransform', 'RowDefinition', 'ScrollViewer', 'Setter', 'SolidColorBrush'
+        'StackPanel', 'Storyboard', 'Style', 'TextBlock', 'TextBox', 'Thickness', 'Thumb', 'ToggleButton', 'Track', 'Trigger'
+        'UniformGrid', 'Viewbox', 'Window', 'WrapPanel'
+    )
+    $extensions = @('Binding', 'DynamicResource', 'RelativeSource', 'StaticResource', 'TemplateBinding')
+    $languageAttributes = @('Key', 'Name')
+
+    foreach ($node in @($document.SelectNodes('//*'))) {
+        # A property written as an element, such as Grid.RowDefinitions, is judged by its owner.
+        $owner = ([string]$node.LocalName).Split('.')[0]
+        if ($node.NamespaceURI -ne $presentation) {
+            $violations.Add("${FileName}: has the element <$($node.Name)>, which is not a part of the window.")
+        }
+        elseif ($elements -cnotcontains $owner) {
+            $violations.Add("${FileName}: has the element <$($node.Name)>, which is not on the list.")
+        }
+        foreach ($attribute in @($node.Attributes)) {
+            $value = [string]$attribute.Value
+            if ($attribute.Name -eq 'xmlns' -or $attribute.Prefix -eq 'xmlns') {
+                $isDefault = ($attribute.Name -eq 'xmlns' -and $value -ceq $presentation)
+                $isLanguage = ($attribute.Name -eq 'xmlns:x' -and $value -ceq $language)
+                if ($node -ne $document.DocumentElement -or -not ($isDefault -or $isLanguage)) {
+                    $violations.Add("${FileName}: declares the namespace $($attribute.Name)=""$value"". Only the two standard ones are allowed, on the first element.")
+                }
+                continue
+            }
+            if ($attribute.NamespaceURI -eq $language) {
+                if ($languageAttributes -cnotcontains $attribute.LocalName) {
+                    $violations.Add("${FileName}: uses $($attribute.Name), which is not allowed.")
+                }
+            }
+            elseif ($attribute.NamespaceURI -ne '') {
+                $violations.Add("${FileName}: uses the attribute $($attribute.Name) from another namespace.")
+            }
+            $property = ([string]$attribute.LocalName).Split('.')[-1]
+            if (@('Source', 'NavigateUri', 'Uri', 'ObjectType', 'MethodName', 'ObjectInstance', 'CommandParameter', 'CommandTarget') -contains $property) {
+                $violations.Add("${FileName}: sets $($attribute.Name), which can load or run something.")
+            }
+            # The only commands are the four of a scroll bar, which page it.
+            if ($property -eq 'Command' -and $value -cnotmatch '^ScrollBar\.Page(Up|Down|Left|Right)Command$') {
+                $violations.Add("${FileName}: sets $($attribute.Name) to a command that is not on the list: $value")
+            }
+            foreach ($match in [regex]::Matches($value, '\{\s*(?<name>[^\s{}]+)')) {
+                $extension = [string]$match.Groups['name'].Value
+                if ($extensions -cnotcontains $extension) {
+                    $violations.Add("${FileName}: uses the markup extension {$extension}, which is not on the list.")
+                }
+            }
+            # An address, a path, a type from outside, or a binding to a source
+            # other than the control itself.
+            if ($value -match '(?i)clr-namespace|assembly=|://|^\s*\\\\|pack:|file:|(?<![A-Za-z])Source\s*=') {
+                $violations.Add("${FileName}: the attribute $($attribute.Name) names something outside the window: $value")
+            }
+        }
+    }
+    foreach ($node in @($document.SelectNodes('//processing-instruction()'))) {
+        if ($node.Name -ne 'xml') { $violations.Add("${FileName}: has the processing instruction <?$($node.Name)?>.") }
+    }
+    return $violations.ToArray()
 }
 
 function Get-ReadOnlyUiFunctionName {
@@ -276,14 +492,25 @@ function Get-RuleFile {
     return @(@($Rule.File) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
 }
 
+function Test-IsTopLevelFunction {
+    # True when a function is defined at the top of its file: not inside another
+    # function, a script block, an if or a loop. Only such a function is surely
+    # there when the module has loaded.
+    param($Function, $Root)
+
+    $block = $Function.Parent
+    return ($block -is [System.Management.Automation.Language.NamedBlockAst] -and $block.Parent -eq $Root -and $null -eq $Root.BeginBlock -and $null -eq $Root.ProcessBlock -and $null -eq $Root.DynamicParamBlock)
+}
+
 function Get-SourceFunctionName {
-    # Names of all functions defined in the given source text.
+    # Names of the functions defined at the top of the given source text. A
+    # function defined anywhere else is left out, and the scan reports it.
     param([string]$ScriptText)
 
     $tokens = $null
     $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseInput($ScriptText, [ref]$tokens, [ref]$errors)
-    return @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name })
+    return @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) | Where-Object { Test-IsTopLevelFunction -Function $_ -Root $ast } | ForEach-Object { $_.Name })
 }
 
 function Get-ReadOnlyViolation {
@@ -329,6 +556,11 @@ function Get-ReadOnlyViolation {
     # 1. Functions defined in the module must use a harmless verb.
     #    Window functions must be named Verb-Ui... instead.
     foreach ($function in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))) {
+        # A function inside another block may never be defined when the module
+        # runs. A call to its name would then reach a command from outside.
+        if (-not (Test-IsTopLevelFunction -Function $function -Root $ast)) {
+            $violations.Add("${FileName}:$($function.Extent.StartLineNumber): defines the function '$($function.Name)' inside another block. Functions must be defined at the top of a file.")
+        }
         $verb = ($function.Name -split '-', 2)[0]
         if ($RuleSet -eq 'Ui') {
             if ($function.Name -notmatch '^[A-Za-z]+-Ui[A-Z][A-Za-z0-9]*$' -and $uiFunctionNames -notcontains $function.Name) {
@@ -442,6 +674,46 @@ function Get-ReadOnlyViolation {
         if (-not [string]::IsNullOrEmpty($rule.Text) -and $call.Extent.Text -cne $rule.Text) {
             $violations.Add("${FileName}:${line}: the method '$method' is not called in the one allowed form: $($call.Extent.Text)")
         }
+        if (-not [string]::IsNullOrEmpty($rule.Target) -and $call.Expression.Extent.Text -cnotmatch $rule.Target) {
+            $violations.Add("${FileName}:${line}: the method '$method' is called on a value it is not allowed on: $($call.Extent.Text)")
+        }
+    }
+
+    # 5b. In the window code, every property that is set must be on the list, and
+    #     its name must be written out. Setting a property can load or open something.
+    if ($RuleSet -eq 'Ui') {
+        $propertyNames = @(Get-ReadOnlyUiPropertyName)
+        $setTargets = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($assignment in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true))) {
+            $setTargets.Add($assignment.Left)
+        }
+        foreach ($step in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.UnaryExpressionAst] }, $true))) {
+            if ([string]$step.TokenKind -match 'PlusPlus|MinusMinus') { $setTargets.Add($step.Child) }
+        }
+        foreach ($target in $setTargets) {
+            # The members that are written to: the target itself, or each one in a
+            # list of targets, with any cast in front of it taken off.
+            $members = New-Object 'System.Collections.Generic.List[object]'
+            $waiting = New-Object 'System.Collections.Generic.Stack[object]'
+            $waiting.Push($target)
+            while ($waiting.Count -gt 0) {
+                $node = $waiting.Pop()
+                if ($node -is [System.Management.Automation.Language.ConvertExpressionAst] -or $node -is [System.Management.Automation.Language.AttributedExpressionAst]) { $waiting.Push($node.Child) }
+                elseif ($node -is [System.Management.Automation.Language.ArrayLiteralAst]) { foreach ($element in $node.Elements) { $waiting.Push($element) } }
+                elseif ($node -is [System.Management.Automation.Language.ParenExpressionAst]) { foreach ($inner in @($node.FindAll({ param($n) $n -is [System.Management.Automation.Language.MemberExpressionAst] }, $true))) { $members.Add($inner) } }
+                elseif ($node -is [System.Management.Automation.Language.IndexExpressionAst]) { }
+                elseif ($node -is [System.Management.Automation.Language.MemberExpressionAst]) { $members.Add($node) }
+            }
+            foreach ($member in $members) {
+                $line = $member.Extent.StartLineNumber
+                if ($member.Member -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                    $violations.Add("${FileName}:${line}: sets a property whose name is not written out: $($member.Extent.Text)")
+                }
+                elseif ($propertyNames -cnotcontains [string]$member.Member.Value) {
+                    $violations.Add("${FileName}:${line}: sets the property '$($member.Member.Value)', which is not on the list: $($member.Extent.Text)")
+                }
+            }
+        }
     }
 
     # 6. Variables that reach outside the script. $ExecutionContext can run text as
@@ -514,9 +786,36 @@ function Get-RepositoryReadOnlyViolation {
     $files = @(Get-ChildItem -LiteralPath $SourceFolder -Recurse -File | Where-Object { $_.Extension -eq '.ps1' -or $_.Extension -eq '.psm1' })
     $texts = @{}
     $functionNames = @()
+    $root = (Get-Item -LiteralPath $SourceFolder).FullName.TrimEnd('\')
+    $loadedFolders = @(Get-ReadOnlyLoadedFolder)
     foreach ($file in $files) {
         $texts[$file.FullName] = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
-        $functionNames += @(Get-SourceFunctionName -ScriptText $texts[$file.FullName])
+        # A function counts as one of the module's only when the module loads its
+        # file: a .ps1 file under one of the folders that the psm1 reads.
+        $relative = $file.FullName.Substring($root.Length).TrimStart('\')
+        $top = $relative.Split('\')[0]
+        if ($file.Extension -eq '.psm1') {
+            if ($relative -ne 'M365ChecklistReader.psm1') { "$($file.Name): is a module file that the manifest does not name." }
+            continue
+        }
+        if ($relative -eq $file.Name -or $loadedFolders -cnotcontains $top) {
+            "$($file.Name): is a script that the module does not load. Its place is $relative."
+            continue
+        }
+        foreach ($name in @(Get-SourceFunctionName -ScriptText $texts[$file.FullName])) {
+            $reason = Get-ReadOnlyDeniedFunctionName -Name $name
+            if ($reason -ne '') {
+                "$($file.Name): defines the function '$name', which may not have that name: $reason."
+                continue
+            }
+            $functionNames += $name
+        }
+    }
+    foreach ($file in @($files | Where-Object { $_.Name -eq 'Connect.ps1' })) {
+        Get-SignInArgumentViolation -ScriptText $texts[$file.FullName] -FileName $file.Name
+    }
+    foreach ($xaml in @(Get-ChildItem -LiteralPath $SourceFolder -Recurse -File | Where-Object { $_.Extension -eq '.xaml' })) {
+        Get-XamlViolation -XamlText (Get-Content -LiteralPath $xaml.FullName -Raw -Encoding UTF8) -FileName $xaml.Name
     }
     foreach ($file in $files) {
         Get-ReadOnlyViolation -ScriptText $texts[$file.FullName] -FileName $file.Name -ModuleFunctionName $functionNames -RuleSet (Get-ReadOnlyRuleSet -File $file)

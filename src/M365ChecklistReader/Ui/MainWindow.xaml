@@ -399,8 +399,9 @@
             <Setter Property="Width" Value="32"/>
         </Style>
 
-        <!-- Text boxes -->
-        <Style TargetType="TextBox">
+        <!-- Text boxes. The style has a name, and the style for every text box
+             is based on it by that name, so that no type is named in markup. -->
+        <Style x:Key="TextBox.Base" TargetType="TextBox">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Background" Value="{DynamicResource Brush.Raised}"/>
             <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}"/>
@@ -438,8 +439,9 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource TextBox.Base}"/>
         <!-- A command to copy, in a mono box. -->
-        <Style x:Key="TextBox.Command" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Style x:Key="TextBox.Command" TargetType="TextBox" BasedOn="{StaticResource TextBox.Base}">
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontFamily" Value="{StaticResource Font.Mono}"/>
