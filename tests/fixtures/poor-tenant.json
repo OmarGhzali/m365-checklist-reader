@@ -13,13 +13,6 @@
       }
     },
     "domains": { "status": "Ok", "reason": "", "data": [ { "id": "example.org", "isDefault": true, "isInitial": false } ] },
-    "users": {
-      "status": "Ok", "reason": "",
-      "data": [
-        { "id": "11111111-1111-1111-1111-111111111111", "displayName": "Cara Example", "userPrincipalName": "cara@example.org", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
-        { "id": "44444444-4444-4444-4444-444444444444", "displayName": "Outside Helper", "userPrincipalName": "helper_example.net#EXT#@fabrikam.onmicrosoft.com", "userType": "Guest", "accountEnabled": true, "onPremisesSyncEnabled": null }
-      ]
-    },
     "roleAssignments": {
       "status": "Ok", "reason": "",
       "data": {

@@ -33,6 +33,14 @@ The same review looked at the read-only scan. It found no forbidden call in the 
 - `MainWindow.xaml` is scanned. To pass, one style no longer names a type with `x:Type`. The window looks and works the same.
 - The module manifest may hold a fixed list of keys only, and its version must equal the version in the module file.
 
+The snapshot keeps less. No check used these, so they are no longer stored:
+
+- the list of all users. Users are still read, to name the holders of roles;
+- for each sign-in, the user, the IP address, the application and the time. The kind of client, the country and the error code are kept;
+- for each user, the registered sign-in methods. Two counts are kept.
+
+A snapshot saved before still evaluates, and gives the same results. README, "Output", now lists what a snapshot keeps and what it does not.
+
 ### The way back to the start screen
 
 - The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.

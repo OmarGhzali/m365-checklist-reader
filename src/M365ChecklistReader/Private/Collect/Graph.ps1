@@ -1,5 +1,7 @@
 # Microsoft Graph reads. Every request goes through Invoke-GraphGetRequest, which sends GET only.
 # Each object is reduced to the properties the checks need. Secrets are never selected or stored.
+# What no check uses is not kept: the list of all users, who signed in and from
+# which address, and which methods each user has registered.
 
 $script:MicrosoftTenantIds = @(
     'f8cdef31-a31e-4b4a-93e4-5f571e91255a'
@@ -119,7 +121,9 @@ function Get-GraphSectionSet {
     if ($sections.domains.status -ne 'Ok') { $sections.domains.reason = $sections.organization.reason }
 
     Invoke-StepNote -Step Users
-    $sections.users = Invoke-CollectorStep -AsList -ScriptBlock {
+    # The users are read to name the holders of roles and the people who gave an
+    # application a permission. The list itself is not kept in the snapshot.
+    $userRead = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-GraphCollection -Uri '/v1.0/users?$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled&$top=999' | ForEach-Object {
             [pscustomobject][ordered]@{
                 id                    = [string]$_.id
@@ -131,7 +135,7 @@ function Get-GraphSectionSet {
             }
         }
     }
-    $users = @(Get-ItemList $sections.users.data)
+    $users = @(Get-ItemList $userRead.data)
     $userMap = @{}
     foreach ($user in $users) { $userMap[[string]$user.id] = $user }
 
@@ -148,7 +152,7 @@ function Get-GraphSectionSet {
         # A holder of a role is named from the lists of users and applications.
         # Without one of them, every holder of that kind would read as "not in
         # this tenant", which is a wrong finding. So the step needs both.
-        if ($sections.users.status -ne 'Ok') { throw 'Users could not be read, so the holders of admin roles could not be named.' }
+        if ($userRead.status -ne 'Ok') { throw 'Users could not be read, so the holders of admin roles could not be named.' }
         if ($servicePrincipalRead.status -ne 'Ok') { throw 'Applications could not be read, so the holders of admin roles could not be named.' }
         $roleMap = @{}
         foreach ($role in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,templateId')) {
@@ -196,7 +200,7 @@ function Get-GraphSectionSet {
     # The reason and the code of the read that failed first are the ones to show.
     if ($sections.roleAssignments.status -ne 'Ok' -and [string]$sections.roleAssignments.code -eq 'Dependent') {
         $failedRead = $servicePrincipalRead
-        if ($sections.users.status -ne 'Ok') { $failedRead = $sections.users }
+        if ($userRead.status -ne 'Ok') { $failedRead = $userRead }
         $sections.roleAssignments.reason = $failedRead.reason
         $sections.roleAssignments.code = $failedRead.code
     }
@@ -281,16 +285,15 @@ function Get-GraphSectionSet {
     }
 
     Invoke-StepNote -Step SignInLogs
-    $sections.userRegistrationDetails = Invoke-CollectorStep -AsList -ScriptBlock {
-        Get-GraphCollection -Uri '/v1.0/reports/authenticationMethods/userRegistrationDetails' | ForEach-Object {
-            [pscustomobject][ordered]@{
-                userPrincipalName = [string]$_.userPrincipalName
-                isAdmin           = ($_.isAdmin -eq $true)
-                isMfaRegistered   = ($_.isMfaRegistered -eq $true)
-                isMfaCapable      = ($_.isMfaCapable -eq $true)
-                methodsRegistered = @(Get-ItemList $_.methodsRegistered | ForEach-Object { [string]$_ })
-            }
+    # Check 6 uses two numbers from this report. Who registered what is not kept.
+    $sections.userRegistrationDetails = Invoke-CollectorStep -ScriptBlock {
+        $userCount = 0
+        $mobilePhoneCount = 0
+        foreach ($detail in @(Get-GraphCollection -Uri '/v1.0/reports/authenticationMethods/userRegistrationDetails')) {
+            $userCount++
+            if (@(Get-ItemList $detail.methodsRegistered | ForEach-Object { [string]$_ }) -contains 'mobilePhone') { $mobilePhoneCount++ }
         }
+        [pscustomobject][ordered]@{ userCount = $userCount; mobilePhoneCount = $mobilePhoneCount }
     }
 
     $sections.signIns = Invoke-CollectorStep -ScriptBlock {
@@ -303,14 +306,13 @@ function Get-GraphSectionSet {
         while (-not [string]::IsNullOrWhiteSpace($next)) {
             $page = Invoke-GraphGetRequest -Uri $next
             foreach ($entry in @(Get-ItemList $page.value)) {
+                # Checks 7 and 8 use the kind of client, the country and whether
+                # the sign-in failed. The user, the address, the application and
+                # the time of a sign-in are not kept.
                 $items.Add([pscustomobject][ordered]@{
-                        createdDateTime   = ConvertTo-IsoText $entry.createdDateTime
-                        userPrincipalName = [string]$entry.userPrincipalName
-                        appDisplayName    = [string]$entry.appDisplayName
-                        clientAppUsed     = [string]$entry.clientAppUsed
-                        ipAddress         = [string]$entry.ipAddress
-                        country           = [string]$entry.location.countryOrRegion
-                        errorCode         = [string]$entry.status.errorCode
+                        clientAppUsed = [string]$entry.clientAppUsed
+                        country       = [string]$entry.location.countryOrRegion
+                        errorCode     = [string]$entry.status.errorCode
                     })
             }
             $next = [string]$page.'@odata.nextLink'

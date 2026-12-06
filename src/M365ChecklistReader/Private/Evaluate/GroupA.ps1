@@ -691,9 +691,15 @@ function Test-CheckA6 {
 
     $registration = Get-SnapshotSection -Snapshot $Snapshot -Name 'userRegistrationDetails'
     if (Test-SectionOk $registration) {
+        # A newer snapshot holds two counts. An older one holds a line for each user.
         $details = @(Get-ItemList $registration.data)
-        $withPhone = @($details | Where-Object { @(Get-ItemList $_.methodsRegistered) -contains 'mobilePhone' })
-        $evidence.Add("Users with a mobile phone registered as a sign-in method: $($withPhone.Count) of $($details.Count).")
+        if ($details.Count -eq 1 -and $null -ne $details[0].userCount) {
+            $evidence.Add("Users with a mobile phone registered as a sign-in method: $([int]$details[0].mobilePhoneCount) of $([int]$details[0].userCount).")
+        }
+        else {
+            $withPhone = @($details | Where-Object { @(Get-ItemList $_.methodsRegistered) -contains 'mobilePhone' })
+            $evidence.Add("Users with a mobile phone registered as a sign-in method: $($withPhone.Count) of $($details.Count).")
+        }
     }
     else {
         $evidence.Add("The registration report was not read. $(Get-SectionReasonText $registration)")

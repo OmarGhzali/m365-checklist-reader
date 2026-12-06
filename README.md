@@ -401,7 +401,25 @@ Version 0.2.0 adds these fields after them. No field was renamed or removed.
 | `ReasonCode` | For `NotAvailable`, a short code for the cause, such as `SignInCancelled`, `Licence`, `Permission`, `Skipped` or `StaleData`. |
 | `Data` | Structured data for the report, or nothing. Check 9 holds the rows of the application table in `Data.Applications`. Checks 9 to 11 hold their short summary lines in `Data.Summary`. |
 
-**The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. For each mailbox the snapshot keeps its address, display name, alias and Exchange IDs. For each mail contact, mail user and group it keeps the display name, the Exchange IDs, the address and, for a contact, the outside address that its mail goes to. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
+**The output holds details of the tenant.** Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
+
+What the snapshot keeps, and the reports show:
+
+- The tenant: its ID, name and verified domains, and the name of the account that made the read.
+- Each holder of an admin role: display name, sign-in name, kind of account, whether sign-in is blocked, and the group that gives the role, if any.
+- Conditional Access policies: name, state, conditions and controls, and the IDs of the members of excluded groups. The reports show the names of the policies and counts, not those IDs.
+- Applications: name, IDs, publisher, permissions, and the sign-in name of a user who gave a permission for themselves. For a secret or a certificate, only its name, kind and end date.
+- Mailboxes: address, display name, alias, Exchange IDs, kind, forwarding and the auditing setting. Inbox rules and transport rules that forward mail, with their targets.
+- Mail contacts, mail users and groups: display name, Exchange IDs, address, kind and, for a contact, the outside address that its mail goes to.
+- The mail protection settings, and the DNS records of the tenant's domains.
+
+What the snapshot does not keep:
+
+- No list of all users. Users are read to name the holders of roles, and the list is then dropped.
+- Not who signed in, when, from which IP address or to which application. Of each sign-in it keeps the kind of client, the country and the error code, which is all that checks 7 and 8 use.
+- Not which sign-in methods each user has registered. It keeps two numbers: how many users are in that report, and how many have a mobile phone registered.
+
+A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care, or delete it and read again.
 
 The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 

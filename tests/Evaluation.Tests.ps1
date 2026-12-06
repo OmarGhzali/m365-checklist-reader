@@ -1639,3 +1639,56 @@ Describe 'What the audit found: a check must not pass on data that was not read'
         }
     }
 }
+
+Describe 'A snapshot from before the tool kept less still evaluates' {
+    It 'counts registered phones from the old list of users' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.userRegistrationDetails.data = @(
+            [pscustomobject]@{ userPrincipalName = 'ada@example.com'; isAdmin = $true; isMfaRegistered = $true; isMfaCapable = $true; methodsRegistered = @('microsoftAuthenticatorPush', 'fido2') }
+            [pscustomobject]@{ userPrincipalName = 'ben@example.com'; isAdmin = $false; isMfaRegistered = $true; isMfaCapable = $true; methodsRegistered = @('mobilePhone', 'microsoftAuthenticatorPush') }
+        )
+        $result = (Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+        ($result.Evidence -join "`n") | Should -Match 'Users with a mobile phone registered as a sign-in method: 1 of 2\.'
+    }
+    It 'counts them from the old list when it holds one user only' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.userRegistrationDetails.data = @([pscustomobject]@{ userPrincipalName = 'ben@example.com'; isAdmin = $false; isMfaRegistered = $true; isMfaCapable = $true; methodsRegistered = @('mobilePhone') })
+        ((Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Evidence -join "`n") | Should -Match 'registered as a sign-in method: 1 of 1\.'
+    }
+    It 'reads the counts of a newer snapshot' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.userRegistrationDetails.data = [pscustomobject]@{ userCount = 7; mobilePhoneCount = 2 }
+        ((Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Evidence -join "`n") | Should -Match 'registered as a sign-in method: 2 of 7\.'
+    }
+    It 'reads sign-ins that still carry the user and the address, and shows neither' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.signIns.data.items = @(
+            [pscustomobject]@{ createdDateTime = '2026-11-29T08:01:00Z'; userPrincipalName = 'ada@example.com'; appDisplayName = 'Office 365 Exchange Online'; clientAppUsed = 'Browser'; ipAddress = '192.0.2.10'; country = 'GB'; errorCode = '0' }
+            [pscustomobject]@{ createdDateTime = '2026-11-28T17:12:00Z'; userPrincipalName = 'scanner@example.com'; appDisplayName = 'Office 365 Exchange Online'; clientAppUsed = 'Authenticated SMTP'; ipAddress = '192.0.2.50'; country = 'FR'; errorCode = '50126' }
+        )
+        $eight = (Get-TestResult -Snapshot $snapshot -Id 'A8')[0]
+        $text = $eight.Evidence -join "`n"
+        $text | Should -Match 'Interactive sign-ins read: 2\. Failed: 1\.'
+        $text | Should -Match 'Sign-ins with an older method: 1\.'
+        $text | Should -Not -Match '192\.0\.2\.|scanner@'
+    }
+    It 'evaluates a snapshot that still holds the list of all users, and one that does not' {
+        $with = Get-TestSnapshot
+        $with.sections | Add-Member -NotePropertyName users -NotePropertyValue ([pscustomobject]@{ status = 'Ok'; reason = ''; data = @([pscustomobject]@{ id = '11111111-1111-1111-1111-111111111111'; displayName = 'Ada Example'; userPrincipalName = 'ada@example.com'; userType = 'Member'; accountEnabled = $true; onPremisesSyncEnabled = $null }) }) -Force
+        $without = Get-TestSnapshot
+        @($without.sections.PSObject.Properties.Name) | Should -Not -Contain 'users'
+        $a = @(Test-M365Checklist -Snapshot $with | ForEach-Object { "$($_.Id)=$($_.Status)" }) -join ','
+        $b = @(Test-M365Checklist -Snapshot $without | ForEach-Object { "$($_.Id)=$($_.Status)" }) -join ','
+        $a | Should -BeExactly $b
+    }
+    It 'keeps the example data as small as a new read' -ForEach @(@{ Name = 'good-tenant' }, @{ Name = 'poor-tenant' }) {
+        $snapshot = Get-TestSnapshot -Name $Name
+        @($snapshot.sections.PSObject.Properties.Name) | Should -Not -Contain 'users'
+        if ($snapshot.sections.signIns.status -eq 'Ok') {
+            foreach ($item in @($snapshot.sections.signIns.data.items)) { (@($item.PSObject.Properties.Name | Sort-Object) -join ',') | Should -BeExactly 'clientAppUsed,country,errorCode' }
+        }
+        if ($snapshot.sections.userRegistrationDetails.status -eq 'Ok') {
+            (@($snapshot.sections.userRegistrationDetails.data.PSObject.Properties.Name | Sort-Object) -join ',') | Should -BeExactly 'mobilePhoneCount,userCount'
+        }
+    }
+}

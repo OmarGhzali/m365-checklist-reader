@@ -447,7 +447,7 @@ Describe 'A sign-in to Exchange Online that does not finish' {
         (ConvertTo-M365ChecklistReport -Snapshot $cancelled -Result $cancelledResults -Format Markdown) | Should -Match 'This affects checks 14, 16, 17 and 18\.'
     }
     It 'still reads the rest of the tenant' {
-        $cancelled.sections.users.status | Should -Be 'Ok'
+        $cancelled.sections.roleAssignments.status | Should -Be 'Ok'
         @($cancelledResults) | Should -HaveCount 24
     }
 }
@@ -486,7 +486,7 @@ Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
         @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' }).Count | Should -Be 11
         # The session was there before the tool ran, so the tool leaves it open.
         @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' }) | Should -HaveCount 0
-        $snapshot.sections.users.status | Should -Be 'Ok'
+        $snapshot.sections.roleAssignments.status | Should -Be 'Ok'
         $problems = @($notes | Where-Object { $_.Tags -contains 'M365ChecklistReaderStepProblem' } | ForEach-Object { [string]$_.MessageData })
         ($problems -join ' ') | Should -Match 'not for the tenant that is being read'
 
@@ -834,5 +834,56 @@ Describe 'A read that was only partly made must not look complete' {
         $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
         $snapshot.sections.exoOrganizationConfig.status | Should -Be 'Unavailable'
         @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results | Where-Object { $_.Id -eq 'C17' })[0].Status | Should -Be 'NotAvailable'
+    }
+}
+
+Describe 'The snapshot keeps only what the checks use' {
+    BeforeAll {
+        Install-CollectorStub -WithRegistration
+        $privacyFolder = Join-Path -Path $TestDrive -ChildPath 'privacy'
+        Invoke-M365ChecklistReader -OutputPath $privacyFolder -SkipExchange -SkipDns -Html -WarningAction SilentlyContinue | Out-Null
+        $privacySnapshot = Get-Content -LiteralPath (Join-Path -Path $privacyFolder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $privacyResults = @((Get-Content -LiteralPath (Join-Path -Path $privacyFolder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results)
+    }
+    AfterAll {
+        Uninstall-CollectorStub
+    }
+
+    It 'keeps no list of every user' {
+        @($privacySnapshot.sections.PSObject.Properties.Name) | Should -Not -Contain 'users'
+        # The users are still read, to name the holders of roles.
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Invoke-MgGraphRequest' -and $_.Uri -like '/v1.0/users`?*' }) | Should -HaveCount 1
+        @($privacySnapshot.sections.roleAssignments.data.assignments | Where-Object { $_.principalUpn -eq 'ada@example.com' }).Count | Should -BeGreaterThan 0
+    }
+    It 'keeps of each sign-in only the kind of client, the country and the error code' {
+        $items = @($privacySnapshot.sections.signIns.data.items)
+        $items | Should -HaveCount 3
+        foreach ($item in $items) {
+            (@($item.PSObject.Properties.Name | Sort-Object) -join ',') | Should -BeExactly 'clientAppUsed,country,errorCode'
+        }
+        $text = ConvertTo-Json -InputObject $privacySnapshot.sections.signIns -Depth 8
+        $text | Should -Not -Match '192\.0\.2\.'
+        $text | Should -Not -Match '@example\.com'
+        $text | Should -Not -Match 'Microsoft Teams'
+    }
+    It 'keeps of the registered methods only two counts' {
+        $section = $privacySnapshot.sections.userRegistrationDetails
+        $section.status | Should -Be 'Ok'
+        (@($section.data.PSObject.Properties.Name | Sort-Object) -join ',') | Should -BeExactly 'mobilePhoneCount,userCount'
+        $section.data.userCount | Should -Be 3
+        $section.data.mobilePhoneCount | Should -Be 1
+        (ConvertTo-Json -InputObject $section -Depth 8) | Should -Not -Match '@example\.com|fido2|isAdmin'
+    }
+    It 'gives the same evidence from the smaller snapshot' {
+        $six = @($privacyResults | Where-Object { $_.Id -eq 'A6' })[0]
+        ($six.Evidence -join "`n") | Should -Match 'Users with a mobile phone registered as a sign-in method: 1 of 3\.'
+        $eight = @($privacyResults | Where-Object { $_.Id -eq 'A8' })[0]
+        ($eight.Evidence -join "`n") | Should -Match 'Interactive sign-ins read: 3\. Failed: 1\.'
+        ($eight.Evidence -join "`n") | Should -Match 'Countries seen: GB \(3\)\.'
+    }
+    It 'names no address of a sign-in anywhere in the output files' {
+        foreach ($name in @('snapshot.json', 'results.json', 'report.md', 'report.html')) {
+            (Get-Content -LiteralPath (Join-Path -Path $privacyFolder -ChildPath $name) -Raw) | Should -Not -Match '192\.0\.2\.'
+        }
     }
 }

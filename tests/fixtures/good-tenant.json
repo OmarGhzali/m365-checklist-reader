@@ -22,14 +22,6 @@
         { "id": "contoso.onmicrosoft.com", "isDefault": false, "isInitial": true }
       ]
     },
-    "users": {
-      "status": "Ok", "reason": "",
-      "data": [
-        { "id": "11111111-1111-1111-1111-111111111111", "displayName": "Ada Example", "userPrincipalName": "ada@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
-        { "id": "22222222-2222-2222-2222-222222222222", "displayName": "Emergency Access", "userPrincipalName": "emergency@contoso.onmicrosoft.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null },
-        { "id": "33333333-3333-3333-3333-333333333333", "displayName": "Ben Example", "userPrincipalName": "ben@example.com", "userType": "Member", "accountEnabled": true, "onPremisesSyncEnabled": null }
-      ]
-    },
     "roleAssignments": {
       "status": "Ok", "reason": "",
       "data": {
@@ -98,20 +90,16 @@
     },
     "userRegistrationDetails": {
       "status": "Ok", "reason": "",
-      "data": [
-        { "userPrincipalName": "ada@example.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "microsoftAuthenticatorPush", "fido2" ] },
-        { "userPrincipalName": "emergency@contoso.onmicrosoft.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "fido2" ] },
-        { "userPrincipalName": "ben@example.com", "isAdmin": true, "isMfaRegistered": true, "isMfaCapable": true, "methodsRegistered": [ "microsoftAuthenticatorPush" ] }
-      ]
+      "data": { "userCount": 3, "mobilePhoneCount": 0 }
     },
     "signIns": {
       "status": "Ok", "reason": "",
       "data": {
         "from": "2026-10-31T09:00:00Z", "to": "2026-11-30T09:00:00Z", "truncated": false,
         "items": [
-          { "createdDateTime": "2026-11-29T08:01:00Z", "userPrincipalName": "ada@example.com", "appDisplayName": "Office 365 Exchange Online", "clientAppUsed": "Browser", "ipAddress": "192.0.2.10", "country": "GB", "errorCode": "0" },
-          { "createdDateTime": "2026-11-29T08:30:00Z", "userPrincipalName": "ben@example.com", "appDisplayName": "Microsoft Teams", "clientAppUsed": "Mobile Apps and Desktop clients", "ipAddress": "192.0.2.11", "country": "GB", "errorCode": "0" },
-          { "createdDateTime": "2026-11-28T17:12:00Z", "userPrincipalName": "ben@example.com", "appDisplayName": "Office 365 Exchange Online", "clientAppUsed": "Browser", "ipAddress": "192.0.2.11", "country": "GB", "errorCode": "50126" }
+          { "clientAppUsed": "Browser", "country": "GB", "errorCode": "0" },
+          { "clientAppUsed": "Mobile Apps and Desktop clients", "country": "GB", "errorCode": "0" },
+          { "clientAppUsed": "Browser", "country": "GB", "errorCode": "50126" }
         ]
       }
     },

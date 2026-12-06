@@ -30,6 +30,9 @@ function Install-CollectorStub {
         # back without the part that says what users may approve.
         [switch]$NoOrganizationConfig,
         [switch]$NoConsentSetting,
+        # -WithRegistration makes the report of registered sign-in methods readable.
+        # Without it that read fails, with a made-up token in the message.
+        [switch]$WithRegistration,
         [AllowEmptyString()][string]$ExchangeTenant = '00000000-0000-0000-0000-00000000aaaa',
         [AllowEmptyString()][string]$ConnectTenant = '00000000-0000-0000-0000-00000000aaaa'
     )
@@ -40,6 +43,7 @@ function Install-CollectorStub {
     $global:M365StubFailUri = $FailUri
     $global:M365StubNoOrganizationConfig = [bool]$NoOrganizationConfig
     $global:M365StubNoConsentSetting = [bool]$NoConsentSetting
+    $global:M365StubWithRegistration = [bool]$WithRegistration
     $global:M365StubSession = @{
         MayConnect     = [bool]$NotConnected
         Graph          = (-not $NotConnected)
@@ -208,6 +212,14 @@ function Install-CollectorStub {
         if ($Uri -like '/v1.0/policies/adminConsentRequestPolicy*') {
             return [pscustomobject]@{ isEnabled = $true }
         }
+        if ($Uri -like '/v1.0/reports/authenticationMethods/userRegistrationDetails*' -and $global:M365StubWithRegistration) {
+            return [pscustomobject]@{ value = @(
+                    [pscustomobject]@{ userPrincipalName = 'ada@example.com'; isAdmin = $true; isMfaRegistered = $true; isMfaCapable = $true; methodsRegistered = @('microsoftAuthenticatorPush', 'fido2') }
+                    [pscustomobject]@{ userPrincipalName = 'ben@example.com'; isAdmin = $false; isMfaRegistered = $true; isMfaCapable = $true; methodsRegistered = @('mobilePhone') }
+                    [pscustomobject]@{ userPrincipalName = 'cara@example.com'; isAdmin = $false; isMfaRegistered = $false; isMfaCapable = $false; methodsRegistered = @() }
+                )
+            }
+        }
         if ($Uri -like '/v1.0/reports/authenticationMethods/userRegistrationDetails*') {
             # The real command throws an exception, not plain text. Plain text is how the tool words its own reasons.
             throw (New-Object System.InvalidOperationException "The request failed. Authorization: Bearer $fakeToken")
@@ -339,7 +351,7 @@ function Uninstall-CollectorStub {
     }
     Remove-Variable -Name M365StubCalls -Scope Global -ErrorAction SilentlyContinue
     Remove-Variable -Name M365StubSession -Scope Global -ErrorAction SilentlyContinue
-    foreach ($name in @('M365StubFailUri', 'M365StubNoOrganizationConfig', 'M365StubNoConsentSetting', 'M365StubNoRecipients', 'M365StubNoGroups')) {
+    foreach ($name in @('M365StubFailUri', 'M365StubNoOrganizationConfig', 'M365StubNoConsentSetting', 'M365StubWithRegistration', 'M365StubNoRecipients', 'M365StubNoGroups')) {
         Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
     }
 }
