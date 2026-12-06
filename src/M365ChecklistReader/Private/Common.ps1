@@ -202,7 +202,7 @@ function Get-SectionProblem {
         'Skipped' { $remedy = 'Run the read again without skipping this step.' }
         'ExchangeOtherTenant' {
             $plain = 'The Exchange Online session was for another tenant than the Microsoft Graph session, so nothing was read from it.'
-            $remedy = 'Close the app, or the PowerShell window the read ran in, so that the other session ends. Then start again, run the read again and make the second sign-in with an account of the tenant that is being read.'
+            $remedy = 'Close the app, or the PowerShell window the read ran in, so that the other session ends. On the command line, Disconnect-ExchangeOnline does the same. Then start again, run the read again and make the second sign-in with an account of the tenant that is being read.'
         }
         'ExchangeTenantUnknown' {
             $plain = 'The tool could not tell which tenant the Exchange Online session was for, so nothing was read from it.'
