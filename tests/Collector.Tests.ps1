@@ -951,3 +951,59 @@ Describe 'The snapshot keeps only what the checks use' {
         }
     }
 }
+
+Describe 'The files are written as UTF-8 with no byte order mark' {
+    BeforeAll {
+        # A saved snapshot with a name that is not ASCII, written by the test itself.
+        $markFolder = Join-Path -Path $TestDrive -ChildPath 'no-mark'
+        $markName = 'Caf' + [string][char]0x00E9 + ' Trading'
+        $source = Get-TestSnapshot
+        $source.tenant.displayName = $markName
+        $sourceFile = Join-Path -Path $TestDrive -ChildPath 'no-mark-source.json'
+        [System.IO.File]::WriteAllText($sourceFile, (ConvertTo-Json -InputObject $source -Depth 30), (New-Object System.Text.UTF8Encoding $false))
+        Invoke-M365ChecklistReader -OutputPath $markFolder -SnapshotPath $sourceFile -Html | Out-Null
+    }
+    It 'starts <_> with no byte order mark' -ForEach @('results.json', 'report.md', 'report.html') {
+        $bytes = [System.IO.File]::ReadAllBytes((Join-Path -Path $markFolder -ChildPath $_))
+        $bytes.Length | Should -BeGreaterThan 3
+        ('{0:X2}{1:X2}{2:X2}' -f $bytes[0], $bytes[1], $bytes[2]) | Should -Not -Be 'EFBBBF'
+    }
+    It 'writes <_> as UTF-8, with one line break at the end' -ForEach @('report.md', 'report.html') {
+        # The second argument makes the read fail on bytes that are not UTF-8.
+        $text = [System.IO.File]::ReadAllText((Join-Path -Path $markFolder -ChildPath $_), (New-Object System.Text.UTF8Encoding $false, $true))
+        # The HTML report writes a letter that is not ASCII as a number.
+        ($text.Contains($markName) -or $text.Contains('Caf&#233; Trading')) | Should -BeTrue
+        $text.EndsWith([Environment]::NewLine) | Should -BeTrue
+        $text.EndsWith([Environment]::NewLine + [Environment]::NewLine) | Should -BeFalse
+    }
+    It 'writes a snapshot with no byte order mark, and reads it back' {
+        Install-CollectorStub
+        try {
+            $folder = Join-Path -Path $TestDrive -ChildPath 'no-mark-read'
+            Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue | Out-Null
+        }
+        finally {
+            Uninstall-CollectorStub
+        }
+        $file = Join-Path -Path $folder -ChildPath 'snapshot.json'
+        $bytes = [System.IO.File]::ReadAllBytes($file)
+        ('{0:X2}{1:X2}{2:X2}' -f $bytes[0], $bytes[1], $bytes[2]) | Should -Not -Be 'EFBBBF'
+        $again = @(Invoke-M365ChecklistReader -OutputPath (Join-Path -Path $TestDrive -ChildPath 'no-mark-again') -SnapshotPath $file -PassThru)
+        @($again | Where-Object { $_.PSObject.Properties['Id'] }).Count | Should -BeGreaterThan 0
+    }
+    It 'refuses a path that is not a full path' {
+        # The test stands in a folder of its own first. If the function ever wrote
+        # to a path like this one, the file would land there and nowhere else.
+        $module = Get-Module -Name M365ChecklistReader
+        $stand = Join-Path -Path $TestDrive -ChildPath 'no-mark-stand'
+        New-Item -ItemType Directory -Path $stand | Out-Null
+        Push-Location -LiteralPath $stand
+        try {
+            { & $module { Save-TextFile -Path 'report.md' -Text 'x' } } | Should -Throw '*full path*'
+        }
+        finally {
+            Pop-Location
+        }
+        @(Get-ChildItem -LiteralPath $stand) | Should -HaveCount 0
+    }
+}

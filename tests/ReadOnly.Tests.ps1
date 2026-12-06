@@ -123,8 +123,12 @@ Describe 'The scanner catches what it should' {
         @{ Name = 'a folder removed in another file'; File = 'Save-TextFile.ps1'; Code = '[System.IO.Directory]::Delete($createdFolder)' }
         @{ Name = 'a file removed through .NET'; File = 'Invoke-M365ChecklistReader.ps1'; Code = '[System.IO.File]::Delete($createdFolder)' }
         @{ Name = 'a folder removed with a command'; File = 'Invoke-M365ChecklistReader.ps1'; Code = 'Remove-Item -LiteralPath $createdFolder' }
-        @{ Name = 'a file written to another computer'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath ''\\host\share\x'' -Value $Text -Encoding UTF8' }
-        @{ Name = 'a file written in another form'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath $Path -Value $Text -Encoding UTF8 -Stream Zone.Identifier' }
+        @{ Name = 'a file written with a command'; File = 'Save-TextFile.ps1'; Code = 'Set-Content -LiteralPath $Path -Value $Text -Encoding UTF8' }
+        @{ Name = 'a file written to a fixed place'; File = 'Save-TextFile.ps1'; Code = '[System.IO.File]::WriteAllText(''C:\Windows\x.txt'', $content, $encoding)' }
+        @{ Name = 'a file written in another file'; File = 'Common.ps1'; Code = '[System.IO.File]::WriteAllText($Path, $content, $encoding)' }
+        @{ Name = 'a file added to'; File = 'Save-TextFile.ps1'; Code = '[System.IO.File]::AppendAllText($Path, $content)' }
+        @{ Name = 'a file read through .NET'; File = 'Save-TextFile.ps1'; Code = '[System.IO.File]::ReadAllText($Path)' }
+        @{ Name = 'a file copied through .NET'; File = 'Save-TextFile.ps1'; Code = '[System.IO.File]::Copy($Path, $other)' }
         @{ Name = 'a path on another computer in a string'; Code = '$p = "\\host\share\x"' }
         @{ Name = 'a command replaced through the function drive'; Code = '${function:Get-Mailbox} = { }' }
         @{ Name = 'the environment being read by the module'; Code = '$a = $env:USERPROFILE' }
@@ -176,8 +180,8 @@ Describe 'The scanner catches what it should' {
         $rules = Get-ReadOnlyCommandRule
         foreach ($name in $rules.Keys) { $name | Should -Match '^[A-Za-z]+-[A-Za-z]+$' }
         $rules.ContainsKey('Get-Mailbox') | Should -BeTrue
-        @($rules.Keys | Where-Object { $_ -match '^(Set|New|Remove|Update|Add|Enable|Disable|Start|Stop|Send|Invoke)-' } | Sort-Object) -join ',' | Should -Be 'Invoke-MgGraphRequest,New-Item,New-Object,Set-Content'
-        foreach ($name in @('Invoke-MgGraphRequest', 'New-Item', 'New-Object', 'Set-Content', 'Resolve-DnsName', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Get-Content', 'Get-ChildItem', 'Get-Command')) {
+        @($rules.Keys | Where-Object { $_ -match '^(Set|New|Remove|Update|Add|Enable|Disable|Start|Stop|Send|Invoke)-' } | Sort-Object) -join ',' | Should -Be 'Invoke-MgGraphRequest,New-Item,New-Object'
+        foreach ($name in @('Invoke-MgGraphRequest', 'New-Item', 'New-Object', 'Resolve-DnsName', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Get-Content', 'Get-ChildItem', 'Get-Command')) {
             $rules[$name].Pattern | Should -Match '^\^.*\$$'
         }
     }
@@ -514,6 +518,19 @@ function Get-Example { Invoke-MgRestMethod -Uri '/v1.0/users' }
     It 'finds nothing in the source but scripts, data files and the window markup' {
         $other = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { @('.ps1', '.psm1', '.psd1', '.xaml') -notcontains $_.Extension })
         (@($other | ForEach-Object { $_.Name }) -join ', ') | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'The one write of the module' {
+    It 'is one call, in Save-TextFile, in one exact form' {
+        $static = Get-ReadOnlyStaticRule
+        $static['System.IO.File'].Text | Should -BeExactly '[System.IO.File]::WriteAllText($Path, $content, $encoding)'
+        (@($static['System.IO.File'].Member) -join ',') | Should -BeExactly 'WriteAllText'
+        (@($static['System.IO.File'].File) -join ',') | Should -BeExactly 'Save-TextFile.ps1'
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Save-TextFile.ps1') -Raw
+        @([regex]::Matches($text, 'System\.IO\.File')).Count | Should -Be 1
+        # No command of the module's own code writes a file.
+        (@((Get-ReadOnlyCommandRule).Keys | Where-Object { $_ -match '^(Set|Add|Out|Export|Copy|Move|Rename|Tee)-' } | Sort-Object) -join ',') | Should -BeExactly 'Export-ModuleMember,Out-Null'
     }
 }
 

@@ -531,14 +531,14 @@ Describe 'Group B. Applications' {
             $line[0] | Should -Match 'Old Notes Tool \(ID cccc0006\)'
         }
         It 'marks a Microsoft application by its application ID, never by its name' {
-            $elevenText | Should -Match 'Microsoft Graph Command Line Tools \(ID 14d82eec\) \[Microsoft application\. This tool signs in through it\.\]'
-            $elevenText | Should -Match 'Graph Explorer \(ID de8bc8b5\) \[Microsoft application\]'
+            $elevenText | Should -Match '\[Microsoft application\. This tool signs in through it\.\] Microsoft Graph Command Line Tools \(ID 14d82eec\)'
+            $elevenText | Should -Match '\[Microsoft application\] Graph Explorer \(ID de8bc8b5\)'
             # The same name on another application ID is not Microsoft's.
             $elevenText | Should -Match 'Microsoft Graph Explorer Helper \(ID cccc0008\): '
             $elevenText | Should -Not -Match 'Microsoft Graph Explorer Helper \(ID cccc0008\) \[Microsoft'
         }
         It 'still lists a Microsoft application that holds a broad permission for all users' {
-            @($eleven.Evidence | Where-Object { $_ -like 'Microsoft Graph Command Line Tools*' })[0] | Should -Match 'Directory\.ReadWrite\.All'
+            @($eleven.Evidence | Where-Object { $_ -like '*] Microsoft Graph Command Line Tools (ID *' })[0] | Should -Match 'Directory\.ReadWrite\.All'
             $eleven.Evidence[0] | Should -Match "Of these, Microsoft's own: 2\."
         }
         It 'leaves a Microsoft application out of the list of unused applications' {
@@ -1261,7 +1261,7 @@ Describe 'What the first complete read showed' {
         }
         It 'names acting as the user across the directory among the broad permissions of check 11' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B11'
-            $line = @($result[0].Evidence | Where-Object { $_ -like 'Microsoft Graph Command Line Tools*' })[0]
+            $line = @($result[0].Evidence | Where-Object { $_ -like '*] Microsoft Graph Command Line Tools (ID *' })[0]
             $line | Should -Match 'Directory\.AccessAsUser\.All, Directory\.ReadWrite\.All'
             $line | Should -Not -Match 'Policy\.Read\.All'
         }

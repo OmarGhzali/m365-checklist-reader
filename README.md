@@ -370,6 +370,8 @@ Disconnect-ExchangeOnline -Confirm:$false
 | `report.md` | A readable report. |
 | `report.html` | The same report as one HTML file, with no scripts and nothing loaded from outside the file. Written with `-Html`. |
 
+Each file is UTF-8 with no byte order mark, under Windows PowerShell 5.1 and under PowerShell 7 alike. Before, Windows PowerShell 5.1 put a byte order mark at the start. If you open a file in a program that guesses the encoding, and a name with an accent looks wrong, tell the program that the file is UTF-8.
+
 ### What the report holds
 
 The Markdown and HTML reports hold the same content, in this order.
@@ -428,14 +430,18 @@ The tool never asks for, reads or stores a token, password or application secret
 
 This is pattern matching. It cannot know every shape a secret may take. Read a snapshot before you share it.
 
-In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. An email address is left as it is, and some viewers make a link of it that opens a new message.
+In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. `mailto:` at the start of a word becomes `mailto[:]`. A tilde is escaped, so that a name cannot strike text through. An email address is left as it is, and some viewers make a link of it that opens a new message to that same address.
+
+In all output, characters that are not shown but change how text is shown are taken out of text from the tenant: the Unicode format characters, such as the marks that turn the direction of text round and the zero width space, and the control characters. With them a name could read as one thing and be another. So a name in the report can differ from the name in the tenant by such a character.
+
+The words `[Microsoft application]` come before the name of an application and are the tool's own. The tool decides this from the application ID, never from the name. Square brackets in the name of an application are shown as round ones in that line, so a name cannot put those words there itself.
 
 ## How read-only is kept
 
 - Microsoft Graph is called in one place, `Invoke-GraphGetRequest`, with `-Method GET` only. A next-page link is followed only on the Microsoft Graph host of the session.
 - Exchange Online is read with `Get-` cmdlets only, and only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so.
 - DNS records are looked up with `Resolve-DnsName`, for the verified domains of the tenant only. This is the one connection that does not go through Microsoft's modules. It goes to the DNS server that this computer uses, or the one you name.
-- The module writes files in one place, `Save-TextFile`, and only to the output folder on your computer. A test holds this: `Save-TextFile` is called in one file, four times, and each call writes one of four fixed file names in the output folder.
+- The module writes files in one place, `Save-TextFile`, with one .NET call in one exact form, and only to the output folder on your computer. A test holds this: `Save-TextFile` is called in one file, four times, and each call writes one of four fixed file names in the output folder.
 - The app window writes one more file, and only when you tick "Remember this tenant on this computer": `remembered-tenant.json` in its own folder under `%LOCALAPPDATA%`. See [Remembering the tenant](#remembering-the-tenant). The scan holds that write, and the making of that folder, to one exact form each in one file, `UiMemory.ps1`. The window code can make no other folder and write no other file.
 - The tool removes no file. It removes one thing only: the output folder that the same run made, when the run ends before anything was written into it. The call it uses cannot remove a folder that holds anything, and the scan holds it to that one form in one file.
 - Both sign-ins get fixed arguments. The tool names no account and passes no secret. The only argument that a choice of yours adds is the tenant for Microsoft Graph, and `-DisableWAM` for Exchange Online when you ask for the older sign-in window. The scan holds every use of the two tables of arguments to a few exact forms, and the stand-ins for the two sign-ins check the exact arguments and their values. A test fails if another argument is added.

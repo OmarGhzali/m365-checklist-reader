@@ -45,6 +45,13 @@ Signing out:
 
 - The tool recorded that it had opened a session only after the sign-in returned. A read that was stopped during a sign-in never reached that line, so a sign-in that then completed could leave a session open until the app was closed. The tool now records that it starts a sign-in when there is no session, and signs out whatever session exists afterwards. Tested with stand-ins only, not with a real sign-in.
 
+The reports:
+
+- Characters that are not shown but change how text is shown are taken out of text from the tenant, in all output: the marks that turn the direction of text round, the zero width space, the soft hyphen and the control characters.
+- In the Markdown report a tilde is escaped, and `mailto:` at the start of a word is written `mailto[:]`, so that no viewer makes a link of it.
+- `[Microsoft application]` now comes before the name of an application. Square brackets in a name are shown as round ones in that line, so a name cannot imitate the tool's label.
+- The four output files are UTF-8 with no byte order mark under both PowerShell versions. Before, Windows PowerShell 5.1 wrote a byte order mark.
+
 ### The way back to the start screen
 
 - The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.

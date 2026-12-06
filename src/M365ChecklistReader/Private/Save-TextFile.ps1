@@ -1,5 +1,8 @@
 function Save-TextFile {
     # The only place in the module that writes a file. It writes to the local output folder.
+    # The file is UTF-8 with no byte order mark, under Windows PowerShell and under
+    # PowerShell 7 alike, and ends with one line break. The path must be a full
+    # path, because .NET would read any other path from a folder of its own.
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text,
@@ -9,7 +12,12 @@ function Save-TextFile {
     if ((Test-Path -LiteralPath $Path) -and -not $Force) {
         throw "The file '$Path' already exists. Choose another output folder, or pass -Force to replace it."
     }
-    Set-Content -LiteralPath $Path -Value $Text -Encoding UTF8
+    if ($Path -notmatch '^([A-Za-z]:[\\/]|\\\\|/)') {
+        throw "The file '$Path' cannot be written, because that is not a full path."
+    }
+    $content = $Text + [System.Environment]::NewLine
+    $encoding = [System.Text.UTF8Encoding]::new($false)
+    [System.IO.File]::WriteAllText($Path, $content, $encoding)
 }
 
 function Get-SnapshotFromFile {

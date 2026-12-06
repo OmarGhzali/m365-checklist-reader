@@ -22,6 +22,10 @@ function ConvertTo-MarkdownText {
     # brackets: https[:]//example.org and www[.]example.org. The address can still
     # be read, and no viewer makes a link of it. SPF, DKIM and DMARC records are
     # not changed by this, apart from an address with '://' inside one.
+    # 'mailto:' and 'xmpp:' make a link without '//', but only at the start of the
+    # text or after a space, a bracket, a star, an underscore or a tilde. There
+    # they are treated alike. 'rua=mailto:' in a DMARC record is left as it is.
+    # A tilde is escaped, because two of them strike text through.
     param([AllowNull()][AllowEmptyString()][string]$Text)
 
     if ([string]::IsNullOrEmpty($Text)) {
@@ -29,8 +33,9 @@ function ConvertTo-MarkdownText {
     }
     $clean = ConvertTo-SafeText -Text $Text
     $clean = [regex]::Replace($clean, '(?i)(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*):(?=//)', '$1[:]')
+    $clean = [regex]::Replace($clean, '(?i)(?<![^\s(*_~])(mailto|xmpp):(?=\S)', '$1[:]')
     $clean = [regex]::Replace($clean, '(?i)(?<![a-z0-9])www\.(?=\S)', 'www[.]')
-    return [regex]::Replace($clean, '([\\`*_{}\[\]<>|#])', '\$1')
+    return [regex]::Replace($clean, '([\\`*_{}\[\]<>|#~])', '\$1')
 }
 
 function ConvertTo-HtmlText {

@@ -772,3 +772,127 @@ Describe 'Writing rules' {
         }
     }
 }
+
+Describe 'Text from the tenant cannot dress itself up in a report' {
+    BeforeAll {
+        # The functions that clean text are not exported, so they are called inside the module.
+        function Get-TestCleanText {
+            param([string]$Kind, [string]$Text)
+            & (Get-Module -Name M365ChecklistReader) {
+                param($kind, $text)
+                switch ($kind) {
+                    'Markdown' { ConvertTo-MarkdownText -Text $text }
+                    'Html' { ConvertTo-HtmlText -Text $text }
+                    'Message' { ConvertTo-SafeMessage -Text $text }
+                    default { ConvertTo-SafeText -Text $text }
+                }
+            } $Kind $Text
+        }
+    }
+    It 'escapes a tilde in Markdown, so that a name cannot strike text through' {
+        Get-TestCleanText -Kind Markdown -Text 'Old ~~policy~~ name' | Should -BeExactly 'Old \~\~policy\~\~ name'
+    }
+    It 'stops <Name> from becoming a link in Markdown' -ForEach @(
+        @{ Name = 'a mailto address'; Text = 'Write to mailto:help@example.net now'; Expected = 'Write to mailto[:]help@example.net now' }
+        @{ Name = 'a mailto address in capitals'; Text = 'MAILTO:help@example.net'; Expected = 'MAILTO[:]help@example.net' }
+        @{ Name = 'an xmpp address'; Text = 'xmpp:help@example.net'; Expected = 'xmpp[:]help@example.net' }
+    ) {
+        (Get-TestCleanText -Kind Markdown -Text $Text).Replace('\[', '[').Replace('\]', ']') | Should -BeExactly $Expected
+    }
+    It 'leaves mailto alone where no viewer makes a link of it: <Text>' -ForEach @(
+        @{ Text = 'notmailto:x' }
+        @{ Text = 'v=DMARC1; p=none; rua=mailto:dmarc@example.org' }
+    ) {
+        Get-TestCleanText -Kind Markdown -Text $Text | Should -BeExactly $Text
+    }
+    It 'stops mailto after <Name>' -ForEach @(
+        @{ Name = 'a round bracket'; Text = '(mailto:a@example.net)'; Expected = '(mailto\[:\]a@example.net)' }
+        @{ Name = 'a star'; Text = '*mailto:a@example.net'; Expected = '\*mailto\[:\]a@example.net' }
+        @{ Name = 'a tilde'; Text = '~mailto:a@example.net'; Expected = '\~mailto\[:\]a@example.net' }
+        @{ Name = 'an underscore'; Text = '_mailto:a@example.net'; Expected = '\_mailto\[:\]a@example.net' }
+    ) {
+        Get-TestCleanText -Kind Markdown -Text $Text | Should -BeExactly $Expected
+    }
+    It 'takes <Name> out of text from the tenant' -ForEach @(
+        @{ Name = 'a right-to-left override'; Code = 0x202E }
+        @{ Name = 'a left-to-right override'; Code = 0x202D }
+        @{ Name = 'a right-to-left embedding'; Code = 0x202B }
+        @{ Name = 'a pop of direction'; Code = 0x202C }
+        @{ Name = 'a right-to-left isolate'; Code = 0x2067 }
+        @{ Name = 'a pop of an isolate'; Code = 0x2069 }
+        @{ Name = 'a right-to-left mark'; Code = 0x200F }
+        @{ Name = 'a zero width space'; Code = 0x200B }
+        @{ Name = 'a zero width joiner'; Code = 0x200D }
+        @{ Name = 'a word joiner'; Code = 0x2060 }
+        @{ Name = 'a byte order mark'; Code = 0xFEFF }
+        @{ Name = 'a soft hyphen'; Code = 0x00AD }
+        @{ Name = 'an Arabic letter mark'; Code = 0x061C }
+    ) {
+        # PowerShell compares text in a way that passes over these characters, so
+        # the test compares character by character.
+        $text = 'Invoice' + [string][char]$Code + 'Sync'
+        foreach ($kind in @('Safe', 'Markdown', 'Html', 'Message')) {
+            [string]::CompareOrdinal([string](Get-TestCleanText -Kind $kind -Text $text), 'InvoiceSync') | Should -Be 0
+        }
+    }
+    It 'turns <Name> into a space' -ForEach @(
+        @{ Name = 'a line separator'; Code = 0x2028 }
+        @{ Name = 'a paragraph separator'; Code = 0x2029 }
+        @{ Name = 'a next line character'; Code = 0x0085 }
+        @{ Name = 'a vertical tab'; Code = 0x000B }
+        @{ Name = 'a form feed'; Code = 0x000C }
+    ) {
+        [string]::CompareOrdinal([string](Get-TestCleanText -Kind Safe -Text ('Invoice' + [string][char]$Code + 'Sync')), 'Invoice Sync') | Should -Be 0
+    }
+    It 'takes out other control characters' {
+        Get-TestCleanText -Kind Safe -Text ('Invoice' + [string][char]0x0001 + [string][char]0x001B + [string][char]0x007F + 'Sync') | ForEach-Object { [string]::CompareOrdinal([string]$_, 'InvoiceSync') } | Should -Be 0
+    }
+    It 'keeps letters of other scripts, and accents' {
+        $name = 'Caf' + [string][char]0x00E9 + ' ' + [string][char]0x0645 + [string][char]0x0631 + [string][char]0x062D
+        [string]::CompareOrdinal([string](Get-TestCleanText -Kind Safe -Text $name), $name) | Should -Be 0
+    }
+    It 'keeps both reports free of those characters when a name holds them' {
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.appId -ne '14d82eec-204b-4c2f-b7e8-296a70dab67e' })[0]
+        $app.displayName = 'Pay' + [string][char]0x202E + 'roll' + [string][char]0x200B + ' ~~x~~ mailto:a@example.net'
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        foreach ($format in @('Markdown', 'Html')) {
+            $report = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format $format
+            $report | Should -Not -Match '[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]'
+            $report | Should -Match 'Payroll'
+        }
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+        $markdown | Should -Not -Match '(?<!\\)~'
+        $markdown | Should -Not -Match 'mailto:'
+    }
+}
+
+Describe 'The label that says an application is Microsoft''s' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+    It 'comes before the name, in square brackets' {
+        $row = [pscustomobject]@{ Name = 'Graph Explorer'; ShortId = 'de8bc8b5'; IsMicrosoft = $true; IsToolSignInApp = $false }
+        & $module { param($row) Get-AppLabel $row } $row | Should -BeExactly '[Microsoft application] Graph Explorer (ID de8bc8b5)'
+        $row.IsToolSignInApp = $true
+        & $module { param($row) Get-AppLabel $row } $row | Should -BeExactly '[Microsoft application. This tool signs in through it.] Graph Explorer (ID de8bc8b5)'
+    }
+    It 'cannot be imitated by a name: <Name>' -ForEach @(
+        @{ Name = 'Payroll [Microsoft application]'; Expected = 'Payroll (Microsoft application) (ID 12345678)' }
+        @{ Name = '[Microsoft application] Payroll'; Expected = '(Microsoft application) Payroll (ID 12345678)' }
+        @{ Name = '[Microsoft application. This tool signs in through it.] Payroll'; Expected = '(Microsoft application. This tool signs in through it.) Payroll (ID 12345678)' }
+    ) {
+        $row = [pscustomobject]@{ Name = $Name; ShortId = '12345678'; IsMicrosoft = $false; IsToolSignInApp = $false }
+        $label = & $module { param($row) Get-AppLabel $row } $row
+        $label | Should -BeExactly $Expected
+        $label | Should -Not -Match '[\[\]]'
+    }
+    It 'shows no square bracket in the evidence for an application that is not Microsoft''s' {
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.appId -ne '14d82eec-204b-4c2f-b7e8-296a70dab67e' -and $_.appOwnerOrganizationId -ne 'f8cdef31-a31e-4b4a-93e4-5f571e91255a' })[0]
+        $app.displayName = 'Helper [Microsoft application]'
+        $lines = @(Test-M365Checklist -Snapshot $snapshot | Where-Object { $_.Id -match '^B' } | ForEach-Object { $_.Evidence }) | Where-Object { $_ -match 'Helper' }
+        @($lines).Count | Should -BeGreaterThan 0
+        foreach ($line in @($lines)) { $line | Should -Not -Match 'Helper \[Microsoft application\]' }
+    }
+}

@@ -45,7 +45,6 @@ function Get-ReadOnlyCommandRule {
         'Get-ChildItem'                      = @{ File = @('M365ChecklistReader.psm1'); Pattern = "^Get-ChildItem -Path \`$folderPath -Filter '\*\.ps1' -Recurse`$" }
         'Get-Content'                        = @{ File = @('Save-TextFile.ps1'); Pattern = '^Get-Content -LiteralPath \$Path -Raw -Encoding UTF8$' }
         'New-Item'                           = @{ File = @('Invoke-M365ChecklistReader.ps1'); Pattern = '^New-Item -ItemType Directory -Path \$OutputPath$' }
-        'Set-Content'                        = @{ File = @('Save-TextFile.ps1'); Pattern = '^Set-Content -LiteralPath \$Path -Value \$Text -Encoding UTF8$' }
         'New-Object'                         = @{ File = @(); Pattern = "^New-Object 'System\.Collections\.Generic\.List\[(string|object)\]'`$" }
         # Says which step has started.
         'Write-Information'                  = @{ File = @('Invoke-StepNote.ps1'); Pattern = '' }
@@ -113,6 +112,11 @@ function Get-ReadOnlyStaticRule {
         # before anything was written into it. This form of Delete takes one
         # argument and does not remove a folder that holds anything.
         'System.IO.Directory'                 = @{ Member = @('Delete'); File = @('Invoke-M365ChecklistReader.ps1'); Text = '[System.IO.Directory]::Delete($createdFolder)' }
+        # The one write of the module, in Save-TextFile: the text, as UTF-8 with no
+        # byte order mark, to the path that the function was given.
+        'System.IO.File'                      = @{ Member = @('WriteAllText'); File = @('Save-TextFile.ps1'); Text = '[System.IO.File]::WriteAllText($Path, $content, $encoding)' }
+        'System.Text.UTF8Encoding'            = @{ Member = @('new'); File = @('Save-TextFile.ps1'); Text = '[System.Text.UTF8Encoding]::new($false)' }
+        'System.Environment'                  = @{ Member = @('NewLine'); File = @('Save-TextFile.ps1') }
     }
 }
 

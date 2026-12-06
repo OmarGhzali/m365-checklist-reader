@@ -306,13 +306,18 @@ function Get-ApplicationRow {
 function Get-AppLabel {
     # The name of an application with a short form of its ID, so that two
     # applications with one name can be told apart. Says when it is Microsoft's.
+    #
+    # The tool's own words come first, in square brackets. A name is chosen in the
+    # tenant, so a name could say 'Microsoft application' of itself. Square
+    # brackets in a name are therefore shown as round ones here: what stands in
+    # square brackets in this label is always the tool's word, never the name's.
     param($Row)
 
-    $name = [string]$Row.Name
+    $name = ([string]$Row.Name).Replace('[', '(').Replace(']', ')')
     if ($name.Trim() -eq '') { $name = 'An application with no name' }
     $label = "$name (ID $($Row.ShortId))"
-    if ($Row.IsToolSignInApp -eq $true) { return "$label [Microsoft application. This tool signs in through it.]" }
-    if ($Row.IsMicrosoft -eq $true) { return "$label [Microsoft application]" }
+    if ($Row.IsToolSignInApp -eq $true) { return "[Microsoft application. This tool signs in through it.] $label" }
+    if ($Row.IsMicrosoft -eq $true) { return "[Microsoft application] $label" }
     return $label
 }
 

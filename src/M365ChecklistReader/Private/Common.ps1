@@ -48,9 +48,15 @@ function Test-SectionOk {
 function ConvertTo-SafeText {
     # For names and facts read from the tenant, such as the name of an application.
     # Removes the two shapes that only a real token has: a JSON Web Token, and the
-    # word Bearer followed by a long value. Flattens line breaks. Nothing else is
-    # changed, so that a reviewer sees the name of the thing under review as it is.
-    # An application called 'Password: reset portal' keeps its name.
+    # word Bearer followed by a long value. Flattens line breaks.
+    #
+    # Takes out the characters that are not shown but change how text is shown:
+    # the Unicode format characters, such as the marks that turn the direction of
+    # text round, the zero width space and the soft hyphen. With them a name could
+    # read as one thing and be another. Other control characters go too.
+    #
+    # Nothing else is changed, so that a reviewer sees the name of the thing under
+    # review as it is. An application called 'Password: reset portal' keeps its name.
     param(
         [AllowNull()][AllowEmptyString()][string]$Text,
         [int]$MaxLength = 0
@@ -61,7 +67,10 @@ function ConvertTo-SafeText {
     }
     $clean = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?', '[removed]'
     $clean = $clean -replace '(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}', '[removed]'
-    $clean = $clean -replace '[\r\n\t]+', ' '
+    $clean = $clean -replace '[\r\n\t\x0B\x0C\x85\u2028\u2029]+', ' '
+    # The soft hyphen is named, because Windows PowerShell does not count it as a
+    # format character.
+    $clean = $clean -replace '[\p{Cf}\p{Cc}\u00AD]', ''
     if ($MaxLength -gt 0 -and $clean.Length -gt $MaxLength) {
         $clean = $clean.Substring(0, $MaxLength) + '...'
     }
