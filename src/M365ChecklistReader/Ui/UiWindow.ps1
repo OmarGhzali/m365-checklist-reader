@@ -1032,7 +1032,11 @@ function Show-UiResultDetail {
     $control.DetailPanel.Visibility = 'Visible'
     $control.DetailTitle.Text = [string]$row.ListTitle
     $control.DetailStatus.Content = $row
-    $control.DetailText.Text = [string]$row.Detail
+    $control.DetailText.Text = [string]$row.Finding
+    $control.DetailNext.Text = [string]$row.NextStep
+    $control.DetailNextSection.Visibility = $(if ([string]$row.NextStep -ne '') { 'Visible' } else { 'Collapsed' })
+    $control.DetailConfirm.Text = [string]$row.ToConfirm
+    $control.DetailConfirmSection.Visibility = $(if ([string]$row.ToConfirm -ne '') { 'Visible' } else { 'Collapsed' })
     $evidence = @(Get-UiEvidenceView -Evidence @(Get-ItemList $row.Evidence))
     $control.DetailEvidenceList.ItemsSource = $evidence
     $control.DetailEvidenceSection.Visibility = $(if ($evidence.Count -gt 0) { 'Visible' } else { 'Collapsed' })

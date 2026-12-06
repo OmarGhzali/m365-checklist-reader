@@ -211,7 +211,7 @@ function ConvertTo-MarkdownReport {
     $lines.Add('| Check | Status | Title |')
     $lines.Add('| --- | --- | --- |')
     foreach ($item in $model.Results) {
-        $lines.Add("| $([int]$item.Number) | $(ConvertTo-MarkdownText (Get-StatusLabel ([string]$item.Status))) | $(ConvertTo-MarkdownText $item.Title) |")
+        $lines.Add("| $([int]$item.Number) | $(ConvertTo-MarkdownText (Get-ResultField $item 'StatusLabel')) | $(ConvertTo-MarkdownText $item.Title) |")
     }
 
     $currentGroup = ''

@@ -922,11 +922,11 @@ Describe 'App window: results as rows' {
         $lines = @($text -split "`r`n")
         $lines[0] | Should -BeExactly $row.ListTitle
         $lines[1] | Should -BeExactly "Status: $($row.StatusLabel)"
-        $text | Should -Match ([regex]::Escape($row.Detail))
+        $text | Should -Match ([regex]::Escape($row.Finding))
         foreach ($item in @($row.Evidence)) {
             $lines | Should -Contain "- $item"
         }
-        $lines.Count | Should -Be (6 + @($row.Evidence).Count)
+        $lines[-1] | Should -BeExactly "- $(@($row.Evidence)[-1])"
     }
     It 'shows a short list of evidence in full' {
         $lines = @(1..40 | ForEach-Object { "Line $_" })
@@ -1213,7 +1213,7 @@ Describe 'App window: the window file' {
             'OptionsExpander', 'OptionSummaryText', 'SkipExchangeBox', 'SkipDnsBox', 'HtmlBox', 'TenantIdBox', 'TenantIdError', 'SignInDaysBox', 'SignInDaysError', 'MaxSignInsBox', 'MaxSignInsError', 'DnsServerBox', 'DnsServerError', 'VersionText'
             'RunPanel', 'RunTitle', 'SignInCard', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
             'ResultPanel', 'ResultSummary', 'TilePanel', 'TileAll', 'TileFail', 'TileWarning', 'TileError', 'TileNotAvailable', 'TileManual', 'TilePass'
-            'ResultList', 'EmptyListNote', 'DetailTitle', 'DetailStatus', 'CopyDetailButton', 'DetailText', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCisSection', 'DetailCis', 'DetailLicenceSection', 'DetailLicence'
+            'ResultList', 'EmptyListNote', 'DetailTitle', 'DetailStatus', 'CopyDetailButton', 'DetailText', 'DetailNextSection', 'DetailNext', 'DetailConfirmSection', 'DetailConfirm', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCisSection', 'DetailCis', 'DetailLicenceSection', 'DetailLicence'
             'OpenReportButton', 'OpenFolderButton', 'StartAgainButton', 'OutputPathText', 'SignedOutNote'
         )
         foreach ($name in $needed) {
@@ -2731,5 +2731,133 @@ Describe 'App window: the key for the filter moves the focus to it' {
         $result[0].PanelKeeps | Should -BeFalse
         $result[0].PanelTabStop | Should -BeFalse
         $result[0].Target | Should -Be 'TilePanel'
+    }
+}
+
+Describe 'App window: the detail of a check says what the report says' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $poorResults = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant'))
+        $goodResults = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'good-tenant'))
+        $poorRows = @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $poorResults)
+        $goodRows = @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $goodResults)
+    }
+    It 'uses the status words of the result, so a partly automated pass says what it covers' {
+        $partly = @($goodResults | Where-Object { $_.Status -eq 'Pass' -and $_.Automation -eq 'Partly automated' })
+        $partly.Count | Should -BeGreaterThan 0
+        foreach ($result in $partly) {
+            $row = @($goodRows | Where-Object { $_.Id -eq $result.Id })[0]
+            $row.StatusLabel | Should -BeExactly 'Pass: the part the tool can measure'
+            $row.AccessibleName | Should -Match 'Status: Pass: the part the tool can measure\.$'
+        }
+        $full = @($goodResults | Where-Object { $_.Status -eq 'Pass' -and $_.Automation -eq 'Automated' })[0]
+        @($goodRows | Where-Object { $_.Id -eq $full.Id })[0].StatusLabel | Should -BeExactly 'Pass'
+        foreach ($row in @($goodRows) + @($poorRows)) {
+            $result = @(@($goodResults) + @($poorResults) | Where-Object { $_.Id -eq $row.Id -and $_.Status -eq $row.Status })[0]
+            $row.StatusLabel | Should -BeExactly $result.StatusLabel
+        }
+    }
+    It 'falls back to the plain words for a result from an older version' {
+        $old = [pscustomobject]@{ Id = 'A5'; Number = 5; Group = 'A'; GroupTitle = 'Admins'; Title = 'T'; Status = 'Pass'; Evidence = @(); Detail = 'Found. Confirm.'; CisReference = ''; Licence = ''; Automation = 'Automated'; DataSource = '' }
+        $row = @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $old)[0]
+        $row.StatusLabel | Should -BeExactly 'Pass'
+        $row.Finding | Should -BeExactly 'Found. Confirm.'
+        $row.NextStep | Should -BeExactly ''
+        $row.ToConfirm | Should -BeExactly ''
+    }
+    It 'carries the finding, the next step and what is still to confirm on their own' {
+        foreach ($result in $poorResults) {
+            $row = @($poorRows | Where-Object { $_.Id -eq $result.Id })[0]
+            $row.Finding | Should -BeExactly $result.Finding
+            $row.ToConfirm | Should -BeExactly $result.ToConfirm
+            if (@('Fail', 'Warning') -contains $result.Status) { $row.NextStep | Should -BeExactly $result.NextStep }
+            else { $row.NextStep | Should -BeExactly '' }
+        }
+        @($poorRows | Where-Object { $_.NextStep -ne '' }).Count | Should -BeGreaterThan 5
+        @($poorRows | Where-Object { $_.ToConfirm -ne '' }).Count | Should -BeGreaterThan 5
+    }
+    It 'copies the next step and what is still to confirm' {
+        $row = @($poorRows | Where-Object { $_.NextStep -ne '' -and $_.ToConfirm -ne '' })[0]
+        $row | Should -Not -BeNullOrEmpty
+        $lines = @((& $module { param($row) Get-UiDetailCopyText -Row $row } $row) -split "`r`n")
+        $lines[3] | Should -BeExactly $row.Finding
+        $lines | Should -Contain "Next step: $($row.NextStep)"
+        $lines | Should -Contain "Still to confirm: $($row.ToConfirm)"
+        # Nothing is said twice.
+        @($lines | Where-Object { $_ -eq $row.Detail }) | Should -HaveCount 0
+    }
+    It 'leaves both parts out of the copy when a check has neither' {
+        $row = @($goodRows | Where-Object { $_.NextStep -eq '' -and $_.ToConfirm -eq '' })[0]
+        $row | Should -Not -BeNullOrEmpty
+        $text = & $module { param($row) Get-UiDetailCopyText -Row $row } $row
+        $text | Should -Not -Match 'Next step:'
+        $text | Should -Not -Match 'Still to confirm:'
+    }
+    It 'has a place for both parts in the detail pane, each under a heading' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ })
+        foreach ($name in @('DetailNextSection', 'DetailNext', 'DetailConfirmSection', 'DetailConfirm')) { $names | Should -Contain $name }
+        $names.IndexOf('DetailText') | Should -BeLessThan $names.IndexOf('DetailNextSection')
+        $names.IndexOf('DetailConfirmSection') | Should -BeLessThan $names.IndexOf('DetailEvidenceSection')
+        @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Next step' }) | Should -HaveCount 1
+        @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Still to confirm' }) | Should -HaveCount 1
+    }
+    It 'fills the detail pane and hides a part with nothing to say' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('detail-' + [guid]::NewGuid().ToString('N'))
+        $script = {
+            param($Manifest, $Folder, $Json)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder, $Json)
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder (Join-Path -Path $Folder -ChildPath 'memory')
+                try {
+                    $window.Content.Measure([System.Windows.Size]::new(1000, 680))
+                    $window.Content.Arrange([System.Windows.Rect]::new(0, 0, 1000, 680))
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $rows = @(ConvertTo-UiResultRow -Result @(ConvertFrom-Json -InputObject $Json))
+                    $list = [System.Collections.ArrayList]::new()
+                    foreach ($row in $rows) { [void]$list.Add($row) }
+                    $control.ResultList.ItemsSource = $list
+                    $control.ResultList.SelectedIndex = 0
+                    Show-UiResultDetail
+                    $out.Text1 = [string]$control.DetailText.Text
+                    $out.Next1 = [string]$control.DetailNext.Text
+                    $out.NextShown1 = [string]$control.DetailNextSection.Visibility
+                    $out.Confirm1 = [string]$control.DetailConfirm.Text
+                    $out.ConfirmShown1 = [string]$control.DetailConfirmSection.Visibility
+                    $control.ResultList.SelectedIndex = 1
+                    Show-UiResultDetail
+                    $out.Text2 = [string]$control.DetailText.Text
+                    $out.NextShown2 = [string]$control.DetailNextSection.Visibility
+                    $out.ConfirmShown2 = [string]$control.DetailConfirmSection.Visibility
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Folder $Json
+        }.ToString()
+        $with = @($poorResults | Where-Object { $_.NextStep -ne '' -and $_.ToConfirm -ne '' })[0]
+        $without = @($goodResults | Where-Object { $_.Status -eq 'Pass' -and [string]$_.ToConfirm -eq '' })[0]
+        $json = ConvertTo-Json -InputObject @($with, $without) -Depth 6
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder, $json))
+        $result[0].Text1 | Should -BeExactly $with.Finding
+        $result[0].Next1 | Should -BeExactly $with.NextStep
+        $result[0].NextShown1 | Should -Be 'Visible'
+        $result[0].Confirm1 | Should -BeExactly $with.ToConfirm
+        $result[0].ConfirmShown1 | Should -Be 'Visible'
+        $result[0].Text2 | Should -BeExactly $without.Finding
+        $result[0].NextShown2 | Should -Be 'Collapsed'
+        $result[0].ConfirmShown2 | Should -Be 'Collapsed'
+    }
+    It 'says "1 more line" and not "1 more lines"' {
+        $lines = @(1..41 | ForEach-Object { "Line $_" })
+        $view = @(& $module { param($lines) Get-UiEvidenceView -Evidence $lines } $lines)
+        $view[40] | Should -BeExactly '1 more line is not shown here. The report has every line, and Copy copies every line.'
     }
 }

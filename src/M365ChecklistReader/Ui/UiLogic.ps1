@@ -605,6 +605,14 @@ function ConvertTo-UiResultRow {
 
     foreach ($item in @(Get-ItemList $Result)) {
         $style = Get-UiStatusStyle -Status ([string]$item.Status)
+        # The words of the status are the ones the result carries, as in the report:
+        # a pass on a partly automated check says that it covers only what the tool
+        # can measure. A result from an older version falls back to the plain words.
+        $label = Get-ResultField $item 'StatusLabel'
+        $finding = Get-ResultField $item 'Finding'
+        if ([string]::IsNullOrWhiteSpace($finding)) { $finding = [string]$item.Detail }
+        $nextStep = ''
+        if (@('Fail', 'Warning') -contains [string]$item.Status) { $nextStep = ([string]$item.NextStep).Trim() }
         $evidence = @(Get-ItemList $item.Evidence | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         $cis = ([string]$item.CisReference).Trim()
         if ($cis -match '^(?i)none\.?$') { $cis = '' }
@@ -625,16 +633,19 @@ function ConvertTo-UiResultRow {
             ListTitle      = $listTitle
             SearchText     = $listTitle
             Status         = [string]$item.Status
-            StatusLabel    = $style.Label
+            StatusLabel    = $label
             Shape          = $style.Shape
             ShapeName      = $style.ShapeName
             Muted          = $false
             Detail         = [string]$item.Detail
+            Finding        = $finding
+            NextStep       = $nextStep
+            ToConfirm      = ([string]$item.ToConfirm).Trim()
             Evidence       = $evidence
             CisReference   = $cis
             Licence        = $licence
             Method         = $method
-            AccessibleName = "Check $listTitle Status: $($style.Label)."
+            AccessibleName = "Check $listTitle Status: $label."
         }
     }
 }
@@ -702,7 +713,9 @@ function Get-UiEvidenceView {
         return $all
     }
     $left = $all.Count - $Max
-    return @($all | Select-Object -First $Max) + "$left more lines are not shown here. The report has every line, and Copy copies every line."
+    $note = "$left more lines are not shown here. The report has every line, and Copy copies every line."
+    if ($left -eq 1) { $note = '1 more line is not shown here. The report has every line, and Copy copies every line.' }
+    return @($all | Select-Object -First $Max) + $note
 }
 
 function Get-UiDetailCopyText {
@@ -714,7 +727,17 @@ function Get-UiDetailCopyText {
     $line.Add([string]$Row.ListTitle)
     $line.Add("Status: $($Row.StatusLabel)")
     $line.Add('')
-    $line.Add([string]$Row.Detail)
+    $finding = [string]$Row.Finding
+    if ([string]::IsNullOrWhiteSpace($finding)) { $finding = [string]$Row.Detail }
+    $line.Add($finding)
+    if (-not [string]::IsNullOrWhiteSpace([string]$Row.NextStep)) {
+        $line.Add('')
+        $line.Add("Next step: $($Row.NextStep)")
+    }
+    if (-not [string]::IsNullOrWhiteSpace([string]$Row.ToConfirm)) {
+        $line.Add('')
+        $line.Add("Still to confirm: $($Row.ToConfirm)")
+    }
     $evidence = @(Get-ItemList $Row.Evidence)
     if ($evidence.Count -gt 0) {
         $line.Add('')

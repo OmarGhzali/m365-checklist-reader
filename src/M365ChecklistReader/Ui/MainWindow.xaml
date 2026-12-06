@@ -1691,6 +1691,16 @@
                                 <TextBlock Style="{StaticResource Text.Label}" Text="What this means"/>
                                 <TextBox x:Name="DetailText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="What this means"/>
 
+                                <!-- The same two parts as the report: what to do first, and what a person must still confirm. -->
+                                <StackPanel x:Name="DetailNextSection">
+                                    <TextBlock Style="{StaticResource Text.Label}" Text="Next step"/>
+                                    <TextBox x:Name="DetailNext" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="Next step"/>
+                                </StackPanel>
+                                <StackPanel x:Name="DetailConfirmSection">
+                                    <TextBlock Style="{StaticResource Text.Label}" Text="Still to confirm"/>
+                                    <TextBox x:Name="DetailConfirm" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="Still to confirm"/>
+                                </StackPanel>
+
                                 <StackPanel x:Name="DetailEvidenceSection">
                                     <TextBlock Style="{StaticResource Text.Label}" Text="Evidence"/>
                                     <ItemsControl x:Name="DetailEvidenceList" Focusable="False" IsTabStop="False" AutomationProperties.Name="Evidence">

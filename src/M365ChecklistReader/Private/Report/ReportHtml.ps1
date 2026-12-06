@@ -414,7 +414,7 @@ function ConvertTo-HtmlReport {
     $html.Add('<thead><tr><th scope="col" class="num">Check</th><th scope="col">Status</th><th scope="col">Title</th></tr></thead>')
     $html.Add('<tbody>')
     foreach ($item in $model.Results) {
-        $html.Add("<tr><td class=""num"">$([int]$item.Number)</td><td class=""status"">$(Get-ReportStatusTag -Status ([string]$item.Status))</td><td><a href=""#$(Get-ReportCheckAnchor $item)"">$(ConvertTo-HtmlText $item.Title)</a></td></tr>")
+        $html.Add("<tr><td class=""num"">$([int]$item.Number)</td><td class=""status"">$(Get-ReportStatusTag -Status ([string]$item.Status) -Label (Get-ResultField $item 'StatusLabel'))</td><td><a href=""#$(Get-ReportCheckAnchor $item)"">$(ConvertTo-HtmlText $item.Title)</a></td></tr>")
     }
     $html.Add('</tbody>')
     $html.Add('</table>')

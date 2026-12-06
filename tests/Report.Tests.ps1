@@ -572,6 +572,12 @@ Describe 'What the reports say about each check' {
         $goodMarkdown | Should -Match '(?m)^- Status: \*\*Pass: the part the tool can measure\*\*\n- Still to confirm: The tool cannot tell whether each person should hold the role'
         $goodHtml | Should -Match 'Pass: the part the tool can measure</span>\n<p><span class="label">Still to confirm:</span> The tool cannot tell'
     }
+    It 'says the same in the table of all 24 checks, in both formats' {
+        $goodHtml | Should -Match '<td class="num">1</td><td class="status"><span class="tag s-Pass">.*?Pass: the part the tool can measure</span></td>'
+        $goodHtml | Should -Match '<td class="num">6</td><td class="status"><span class="tag s-Pass">.*?</svg>Pass</span></td>'
+        $goodMarkdown | Should -Match '(?m)^\| 1 \| Pass: the part the tool can measure \| '
+        $goodMarkdown | Should -Match '(?m)^\| 6 \| Pass \| '
+    }
     It 'keeps the plain word for a pass on a fully automated check' {
         @($goodResults | Where-Object { $_.Id -eq 'A6' })[0].StatusLabel | Should -Be 'Pass'
     }
