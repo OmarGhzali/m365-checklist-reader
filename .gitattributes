@@ -9,3 +9,5 @@
 *.png binary
 # A .cmd file needs Windows line endings, also when the repository is downloaded as a ZIP.
 *.cmd text eol=crlf
+# The stored English output is compared byte by byte, so it keeps one kind of line ending.
+tests/baseline/** text eol=lf

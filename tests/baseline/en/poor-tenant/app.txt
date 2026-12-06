@@ -1,0 +1,530 @@
+Summary: 9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.
+First: Look at these first: checks 5, 1, 7, 16 and 2.
+
+AccessibleName: Check 1. Everyone with full admin rights is listed, and cut to the people who should hold them. Status: Fail.
+CisReference: CIS 1.1.3
+Detail: Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.
+Evidence: Users holding Global Administrator: 1. || Cara Example (cara@example.org) [active] || Eligible assignments were not read.
+Finding: Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A1
+Licence: Eligible (just in time) role assignments need Microsoft Entra ID P2. They were not read, so the list shows active assignments only.
+ListTitle: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
+Method: Partly automated. Data source: Microsoft Graph: directory role assignments and eligible assignments.
+Muted: False
+NextStep: Bring the number of Global Administrators to between 2 and 4.
+Number: 1
+SearchText: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: Everyone with full admin rights is listed, and cut to the people who should hold them.
+ToConfirm: 
+
+AccessibleName: Check 2. Every other admin role is listed and cut to need. Status: Warning.
+CisReference: 
+Detail: A guest, or a principal the tool could not identify, holds an admin role. Review these first. The tool cannot tell whether a role is still needed. A person must confirm each one.
+Evidence: Other admin roles held by people, groups or applications of this tenant: 2. Assignments: 2. || Helpdesk Administrator: 99999999-9999-9999-9999-999999999999 [active, not identified in this tenant] || User Administrator: Outside Helper (helper_example.net#EXT#@fabrikam.onmicrosoft.com) [active, guest] || Roles held by Microsoft's own services: 2. Microsoft sets these up so that its services work. They are not counted above. || A role that Microsoft Graph gives no name for (ID ffffffff): Example Portal Service [Microsoft service] || Directory Readers: Example Sync Service [Microsoft service] || Eligible assignments were not read.
+Finding: A guest, or a principal the tool could not identify, holds an admin role. Review these first.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A2
+Licence: Eligible (just in time) role assignments need Microsoft Entra ID P2. They were not read, so the list shows active assignments only.
+ListTitle: 2. Every other admin role is listed and cut to need.
+Method: Partly automated. Data source: Microsoft Graph: directory role assignments and eligible assignments.
+Muted: False
+NextStep: Review the guest or unidentified holder of an admin role first.
+Number: 2
+SearchText: 2. Every other admin role is listed and cut to need.
+Shape: F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z
+ShapeName: triangle
+Status: Warning
+StatusLabel: Warning
+Title: Every other admin role is listed and cut to need.
+ToConfirm: The tool cannot tell whether a role is still needed. A person must confirm each one.
+
+AccessibleName: Check 3. Standing access held by an IT provider or reseller is listed, and removed where unjustified. Status: Warning.
+CisReference: 
+Detail: Signs of provider access were found. Confirm that each one is justified. The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.
+Evidence: Cross-tenant partners marked as a service provider: 1. || Service provider tenant: 00000000-0000-0000-0000-00000000cccc || Role assignments held by a principal that is not in this tenant: 1. || Helpdesk Administrator: held by a principal with the ID 99999999-9999-9999-9999-999999999999.
+Finding: Signs of provider access were found. Confirm that each one is justified.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A3
+Licence: 
+ListTitle: 3. Standing access held by an IT provider or reseller is listed, and removed where unjustified.
+Method: Partly automated. Data source: Microsoft Graph: cross-tenant access policy partners, and role assignments held by principals outside the tenant.
+Muted: False
+NextStep: Confirm with the business that each sign of provider access is justified.
+Number: 3
+SearchText: 3. Standing access held by an IT provider or reseller is listed, and removed where unjustified.
+Shape: F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z
+ShapeName: triangle
+Status: Warning
+StatusLabel: Warning
+Title: Standing access held by an IT provider or reseller is listed, and removed where unjustified.
+ToConfirm: The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.
+
+AccessibleName: Check 4. An emergency account is created and handed to the business. Status: Manual check.
+CisReference: CIS 1.1.2
+Detail: The tool infers an emergency account from Conditional Access exclusions. That is not possible in this tenant. The tool cannot prove that an emergency account exists, is stored safely or has been handed to the business. Confirm this by hand. CIS recommends two such accounts.
+Evidence: Cloud-only users with an active Global Administrator assignment: 1. || Cara Example (cara@example.org) [active] || Of these, signing in on the tenant's onmicrosoft.com domain: 0. || No enabled Conditional Access policy requires multi-factor sign-in for all users, so there is no exclusion to look for.
+Finding: The tool infers an emergency account from Conditional Access exclusions. That is not possible in this tenant.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A4
+Licence: 
+ListTitle: 4. An emergency account is created and handed to the business.
+Method: Partly automated. Data source: Microsoft Graph: Global Administrator assignments and Conditional Access exclusions. Inferred only.
+Muted: False
+NextStep: 
+Number: 4
+SearchText: 4. An emergency account is created and handed to the business.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: An emergency account is created and handed to the business.
+ToConfirm: The tool cannot prove that an emergency account exists, is stored safely or has been handed to the business. Confirm this by hand. CIS recommends two such accounts.
+
+AccessibleName: Check 5. Multi-factor sign-in is required for everyone. Status: Fail.
+CisReference: CIS 5.2.2
+Detail: Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything. The tool does not read the older per-user multi-factor settings. Look at those by hand.
+Evidence: Security defaults are off. || Conditional Access policies read: 1. || Report-only policy, not enforced: 'MFA for everyone (testing)'.
+Finding: Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A5
+Licence: Conditional Access needs Microsoft Entra ID P1. Without it, security defaults are the option that is available.
+ListTitle: 5. Multi-factor sign-in is required for everyone.
+Method: Automated. Data source: Microsoft Graph: security defaults and Conditional Access policies.
+Muted: False
+NextStep: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.
+Number: 5
+SearchText: 5. Multi-factor sign-in is required for everyone.
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: Multi-factor sign-in is required for everyone.
+ToConfirm: The tool does not read the older per-user multi-factor settings. Look at those by hand.
+
+AccessibleName: Check 6. Text-message codes are off, and an authenticator app or passkey is on. Status: Fail.
+CisReference: CIS 5.2.3
+Detail: Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, so that nobody is locked out, then switch text messages off.
+Evidence: Text-message codes (SMS): enabled. || Voice calls: enabled. || Microsoft Authenticator app: enabled. || Passkeys (FIDO2 security keys): disabled. || Move from the older method settings: not started. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there. || The registration report was not read. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.
+Finding: Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, so that nobody is locked out, then switch text messages off.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A6
+Licence: The registration report needs Microsoft Entra ID P1. The policy itself can be read without it.
+ListTitle: 6. Text-message codes are off, and an authenticator app or passkey is on.
+Method: Automated. Data source: Microsoft Graph: authentication methods policy and the user registration report.
+Muted: False
+NextStep: Move people to an authenticator app or a passkey, then switch text-message codes off.
+Number: 6
+SearchText: 6. Text-message codes are off, and an authenticator app or passkey is on.
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: Text-message codes are off, and an authenticator app or passkey is on.
+ToConfirm: 
+
+AccessibleName: Check 7. Older sign-in methods that skip multi-factor are blocked. Status: Fail.
+CisReference: CIS 5.2.2.3
+Detail: Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.
+Evidence: Security defaults are off. || Sign-in logs were not read, so the tool could not look for sign-ins with an older method. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.
+Finding: Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A7
+Licence: Conditional Access and sign-in logs need Microsoft Entra ID P1. Without it, security defaults block older sign-in methods.
+ListTitle: 7. Older sign-in methods that skip multi-factor are blocked.
+Method: Automated. Data source: Microsoft Graph: security defaults, Conditional Access policies and sign-in logs.
+Muted: False
+NextStep: Block older sign-in methods, after checking what still uses them.
+Number: 7
+SearchText: 7. Older sign-in methods that skip multi-factor are blocked.
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: Older sign-in methods that skip multi-factor are blocked.
+ToConfirm: 
+
+AccessibleName: Check 8. Sign-in logs are read for the period the licence covers. Status: Not available.
+CisReference: 
+Detail: Sign-in logs could not be read, so this check was not evaluated. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.
+Evidence: 
+Finding: Sign-in logs could not be read, so this check was not evaluated. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.
+Group: A
+GroupHeading: A. Accounts and sign-in
+Id: A8
+Licence: Reading sign-in logs through Microsoft Graph needs Microsoft Entra ID P1 or P2. How far back the logs go depends on the licence.
+ListTitle: 8. Sign-in logs are read for the period the licence covers.
+Method: Partly automated. Data source: Microsoft Graph: interactive sign-in logs. Summary only.
+Muted: False
+NextStep: 
+Number: 8
+SearchText: 8. Sign-in logs are read for the period the licence covers.
+Shape: M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z
+ShapeName: dash
+Status: NotAvailable
+StatusLabel: Not available
+Title: Sign-in logs are read for the period the licence covers.
+ToConfirm: 
+
+AccessibleName: Check 9. Every registered application is listed with its permissions. Status: Manual check.
+CisReference: CIS 5.1.5 (related section, not an exact match)
+Detail: The tool lists the applications and what they can reach. The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+Evidence: App registrations created in this tenant: 1. || Applications listed: 9. Of these, Microsoft's own: 2. Other Microsoft applications, with no delegated permissions, are not listed: 180. || Applications with application permissions: 2. || Applications with delegated permissions for all users: 5. With delegated permissions for single users: 1. || [Microsoft application] Graph Explorer (ID de8bc8b5): delegated permissions on Microsoft Graph, for all users by an administrator: openid, profile, Sites.ReadWrite.All. || Old Mail Migration (ID cccccccc): application permissions on Microsoft Graph: Mail.ReadWrite; application permissions on Office 365 Exchange Online: full_access_as_app. || [Microsoft application. This tool signs in through it.] Microsoft Graph Command Line Tools (ID 14d82eec): delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, offline_access, openid, Directory.Read.All, Directory.AccessAsUser.All, Directory.ReadWrite.All, Policy.Read.All. || Microsoft Graph Explorer Helper (ID cccc0008): delegated permissions on Microsoft Graph, for all users by an administrator: Files.Read.All, offline_access. || Sales Connector (ID cccc0005): application permissions on Microsoft Graph: Mail.Send, User.Read.All; application permissions on Office 365 Exchange Online: Mail.Send, full_access_as_app; application permissions on Windows Azure Active Directory: a permission the resource no longer names (ID eeeeeeee); delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, openid, profile, offline_access, Calendars.Read, Calendars.Read.Shared, Contacts.Read, Contacts.Read.Shared, Tasks.Read, Tasks.Read.Shared, People.Read, Notes.Read, Notes.Read.All, Group.Read.All, Team.ReadBasic.All, Channel.ReadBasic.All, Chat.ReadBasic, Presence.Read, Presence.Read.All, MailboxSettings.Read, OnlineMeetings.Read, Place.Read.All, Reports.Read.All, Organization.Read.All. || Sales Connector (ID cccccccc): delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, openid. || Calendar Helper (ID cccccccc): delegated permissions on Microsoft Graph, for 2 users by each of them: Mail.Read, offline_access. || Applications with no permissions granted: 2. Old Notes Tool (ID cccc0006); Team Wiki (ID cccc0007).
+Finding: The tool lists the applications and what they can reach.
+Group: B
+GroupHeading: B. Applications
+Id: B9
+Licence: 
+ListTitle: 9. Every registered application is listed with its permissions.
+Method: Partly automated. Data source: Microsoft Graph: app registrations, service principals, application permissions and delegated permission grants.
+Muted: False
+NextStep: 
+Number: 9
+SearchText: 9. Every registered application is listed with its permissions.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: Every registered application is listed with its permissions.
+ToConfirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+
+AccessibleName: Check 10. Unused applications are removed. Status: Warning.
+CisReference: CIS 5.1.5 (related section, not an exact match)
+Detail: Some applications show no recent sign-in. They may be unused. Before removing one, confirm that nothing depends on it. Some applications work without signing in.
+Evidence: Enabled applications not owned by Microsoft: 7. || With no sign-in in the last 90 days: 2. || Old Mail Migration (ID cccccccc): last sign-in 1 February 2023. || Old Notes Tool (ID cccc0006): no sign-in recorded. || The date is the newest of every kind of sign-in the report gives: for a person or as the application itself, and as the client or as the resource. || App registrations whose secrets and certificates have all expired: Old Mail Migration (ID cccccccc).
+Finding: Some applications show no recent sign-in. They may be unused.
+Group: B
+GroupHeading: B. Applications
+Id: B10
+Licence: Application sign-in activity needs Microsoft Entra ID P1 or P2. It is read from a beta Microsoft Graph endpoint, which can change.
+ListTitle: 10. Unused applications are removed.
+Method: Partly automated. Data source: Microsoft Graph: service principal sign-in activity (beta endpoint) and app registration credential dates.
+Muted: False
+NextStep: Confirm that nothing depends on each application with no recent sign-in, then remove it.
+Number: 10
+SearchText: 10. Unused applications are removed.
+Shape: F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z
+ShapeName: triangle
+Status: Warning
+StatusLabel: Warning
+Title: Unused applications are removed.
+ToConfirm: Before removing one, confirm that nothing depends on it. Some applications work without signing in.
+
+AccessibleName: Check 11. Permissions are cut to what each app uses. Status: Warning.
+CisReference: CIS 5.1.5 (related section, not an exact match)
+Detail: Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves. The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+Evidence: Applications with a broad tenant-wide permission: 5. Of these, Microsoft's own: 2. || [Microsoft application] Graph Explorer (ID de8bc8b5): delegated permissions on Microsoft Graph, for all users by an administrator: Sites.ReadWrite.All. || Old Mail Migration (ID cccccccc): application permissions on Microsoft Graph: Mail.ReadWrite; application permissions on Office 365 Exchange Online: full_access_as_app. || [Microsoft application. This tool signs in through it.] Microsoft Graph Command Line Tools (ID 14d82eec): delegated permissions on Microsoft Graph, for all users by an administrator: Directory.AccessAsUser.All, Directory.ReadWrite.All. || Microsoft Graph Explorer Helper (ID cccc0008): delegated permissions on Microsoft Graph, for all users by an administrator: Files.Read.All. || Sales Connector (ID cccc0005): application permissions on Microsoft Graph: Mail.Send; application permissions on Office 365 Exchange Online: Mail.Send, full_access_as_app. || A Microsoft application is listed when it holds a broad permission for all users. The application is Microsoft's, but the grant was made in this tenant, and anyone who signs in through the application can use it. || Applications with a broad permission that single users gave for themselves: 1. || Calendar Helper (ID cccccccc): delegated permissions on Microsoft Graph, for 2 users by each of them: Mail.Read.
+Finding: Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves.
+Group: B
+GroupHeading: B. Applications
+Id: B11
+Licence: 
+ListTitle: 11. Permissions are cut to what each app uses.
+Method: Partly automated. Data source: Microsoft Graph: application permissions and delegated permission grants.
+Muted: False
+NextStep: Compare what each application has with what it needs. Start at the top of the application table.
+Number: 11
+SearchText: 11. Permissions are cut to what each app uses.
+Shape: F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z
+ShapeName: triangle
+Status: Warning
+StatusLabel: Warning
+Title: Permissions are cut to what each app uses.
+ToConfirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+
+AccessibleName: Check 12. User consent to new apps is restricted. Status: Fail.
+CisReference: CIS 5.1.5 (related section, not an exact match)
+Detail: Users can give any application access to their own data without an administrator. Restricting new consent does not remove access already given. See checks 9 to 11.
+Evidence: User consent policies assigned: 3. || Users may approve any application, for any permission that does not need an administrator. (Microsoft policy 'microsoft-user-default-legacy') || A policy that Microsoft ships, which this tool does not know. It lets users approve some applications. (Microsoft policy 'microsoft-user-default-future-example') || A custom policy made in this tenant. The tool cannot tell what it allows. To see it, open the Microsoft Entra admin centre, then Enterprise applications, then Consent and permissions. (Policy 'example-consent-policy-v1') || Policies that let the owner of a team or a chat approve an application for it: 1. This check does not cover them. || Users can ask an administrator to approve an application: no. The admin consent request workflow is off.
+Finding: Users can give any application access to their own data without an administrator.
+Group: B
+GroupHeading: B. Applications
+Id: B12
+Licence: 
+ListTitle: 12. User consent to new apps is restricted.
+Method: Automated. Data source: Microsoft Graph: authorization policy and admin consent request policy.
+Muted: False
+NextStep: Stop users approving applications on their own, and send requests to an administrator.
+Number: 12
+SearchText: 12. User consent to new apps is restricted.
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: User consent to new apps is restricted.
+ToConfirm: Restricting new consent does not remove access already given. See checks 9 to 11.
+
+AccessibleName: Check 13. The domain lists which servers may send its mail (SPF). Status: Fail.
+CisReference: 
+Detail: SPF is missing, or allows any server, for: example.org. The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+Evidence: [Fail] example.org: no SPF record.
+Finding: SPF is missing, or allows any server, for: example.org.
+Group: C
+GroupHeading: C. Mail
+Id: C13
+Licence: 
+ListTitle: 13. The domain lists which servers may send its mail (SPF).
+Method: Automated. Data source: DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.
+Muted: False
+NextStep: Publish one SPF record for each domain, ending in -all or ~all.
+Number: 13
+SearchText: 13. The domain lists which servers may send its mail (SPF).
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: The domain lists which servers may send its mail (SPF).
+ToConfirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+
+AccessibleName: Check 14. Outgoing mail is signed (DKIM). Status: Fail.
+CisReference: 
+Detail: DKIM signing is not in place for: example.org. A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.
+Evidence: [Fail] example.org: DKIM signing is switched off in Exchange Online. Selectors with a key in DNS: 0.
+Finding: DKIM signing is not in place for: example.org.
+Group: C
+GroupHeading: C. Mail
+Id: C14
+Licence: 
+ListTitle: 14. Outgoing mail is signed (DKIM).
+Method: Automated. Data source: DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.
+Muted: False
+NextStep: Switch DKIM signing on for each domain.
+Number: 14
+SearchText: 14. Outgoing mail is signed (DKIM).
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: Outgoing mail is signed (DKIM).
+ToConfirm: A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.
+
+AccessibleName: Check 15. Fake email in the business's name is rejected, switched on in two steps (DMARC). Status: Fail.
+CisReference: 
+Detail: There is no usable DMARC record for: example.org. Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
+Evidence: [Fail] example.org: no DMARC record.
+Finding: There is no usable DMARC record for: example.org.
+Group: C
+GroupHeading: C. Mail
+Id: C15
+Licence: 
+ListTitle: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
+Method: Automated. Data source: DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.
+Muted: False
+NextStep: Publish a DMARC record. Start with p=none and a report address.
+Number: 15
+SearchText: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: Fake email in the business's name is rejected, switched on in two steps (DMARC).
+ToConfirm: Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
+
+AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Warning.
+CisReference: CIS 6.2.1
+Detail: Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads. Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+Evidence: Mailboxes read: 4. || Forwarding to an address outside the business: 3. || Mailbox cara@example.org forwards all mail to cara.private@example.net. || Inbox rule '.' on sales@example.org sends mail to Archive (collector@example.net). || Inbox rule 'Old supplier' on dana@example.org sends mail to Erin Example (mail contact, erin@example.net) (rule is disabled). || Forwarding to a recipient the tool could not place: 1. || Mailbox dana@example.org forwards all mail to a recipient the tool could not name (ID 11111111). || A recipient is placed only when it is an address, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A recipient listed here matched none of them. It may have been deleted. || Forwarding inside the business: 3. || Mailbox sales@example.org forwards all mail to Dana Example (dana@example.org). || Inbox rule 'Copy to Cara' on dana@example.org sends mail to Cara Example (cara@example.org). || Inbox rule 'Orders' on cara@example.org sends mail to Warehouse (mail contact, warehouse@example.org), All Staff (group, staff@example.org). || A group is counted as inside the business. The tool does not read the members of a group, so a member outside the business would not show here. || Outbound spam policy 'Default': automatic forwarding to outside addresses is not blocked by this policy (mode On). || Outbound spam policy 'Finance': automatic forwarding to outside addresses is left to Microsoft (mode Automatic). Microsoft documents that this acts as Off, which blocks it, in most tenants, but that it can still act as On in a tenant that already used it before 2021. The tool cannot tell which applies here. Microsoft advises setting On or Off.
+Finding: Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.
+Group: C
+GroupHeading: C. Mail
+Id: C16
+Licence: 
+ListTitle: 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
+Method: Partly automated. Data source: Exchange Online: mailbox forwarding settings, inbox rules, transport rules and outbound spam policy.
+Muted: False
+NextStep: Confirm with the owner of each mailbox that the forwarding is wanted.
+Number: 16
+SearchText: 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
+Shape: F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z
+ShapeName: triangle
+Status: Warning
+StatusLabel: Warning
+Title: Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
+ToConfirm: Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+
+AccessibleName: Check 17. A record is kept of who opens each mailbox. Status: Fail.
+CisReference: CIS 6.1
+Detail: Mailbox auditing is switched off for the whole organisation. After an incident, there would be no record of what was opened. The logs must be on beforehand.
+Evidence: Mailbox auditing is switched off for the organisation. || Mailboxes read: 4. Mailboxes of the business, such as people's and shared ones: 3. Mailboxes that Microsoft 365 makes for itself: 1. || Mailboxes of the business with auditing switched off on the mailbox: 2 of 3. || cara@example.org || sales@example.org || Mailboxes that Microsoft 365 makes for itself with auditing switched off on the mailbox: 1 of 1. These do not count against this check. || DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}@fabrikam.onmicrosoft.com (discovery search mailbox) || Accounts whose mailbox access is not recorded (audit bypass): 1. || svc-archive
+Finding: Mailbox auditing is switched off for the whole organisation. After an incident, there would be no record of what was opened. The logs must be on beforehand.
+Group: C
+GroupHeading: C. Mail
+Id: C17
+Licence: Which actions are recorded, and for how long, depend on the licence and settings.
+ListTitle: 17. A record is kept of who opens each mailbox.
+Method: Automated. Data source: Exchange Online: organisation configuration, mailbox audit settings and audit bypass associations.
+Muted: False
+NextStep: Switch mailbox auditing on for the organisation.
+Number: 17
+SearchText: 17. A record is kept of who opens each mailbox.
+Shape: M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z
+ShapeName: cross
+Status: Fail
+StatusLabel: Fail
+Title: A record is kept of who opens each mailbox.
+ToConfirm: 
+
+AccessibleName: Check 18. Anti-phishing and link protection are reviewed. Status: Warning.
+CisReference: CIS 2.1
+Detail: Spoof intelligence is off in the default anti-phishing policy. A person must review the settings against what the licence offers, and say if something needs a different one. No filter catches everything.
+Evidence: Anti-phishing policies: 1. || Anti-phishing policy 'Office365 AntiPhish Default' (the default policy): spoof intelligence off, mailbox intelligence off. Its own 'enabled' field reads off. Microsoft documents that field as reserved for its own use, and that the default policy cannot be switched off, so the tool does not count it as off. || Mailbox intelligence and the phishing threshold are used only with Microsoft Defender for Office 365. || Safe Links commands are not available in this tenant. The licence may not include Microsoft Defender for Office 365. || Spoof intelligence is off in the default anti-phishing policy.
+Finding: Spoof intelligence is off in the default anti-phishing policy.
+Group: C
+GroupHeading: C. Mail
+Id: C18
+Licence: Safe Links and the stronger anti-phishing options need Microsoft Defender for Office 365. The basic anti-phishing policy is part of every Exchange Online licence.
+ListTitle: 18. Anti-phishing and link protection are reviewed.
+Method: Partly automated. Data source: Exchange Online: anti-phishing policies, Safe Links policies and rules. The tool lists the settings. It tests two of them: whether spoof intelligence is on in the default anti-phishing policy, and whether a Safe Links policy covers email.
+Muted: False
+NextStep: Review the anti-phishing and link protection settings that the tool points at.
+Number: 18
+SearchText: 18. Anti-phishing and link protection are reviewed.
+Shape: F0 M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z
+ShapeName: triangle
+Status: Warning
+StatusLabel: Warning
+Title: Anti-phishing and link protection are reviewed.
+ToConfirm: A person must review the settings against what the licence offers, and say if something needs a different one. No filter catches everything.
+
+AccessibleName: Check 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft. Status: Manual check.
+CisReference: 
+Detail: The tool cannot check this. In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.
+Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
+Finding: The tool cannot check this.
+Group: D
+GroupHeading: D. Backup and recovery
+Id: D19
+Licence: 
+ListTitle: 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
+Method: Manual. Data source: None. The backup is outside the tenant.
+Muted: False
+NextStep: 
+Number: 19
+SearchText: 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
+ToConfirm: In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.
+
+AccessibleName: Check 20. The storage account is in the business's name, and its country is written in the scope. Status: Manual check.
+CisReference: 
+Detail: The tool cannot check this. Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept.
+Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
+Finding: The tool cannot check this.
+Group: D
+GroupHeading: D. Backup and recovery
+Id: D20
+Licence: 
+ListTitle: 20. The storage account is in the business's name, and its country is written in the scope.
+Method: Manual. Data source: None. The backup is outside the tenant.
+Muted: False
+NextStep: 
+Number: 20
+SearchText: 20. The storage account is in the business's name, and its country is written in the scope.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: The storage account is in the business's name, and its country is written in the scope.
+ToConfirm: Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept.
+
+AccessibleName: Check 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. Status: Manual check.
+CisReference: 
+Detail: The tool cannot check this. In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.
+Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
+Finding: The tool cannot check this.
+Group: D
+GroupHeading: D. Backup and recovery
+Id: D21
+Licence: 
+ListTitle: 21. The time that copies are kept is set, and the key that writes them cannot read or delete them.
+Method: Manual. Data source: None. The backup is outside the tenant.
+Muted: False
+NextStep: 
+Number: 21
+SearchText: 21. The time that copies are kept is set, and the key that writes them cannot read or delete them.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: The time that copies are kept is set, and the key that writes them cannot read or delete them.
+ToConfirm: In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.
+
+AccessibleName: Check 22. SharePoint and OneDrive are covered the same way. Status: Manual check.
+CisReference: 
+Detail: The tool cannot check this. In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.
+Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
+Finding: The tool cannot check this.
+Group: D
+GroupHeading: D. Backup and recovery
+Id: D22
+Licence: 
+ListTitle: 22. SharePoint and OneDrive are covered the same way.
+Method: Manual. Data source: None. The backup is outside the tenant.
+Muted: False
+NextStep: 
+Number: 22
+SearchText: 22. SharePoint and OneDrive are covered the same way.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: SharePoint and OneDrive are covered the same way.
+ToConfirm: In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.
+
+AccessibleName: Check 23. A daily signal and any failures are sent to an address outside Microsoft 365. Status: Manual check.
+CisReference: 
+Detail: The tool cannot check this. Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them.
+Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
+Finding: The tool cannot check this.
+Group: D
+GroupHeading: D. Backup and recovery
+Id: D23
+Licence: 
+ListTitle: 23. A daily signal and any failures are sent to an address outside Microsoft 365.
+Method: Manual. Data source: None. The backup is outside the tenant.
+Muted: False
+NextStep: 
+Number: 23
+SearchText: 23. A daily signal and any failures are sent to an address outside Microsoft 365.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: A daily signal and any failures are sent to an address outside Microsoft 365.
+ToConfirm: Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them.
+
+AccessibleName: Check 24. One mailbox is restored with the business, and the date is recorded. Status: Manual check.
+CisReference: 
+Detail: The tool cannot check this. Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.
+Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
+Finding: The tool cannot check this.
+Group: D
+GroupHeading: D. Backup and recovery
+Id: D24
+Licence: 
+ListTitle: 24. One mailbox is restored with the business, and the date is recorded.
+Method: Manual. Data source: None. The backup is outside the tenant.
+Muted: False
+NextStep: 
+Number: 24
+SearchText: 24. One mailbox is restored with the business, and the date is recorded.
+Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
+ShapeName: ring
+Status: Manual
+StatusLabel: Manual check
+Title: One mailbox is restored with the business, and the date is recorded.
+ToConfirm: Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.

@@ -105,3 +105,35 @@ function Get-TestTokenPattern {
         '(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----'
     )
 }
+
+function Get-TestBaselineText {
+    # The English output for one fixture, as text that can be compared byte by
+    # byte with the stored copy in tests/baseline: both reports, and what the app
+    # window says about each check. The one thing that changes from day to day,
+    # the date of evaluation, is replaced by a fixed word.
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    $snapshot = Get-TestSnapshot -Name $Name
+    $results = @(Test-M365Checklist -Snapshot $snapshot)
+    $module = Get-Module -Name M365ChecklistReader
+    $lines = New-Object 'System.Collections.Generic.List[string]'
+    $lines.Add('Summary: ' + [string](& $module { param($r) Get-UiSummarySentence -Result $r } $results))
+    $lines.Add('First: ' + [string](& $module { param($r) Get-AttentionOrderText -Result $r } $results))
+    foreach ($row in @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $results)) {
+        $lines.Add('')
+        foreach ($property in @($row.PSObject.Properties | Sort-Object -Property Name)) {
+            $value = $property.Value
+            if ($null -eq $value) { $value = '' }
+            elseif ($value -is [string]) { }
+            elseif ($value -is [System.Collections.IEnumerable]) { $value = (@($value | ForEach-Object { [string]$_ }) -join ' || ') }
+            $lines.Add("$($property.Name): $value")
+        }
+    }
+    $day = 'Evaluated with version (\S+) on \d{1,2} \S+ \d{4}\.'
+    $fixed = 'Evaluated with version $1 on DATE.'
+    return @{
+        'report.md'   = ((ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown).Replace("`r`n", "`n") -replace $day, $fixed)
+        'report.html' = ((ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html).Replace("`r`n", "`n") -replace $day, $fixed)
+        'app.txt'     = (($lines.ToArray() -join "`n") + "`n")
+    }
+}
