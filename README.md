@@ -91,7 +91,7 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 - The list at the left shows the checks in groups A to D, each with the shape of its status first and the name of the status under its title. Choose a check to see what it means, the evidence, how it is checked, the related CIS reference and any licence note. **Copy** copies the detail of that check as text.
 - **Open the report** opens the HTML report in your browser. The report is a file on your PC.
 - **Open the folder** shows the files in File Explorer.
-- **Start again** goes back to the start screen.
+- **Back to start**, at the top right, goes back to the start screen. The report stays saved, and what you chose on the start screen is kept, so you can read again without closing the app. A new folder is suggested for the next report.
 
 After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the results screen. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. The sign-in to Microsoft Graph is kept inside the app and is not saved for later. This is meant to leave other PowerShell windows signed in; it has not yet been confirmed with a live sign-in.
 

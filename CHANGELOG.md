@@ -6,6 +6,11 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. One of those reads was complete, with Exchange Online. The changes made after the latest read are listed first.
 
+### The way back to the start screen
+
+- The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.
+- The About sheet opens with the focus on its Close button, with no ring round the title. A screen reader still hears the title and the owner, as the start of the name of that button. F1 and Escape work as before, and the focus goes back to where it was.
+
 ### Mail contacts and groups as forwarding targets
 
 A later read placed almost every forwarding target. One was left as "address not resolved", because it was not a mailbox.
