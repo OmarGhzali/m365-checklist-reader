@@ -7,7 +7,17 @@ function Invoke-SessionSignOut {
     # With -ExchangeOnly the Microsoft Graph session is left as it is.
     param([switch]$ExchangeOnly)
 
+    # A sign-in that this run started when there was no session, and that did not
+    # return, may have completed since. If a session exists now, it is the tool's.
     $ended = New-Object 'System.Collections.Generic.List[string]'
+    if (-not $ExchangeOnly -and $script:SessionOpened.GraphStarted -and -not $script:SessionOpened.Graph) {
+        $script:SessionOpened.Graph = [bool](Test-GraphSessionOpen)
+    }
+    if ($script:SessionOpened.ExchangeStarted -and -not $script:SessionOpened.Exchange) {
+        $script:SessionOpened.Exchange = [bool](Test-ExchangeSessionOpen)
+    }
+    if (-not $ExchangeOnly) { $script:SessionOpened.GraphStarted = $false }
+    $script:SessionOpened.ExchangeStarted = $false
     if ($script:SessionOpened.Graph -and -not $ExchangeOnly) {
         $script:SessionOpened.Graph = $false
         try {

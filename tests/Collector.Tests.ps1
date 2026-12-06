@@ -317,7 +317,7 @@ Describe 'Signing out of the sessions the tool opened' {
     }
     AfterEach {
         # Clear what the module remembers about sessions, so that each test starts clean.
-        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false }
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false; $script:SessionOpened.GraphStarted = $false; $script:SessionOpened.ExchangeStarted = $false }
         Uninstall-CollectorStub
     }
 
@@ -375,6 +375,70 @@ Describe 'Signing out of the sessions the tool opened' {
         $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
         ($commands -join ',') | Should -Be 'Connect-MgGraph,Disconnect-MgGraph'
         Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') | Should -BeFalse
+    }
+    It 'signs out of a Microsoft Graph session that opened although its sign-in did not return cleanly' {
+        # A read that is stopped during the sign-in never reaches the line after it.
+        # If the sign-in then completes, there is a session that nothing recorded.
+        Uninstall-CollectorStub
+        Install-CollectorStub -NotConnected -OpenThenFail Graph
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-late-graph'
+        { Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -SignOut -WarningAction SilentlyContinue } | Should -Throw
+        $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
+        ($commands -join ',') | Should -Be 'Connect-MgGraph,Disconnect-MgGraph'
+        $global:M365StubSession.Graph | Should -BeFalse
+    }
+    It 'signs out of an Exchange Online session that opened although its sign-in did not return cleanly' {
+        Uninstall-CollectorStub
+        Install-CollectorStub -NotConnected -OpenThenFail Exchange
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-late-exchange'
+        $summary = Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -SignOut -WarningAction SilentlyContinue
+        $commands = @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' } | ForEach-Object { $_.Command })
+        ($commands -join ',') | Should -Be 'Connect-MgGraph,Connect-ExchangeOnline,Disconnect-MgGraph,Disconnect-ExchangeOnline'
+        (@($summary.SignedOut) -join ',') | Should -Be 'Microsoft Graph,Exchange Online'
+        $global:M365StubSession.Exchange | Should -BeFalse
+        # Nothing was read through the session that the tool did not check.
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Get-Mailbox' }) | Should -HaveCount 0
+    }
+    It 'signs out of a session that appeared only after its sign-in was left behind' {
+        Uninstall-CollectorStub
+        Install-CollectorStub -NotConnected
+        $module = Get-Module -Name M365ChecklistReader
+        # The sign-ins were started and nothing was recorded as opened.
+        & $module { $script:SessionOpened.GraphStarted = $true; $script:SessionOpened.ExchangeStarted = $true }
+        (@(& $module { Invoke-SessionSignOut }) -join ',') | Should -Be ''
+        # Started again, and this time the sessions exist when the sign-out looks.
+        & $module { $script:SessionOpened.GraphStarted = $true; $script:SessionOpened.ExchangeStarted = $true }
+        $global:M365StubSession.Graph = $true
+        $global:M365StubSession.Exchange = $true
+        (@(& $module { Invoke-SessionSignOut }) -join ',') | Should -Be 'Microsoft Graph,Exchange Online'
+        # A sign-in that was not started in this run is not followed.
+        $global:M365StubSession.Graph = $true
+        $global:M365StubSession.Exchange = $true
+        (@(& $module { Invoke-SessionSignOut }) -join ',') | Should -Be ''
+    }
+    It 'does not sign out a session that failed to open' {
+        Uninstall-CollectorStub
+        Install-CollectorStub -NotConnected -CancelExchange
+        $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-not-opened'
+        $summary = Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -SignOut -WarningAction SilentlyContinue
+        (@($summary.SignedOut) -join ',') | Should -Be 'Microsoft Graph'
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Disconnect-ExchangeOnline' }) | Should -HaveCount 0
+    }
+    It 'does not take a session that a person opened later for one of its own' {
+        # Run one: the sign-in fails and no session opens. No -SignOut.
+        Uninstall-CollectorStub
+        Install-CollectorStub -NotConnected -CancelExchange
+        Invoke-M365ChecklistReader -OutputPath (Join-Path -Path $TestDrive -ChildPath 'sign-out-own-1') -SkipDns -WarningAction SilentlyContinue | Out-Null
+        # The person signs out of Microsoft Graph, then opens both sessions by hand.
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false }
+        $global:M365StubSession.Graph = $true
+        $global:M365StubSession.Exchange = $true
+        $global:M365StubSession.CancelExchange = $false
+        $global:M365StubCalls.Clear()
+        # Run two, with -SignOut: both sessions were there before it started.
+        $summary = Invoke-M365ChecklistReader -OutputPath (Join-Path -Path $TestDrive -ChildPath 'sign-out-own-2') -SkipDns -SignOut -WarningAction SilentlyContinue
+        @($summary.SignedOut) | Should -HaveCount 0
+        @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' }) | Should -HaveCount 0
     }
     It 'signs out once only' {
         $folder = Join-Path -Path $TestDrive -ChildPath 'sign-out-once'
@@ -461,7 +525,7 @@ Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
         }
     }
     AfterEach {
-        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false }
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false; $script:SessionOpened.GraphStarted = $false; $script:SessionOpened.ExchangeStarted = $false }
         Uninstall-CollectorStub
     }
 
@@ -558,7 +622,7 @@ Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
 
 Describe 'The older sign-in window for Exchange Online' {
     AfterEach {
-        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false }
+        & (Get-Module -Name M365ChecklistReader) { $script:SessionOpened.Graph = $false; $script:SessionOpened.Exchange = $false; $script:SessionOpened.GraphStarted = $false; $script:SessionOpened.ExchangeStarted = $false }
         Uninstall-CollectorStub
     }
 

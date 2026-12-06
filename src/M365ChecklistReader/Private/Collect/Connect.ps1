@@ -18,10 +18,38 @@ function Get-GraphHostName {
     return 'graph.microsoft.com'
 }
 
+function Test-GraphSessionOpen {
+    # Whether this PowerShell holds a Microsoft Graph session now. If that cannot be
+    # found out, the answer is no.
+    param()
+
+    try {
+        return ($null -ne (Get-MgContext))
+    }
+    catch {
+        return $false
+    }
+}
+
+function Test-ExchangeSessionOpen {
+    # Whether this PowerShell holds a connected Exchange Online session now.
+    param()
+
+    try {
+        return (@(Get-ConnectionInformation | Where-Object { [string]$_.State -eq 'Connected' }).Count -gt 0)
+    }
+    catch {
+        return $false
+    }
+}
+
 function Connect-GraphReadOnly {
     # Uses the current Microsoft Graph session if there is one. Otherwise signs in with read scopes.
     param([string]$TenantId)
 
+    # A sign-in that an earlier run started is no longer followed.
+    $script:SessionOpened.GraphStarted = $false
+    $script:SessionOpened.ExchangeStarted = $false
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
         throw 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.'
     }
@@ -36,9 +64,19 @@ function Connect-GraphReadOnly {
         # saved for later, and ending it does not sign other PowerShell windows out.
         $parameters = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
         if (-not [string]::IsNullOrWhiteSpace($TenantId)) { $parameters.TenantId = $TenantId }
-        Connect-MgGraph @parameters
-        # The tool opened this session itself, so -SignOut may end it.
-        $script:SessionOpened.Graph = $true
+        # There was no session before this line. So a session that exists after it
+        # is one that the tool opened, and -SignOut may end it. That is recorded in
+        # a finally block, because a read that is stopped during the sign-in never
+        # reaches the line after it, and the sign-in may still complete.
+        $script:SessionOpened.GraphStarted = $true
+        $returned = $false
+        try {
+            Connect-MgGraph @parameters
+            $returned = $true
+        }
+        finally {
+            if ($returned -or (Test-GraphSessionOpen)) { $script:SessionOpened.Graph = $true }
+        }
         $context = Get-MgContext
     }
 
@@ -140,9 +178,17 @@ function Connect-ExchangeReadOnly {
                 Write-Warning 'This version of the ExchangeOnlineManagement module has no switch for the older sign-in window, so its usual sign-in is used.'
             }
         }
-        Connect-ExchangeOnline @parameters
-        # The tool opened this session itself, so it may end it.
-        $script:SessionOpened.Exchange = $true
+        # As for Microsoft Graph: there was no session before this line, so one that
+        # exists after it is the tool's own, even if the sign-in did not return.
+        $script:SessionOpened.ExchangeStarted = $true
+        $returned = $false
+        try {
+            Connect-ExchangeOnline @parameters
+            $returned = $true
+        }
+        finally {
+            if ($returned -or (Test-ExchangeSessionOpen)) { $script:SessionOpened.Exchange = $true }
+        }
         $state = Get-ExchangeTenantState -GraphTenantId $graphTenantId
         if ($state -ne 'Same') {
             # The new session is for the wrong tenant, or does not say. End it now,

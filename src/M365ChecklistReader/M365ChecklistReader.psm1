@@ -13,7 +13,9 @@ $script:StepProblemTag = 'M365ChecklistReaderStepProblem'
 # Tag on the messages that name something the person should know at once.
 $script:StepNoticeTag = 'M365ChecklistReaderStepNotice'
 # Which sessions this tool opened itself. Only those are ended by -SignOut.
-$script:SessionOpened = @{ Graph = $false; Exchange = $false }
+# Graph and Exchange: the tool opened that session. GraphStarted and ExchangeStarted:
+# the tool started that sign-in in this run, when there was no session.
+$script:SessionOpened = @{ Graph = $false; Exchange = $false; GraphStarted = $false; ExchangeStarted = $false }
 # The Microsoft Graph host of the session. Set at sign-in. A next-page link is
 # followed only on this host.
 $script:GraphHost = 'graph.microsoft.com'

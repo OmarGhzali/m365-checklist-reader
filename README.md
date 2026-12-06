@@ -475,6 +475,7 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
 - Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. The tool asks Microsoft Graph to keep its sign-in inside its own process, so that other PowerShell windows are not affected. This has not yet been confirmed with a live sign-in.
 - If the app is stopped from outside, for example from Task Manager, it cannot sign out first. Its sessions end with it.
+- If a read is cancelled while a sign-in window is open, and the sign-in is then completed, the tool is written to sign that session out as soon as the sign-in returns. This was tested with stand-ins only, not with a real sign-in. If you are not sure, close the app: a session of the app does not outlive it.
 - The app checks before sign-in that the output folder can be made. It cannot tell in advance whether Windows will refuse to write into a folder that exists already. If that happens, the read is lost and must be run again.
 - A snapshot is one moment. Settings can change the next minute.
 - Check 3: the tool cannot read every kind of partner access from inside the tenant. It reads cross-tenant partner settings and looks for role assignments held by principals outside the tenant. Confirm partner relationships in the Microsoft 365 admin centre.

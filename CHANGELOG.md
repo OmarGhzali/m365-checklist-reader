@@ -41,6 +41,10 @@ The snapshot keeps less. No check used these, so they are no longer stored:
 
 A snapshot saved before still evaluates, and gives the same results. README, "Output", now lists what a snapshot keeps and what it does not.
 
+Signing out:
+
+- The tool recorded that it had opened a session only after the sign-in returned. A read that was stopped during a sign-in never reached that line, so a sign-in that then completed could leave a session open until the app was closed. The tool now records that it starts a sign-in when there is no session, and signs out whatever session exists afterwards. Tested with stand-ins only, not with a real sign-in.
+
 ### The way back to the start screen
 
 - The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.

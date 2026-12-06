@@ -30,6 +30,9 @@ function Install-CollectorStub {
         # back without the part that says what users may approve.
         [switch]$NoOrganizationConfig,
         [switch]$NoConsentSetting,
+        # -OpenThenFail makes the stand-in for that sign-in open its session and
+        # then fail, as a sign-in does that completes after the read was stopped.
+        [ValidateSet('', 'Graph', 'Exchange')][string]$OpenThenFail = '',
         # -WithRegistration makes the report of registered sign-in methods readable.
         # Without it that read fails, with a made-up token in the message.
         [switch]$WithRegistration,
@@ -49,6 +52,7 @@ function Install-CollectorStub {
         Graph          = (-not $NotConnected)
         Exchange       = (-not $NotConnected)
         CancelExchange = [bool]$CancelExchange
+        OpenThenFail   = $OpenThenFail
         ExchangeTenant = $ExchangeTenant
         ConnectTenant  = $ConnectTenant
     }
@@ -72,6 +76,7 @@ function Install-CollectorStub {
         $bound = @($PSBoundParameters.Keys | Sort-Object | ForEach-Object { "$_=$(@($PSBoundParameters[$_]) -join ',')" }) -join ';'
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Connect-MgGraph'; Scopes = @($Scopes); Bound = $bound })
         $global:M365StubSession.Graph = $true
+        if ($global:M365StubSession.OpenThenFail -eq 'Graph') { throw (New-Object System.InvalidOperationException 'The operation was stopped.') }
     }
 
     function global:Connect-ExchangeOnline {
@@ -83,6 +88,7 @@ function Install-CollectorStub {
         if ($global:M365StubSession.CancelExchange) { throw (New-Object System.InvalidOperationException 'User canceled authentication.') }
         $global:M365StubSession.Exchange = $true
         $global:M365StubSession.ExchangeTenant = $global:M365StubSession.ConnectTenant
+        if ($global:M365StubSession.OpenThenFail -eq 'Exchange') { throw (New-Object System.InvalidOperationException 'The operation was stopped.') }
     }
     if ($NoOlderSignIn) {
         function global:Connect-ExchangeOnline {
