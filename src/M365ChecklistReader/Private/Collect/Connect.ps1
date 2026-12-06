@@ -18,6 +18,34 @@ function Get-GraphHostName {
     return 'graph.microsoft.com'
 }
 
+function Get-CommandVersion {
+    # The version of the module that a command comes from, or nothing.
+    param($Command)
+
+    if ($null -eq $Command) {
+        return $null
+    }
+    return $Command.Version
+}
+
+function Get-ModuleVersionProblem {
+    # Says, in plain words, that a module is older than the README asks for.
+    # Returns '' when the version is new enough, or is not known.
+    param(
+        [Parameter(Mandatory = $true)][string]$ModuleName,
+        $Version,
+        [Parameter(Mandatory = $true)][int]$MinimumMajor
+    )
+
+    if ($null -eq $Version -or [string]$Version -eq '' -or [int]$Version.Major -eq 0) {
+        return ''
+    }
+    if ([int]$Version.Major -ge $MinimumMajor) {
+        return ''
+    }
+    return "The $ModuleName module is version $Version. This tool needs version $MinimumMajor or later. To update it, open PowerShell and type: Update-Module $ModuleName"
+}
+
 function Test-GraphSessionOpen {
     # Whether this PowerShell holds a Microsoft Graph session now. If that cannot be
     # found out, the answer is no.
@@ -53,11 +81,25 @@ function Connect-GraphReadOnly {
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
         throw 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.'
     }
+    $versionProblem = Get-ModuleVersionProblem -ModuleName 'Microsoft.Graph.Authentication' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue)) -MinimumMajor 2
+    if ($versionProblem -ne '') {
+        throw $versionProblem
+    }
 
     $scopes = @(Get-GraphScopeName)
     $context = Get-MgContext
-    if ($null -ne $context -and -not [string]::IsNullOrWhiteSpace($TenantId) -and [string]$context.TenantId -ne $TenantId) {
-        throw "The current Microsoft Graph session is for tenant $($context.TenantId), not $TenantId. Disconnect it first."
+    if ($null -ne $context -and -not [string]::IsNullOrWhiteSpace($TenantId)) {
+        # A session gives its tenant as an ID. So the two can be compared only
+        # when the person gave an ID too, and not a domain name.
+        $wanted = $TenantId.Trim().TrimStart('{').TrimEnd('}')
+        if ($wanted -match '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$') {
+            if (([string]$context.TenantId).Trim() -ne $wanted) {
+                throw "The current Microsoft Graph session is for tenant $($context.TenantId), not $TenantId. Disconnect it first."
+            }
+        }
+        else {
+            Write-Warning "The current Microsoft Graph session is for tenant $($context.TenantId). The tool cannot tell whether that is $wanted, because a session gives its tenant as an ID. Check the name of the tenant at the top of the report."
+        }
     }
     if ($null -eq $context) {
         # ContextScope Process keeps this sign-in inside this PowerShell process. It is not
@@ -155,6 +197,10 @@ function Connect-ExchangeReadOnly {
 
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
         throw 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.'
+    }
+    $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) -MinimumMajor 3
+    if ($versionProblem -ne '') {
+        throw $versionProblem
     }
     $graphTenantId = ''
     $context = Get-MgContext

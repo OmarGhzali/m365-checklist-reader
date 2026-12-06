@@ -276,6 +276,26 @@ function Test-UiSyncedPath {
     return $false
 }
 
+function Get-UiOutputFolderWarning {
+    # What the window says under the chosen folder, when the report would not stay
+    # on this computer: the folder is inside OneDrive, or it is a share on another
+    # computer. Returns '' when there is nothing to say. A network drive with a
+    # letter, such as Z:, is not known here, so nothing is said about it.
+    param(
+        [AllowEmptyString()][string]$Path,
+        [string[]]$SyncRoot = @($env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer)
+    )
+
+    $folder = ([string]$Path).Trim()
+    if ($folder -match '^\\\\(?!\?\\[A-Za-z]:)') {
+        return 'This folder is on another computer, so the report would be saved there and could be read by others who can open that folder. Choose another folder if it must stay on this computer.'
+    }
+    if (Test-UiSyncedPath -Path $folder -SyncRoot $SyncRoot) {
+        return 'This folder is inside OneDrive, so the report would be copied to OneDrive. Choose another folder if it must stay on this computer.'
+    }
+    return ''
+}
+
 function Get-UiShellName {
     # The name of the PowerShell the app runs in, as shown in the Start menu.
     # A module must be installed from the same one.

@@ -1007,3 +1007,81 @@ Describe 'The files are written as UTF-8 with no byte order mark' {
         @(Get-ChildItem -LiteralPath $stand) | Should -HaveCount 0
     }
 }
+
+Describe 'The versions of the two Microsoft modules' {
+    BeforeEach {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+    It 'accepts <Name> <Version>' -ForEach @(
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.0.0'; Minimum = 2 }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.25.0'; Minimum = 2 }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.11.1'; Minimum = 3 }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '4.0.0'; Minimum = 3 }
+    ) {
+        & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum | Should -BeNullOrEmpty
+    }
+    It 'refuses <Name> <Version> in plain words' -ForEach @(
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = 2 }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = 3 }
+    ) {
+        $problem = & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum
+        $problem | Should -Match ([regex]::Escape("The $Name module is version $Version."))
+        $problem | Should -Match "This tool needs version $Minimum or later"
+        $problem | Should -Match ([regex]::Escape("Update-Module $Name"))
+    }
+    It 'does not refuse a version that is not known' {
+        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null -MinimumMajor 3 } | Should -BeNullOrEmpty
+        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version ([version]'0.0') -MinimumMajor 3 } | Should -BeNullOrEmpty
+    }
+    It 'stops before the sign-in when the Microsoft Graph module is too old' {
+        Install-CollectorStub -NotConnected
+        try {
+            & (Get-Module -Name M365ChecklistReader) { function script:Get-CommandVersion { param($Command) if ([string]$Command.Name -eq 'Connect-MgGraph') { return [version]'1.28.0' } } }
+            { Get-M365ChecklistSnapshot -SkipDns -SkipExchange -WarningAction SilentlyContinue } | Should -Throw '*Microsoft.Graph.Authentication module is version 1.28.0*'
+            @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-MgGraph' }) | Should -HaveCount 0
+        }
+        finally {
+            # Loading the module again puts its own function back.
+            Uninstall-CollectorStub
+            Import-Module (Get-TestModuleManifest) -Force
+        }
+    }
+    It 'skips the mail checks, with the reason, when the Exchange Online module is too old' {
+        Install-CollectorStub -NotConnected
+        try {
+            & (Get-Module -Name M365ChecklistReader) { function script:Get-CommandVersion { param($Command) if ([string]$Command.Name -eq 'Connect-ExchangeOnline') { return [version]'2.0.5' } } }
+            $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+            @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' }) | Should -HaveCount 0
+            $snapshot.sections.exoMailboxes.status | Should -Not -Be 'Ok'
+            $snapshot.sections.exoMailboxes.reason | Should -Match 'ExchangeOnlineManagement module is version 2\.0\.5'
+        }
+        finally {
+            # Loading the module again puts its own function back.
+            Uninstall-CollectorStub
+            Import-Module (Get-TestModuleManifest) -Force
+        }
+    }
+}
+
+Describe 'A tenant that is given by its domain name' {
+    BeforeAll {
+        Install-CollectorStub
+    }
+    AfterAll {
+        Uninstall-CollectorStub
+    }
+    It 'refuses a session for another tenant when the tenant is given as an ID' {
+        { Get-M365ChecklistSnapshot -SkipDns -SkipExchange -TenantId '00000000-0000-0000-0000-00000000bbbb' -WarningAction SilentlyContinue } | Should -Throw '*is for tenant 00000000-0000-0000-0000-00000000aaaa*'
+    }
+    It 'accepts the ID of the session in capitals or in curly brackets' {
+        { Get-M365ChecklistSnapshot -SkipDns -SkipExchange -TenantId '00000000-0000-0000-0000-00000000AAAA' -WarningAction SilentlyContinue } | Should -Not -Throw
+        { Get-M365ChecklistSnapshot -SkipDns -SkipExchange -TenantId ' {00000000-0000-0000-0000-00000000aaaa} ' -WarningAction SilentlyContinue } | Should -Not -Throw
+    }
+    It 'does not compare a domain name with the ID of the session, and says that it cannot' {
+        $warnings = @()
+        { Get-M365ChecklistSnapshot -SkipDns -SkipExchange -TenantId 'example.com' -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null } | Should -Not -Throw
+        Get-M365ChecklistSnapshot -SkipDns -SkipExchange -TenantId 'example.com' -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null
+        (@($warnings) -join "`n") | Should -Match 'cannot tell whether that is example\.com'
+        (@($warnings) -join "`n") | Should -Match '00000000-0000-0000-0000-00000000aaaa'
+    }
+}

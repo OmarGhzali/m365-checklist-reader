@@ -52,6 +52,14 @@ The reports:
 - `[Microsoft application]` now comes before the name of an application. Square brackets in a name are shown as round ones in that line, so a name cannot imitate the tool's label.
 - The four output files are UTF-8 with no byte order mark under both PowerShell versions. Before, Windows PowerShell 5.1 wrote a byte order mark.
 
+Smaller things:
+
+- The tool checks the versions of the two Microsoft modules before it signs in, and says which version it found when one is too old.
+- `-TenantId` is compared with the tenant of an open session only when it is an ID. Before, a domain name was compared with an ID, and so never matched.
+- The app warns when the output folder is on another computer, such as `\\server\share`, as it does for OneDrive.
+- `tools/Invoke-LocalCheck.ps1` no longer ends with "passed" when PSScriptAnalyzer or Pester was skipped. It says "not complete" and names what was skipped. It uses Pester 5 only.
+- The README says plainly that the launcher passes `-ExecutionPolicy Bypass`, and what that cannot override.
+
 ### The way back to the start screen
 
 - The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.

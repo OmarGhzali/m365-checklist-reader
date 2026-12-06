@@ -79,6 +79,7 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 - If your Documents folder is kept in OneDrive, the app does not use it. It suggests a folder in your user folder, such as `C:\Users\you\M365 Checklist Reader\2026-12-02 1430`, and says so. Files saved in OneDrive are copied to OneDrive, and the report holds details of the tenant.
 - **Change...** opens a folder picker. **Type a path** lets you type or paste a folder.
 - If you choose a folder inside OneDrive yourself, the app warns you. It does not stop you.
+- If you type a folder on another computer, such as `\\server\share\Reports`, the app warns you in the same way. It does not stop you. A network drive with a letter, such as `Z:`, is not known to the app, so it gives no warning for one.
 - The app looks only at the OneDrive folders that Windows names. It does not know about other sync or backup programs.
 - The folder is made before sign-in. If it cannot be made, the app says so before anything is read.
 - The app never replaces a report. If the folder already holds one, choose another folder.
@@ -112,7 +113,7 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 
 - **Nothing happens, or a window flashes and closes.** Extract the ZIP first. The app cannot run from inside the ZIP file.
 - **"The file tools\Start-M365ChecklistReaderApp.ps1 was not found."** The launcher was moved out of its folder. Keep all the extracted files together.
-- **A message says that scripts are blocked by policy.** Your organisation controls this setting. Ask your IT administrator. Do not try to work round it.
+- **A message says that scripts are blocked by policy.** The launcher starts PowerShell with `-ExecutionPolicy Bypass`, for that one run only. This lets the app's own scripts run on a PC where scripts are off by default, which is the usual state of Windows. It changes no setting of the computer or of your account. It cannot override a policy that your organisation set through Group Policy, or a rule of App Control or AppLocker. If you see this message, one of those is in force. Ask your IT administrator, and do not try to work round it.
 - **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. Modules installed in PowerShell 7 are not seen by Windows PowerShell, and the other way round.
 - **Nothing happens, and the folder has an unusual name.** Windows changes some folder names before the launcher starts, so the launcher cannot put this right. A name with a word between two percent signs, such as `%TEMP%`, is one. Move the extracted folder to a place with a plain name, such as `C:\Tools\m365-checklist-reader`. Names with spaces, brackets, `&`, `^`, `!`, `'`, `,`, `;`, `=` or a single `%` were tested and work.
 - **A console window says "Microsoft 365 Checklist Reader could not start".** PowerShell could not run the app, and the app could not show a message box. The reason is in the other console window, which is minimised on the taskbar.
@@ -257,6 +258,7 @@ A check does not pass on data that was not read. When part of what a check rests
 - Windows PowerShell 5.1, or PowerShell 7.2 or later. The app launcher uses Windows PowerShell 5.1 unless the Microsoft Graph module is found only in a PowerShell 7 that is installed in its usual place.
 - To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2 or later.
 - For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3 or later.
+- The tool checks both versions before it signs in. With an older Microsoft Graph module it stops and says which version it found. With an older Exchange Online module it reads the rest and reports the mail checks as not read, with the reason.
 - For checks 13 to 15: Windows, because the tool uses `Resolve-DnsName`.
 - To evaluate a saved snapshot: nothing else. No modules, no sign-in, no network.
 
@@ -332,7 +334,7 @@ Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\exa
 | `-SkipExchange` | Do not connect to Exchange Online. Checks 16 to 18 become `NotAvailable`. |
 | `-OlderExchangeSignIn` | Ask the ExchangeOnlineManagement module for its older sign-in window, by its `-DisableWAM` switch. Something to try when the Exchange Online sign-in window closes by itself. It is not known to help. A module without that switch signs in as usual, and a warning says so. The choice is shown under "About this read". |
 | `-SkipDns` | Do not make DNS lookups. Checks 13 to 15 become `NotAvailable`. |
-| `-TenantId` | The tenant to sign in to. |
+| `-TenantId` | The tenant to sign in to: its ID or one of its domain names. If a Microsoft Graph session is open already, the tool compares its tenant with an ID that you give, and stops when they differ. It cannot compare a domain name, and says so. |
 | `-SignInLogDays` | Days of sign-in logs to read, 1 to 30. Default 30. The licence may keep fewer. |
 | `-MaxSignIns` | Stop reading sign-in logs after about this many entries. Default 5000. |
 | `-DnsServer` | A DNS server to ask, in place of the one this computer uses. An IP address or a host name. Anything else is refused before sign-in. |
@@ -441,7 +443,7 @@ The words `[Microsoft application]` come before the name of an application and a
 - Microsoft Graph is called in one place, `Invoke-GraphGetRequest`, with `-Method GET` only. A next-page link is followed only on the Microsoft Graph host of the session.
 - Exchange Online is read with `Get-` cmdlets only, and only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so.
 - DNS records are looked up with `Resolve-DnsName`, for the verified domains of the tenant only. This is the one connection that does not go through Microsoft's modules. It goes to the DNS server that this computer uses, or the one you name.
-- The module writes files in one place, `Save-TextFile`, with one .NET call in one exact form, and only to the output folder on your computer. A test holds this: `Save-TextFile` is called in one file, four times, and each call writes one of four fixed file names in the output folder.
+- The module writes files in one place, `Save-TextFile`, with one .NET call in one exact form, and only to the output folder. That folder is on your computer unless you choose one in OneDrive or on a share, and the app warns you of both. A test holds this: `Save-TextFile` is called in one file, four times, and each call writes one of four fixed file names in the output folder.
 - The app window writes one more file, and only when you tick "Remember this tenant on this computer": `remembered-tenant.json` in its own folder under `%LOCALAPPDATA%`. See [Remembering the tenant](#remembering-the-tenant). The scan holds that write, and the making of that folder, to one exact form each in one file, `UiMemory.ps1`. The window code can make no other folder and write no other file.
 - The tool removes no file. It removes one thing only: the output folder that the same run made, when the run ends before anything was written into it. The call it uses cannot remove a folder that holds anything, and the scan holds it to that one form in one file.
 - Both sign-ins get fixed arguments. The tool names no account and passes no secret. The only argument that a choice of yours adds is the tenant for Microsoft Graph, and `-DisableWAM` for Exchange Online when you ask for the older sign-in window. The scan holds every use of the two tables of arguments to a few exact forms, and the stand-ins for the two sign-ins check the exact arguments and their values. A test fails if another argument is added.
@@ -547,4 +549,4 @@ MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Nexa Core Security.
 
 Microsoft 365 Checklist Reader is made and owned by Nexa Core Security. It is not made, endorsed or supported by Microsoft.
 
-This tool is not made, endorsed or supported by Microsoft. Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.
+Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.

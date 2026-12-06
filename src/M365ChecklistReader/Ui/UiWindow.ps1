@@ -451,7 +451,8 @@ function Invoke-UiForget {
 }
 
 function Show-UiOutputFolder {
-    # Shows the chosen folder, and warns when it is copied to OneDrive.
+    # Shows the chosen folder, and warns when it is copied to OneDrive or is on
+    # another computer.
     param()
 
     $state = $script:UiState
@@ -460,10 +461,13 @@ function Show-UiOutputFolder {
     $control.OutputFolderText.Text = $path
     Hide-UiFieldProblem -Field OutputPath
 
-    $synced = (Test-UiSyncedPath -Path $path)
+    $warning = Get-UiOutputFolderWarning -Path $path
+    $synced = ($warning -ne '')
     $wasShown = ($control.SyncNote.Visibility -eq 'Visible')
+    $changed = ($synced -and [string]$control.SyncText.Text -ne $warning)
+    if ($synced) { $control.SyncText.Text = $warning }
     $control.SyncNote.Visibility = $(if ($synced) { 'Visible' } else { 'Collapsed' })
-    if ($synced -and -not $wasShown) { Send-UiLiveNote -Element $control.SyncText }
+    if ($synced -and (-not $wasShown -or $changed)) { Send-UiLiveNote -Element $control.SyncText }
     $showDefaultNote = ($state.DefaultRedirected -and $path -eq $state.DefaultOutputPath -and -not $synced)
     $control.DefaultFolderNote.Visibility = $(if ($showDefaultNote) { 'Visible' } else { 'Collapsed' })
 }

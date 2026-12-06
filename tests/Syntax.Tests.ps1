@@ -99,3 +99,23 @@ Describe 'The local check does not say more than it did' {
         $checkText | Should -Not -Match "Write-Output 'Result: passed\.'"
     }
 }
+
+Describe 'The README says what the launcher does' {
+    BeforeAll {
+        $readme = (Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'README.md') -Raw).Replace("`r`n", "`n")
+        $launcher = Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'Start-M365ChecklistReader.cmd') -Raw
+    }
+    It 'names the script policy switch that the launcher passes' {
+        $launcher | Should -Match '-ExecutionPolicy Bypass'
+        $readme | Should -Match '-ExecutionPolicy Bypass'
+        $readme | Should -Match 'for that one run'
+        $readme | Should -Match 'It cannot override a policy that your organisation set'
+    }
+    It 'says once that the tool is not Microsoft''s' {
+        @([regex]::Matches($readme, 'not made, endorsed or supported by Microsoft')).Count | Should -Be 1
+    }
+    It 'says where the output folder may be' {
+        $readme | Should -Match 'a folder on another computer'
+        $readme | Should -Not -Match 'only to the output folder on your computer'
+    }
+}

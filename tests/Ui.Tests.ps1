@@ -281,6 +281,37 @@ Describe 'App window: output folder' {
         $answer = & $module { param($path) Test-UiSyncedPath -Path $path -SyncRoot @('C:\Users\a\OneDrive', '', $null) } $Path
         $answer | Should -Be $Expected
     }
+    It 'warns that a folder on another computer is not on this computer: <Path>' -ForEach @(
+        @{ Path = '\\server\share\Reports' }
+        @{ Path = '  \\server\share  ' }
+        @{ Path = '\\server.example.net\share\M365 Checklist Reader\2026-12-02 1430' }
+        @{ Path = '\\192.0.2.10\c$\Reports' }
+        @{ Path = '\\?\UNC\server\share\Reports' }
+    ) {
+        $warning = & $module { param($path) Get-UiOutputFolderWarning -Path $path -SyncRoot @('C:\Users\a\OneDrive') } $Path
+        $warning | Should -Match '^This folder is on another computer'
+        $warning | Should -Match 'Choose another folder if it must stay on this computer\.$'
+    }
+    It 'keeps the OneDrive warning for a folder inside OneDrive' {
+        $warning = & $module { Get-UiOutputFolderWarning -Path 'C:\Users\a\OneDrive\Reports' -SyncRoot @('C:\Users\a\OneDrive') }
+        $warning | Should -BeExactly 'This folder is inside OneDrive, so the report would be copied to OneDrive. Choose another folder if it must stay on this computer.'
+        # The same words as the window markup holds.
+        (Get-TestXamlText).Contains($warning) | Should -BeTrue
+    }
+    It 'gives no warning for <Path>' -ForEach @(
+        @{ Path = 'C:\Users\a\Documents\x' }
+        @{ Path = 'D:\Reports' }
+        @{ Path = '\\?\C:\Reports' }
+        @{ Path = '' }
+    ) {
+        (& $module { param($path) Get-UiOutputFolderWarning -Path $path -SyncRoot @('C:\Users\a\OneDrive') } $Path) | Should -BeNullOrEmpty
+    }
+    It 'shows the warning of the chosen folder in the window' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $text | Should -Match '\$warning = Get-UiOutputFolderWarning -Path \$path'
+        $text | Should -Match '\$control\.SyncText\.Text = \$warning'
+        $text | Should -Not -Match '\$synced = \(Test-UiSyncedPath'
+    }
 }
 
 Describe 'App window: prerequisites' {
