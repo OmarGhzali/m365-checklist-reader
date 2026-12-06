@@ -1,0 +1,73 @@
+# Output and privacy
+
+**The output holds details of the tenant.** Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
+
+## What the report holds
+
+The Markdown and HTML reports hold the same content, in this order.
+
+1. "In plain words": three to five sentences for someone who reads no further. They give the counts, the first two things to do, and whether part of the read was missed.
+2. A line that says the report holds details of the tenant, and that a passing report does not mean the tenant is secure.
+3. The facts of the read: the tenant, the date and time in UTC, the account that made the read, the tool, the options, and any step that was not read. The "Tool" line names the product, the version that read the tenant, and the version that worked out the results and on which day. The two versions differ when a saved snapshot is evaluated again later. A snapshot saved by an older version does not hold the account, so the report says "not recorded".
+4. The results in one sentence, the same sentence as in the app window, and the number of checks with each status.
+5. "What to look at first": the checks that failed or need a look, in a fixed order of importance. Sign-in and admin checks and mail forwarded outside the business come first. The first five have their next step beside them. The rest follow under "Also needs attention". Each entry says what is wrong, for example "Check 5 failed: multi-factor sign-in is not required for everyone." The order is in `Data/Checklist.psd1`, as `Priority`. When nothing failed and nothing needs a look, this part is "Still to do by hand" and lists the manual checks.
+6. If part of the read was missed, a note that says which part, why, which checks it affects and how to get them.
+7. A table of all 24 checks. In the HTML report each row links to its check, and each check links back.
+8. The checks, group by group. Each check leads with what was found. How the check works is under "How it is checked". Evidence lines that belong to a count are listed under that count. Checks 9 to 11 share one table of applications. It gives each application's name, the start of its application ID, its publisher, its application permissions, its delegated permissions with who consented, and its last sign-in. Applications with broad access across the tenant and no recent sign-in come first. Applications with no permissions are in one line.
+9. Checks 19 to 24 as one sign-off table, with room to write who confirmed each one, the date and a note. To sign it on paper, print the HTML report.
+10. One last line: "Made with Microsoft 365 Checklist Reader by Nexa Core Security. Not made or endorsed by Microsoft. The 24-point checklist is by Nexa Core Security." It says whose tool made the report. The report itself is yours.
+
+When a check ends in `Error`, the report says to tell the person who ran the tool. That person can report the fault: see [Getting help and reporting a fault](../README.md#getting-help-and-reporting-a-fault).
+
+The HTML report uses the same fonts, corners, status shapes and colours as the app window. It can be printed. It prints in black on white, and a status is told by its shape and its words. Dates in sentences are written in one way, such as 6 December 2026.
+
+## What the output keeps
+
+What the snapshot keeps, and the reports show:
+
+- The tenant: its ID, name and verified domains, and the name of the account that made the read.
+- Each holder of an admin role: display name, sign-in name, kind of account, whether sign-in is blocked, and the group that gives the role, if any.
+- Conditional Access policies: name, state, conditions and controls, and the IDs of the members of excluded groups. The reports show the names of the policies and counts, not those IDs.
+- Applications: name, IDs, publisher, permissions, and the sign-in name of a user who gave a permission for themselves. For a secret or a certificate, only its name, kind and end date.
+- Mailboxes: address, display name, alias, Exchange IDs, kind, forwarding and the auditing setting. Inbox rules and transport rules that forward mail, with their targets.
+- Mail contacts, mail users and groups: display name, Exchange IDs, address, kind and, for a contact, the outside address that its mail goes to.
+- The mail protection settings, and the DNS records of the tenant's domains.
+
+What the snapshot does not keep:
+
+- No list of all users. Users are read to name the holders of roles, and the list is then dropped.
+- Not who signed in, when, from which IP address or to which application. Of each sign-in it keeps the kind of client, the country and the error code, which is all that checks 7 and 8 use.
+- Not which sign-in methods each user has registered. It keeps two numbers: how many users are in that report, and how many have a mobile phone registered.
+
+A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care, or delete it and read again.
+
+The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
+
+- Names and facts read from the tenant, such as the name of an application, lose only two shapes: a JSON Web Token, and the word `Bearer` followed by a long value. Each is replaced by `[removed]`. Nothing else in a name is changed, so an application called "Password: reset portal" is shown under that name.
+- Error text and messages from a service are cleaned further. The value after an `Authorization` header is removed. So is the value after `password`, `pwd`, `secret`, `client_secret`, `client_assertion`, `access_token`, `refresh_token`, `id_token` or `api_key`, when it is followed by `=` or `:`. In an address, the values of `sig=` and `code=` are removed.
+
+This is pattern matching. It cannot know every shape a secret may take. Read a snapshot before you share it.
+
+In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. `mailto:` at the start of a word becomes `mailto[:]`. A tilde is escaped, so that a name cannot strike text through. An email address is left as it is, and some viewers make a link of it that opens a new message to that same address.
+
+In all output, characters that are not shown but change how text is shown are taken out of text from the tenant: the Unicode format characters, such as the marks that turn the direction of text round and the zero width space, and the control characters. With them a name could read as one thing and be another. So a name in the report can differ from the name in the tenant by such a character.
+
+The words `[Microsoft application]` come before the name of an application and are the tool's own. The tool decides this from the application ID, never from the name. Square brackets in the name of an application are shown as round ones in that line, so a name cannot put those words there itself.
+
+## Remembering the tenant
+
+The app keeps nothing between runs unless you ask it to. The Tenant box is empty at each start, and you choose the tenant when you sign in.
+
+If you read the same tenant often, tick **Remember this tenant on this computer** under Options. It is off by default.
+
+- **What is kept:** three values, after a read that got as far as knowing the tenant. They are the tenant ID, the tenant's default domain and the name of the account that read it. The tick itself is kept too.
+- **What is not kept:** no password, no token and no sign-in. You still sign in each time, and the app still signs out after each read.
+- **Where:** one small file, `remembered-tenant.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It is for your Windows account only and is not copied to OneDrive. It is plain text, UTF-8 with no byte order mark. A file with one, written by an earlier version, is still read. Anyone who can read your Windows profile can read it.
+- **What it does:** at the next start the Tenant box holds the tenant ID, and a strip under "Ready to read" says which tenant was read last and by which account. The tenant ID is given to the Microsoft Graph sign-in, as a tenant that you type is. The account name is only shown. It is not passed to either sign-in.
+- **How to forget:** choose **Forget** at the end of that strip, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time.
+
+If the app cannot write to that folder, it says so in one line under the box and carries on. The read and the report are not affected.
+
+The app checks the file each time it reads it. A file that is not exactly what the app writes is ignored as a whole. The command line never reads or writes this file: `Invoke-M365ChecklistReader` keeps nothing.
+
+[Back to the README](../README.md)

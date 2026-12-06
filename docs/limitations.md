@@ -1,0 +1,88 @@
+# Limitations
+
+- **Run against one live tenant only.** The reads were made through the app window. One of them was complete: Microsoft Graph, Exchange Online and DNS were all read, so checks 14 and 16 to 18 had real data for the first time. Each read showed faults in the report, which have been fixed. The fixes were tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. The latest fixes, to the mail checks, have not yet been tried in a new read of a live tenant. One tenant is a small sample. Expect more faults. Please report them: see [Getting help and reporting a fault](../README.md#getting-help-and-reporting-a-fault).
+- The tool knows a short list of Microsoft's own applications by their application IDs. An application that is not on the list is marked as Microsoft's only when Microsoft Graph says that a Microsoft tenant owns it.
+- Application sign-in activity is often out of date or empty in a tenant without Microsoft Entra ID P1 or P2. When the newest sign-in in the whole report is more than 30 days older than the read, check 10 is reported as `NotAvailable` and no application is called unused.
+- Microsoft's modules may keep their own temporary or cache files outside the output folder, for example for sign-in. The tool does not control that and does not remove them.
+- Exchange Online is read only when the tool can see that its session is for the same tenant as the Microsoft Graph session. This was tested with stand-ins. With a real session it depends on what `Get-ConnectionInformation` reports, which has not been tried.
+- If the output folder holds a `report.html` or a `snapshot.json` that the run would not write, the run stops and asks for another folder. The tool removes no file.
+- The printed HTML report was checked as a PDF made by one browser. Other browsers and printers may lay it out differently.
+- **The sign-in to Exchange Online has failed on one PC for a reason that is not known.** In the first reads of one tenant, the sign-in to Exchange Online ended each time with "User canceled authentication", although nobody cancelled. It began to work after the same person had signed in to Exchange Online once from a plain PowerShell window. The app was not changed in between. Nothing in this version is known to prevent the fault. See [If the sign-in to Exchange Online does not finish](exchange-sign-in.md#if-the-sign-in-to-exchange-online-does-not-finish).
+- Both sign-ins now come at the start of a read. This order, the notice in the app, and the older sign-in window were tested with stand-ins only.
+- A read that fails before anything is written leaves no empty folder. If the path had parent folders that did not exist, those stay. Nobody has checked progress during a real read, or signing out afterwards, in detail. Everything else was tested by opening saved snapshots, and with a stand-in for a read. The app has not been tested with a screen reader, in a real high-contrast theme, at 200% display scaling or in PowerShell 7. Its look was checked in pictures drawn from the window at 100% scaling, with the example data. Please report what you find.
+- The first read of a tenant needs an administrator to approve four read permissions. What the README says about this was taken from Microsoft's documentation. It has not been tried on a tenant where nothing was approved before. See [Step 3](../README.md#step-3-before-the-first-read).
+- Looking at a saved snapshot without writing, and saving a report from it afterwards, were tested with the example data only.
+- The app has a light theme only. A dark theme is left for later.
+- On the taskbar the app can be grouped with PowerShell, because PowerShell runs it. The window itself carries the mark of Nexa Core Security as its icon.
+- The app window needs Windows. It checks for the two Microsoft modules, but it cannot tell whether a module that is installed will load.
+- Cancel asks the read to stop. A sign-in window that is already open belongs to Microsoft's module, and the app cannot close it.
+- Signing out ends the sessions in the app. It does not sign you out of Windows or of your browser. The tool asks Microsoft Graph to keep its sign-in inside its own process, so that other PowerShell windows are not affected. This has not yet been confirmed with a live sign-in.
+- If the app is stopped from outside, for example from Task Manager, it cannot sign out first. Its sessions end with it.
+- If a read is cancelled while a sign-in window is open, and the sign-in is then completed, the tool is written to sign that session out as soon as the sign-in returns. This was tested with stand-ins only, not with a real sign-in. If you are not sure, close the app: a session of the app does not outlive it.
+- The app checks before sign-in that the output folder can be made. It cannot tell in advance whether Windows will refuse to write into a folder that exists already. If that happens, the read is lost and must be run again.
+- A snapshot is one moment. Settings can change the next minute.
+- Check 3: the tool cannot read every kind of partner access from inside the tenant. It reads cross-tenant partner settings and looks for role assignments held by principals outside the tenant. Confirm partner relationships in the Microsoft 365 admin centre.
+- Check 4: inferred only. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That suggests an emergency account. It does not prove one.
+- Check 5: the older per-user multi-factor settings are not read. Security defaults count as a pass, although they ask ordinary users for a second step only when Microsoft judges that it is needed.
+- Check 5 and check 7: the tool reads the main conditions of a Conditional Access policy. It does not model every combination of conditions. An unusual policy may be read wrongly. A condition that the tool does not read gives a `Warning`, not a pass.
+- Check 5 and check 7: the limit of 2 accounts left out of a policy is the tool's own choice. A business with good reason to leave out more gets a `Warning` and must judge it. Excluded roles, applications and guests give a `Warning` whatever their number.
+- Check 5: whether Microsoft Graph returns the methods of a custom authentication strength with the policy has not been tried on a live tenant. If it does not, such a policy gives a `Warning`.
+- Check 7: only interactive sign-ins are read from the logs. A sign-in with an older method that was not interactive does not show. The status rests on the policy, not on the logs.
+- Check 8: only interactive user sign-ins are read, and only a summary is given. A person must read the logs.
+- Check 10: sign-in activity comes from a beta Microsoft Graph endpoint, which can change without notice. Some applications work without signing in.
+- Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete. It goes by the name of a permission only. Permissions that only read the directory, such as `Directory.Read.All`, are not counted as broad. A broad permission that a user gave for themselves is listed apart from the tenant-wide ones. It reaches that user's own data, and it also gives a `Warning`.
+- Check 16: a forwarding target is shown with an address only when it is an address already, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A mail contact or a mail user is placed by the address that its mail goes to, and the report says that it is a contact. A target that matches nothing is listed under "a recipient the tool could not place", and the check is then a `Warning`, because such a target may lead outside the business. The display name of a target is never used to match it, because a contact outside can carry the same name as a colleague.
+- Check 16: a group counts as inside the business. The tool does not read the members of a group, so a group with a member outside the business looks the same as any other group. Look at the members of each group that mail is forwarded to.
+- Check 16: if the mail contacts and groups cannot be read, the read carries on and the report says so. Targets that are one of them are then listed as not placed. A snapshot saved before this was added does not hold them either.
+- Check 16: the read of mail contacts, mail users and groups has been tested with stand-ins only. It has not yet been tried on a live tenant.
+- Check 16: the tool reports the forwarding mode of each outbound spam policy. It does not know what Microsoft does with the mode `Automatic` in a given tenant.
+- Check 17: a mailbox that Microsoft 365 makes for itself, such as the discovery search mailbox, is known by its type. The start of its address is used only when the type is not that of a person's or a shared mailbox, because anyone who can make a mailbox can choose its address. Such a mailbox does not count against the check.
+- Check 18: the tool does not read the rules of anti-phishing policies, so it cannot say whether a custom policy is applied, or to whom. It does not read the preset security policies, which take the place of these settings for the people they cover.
+- Check 13: the tool cannot tell whether the SPF record lists every service that sends mail for the business. It does not count DNS lookups or follow `include` and `redirect`. A range is called very large when it is wider than `/8` for IPv4 or `/16` for IPv6. That line is the tool's own choice.
+- Check 14: only the Microsoft 365 selectors, `selector1` and `selector2`, are looked up.
+- Checks 13 to 15: lookups use the DNS server of the computer that runs the tool, unless `-DnsServer` is given. A filtered or internal DNS server can give a different answer from the public one.
+- Check 16: hidden inbox rules are not listed by Exchange Online, so the tool cannot see them.
+- Check 17: the tool checks that mailbox auditing is on. It does not check what is recorded or for how long.
+- Checks 19 to 24: not read at all.
+- Large tenants: the tool reads mailboxes and inbox rules one by one. It was written for small businesses and has not been tuned for thousands of mailboxes.
+- On Windows PowerShell 5.1, a very large snapshot file may not load again. Use PowerShell 7, or lower `-MaxSignIns`.
+
+## What a check needs before it can pass
+
+A check does not pass on data that was not read. When part of what a check rests on is missing, the result is `NotAvailable`, `Manual` or `Warning`, and the evidence says which part.
+
+- **Check 1** counts an account that is blocked from signing in towards the upper limit of 4, but not towards the lower limit of 2. A blocked account that still holds the role gives a `Warning`. The holders of roles are named from the lists of users and applications. If either list could not be read, checks 1, 2 and 4 are `NotAvailable`.
+- **Checks 5 and 7** pass on a Conditional Access policy only when it leaves out no more than 2 accounts. The tool counts the users excluded by name and the members of excluded groups, each account once. 2 is the number of emergency accounts that CIS recommends. If the members of an excluded group were not read, the result is a `Warning`. A policy that carries a condition the tool does not read, such as an authentication flow or a filter for applications, is treated as a policy with a gap, and the result is a `Warning`.
+- **Check 5** counts an authentication strength as multi-factor when it is one of the three that Microsoft ships, or when every combination it allows has two methods or is a method that is multi-factor by itself, such as a passkey. Any other strength gives a `Warning`.
+- **Check 12** passes only when Microsoft Graph returned the setting that says which consent policies apply to users. A snapshot saved by an older version does not record that, so an empty list in it gives `NotAvailable`. Run the read again.
+- **Check 13** gives a `Warning` when the record allows a very large range of addresses, such as `ip4:0.0.0.0/0`, and `Manual` when it hands the decision to another domain with `redirect=`, because the tool does not read that domain's record.
+- **Check 14** passes only when both selectors publish a key and Exchange Online says that signing is switched on for the domain. Keys in DNS alone give `Manual` when the signing settings were not read, and a `Warning` when Exchange Online lists no signing settings for the domain.
+- **Check 16** is `NotAvailable` when the inbox rules or the transport rules could not be read and no forwarding was found in the rest.
+- **Check 17** is `NotAvailable` when the organisation setting or the list of accounts that bypass auditing could not be read, unless what was read already gives a `Fail` or a `Warning`.
+
+## Licences
+
+Some data depends on the tenant's licence. When it is missing, the check is reported as `NotAvailable`, or the result carries a licence note.
+
+| Data | Needs | Checks |
+| --- | --- | --- |
+| Conditional Access policies | Microsoft Entra ID P1 | A4, A5, A7 |
+| Sign-in logs through Microsoft Graph | Microsoft Entra ID P1 or P2 | A7, A8 |
+| Authentication method registration report | Microsoft Entra ID P1 or P2 | A6 (evidence only) |
+| Application sign-in activity | Microsoft Entra ID P1 or P2 | B10 |
+| Eligible role assignments | Microsoft Entra ID P2 | A1, A2 (evidence only) |
+| Safe Links | Microsoft Defender for Office 365 | C18 |
+
+These notes were written from Microsoft's public documentation. Licensing changes. Check the current documentation if a result depends on it.
+
+## Relation to CIS
+
+Where a check relates to the CIS Microsoft 365 Foundations Benchmark, a public checklist from the Center for Internet Security, the result gives the number.
+
+- The numbers are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation.
+- Several references are to a section, not to one recommendation: 5.2.2, 5.2.3, 6.1, 2.1 and 5.1.5. CIS 5.1.5 covers settings related to checks 9 to 12, but does not match each of those four checks exactly.
+- Numbers change between versions of the benchmark. The numbers here were taken from public copies of versions 5.0.0 to 7.0.0. Not all of them have been confirmed against the current official document.
+- The checks do not copy the wording of the benchmark, and some go beyond it. Checks 19 to 24 have no CIS number.
+- This tool is not a CIS assessment, and CIS has not reviewed it.
+
+[Back to the README](../README.md)

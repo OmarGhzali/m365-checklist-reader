@@ -1453,7 +1453,7 @@ Describe 'App window: the window file' {
         $start | Should -Match 'Nothing in the tenant is created, changed or removed'
         $start | Should -Match 'never sees or stores your password'
         $start | Should -Match 'The report is saved here and sent nowhere'
-        $start | Should -Match 'Works offline, with no sign-in'
+        $start | Should -Match 'No sign-in\. Writes nothing\.'
         $run = Get-TestScreenText -ScreenName 'RunPanel'
         $run | Should -Match 'You sign in to Microsoft, not to this app'
         $run | Should -Match 'look behind this window or on the taskbar'
@@ -3264,5 +3264,30 @@ Describe 'App window: the summary names the checks to look at first, in the orde
         $row = @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $poorResults | Where-Object { $_.Id -eq 'C13' })[0]
         $row.Method | Should -Match 'The tool checks that each domain has one SPF record'
         $row.Finding | Should -Not -Match '^The tool checks'
+    }
+}
+
+Describe 'App window: what the first read of a tenant needs' {
+    BeforeAll { $module = Get-Module -Name M365ChecklistReader }
+    It 'names the four read permissions when the account may not read' {
+        $shown = & $module { ConvertTo-UiErrorMessage -Message 'AADSTS65001: The user or administrator has not consented to use the application.' -Context Read }
+        $shown.Kind | Should -Be 'MissingPermission'
+        foreach ($scope in @(Get-M365ChecklistPermission | ForEach-Object { $_.Scope })) {
+            $shown.Advice | Should -Match ([regex]::Escape($scope))
+        }
+        @(Get-M365ChecklistPermission) | Should -HaveCount 4
+        $shown.Advice | Should -Match 'Microsoft Graph Command Line Tools'
+        $shown.Advice | Should -Match 'Before the first read'
+    }
+    It 'says on the start screen that an administrator approves the permissions once' {
+        $note = @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'FirstReadNote' })
+        $note | Should -HaveCount 1
+        $note[0].GetAttribute('Text') | Should -Match 'an administrator approves four read permissions once'
+    }
+    It 'says in the set-up steps what PowerShell may ask during an install' {
+        $missing = & $module { Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule @()) -ShellName 'Windows PowerShell' -ShellVersion '5.1' }
+        $missing.Intro | Should -Match 'NuGet provider'
+        $missing.Intro | Should -Match 'PSGallery is untrusted'
+        $missing.Intro | Should -Match 'Answer Yes to both'
     }
 }

@@ -1174,7 +1174,7 @@
                             <StackPanel Grid.Column="1">
                                 <TextBlock Style="{StaticResource Text.Section}" Text="A saved snapshot"/>
                                 <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0"
-                                           Text="Look at an earlier read: open its snapshot.json file. Works offline, with no sign-in, and writes nothing."/>
+                                           Text="Look at an earlier read from its snapshot.json file. No sign-in. Writes nothing."/>
                             </StackPanel>
                             <Button x:Name="SnapshotButton" Style="{StaticResource RowAction}" Content="_Open a saved snapshot..."/>
                         </Grid>
@@ -1261,6 +1261,9 @@
                         </StackPanel>
                     </Grid>
                 </UniformGrid>
+                <!-- The first read of a tenant needs an administrator once. -->
+                <TextBlock x:Name="FirstReadNote" Style="{StaticResource Text.Muted}" Margin="4,-4,0,-4"
+                           Text="Before the first read of a tenant, an administrator approves four read permissions once. The README says how."/>
 
                 <!-- Where the report is saved -->
                 <TextBlock Style="{StaticResource Text.GroupHeader}" Margin="4,12,0,8" Text="Where the report is saved"/>

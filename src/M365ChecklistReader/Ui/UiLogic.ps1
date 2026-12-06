@@ -496,6 +496,8 @@ function Get-UiReadyState {
     $state = 'Ready'
     $text = 'Ready to read'
     $intro = ''
+    # What PowerShell may ask during the install, so that nobody stops at a question.
+    $prompts = 'PowerShell may ask to install the NuGet provider, and may say that the repository PSGallery is untrusted. Answer Yes to both: PSGallery is the PowerShell Gallery, where Microsoft publishes these modules.'
     $offerSkip = $false
     if ($missing.Count -gt 0) {
         $state = 'SetupNeeded'
@@ -518,7 +520,7 @@ function Get-UiReadyState {
     return [pscustomobject][ordered]@{
         State       = $state
         Text        = $text
-        Intro       = $intro
+        Intro       = $(if ($intro -eq '') { '' } else { "$intro $prompts" })
         OfferSkip   = $offerSkip
         Missing     = @($missing | ForEach-Object { $_.Key })
         InstallHelp = "This app does not install anything. Open $ShellName from the Start menu, paste the command and press Enter. Then choose 'Check again'."
@@ -1226,7 +1228,9 @@ function ConvertTo-UiErrorMessage {
     elseif ($Message -match '(?i)AADSTS65001|AADSTS65004|AADSTS90094|AADSTS50105|AADSTS500113|admin approval|admin consent|need[s]? consent|has not consented|Authorization_RequestDenied|Insufficient privileges|Forbidden|AccessDenied|Access is denied|not authorized|isn''t authorized|\b403\b') {
         $kind = 'MissingPermission'
         $title = 'The account does not have permission'
-        $advice = 'The account you signed in with may not read this data, or an administrator has not yet approved the read permissions. Ask an administrator of the tenant to approve the four read permissions listed in the README, and to give your account the Global Reader role. Then try again.'
+        # The four scopes are named, so that the administrator knows what to approve.
+        $scopes = @(Get-M365ChecklistPermission | ForEach-Object { [string]$_.Scope }) -join ', '
+        $advice = ('The account you signed in with may not read this data, or an administrator has not yet approved the read permissions. Ask an administrator of the tenant to approve these read permissions for the application "Microsoft Graph Command Line Tools": {0}. Ask them also to give your account the Global Reader role. Then try again. The README says how, under "Before the first read".' -f $scopes)
     }
     elseif ($Message -match '(?i)authentication_canceled|user cancel{1,2}ed|cancel{1,2}ed by the user|was cancel{1,2}ed|operation was cancel{1,2}ed|task was cancel{1,2}ed|AADSTS50126|InteractiveBrowserCredential authentication failed|authentication failed|window was closed|timed out waiting|pipeline has been stopped') {
         $kind = 'SignInCancelled'

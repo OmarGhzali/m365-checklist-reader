@@ -119,3 +119,71 @@ Describe 'The README says what the launcher does' {
         $readme | Should -Not -Match 'only to the output folder on your computer'
     }
 }
+
+Describe 'The documents link to each other' {
+    BeforeAll {
+        $root = Get-TestRepositoryRoot
+        $files = @('README.md', 'CHANGELOG.md') + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md' | ForEach-Object { 'docs/' + $_.Name })
+        $anchors = @{}
+        $texts = @{}
+        foreach ($file in $files) {
+            $text = (Get-Content -LiteralPath (Join-Path -Path $root -ChildPath $file) -Raw -Encoding UTF8).Replace("`r`n", "`n")
+            $texts[$file] = $text
+            # The anchor that GitHub makes of a heading: lower case, no punctuation, hyphens for spaces.
+            $anchors[$file] = @([regex]::Matches(($text -replace '(?s)```.*?```', ''), '(?m)^#{1,4} (.+)$') | ForEach-Object {
+                    (($_.Groups[1].Value.ToLowerInvariant() -replace '[^a-z0-9 -]', '') -replace ' ', '-')
+                })
+        }
+    }
+    It 'has the product name as the title of the README' {
+        $texts['README.md'] | Should -Match '^# Microsoft 365 Checklist Reader\n'
+    }
+    It 'finds the file and the heading of every link' {
+        $checked = 0
+        foreach ($file in $files) {
+            $folder = ''
+            if ($file -like 'docs/*') { $folder = 'docs/' }
+            foreach ($match in [regex]::Matches($texts[$file], '\]\((?!https?:)([^)#\s]*)(#([a-z0-9-]+))?\)')) {
+                $target = $file
+                if ($match.Groups[1].Value -ne '') {
+                    $target = ($folder + $match.Groups[1].Value) -replace '^docs/\.\./', ''
+                    (Test-Path -LiteralPath (Join-Path -Path $root -ChildPath $target)) | Should -BeTrue -Because "$file links to $target"
+                }
+                if ($match.Groups[3].Value -ne '' -and $target -like '*.md') {
+                    $anchors[$target] | Should -Contain $match.Groups[3].Value -Because "$file links to $target#$($match.Groups[3].Value)"
+                }
+                $checked++
+            }
+        }
+        $checked | Should -BeGreaterThan 30
+    }
+    It 'keeps the long parts out of the README, in files of their own' {
+        foreach ($name in @('command-line.md', 'output-and-privacy.md', 'read-only.md', 'limitations.md', 'exchange-sign-in.md', 'development-notes.md')) {
+            $files | Should -Contain "docs/$name"
+            $texts['README.md'] | Should -Match ([regex]::Escape("docs/$name"))
+        }
+        @($texts['README.md'] -split "`n").Count | Should -BeLessThan 340
+    }
+    It 'says what the first read of a tenant needs, and where to report a fault' {
+        $readme = $texts['README.md']
+        $readme | Should -Match '(?m)^### Step 3\. Before the first read$'
+        $readme | Should -Match 'Consent on behalf of your organization'
+        $readme | Should -Match 'Later reads work with an account that holds only Global Reader'
+        $readme | Should -Match '(?m)^## Getting help and reporting a fault$'
+        $readme | Should -Match '/issues>'
+        $readme | Should -Match '\*\*What to leave out:\*\*'
+        $readme | Should -Not -Match '(?i)please report it'
+    }
+    It 'has one entry in the changelog, for the first release, with the date left open' {
+        $log = $texts['CHANGELOG.md']
+        @([regex]::Matches($log, '(?m)^## ')).Count | Should -Be 1
+        $log | Should -Match '(?m)^## 0\.2\.0 \(date to be set on release day\)$'
+        $log | Should -Match 'It only reads\.'
+        $texts['docs/development-notes.md'] | Should -Match 'After an independent review of the code'
+    }
+    It 'uses plain characters only' {
+        foreach ($file in $files) {
+            ($texts[$file] -cmatch '[^\x00-\x7F]') | Should -BeFalse -Because $file
+        }
+    }
+}
