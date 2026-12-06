@@ -22,6 +22,14 @@ function Install-CollectorStub {
         # -NoGroups makes only the read of Microsoft 365 groups fail.
         [switch]$NoRecipients,
         [switch]$NoGroups,
+        # -FailUri makes every Microsoft Graph request whose address is like it
+        # fail, as a read that is refused does.
+        [string]$FailUri = '',
+        # -NoOrganizationConfig makes Exchange Online return no organisation
+        # configuration. -NoConsentSetting makes the authorization policy come
+        # back without the part that says what users may approve.
+        [switch]$NoOrganizationConfig,
+        [switch]$NoConsentSetting,
         [AllowEmptyString()][string]$ExchangeTenant = '00000000-0000-0000-0000-00000000aaaa',
         [AllowEmptyString()][string]$ConnectTenant = '00000000-0000-0000-0000-00000000aaaa'
     )
@@ -29,6 +37,9 @@ function Install-CollectorStub {
     $global:M365StubCalls = New-Object 'System.Collections.Generic.List[object]'
     $global:M365StubNoRecipients = [bool]$NoRecipients
     $global:M365StubNoGroups = [bool]$NoGroups
+    $global:M365StubFailUri = $FailUri
+    $global:M365StubNoOrganizationConfig = [bool]$NoOrganizationConfig
+    $global:M365StubNoConsentSetting = [bool]$NoConsentSetting
     $global:M365StubSession = @{
         MayConnect     = [bool]$NotConnected
         Graph          = (-not $NotConnected)
@@ -95,6 +106,9 @@ function Install-CollectorStub {
         param($Method, $Uri, $OutputType)
 
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Invoke-MgGraphRequest'; Method = [string]$Method; Uri = [string]$Uri })
+        if ($global:M365StubFailUri -ne '' -and $Uri -like $global:M365StubFailUri) {
+            throw 'Response status code does not indicate success: Forbidden (Forbidden). Authorization_RequestDenied'
+        }
         $userOne = '11111111-1111-1111-1111-111111111111'
         $userTwo = '22222222-2222-2222-2222-222222222222'
         $group = '77777777-0000-0000-0000-000000000001'
@@ -179,6 +193,7 @@ function Install-CollectorStub {
             }
         }
         if ($Uri -like '/v1.0/policies/authorizationPolicy*') {
+            if ($global:M365StubNoConsentSetting) { return [pscustomobject]@{ id = 'authorizationPolicy' } }
             return [pscustomobject]@{ defaultUserRolePermissions = [pscustomobject]@{ permissionGrantPoliciesAssigned = @() } }
         }
         if ($Uri -like '/v1.0/policies/adminConsentRequestPolicy*') {
@@ -242,7 +257,7 @@ function Install-CollectorStub {
     }
 
     function global:Get-AcceptedDomain { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-AcceptedDomain' }); [pscustomobject]@{ DomainName = 'example.com' } }
-    function global:Get-OrganizationConfig { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-OrganizationConfig' }); [pscustomobject]@{ AuditDisabled = $false } }
+    function global:Get-OrganizationConfig { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-OrganizationConfig' }); if ($global:M365StubNoOrganizationConfig) { return }; [pscustomobject]@{ AuditDisabled = $false } }
     function global:Get-Mailbox {
         param($ResultSize)
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-Mailbox' })
@@ -315,4 +330,7 @@ function Uninstall-CollectorStub {
     }
     Remove-Variable -Name M365StubCalls -Scope Global -ErrorAction SilentlyContinue
     Remove-Variable -Name M365StubSession -Scope Global -ErrorAction SilentlyContinue
+    foreach ($name in @('M365StubFailUri', 'M365StubNoOrganizationConfig', 'M365StubNoConsentSetting', 'M365StubNoRecipients', 'M365StubNoGroups')) {
+        Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
+    }
 }

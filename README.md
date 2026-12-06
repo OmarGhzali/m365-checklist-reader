@@ -212,7 +212,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 | Check | Title | How it is checked | Data source | Related CIS reference |
 | --- | --- | --- | --- | --- |
-| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users. | Graph: role assignments | CIS 1.1.3 |
+| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users, of whom at least 2 can sign in. | Graph: role assignments | CIS 1.1.3 |
 | A2 | Every other admin role is listed and cut to need. | Partly automated. Lists roles. Never passes. | Graph: role assignments | |
 | A3 | Standing access held by an IT provider or reseller is listed, and removed where unjustified. | Partly automated. Looks for signs of provider access. Never passes. | Graph: cross-tenant partners, role assignments | |
 | A4 | An emergency account is created and handed to the business. | Partly automated. Inferred only. Never passes. | Graph: role assignments, Conditional Access | CIS 1.1.2 |
@@ -222,10 +222,10 @@ These are the values in `results.json`. The reports and the app window show them
 | A8 | Sign-in logs are read for the period the licence covers. | Partly automated. Gives a summary. Never passes. | Graph: sign-in logs | |
 | B9 | Every registered application is listed with its permissions. | Partly automated. Lists applications. Never passes. | Graph: applications, service principals, grants | CIS 5.1.5 (related section) |
 | B10 | Unused applications are removed. | Partly automated. Warns about applications with no recent sign-in. | Graph: application sign-in activity (beta) | CIS 5.1.5 (related section) |
-| B11 | Permissions are cut to what each app uses. | Partly automated. Warns about broad permissions. Never passes. | Graph: application permissions, grants | CIS 5.1.5 (related section) |
+| B11 | Permissions are cut to what each app uses. | Partly automated. Warns about broad permissions, for all users or for single users. Never passes. | Graph: application permissions, grants | CIS 5.1.5 (related section) |
 | B12 | User consent to new apps is restricted. | Automated | Graph: authorization policy | CIS 5.1.5 (related section) |
-| C13 | The domain lists which servers may send its mail (SPF). | Automated | DNS | |
-| C14 | Outgoing mail is signed (DKIM). | Automated | DNS, Exchange Online | |
+| C13 | The domain lists which servers may send its mail (SPF). | Automated. A record that hands the decision to another domain is `Manual`. | DNS | |
+| C14 | Outgoing mail is signed (DKIM). | Automated. Passes only when both keys are in DNS and Exchange Online says that signing is on. | DNS, Exchange Online | |
 | C15 | Fake email in the business's name is rejected, switched on in two steps (DMARC). | Automated. Passes only for `p=reject`. | DNS | |
 | C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Passes only when no forwarding is found. | Exchange Online | CIS 6.2.1 |
 | C17 | A record is kept of who opens each mailbox. | Automated | Exchange Online | CIS 6.1 |
@@ -238,6 +238,19 @@ These are the values in `results.json`. The reports and the app window show them
 | D24 | One mailbox is restored with the business, and the date is recorded. | Manual | None | |
 
 Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
+
+### What a check needs before it can pass
+
+A check does not pass on data that was not read. When part of what a check rests on is missing, the result is `NotAvailable`, `Manual` or `Warning`, and the evidence says which part.
+
+- **Check 1** counts an account that is blocked from signing in towards the upper limit of 4, but not towards the lower limit of 2. A blocked account that still holds the role gives a `Warning`. The holders of roles are named from the lists of users and applications. If either list could not be read, checks 1, 2 and 4 are `NotAvailable`.
+- **Checks 5 and 7** pass on a Conditional Access policy only when it leaves out no more than 2 accounts. The tool counts the users excluded by name and the members of excluded groups, each account once. 2 is the number of emergency accounts that CIS recommends. If the members of an excluded group were not read, the result is a `Warning`. A policy that carries a condition the tool does not read, such as an authentication flow or a filter for applications, is treated as a policy with a gap, and the result is a `Warning`.
+- **Check 5** counts an authentication strength as multi-factor when it is one of the three that Microsoft ships, or when every combination it allows has two methods or is a method that is multi-factor by itself, such as a passkey. Any other strength gives a `Warning`.
+- **Check 12** passes only when Microsoft Graph returned the setting that says which consent policies apply to users. A snapshot saved by an older version does not record that, so an empty list in it gives `NotAvailable`. Run the read again.
+- **Check 13** gives a `Warning` when the record allows a very large range of addresses, such as `ip4:0.0.0.0/0`, and `Manual` when it hands the decision to another domain with `redirect=`, because the tool does not read that domain's record.
+- **Check 14** passes only when both selectors publish a key and Exchange Online says that signing is switched on for the domain. Keys in DNS alone give `Manual` when the signing settings were not read, and a `Warning` when Exchange Online lists no signing settings for the domain.
+- **Check 16** is `NotAvailable` when the inbox rules or the transport rules could not be read and no forwarding was found in the rest.
+- **Check 17** is `NotAvailable` when the organisation setting or the list of accounts that bypass auditing could not be read, unless what was read already gives a `Fail` or a `Warning`.
 
 ## Prerequisites
 
@@ -444,18 +457,21 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - Check 3: the tool cannot read every kind of partner access from inside the tenant. It reads cross-tenant partner settings and looks for role assignments held by principals outside the tenant. Confirm partner relationships in the Microsoft 365 admin centre.
 - Check 4: inferred only, as described above.
 - Check 5: the older per-user multi-factor settings are not read. Security defaults count as a pass, although they ask ordinary users for a second step only when Microsoft judges that it is needed.
-- Check 5 and check 7: the tool reads the main conditions of a Conditional Access policy. It does not model every combination of conditions. An unusual policy may be read wrongly.
+- Check 5 and check 7: the tool reads the main conditions of a Conditional Access policy. It does not model every combination of conditions. An unusual policy may be read wrongly. A condition that the tool does not read gives a `Warning`, not a pass.
+- Check 5 and check 7: the limit of 2 accounts left out of a policy is the tool's own choice. A business with good reason to leave out more gets a `Warning` and must judge it. Excluded roles, applications and guests give a `Warning` whatever their number.
+- Check 5: whether Microsoft Graph returns the methods of a custom authentication strength with the policy has not been tried on a live tenant. If it does not, such a policy gives a `Warning`.
+- Check 7: only interactive sign-ins are read from the logs. A sign-in with an older method that was not interactive does not show. The status rests on the policy, not on the logs.
 - Check 8: only interactive user sign-ins are read, and only a summary is given. A person must read the logs.
 - Check 10: sign-in activity comes from a beta Microsoft Graph endpoint, which can change without notice. Some applications work without signing in.
-- Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete. It goes by the name of a permission only. Permissions that only read the directory, such as `Directory.Read.All`, are not counted as broad.
+- Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete. It goes by the name of a permission only. Permissions that only read the directory, such as `Directory.Read.All`, are not counted as broad. A broad permission that a user gave for themselves is listed apart from the tenant-wide ones. It reaches that user's own data, and it also gives a `Warning`.
 - Check 16: a forwarding target is shown with an address only when it is an address already, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A mail contact or a mail user is placed by the address that its mail goes to, and the report says that it is a contact. A target that matches nothing is listed under "a recipient the tool could not place", and the check is then a `Warning`, because such a target may lead outside the business. The display name of a target is never used to match it, because a contact outside can carry the same name as a colleague.
 - Check 16: a group counts as inside the business. The tool does not read the members of a group, so a group with a member outside the business looks the same as any other group. Look at the members of each group that mail is forwarded to.
 - Check 16: if the mail contacts and groups cannot be read, the read carries on and the report says so. Targets that are one of them are then listed as not placed. A snapshot saved before this was added does not hold them either.
 - Check 16: the read of mail contacts, mail users and groups has been tested with stand-ins only. It has not yet been tried on a live tenant.
 - Check 16: the tool reports the forwarding mode of each outbound spam policy. It does not know what Microsoft does with the mode `Automatic` in a given tenant.
-- Check 17: a mailbox that Microsoft 365 makes for itself, such as the discovery search mailbox, is known by its type or by the start of its address. Such a mailbox does not count against the check.
+- Check 17: a mailbox that Microsoft 365 makes for itself, such as the discovery search mailbox, is known by its type. The start of its address is used only when the type is not that of a person's or a shared mailbox, because anyone who can make a mailbox can choose its address. Such a mailbox does not count against the check.
 - Check 18: the tool does not read the rules of anti-phishing policies, so it cannot say whether a custom policy is applied, or to whom. It does not read the preset security policies, which take the place of these settings for the people they cover.
-- Check 13: the tool cannot tell whether the SPF record lists every service that sends mail for the business. It does not count DNS lookups or follow `include` and `redirect`.
+- Check 13: the tool cannot tell whether the SPF record lists every service that sends mail for the business. It does not count DNS lookups or follow `include` and `redirect`. A range is called very large when it is wider than `/8` for IPv4 or `/16` for IPv6. That line is the tool's own choice.
 - Check 14: only the Microsoft 365 selectors, `selector1` and `selector2`, are looked up.
 - Checks 13 to 15: lookups use the DNS server of the computer that runs the tool, unless `-DnsServer` is given. A filtered or internal DNS server can give a different answer from the public one.
 - Check 16: hidden inbox rules are not listed by Exchange Online, so the tool cannot see them.

@@ -6,6 +6,24 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. One of those reads was complete, with Exchange Online. The changes made after the latest read are listed first.
 
+### After an independent review of the code
+
+A review of the code found places where a check could pass although the data it rests on was not read, or was read too kindly. A wrong pass is the worst thing this tool can say, so each of these now gives `NotAvailable`, `Manual` or `Warning`. README, "What a check needs before it can pass", lists the rules.
+
+- Check 1: an account that is blocked from signing in no longer counts towards the lower limit of 2. One that still holds the role gives a `Warning`.
+- Checks 1 to 4: if the users or the applications could not be read, the role assignments are not read either. Before, every admin was then listed as "not identified in this tenant", which gave a wrong `Fail` on check 1 and a wrong `Warning` on check 3.
+- Checks 1 and 2: when the eligible assignments could not be read, the reason is given by its code. Before, every failure was worded as a missing P2 licence.
+- Checks 5 and 7: a policy passes only when it leaves out no more than 2 accounts, counted by name and through excluded groups. Unread group members, a condition the tool does not know and a filter for applications each give a `Warning`. The entry for guests in the list of excluded users is read as an exclusion of guests.
+- Check 5: a custom authentication strength that allows a single step, or whose methods are not in the snapshot, gives a `Warning`. Before, any strength counted as multi-factor.
+- Check 7: the line about the logs says that only interactive sign-ins are read, and says when the read stopped at the item limit.
+- Check 11: a broad permission that a single user gave for themselves is listed in its own part and gives a `Warning`. Before, the check said that no broad permission was found.
+- Check 12: the read records whether Microsoft Graph returned the setting. `NotAvailable` when it did not, and for an older snapshot with an empty list.
+- Check 13: `redirect=` is `Manual`. A very large range, such as `ip4:0.0.0.0/0`, is a `Warning`. An `all` that allows, anywhere in the record, is a `Fail`.
+- Check 14: keys in DNS alone no longer pass. Signing must be on in Exchange Online for the domain.
+- Check 16: `NotAvailable` when the transport rules could not be read and nothing else was found.
+- Check 17: `NotAvailable` when the accounts that bypass auditing could not be read, or when the organisation configuration does not say whether auditing is off. The read fails that step when Exchange Online returns no configuration. A person's or a shared mailbox is never taken for one of Microsoft's own because of its address.
+- The example data still gives the same counts. These fixes were tested with the example data and with stand-ins only.
+
 ### The way back to the start screen
 
 - The results screen has a **Back to start** button at the top right, next in the tab order after the summary. Before, the way back was a quiet "Start again" link at the foot. Going back keeps the tenant and the options, reads the line about the remembered tenant again, takes the results out of the window and deletes no file. A second read in the same session works.

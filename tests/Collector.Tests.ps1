@@ -759,3 +759,66 @@ Describe 'Reading mail contacts, mail users and groups' {
         @($global:M365StubCalls | Where-Object { $_.Command -eq 'Get-Recipient' }) | Should -HaveCount 0
     }
 }
+
+Describe 'A read that was only partly made must not look complete' {
+    AfterEach {
+        Uninstall-CollectorStub
+    }
+
+    It 'does not name admins as unknown when <What> could not be read' -ForEach @(
+        @{ What = 'users'; FailUri = '/v1.0/users`?*'; Words = 'Permission was denied' }
+        @{ What = 'applications'; FailUri = '/v1.0/servicePrincipals`?*'; Words = 'Permission was denied' }
+    ) {
+        Install-CollectorStub -FailUri $FailUri
+        $folder = Join-Path -Path $TestDrive -ChildPath "partial-$What"
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $section = $snapshot.sections.roleAssignments
+        $section.status | Should -Be 'Unavailable'
+        $section.code | Should -Be 'Permission'
+        $section.reason | Should -Match $Words
+        $results = @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results)
+        foreach ($id in @('A1', 'A2', 'A4')) {
+            @($results | Where-Object { $_.Id -eq $id })[0].Status | Should -Be 'NotAvailable'
+        }
+        $three = @($results | Where-Object { $_.Id -eq 'A3' })[0]
+        ($three.Evidence -join ' ') | Should -Not -Match 'held by a principal that is not in this tenant: [1-9]'
+    }
+    It 'keeps the code of a failed read of eligible assignments: <Code>' -ForEach @(
+        @{ Code = 'Licence'; FailUri = '' }
+        @{ Code = 'Permission'; FailUri = '/v1.0/roleManagement/directory/roleEligibilityScheduleInstances*' }
+    ) {
+        Install-CollectorStub -FailUri $FailUri
+        $folder = Join-Path -Path $TestDrive -ChildPath "eligible-$Code"
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $snapshot.sections.roleAssignments.data.eligibleRead | Should -Be $false
+        $snapshot.sections.roleAssignments.data.eligibleCode | Should -Be $Code
+        $one = @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results | Where-Object { $_.Id -eq 'A1' })[0]
+        if ($Code -eq 'Licence') { $one.Licence | Should -Match 'P2' } else { $one.Licence | Should -Not -Match 'P2' }
+    }
+    It 'records whether Microsoft Graph said what users may approve' {
+        Install-CollectorStub
+        $folder = Join-Path -Path $TestDrive -ChildPath 'consent-yes'
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $snapshot.sections.authorizationPolicy.data.defaultUserRolePermissionsRead | Should -Be $true
+        @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results | Where-Object { $_.Id -eq 'B12' })[0].Status | Should -Be 'Pass'
+    }
+    It 'does not pass check 12 when Microsoft Graph did not say what users may approve' {
+        Install-CollectorStub -NoConsentSetting
+        $folder = Join-Path -Path $TestDrive -ChildPath 'consent-no'
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipExchange -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $snapshot.sections.authorizationPolicy.data.defaultUserRolePermissionsRead | Should -Be $false
+        @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results | Where-Object { $_.Id -eq 'B12' })[0].Status | Should -Be 'NotAvailable'
+    }
+    It 'does not take an organisation configuration that was not returned as "auditing is on"' {
+        Install-CollectorStub -NoOrganizationConfig
+        $folder = Join-Path -Path $TestDrive -ChildPath 'no-org-config'
+        Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -WarningAction SilentlyContinue | Out-Null
+        $snapshot = Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json
+        $snapshot.sections.exoOrganizationConfig.status | Should -Be 'Unavailable'
+        @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results | Where-Object { $_.Id -eq 'C17' })[0].Status | Should -Be 'NotAvailable'
+    }
+}

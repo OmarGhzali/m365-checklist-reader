@@ -362,7 +362,7 @@ Describe 'Group A. Accounts and sign-in' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A7'
             $evidence = @($result[0].Evidence)
             $evidence[0] | Should -Not -Match 'Sign-ins with an older method'
-            $evidence[-1] | Should -Match '^Sign-ins with an older method in the logs read: \d+, of which successful: \d+\.$'
+            $evidence[-1] | Should -Match '^Interactive sign-ins with an older method in the logs read: \d+, of which successful: \d+\. Sign-ins that are not interactive are not read\.$'
         }
     }
 
@@ -574,9 +574,13 @@ Describe 'Group B. Applications' {
             $result[0].Status | Should -Be 'Warning'
             ($result[0].Evidence -join ' ') | Should -Match 'full_access_as_app'
         }
-        It 'does not flag a broad permission that one user gave for themselves' {
+        It 'lists a broad permission that one user gave for themselves apart from the tenant-wide ones' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B11'
-            ($result[0].Evidence -join ' ') | Should -Not -Match 'Calendar Helper'
+            $evidence = @($result[0].Evidence)
+            $start = [array]::IndexOf($evidence, @($evidence | Where-Object { $_ -match '^Applications with a broad permission that single users gave for themselves: \d+\.' })[0])
+            $start | Should -BeGreaterThan 0
+            (@($evidence[0..($start - 1)]) -join ' ') | Should -Not -Match 'Calendar Helper'
+            (@($evidence[$start..($evidence.Count - 1)]) -join ' ') | Should -Match 'Calendar Helper'
         }
     }
 
@@ -651,7 +655,15 @@ Describe 'Group C. Mail' {
             @{ Record = 'v=spf1 include:spf.protection.outlook.com'; Expected = 'Warning' }
             @{ Record = 'v=spf1 +all'; Expected = 'Fail' }
             @{ Record = 'v=spf1 all'; Expected = 'Fail' }
-            @{ Record = 'v=spf1 redirect=_spf.example.net'; Expected = 'Pass' }
+            @{ Record = 'v=spf1 redirect=_spf.example.net'; Expected = 'Manual' }
+            @{ Record = 'v=spf1 ip4:0.0.0.0/0 -all'; Expected = 'Warning' }
+            @{ Record = 'v=spf1 ip4:128.0.0.0/1 ip4:0.0.0.0/1 -all'; Expected = 'Warning' }
+            @{ Record = 'v=spf1 ip6:::/0 ~all'; Expected = 'Warning' }
+            @{ Record = 'v=spf1 a/0 -all'; Expected = 'Warning' }
+            @{ Record = 'v=spf1 ip4:192.0.2.0/24 -all'; Expected = 'Pass' }
+            @{ Record = 'v=spf1 +all include:spf.protection.outlook.com -all'; Expected = 'Fail' }
+            @{ Record = 'v=spf1 all -all'; Expected = 'Fail' }
+            @{ Record = 'v=spf1 redirect=_spf.example.net -all'; Expected = 'Pass' }
         ) {
             $snapshot = Get-TestSnapshot
             $snapshot.sections.dns.data[0].spf.records = @($Record)
@@ -1144,7 +1156,7 @@ Describe 'What the first complete read showed' {
         }
         It 'knows a discovery search mailbox by its address when the type is not recorded' {
             $snapshot = Get-TestSnapshot
-            @($snapshot.sections.exoMailboxes.data | Where-Object { $_.recipientTypeDetails -eq 'DiscoveryMailbox' })[0].recipientTypeDetails = 'UserMailbox'
+            @($snapshot.sections.exoMailboxes.data | Where-Object { $_.recipientTypeDetails -eq 'DiscoveryMailbox' })[0].recipientTypeDetails = ''
             (Get-TestResult -Snapshot $snapshot -Id 'C17')[0].Status | Should -Be 'Pass'
         }
         It 'still warns for a mailbox of the business, and lists the two kinds apart' {
@@ -1263,6 +1275,367 @@ Describe 'What the first complete read showed' {
             $result = Get-TestResult -Snapshot $snapshot -Id 'B11'
             $result[0].Status | Should -Be 'Warning'
             @($result[0].Evidence | Where-Object { $_ -like 'Made-up Sync Tool*' })[0] | Should -Match 'Directory\.AccessAsUser\.All'
+        }
+    }
+}
+
+Describe 'What the audit found: a check must not pass on data that was not read' {
+
+    Context 'Check 16. Transport rules that were not read' {
+        It 'is NotAvailable when transport rules could not be read and nothing else was found' {
+            $snapshot = Get-TestSnapshot
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoTransportRules'
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C16')[0]
+            $result.Status | Should -Be 'NotAvailable'
+            $result.Detail | Should -Match 'transport rules could not be read'
+        }
+        It 'is NotAvailable when the snapshot holds no transport rules section' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.PSObject.Properties.Remove('exoTransportRules')
+            (Get-TestResult -Snapshot $snapshot -Id 'C16')[0].Status | Should -Be 'NotAvailable'
+        }
+        It 'still warns about forwarding it did find' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoTransportRules'
+            (Get-TestResult -Snapshot $snapshot -Id 'C16')[0].Status | Should -Be 'Warning'
+        }
+    }
+
+    Context 'Check 17. Audit bypass and the organisation setting' {
+        It 'is NotAvailable when audit bypass could not be read' {
+            $snapshot = Get-TestSnapshot
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoAuditBypass'
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C17')[0]
+            $result.Status | Should -Be 'NotAvailable'
+            $result.Detail | Should -Match 'bypass'
+        }
+        It 'still fails when auditing is off for the organisation and audit bypass was not read' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoAuditBypass'
+            (Get-TestResult -Snapshot $snapshot -Id 'C17')[0].Status | Should -Be 'Fail'
+        }
+        It 'is NotAvailable when the organisation configuration does not say whether auditing is off: <Case>' -ForEach @(
+            @{ Case = 'no field'; Data = [pscustomobject]@{} }
+            @{ Case = 'empty field'; Data = [pscustomobject]@{ auditDisabled = $null } }
+            @{ Case = 'no data'; Data = $null }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoOrganizationConfig.data = $Data
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C17')[0]
+            $result.Status | Should -Be 'NotAvailable'
+            (@($result.Evidence) + $result.Detail) -join ' ' | Should -Not -Match 'auditing is on for the organisation'
+        }
+        It 'counts a user or shared mailbox as one of the business, whatever its address starts with: <Type>' -ForEach @(
+            @{ Type = 'UserMailbox'; Address = 'healthmailbox-team@example.com' }
+            @{ Type = 'SharedMailbox'; Address = 'systemmailbox{sales}@example.com' }
+            @{ Type = 'UserMailbox'; Address = 'federatedemail.partners@example.com' }
+            @{ Type = 'SharedMailbox'; Address = 'discoverysearchmailbox{legal}@example.com' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $mailbox = $snapshot.sections.exoMailboxes.data[1]
+            $mailbox.recipientTypeDetails = $Type
+            $mailbox.primarySmtpAddress = $Address
+            $mailbox.auditEnabled = $false
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C17')[0]
+            $result.Status | Should -Be 'Warning'
+            ($result.Evidence -join "`n") | Should -Match 'Mailboxes of the business with auditing switched off on the mailbox: 1 of'
+        }
+        It 'still goes by the start of the address when the snapshot holds no type' {
+            $snapshot = Get-TestSnapshot
+            $mailbox = $snapshot.sections.exoMailboxes.data[1]
+            $mailbox.recipientTypeDetails = ''
+            $mailbox.primarySmtpAddress = 'HealthMailbox0123456789abcdef@example.com'
+            $mailbox.auditEnabled = $false
+            (Get-TestResult -Snapshot $snapshot -Id 'C17')[0].Status | Should -Be 'Pass'
+        }
+    }
+
+    Context 'Check 14. Keys in DNS do not show that signing is on' {
+        It 'is Manual, not Pass, when the signing configuration was not read' {
+            $snapshot = Get-TestSnapshot
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoDkim'
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C14')[0]
+            $result.Status | Should -Be 'Manual'
+            ($result.Evidence -join "`n") | Should -Match '\[Manual\] example\.com: selector1 and selector2 each publish a key\. Whether signing is switched on in Exchange Online was not read\.'
+        }
+        It 'warns when Exchange Online lists no signing configuration for the domain' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoDkim.data[0].domain = 'example.net'
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C14')[0]
+            $result.Status | Should -Be 'Warning'
+            ($result.Evidence -join "`n") | Should -Match 'Exchange Online lists no DKIM signing configuration for this domain'
+        }
+        It 'warns when the signing configuration for the domain does not say whether it is on' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoDkim.data[0].enabled = $null
+            (Get-TestResult -Snapshot $snapshot -Id 'C14')[0].Status | Should -Be 'Warning'
+        }
+        It 'passes when both keys are published and signing is on, whatever the case of the domain' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoDkim.data[0].domain = 'EXAMPLE.COM'
+            (Get-TestResult -Snapshot $snapshot -Id 'C14')[0].Status | Should -Be 'Pass'
+        }
+    }
+
+    Context 'Check 13. A record that the tool cannot judge' {
+        It 'says that a redirect is not followed' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.dns.data[0].spf.records = @('v=spf1 redirect=_spf.example.net')
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C13')[0]
+            ($result.Evidence -join "`n") | Should -Match '\[Manual\] example\.com: the record hands the decision to another domain \(redirect\), which the tool does not follow'
+        }
+        It 'says that a range covers a very large part of the internet' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.dns.data[0].spf.records = @('v=spf1 ip4:0.0.0.0/0 -all')
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C13')[0]
+            ($result.Evidence -join "`n") | Should -Match '\[Warning\] example\.com: the record allows a very large range of addresses \(ip4:0\.0\.0\.0/0\)'
+        }
+    }
+
+    Context 'Checks 5 and 7. Exclusions and conditions of a policy' {
+        It 'passes check 5 with <Users> excluded users and a group of <Members>' -ForEach @(
+            @{ Users = 1; Members = 1 }
+            @{ Users = 2; Members = 0 }
+            @{ Users = 0; Members = 2 }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $policy = Get-TestMfaPolicy -Snapshot $snapshot
+            $policy.conditions.users.excludeUsers = @(1..9 | Select-Object -First $Users | ForEach-Object { "22222222-2222-2222-2222-00000000000$_" })
+            $policy.conditions.users.excludeGroups = @('99999999-0000-0000-0000-000000000001')
+            $snapshot.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = '99999999-0000-0000-0000-000000000001'; read = $true; memberIds = @(1..9 | Select-Object -First $Members | ForEach-Object { "33333333-3333-3333-3333-00000000000$_" }) })
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Pass'
+        }
+        It 'warns on check 5 when more than two accounts are left out by name' {
+            $snapshot = Get-TestSnapshot
+            (Get-TestMfaPolicy -Snapshot $snapshot).conditions.users.excludeUsers = @('22222222-2222-2222-2222-000000000001', '22222222-2222-2222-2222-000000000002', '22222222-2222-2222-2222-000000000003')
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
+            $result.Status | Should -Be 'Warning'
+            ($result.Evidence -join "`n") | Should -Match "Accounts left out of 'Require MFA for all users', by name or through a group: 3\. The tool accepts up to 2"
+        }
+        It 'warns on check 5 when an excluded group brings the accounts left out above two' {
+            $snapshot = Get-TestSnapshot
+            $policy = Get-TestMfaPolicy -Snapshot $snapshot
+            $policy.conditions.users.excludeGroups = @('99999999-0000-0000-0000-000000000001')
+            $snapshot.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = '99999999-0000-0000-0000-000000000001'; read = $true; memberIds = @('33333333-3333-3333-3333-000000000001', '33333333-3333-3333-3333-000000000002') })
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Warning'
+        }
+        It 'counts an account once when it is excluded by name and through a group' {
+            $snapshot = Get-TestSnapshot
+            $policy = Get-TestMfaPolicy -Snapshot $snapshot
+            $policy.conditions.users.excludeGroups = @('99999999-0000-0000-0000-000000000001')
+            $snapshot.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = '99999999-0000-0000-0000-000000000001'; read = $true; memberIds = @('22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-000000000002') })
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Pass'
+        }
+        It 'warns on check 5 when the members of an excluded group were not read: <Case>' -ForEach @(
+            @{ Case = 'the read failed'; Members = @([pscustomobject]@{ groupId = '99999999-0000-0000-0000-000000000001'; read = $false; memberIds = @() }) }
+            @{ Case = 'the snapshot does not hold them'; Members = @() }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $policy = Get-TestMfaPolicy -Snapshot $snapshot
+            $policy.conditions.users.excludeUsers = @()
+            $policy.conditions.users.excludeGroups = @('99999999-0000-0000-0000-000000000001')
+            $snapshot.sections.conditionalAccess.data.excludedGroupMembers = $Members
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
+            $result.Status | Should -Be 'Warning'
+            ($result.Evidence -join "`n") | Should -Match 'The members of 1 excluded group were not read'
+        }
+        It 'treats the guests-or-external-users entry in the list of excluded users as an exclusion of guests' {
+            $snapshot = Get-TestSnapshot
+            (Get-TestMfaPolicy -Snapshot $snapshot).conditions.users.excludeUsers = @('GuestsOrExternalUsers')
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Warning'
+        }
+        It 'warns on check 5 when the policy carries the condition <Name>, which the tool does not know' -ForEach @(
+            @{ Name = 'authenticationFlows'; Value = [pscustomobject]@{ transferMethods = 'deviceCodeFlow' } }
+            @{ Name = 'clientApplications'; Value = [pscustomobject]@{ includeServicePrincipals = @('ServicePrincipalsInMyTenant') } }
+            @{ Name = 'insiderRiskLevels'; Value = 'elevated' }
+            @{ Name = 'servicePrincipalRiskLevels'; Value = @('high') }
+            @{ Name = 'somethingNew'; Value = [pscustomobject]@{ any = 'thing' } }
+        ) {
+            $snapshot = Get-TestSnapshot
+            (Get-TestMfaPolicy -Snapshot $snapshot).conditions | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
+            $result.Status | Should -Be 'Warning'
+            ($result.Evidence -join "`n") | Should -Match "carries a condition that the tool does not know \($Name\)"
+        }
+        It 'still passes check 5 when a condition the tool does not know is empty' {
+            $snapshot = Get-TestSnapshot
+            $conditions = (Get-TestMfaPolicy -Snapshot $snapshot).conditions
+            $conditions | Add-Member -NotePropertyName authenticationFlows -NotePropertyValue $null -Force
+            $conditions | Add-Member -NotePropertyName servicePrincipalRiskLevels -NotePropertyValue @() -Force
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Pass'
+        }
+        It 'warns on check 5 when the policy applies to applications picked by a filter' {
+            $snapshot = Get-TestSnapshot
+            (Get-TestMfaPolicy -Snapshot $snapshot).conditions.applications | Add-Member -NotePropertyName applicationFilter -NotePropertyValue ([pscustomobject]@{ mode = 'exclude'; rule = 'x' }) -Force
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Warning'
+        }
+        It 'warns on check 7 when <Case>' -ForEach @(
+            @{ Case = 'more than two accounts are left out'; Users = @('22222222-2222-2222-2222-000000000001', '22222222-2222-2222-2222-000000000002', '22222222-2222-2222-2222-000000000003'); Condition = '' }
+            @{ Case = 'the policy carries a condition the tool does not know'; Users = @(); Condition = 'authenticationFlows' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $policy = Get-TestBlockPolicy -Snapshot $snapshot
+            $policy.conditions.users.excludeUsers = $Users
+            if ($Condition -ne '') { $policy.conditions | Add-Member -NotePropertyName $Condition -NotePropertyValue ([pscustomobject]@{ transferMethods = 'deviceCodeFlow' }) -Force }
+            (Get-TestResult -Snapshot $snapshot -Id 'A7')[0].Status | Should -Be 'Warning'
+        }
+        It 'still passes check 7 with two accounts left out' {
+            $snapshot = Get-TestSnapshot
+            (Get-TestBlockPolicy -Snapshot $snapshot).conditions.users.excludeUsers = @('22222222-2222-2222-2222-000000000001', '22222222-2222-2222-2222-000000000002')
+            (Get-TestResult -Snapshot $snapshot -Id 'A7')[0].Status | Should -Be 'Pass'
+        }
+    }
+
+    Context 'Check 5. An authentication strength is not always multi-factor' {
+        It 'passes with the built-in strength <Id>' -ForEach @(
+            @{ Id = '00000000-0000-0000-0000-000000000002' }
+            @{ Id = '00000000-0000-0000-0000-000000000003' }
+            @{ Id = '00000000-0000-0000-0000-000000000004' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $controls = (Get-TestMfaPolicy -Snapshot $snapshot).grantControls
+            $controls.builtInControls = @()
+            $controls.authenticationStrength = [pscustomobject]@{ id = $Id; displayName = 'Built in'; policyType = 'builtIn' }
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Pass'
+        }
+        It 'passes with a custom strength whose every combination has two steps or is a passkey' {
+            $snapshot = Get-TestSnapshot
+            $controls = (Get-TestMfaPolicy -Snapshot $snapshot).grantControls
+            $controls.builtInControls = @()
+            $controls.authenticationStrength = [pscustomobject]@{ id = 'bbbbbbbb-0000-0000-0000-000000000001'; displayName = 'Staff'; policyType = 'custom'; allowedCombinations = @('fido2', 'password,microsoftAuthenticatorPush', 'windowsHelloForBusiness') }
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Pass'
+        }
+        It 'warns with a custom strength that allows <Combination> alone' -ForEach @(
+            @{ Combination = 'x509CertificateSingleFactor' }
+            @{ Combination = 'federatedSingleFactor' }
+            @{ Combination = 'sms' }
+            @{ Combination = 'password' }
+            @{ Combination = 'somethingNew' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $controls = (Get-TestMfaPolicy -Snapshot $snapshot).grantControls
+            $controls.builtInControls = @()
+            $controls.authenticationStrength = [pscustomobject]@{ id = 'bbbbbbbb-0000-0000-0000-000000000001'; displayName = 'Staff'; policyType = 'custom'; allowedCombinations = @('fido2', $Combination) }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
+            $result.Status | Should -Be 'Warning'
+            ($result.Evidence -join "`n") | Should -Match "uses the authentication strength 'Staff', which the tool cannot count as multi-factor"
+        }
+        It 'warns with a custom strength whose combinations are not in the snapshot' {
+            $snapshot = Get-TestSnapshot
+            $controls = (Get-TestMfaPolicy -Snapshot $snapshot).grantControls
+            $controls.builtInControls = @()
+            $controls.authenticationStrength = [pscustomobject]@{ id = 'bbbbbbbb-0000-0000-0000-000000000001'; displayName = 'Staff' }
+            (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Warning'
+        }
+    }
+
+    Context 'Check 12. A policy that did not say what users may approve' {
+        It 'passes only when the read recorded that the setting was returned' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.authorizationPolicy.data.defaultUserRolePermissionsRead | Should -BeTrue
+            (Get-TestResult -Snapshot $snapshot -Id 'B12')[0].Status | Should -Be 'Pass'
+        }
+        It 'is NotAvailable when <Case>' -ForEach @(
+            @{ Case = 'the setting was not returned'; Read = $false; Keep = $true }
+            @{ Case = 'the list is absent'; Read = $true; Keep = $false }
+            @{ Case = 'an older snapshot does not say, and the list is empty'; Read = $null; Keep = $true }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $data = $snapshot.sections.authorizationPolicy.data
+            if ($null -eq $Read) { $data.PSObject.Properties.Remove('defaultUserRolePermissionsRead') } else { $data.defaultUserRolePermissionsRead = $Read }
+            if (-not $Keep) { $data.PSObject.Properties.Remove('permissionGrantPoliciesAssigned') }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'B12')[0]
+            $result.Status | Should -Be 'NotAvailable'
+            $result.Detail | Should -Match 'did not say which consent policies apply to users'
+        }
+        It 'still evaluates an older snapshot that lists a policy' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $snapshot.sections.authorizationPolicy.data.PSObject.Properties.Remove('defaultUserRolePermissionsRead')
+            (Get-TestResult -Snapshot $snapshot -Id 'B12')[0].Status | Should -Be 'Fail'
+        }
+    }
+
+    Context 'Check 1. Accounts that cannot sign in' {
+        It 'fails when only one Global Administrator can sign in' {
+            $snapshot = Get-TestSnapshot
+            $rows = @($snapshot.sections.roleAssignments.data.assignments | Where-Object { $_.roleTemplateId -eq '62e90394-69f5-4237-9190-012177145e10' })
+            $rows[0].accountEnabled = $false
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A1')[0]
+            $result.Status | Should -Be 'Fail'
+            ($result.Evidence -join "`n") | Should -Match 'Users holding Global Administrator: 2\. Of these, able to sign in: 1\. Sign-in blocked: 1\.'
+        }
+        It 'warns when enough can sign in and another holder is blocked' {
+            $snapshot = Get-TestSnapshot
+            $extra = Get-TestAdminRow -Snapshot $snapshot -Id '55555555-0000-0000-0000-000000000001' -Name 'leaver'
+            $extra.accountEnabled = $false
+            $snapshot.sections.roleAssignments.data.assignments = @($snapshot.sections.roleAssignments.data.assignments) + $extra
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A1')[0]
+            $result.Status | Should -Be 'Warning'
+            $result.Detail | Should -Match 'blocked from signing in still holds the role'
+        }
+        It 'still counts a blocked holder towards the upper limit' {
+            $snapshot = Get-TestSnapshot
+            $extra = @(1..3 | ForEach-Object { $row = Get-TestAdminRow -Snapshot $snapshot -Id "55555555-0000-0000-0000-00000000000$_" -Name "leaver$_"; $row.accountEnabled = $false; $row })
+            $snapshot.sections.roleAssignments.data.assignments = @($snapshot.sections.roleAssignments.data.assignments) + $extra
+            (Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -Be 'Fail'
+        }
+    }
+
+    Context 'Checks 1 and 2. Why eligible assignments were not read' {
+        It 'speaks of the licence only when the licence was the reason' {
+            $result = (Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A1')[0]
+            $result.Licence | Should -Match 'need Microsoft Entra ID P2'
+        }
+        It 'gives the real reason for check <Id> when the read failed for another one' -ForEach @(@{ Id = 'A1' }, @{ Id = 'A2' }) {
+            $snapshot = Get-TestSnapshot
+            $data = $snapshot.sections.roleAssignments.data
+            $data.eligibleRead = $false
+            $data.eligibleReason = 'Permission was denied. The signed-in account or the granted scopes do not allow this read.'
+            $data | Add-Member -NotePropertyName eligibleCode -NotePropertyValue 'Permission' -Force
+            $result = (Get-TestResult -Snapshot $snapshot -Id $Id)[0]
+            $result.Licence | Should -Not -Match 'P2'
+            ($result.Evidence -join "`n") | Should -Match 'Eligible \(just in time\) role assignments were not read, so the list shows active assignments only\. Permission was denied\.'
+        }
+        It 'reads the reason of an older snapshot, which has no code, by its wording' {
+            $snapshot = Get-TestSnapshot
+            $data = $snapshot.sections.roleAssignments.data
+            $data.eligibleRead = $false
+            $data.eligibleReason = 'The read failed. Service message: GET https://graph.example.org/x HTTP/1.1 500'
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A1')[0]
+            $result.Licence | Should -Not -Match 'P2'
+            $text = $result.Evidence -join "`n"
+            $text | Should -Match 'role assignments were not read, so the list shows active assignments only\. The read failed\.'
+            $text | Should -Not -Match 'HTTP/1\.1|graph\.example'
+        }
+    }
+
+    Context 'Check 11. A broad permission that one user gave' {
+        It 'warns, in its own line, when a single user approved a broad permission' {
+            $snapshot = Get-TestSnapshot
+            (Get-TestResult -Snapshot $snapshot -Id 'B11')[0].Status | Should -Be 'Manual'
+            $app = @($snapshot.sections.servicePrincipals.data.items | Where-Object { $_.isMicrosoftOwned -ne $true })[0]
+            $app.delegatedPermissions = @($app.delegatedPermissions) + [pscustomobject]@{ resource = 'Microsoft Graph'; scopes = @('Mail.ReadWrite', 'openid'); consentType = 'Principal'; principalUpn = 'ben@example.com' }
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'B11')[0]
+            $result.Status | Should -Be 'Warning'
+            $text = $result.Evidence -join "`n"
+            $text | Should -Match 'Applications with a broad tenant-wide permission: 0\.'
+            $text | Should -Match 'Applications with a broad permission that single users gave for themselves: 1\.'
+            $text | Should -Match 'delegated permissions on Microsoft Graph, for 1 user by that user: Mail\.ReadWrite\.'
+            $text | Should -Not -Match 'openid'
+            $result.Detail | Should -Not -Match 'No permission on the tool''s list'
+        }
+    }
+
+    Context 'Check 7. What the sign-in logs cover' {
+        It 'says that only interactive sign-ins were read' {
+            $result = (Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A7')[0]
+            $result.Evidence[-1] | Should -Match '^Interactive sign-ins with an older method in the logs read: 0, of which successful: 0\. Sign-ins that are not interactive are not read\.$'
+        }
+        It 'says when the read of the logs stopped at the item limit' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.signIns.data.truncated = $true
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'A7')[0]
+            $result.Evidence[-1] | Should -Match 'The read stopped at the item limit, so the period is not complete, and an older sign-in may be missing\.$'
         }
     }
 }
