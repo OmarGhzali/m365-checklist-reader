@@ -161,6 +161,7 @@ This opens the same window, in the PowerShell you typed the commands in.
 ## What it does
 
 - Reads the tenant through Microsoft Graph, Exchange Online and public DNS.
+- From Exchange Online it reads the accepted domains, the mailboxes, the inbox rules of each mailbox, the transport rules, the outbound spam policies, the mailbox auditing settings, the DKIM signing settings, and the anti-phishing and Safe Links policies. It also reads the mail contacts, mail users and groups, but only what is needed to name a forwarding target: names, IDs, addresses and the kind of recipient. It does not read who is in a group.
 - Saves what it read as one JSON file, the snapshot.
 - Evaluates the snapshot against the 24 checks. This step works offline, so a saved snapshot can be evaluated again later.
 - Writes one result for each check, as JSON, as a Markdown report and, if asked, as one HTML file.
@@ -387,7 +388,7 @@ Version 0.2.0 adds these fields after them. No field was renamed or removed.
 | `ReasonCode` | For `NotAvailable`, a short code for the cause, such as `SignInCancelled`, `Licence`, `Permission`, `Skipped` or `StaleData`. |
 | `Data` | Structured data for the report, or nothing. Check 9 holds the rows of the application table in `Data.Applications`. Checks 9 to 11 hold their short summary lines in `Data.Summary`. |
 
-**The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. For each mailbox the snapshot keeps its address, display name, alias and Exchange IDs. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
+**The output holds details of the tenant.** It names administrators, mailboxes, applications, sign-in addresses and forwarding rules. For each mailbox the snapshot keeps its address, display name, alias and Exchange IDs. For each mail contact, mail user and group it keeps the display name, the Exchange IDs, the address and, for a contact, the outside address that its mail goes to. Store it privately. Do not commit it to a repository, attach it to a public issue or send it by unprotected email. The `.gitignore` file in this repository leaves out the usual output folders, but that is a safety net, not a control.
 
 The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 
@@ -447,7 +448,10 @@ This shows what the code asks for. It cannot control what the signed-in account 
 - Check 8: only interactive user sign-ins are read, and only a summary is given. A person must read the logs.
 - Check 10: sign-in activity comes from a beta Microsoft Graph endpoint, which can change without notice. Some applications work without signing in.
 - Check 11: the tool cannot see which permissions an application uses. Its list of broad permissions is a starting point and is not complete. It goes by the name of a permission only. Permissions that only read the directory, such as `Directory.Read.All`, are not counted as broad.
-- Check 16: a forwarding target is shown with an address only when it is an address already, or when it is one of the mailboxes that were read. The tool does not read mail contacts, mail users or groups. A target that is one of those is listed under "a recipient the tool could not place", and the check is then a `Warning`, because such a target may lead outside the business. The display name of a target is never used to match it to a mailbox, because a contact outside can carry the same name.
+- Check 16: a forwarding target is shown with an address only when it is an address already, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A mail contact or a mail user is placed by the address that its mail goes to, and the report says that it is a contact. A target that matches nothing is listed under "a recipient the tool could not place", and the check is then a `Warning`, because such a target may lead outside the business. The display name of a target is never used to match it, because a contact outside can carry the same name as a colleague.
+- Check 16: a group counts as inside the business. The tool does not read the members of a group, so a group with a member outside the business looks the same as any other group. Look at the members of each group that mail is forwarded to.
+- Check 16: if the mail contacts and groups cannot be read, the read carries on and the report says so. Targets that are one of them are then listed as not placed. A snapshot saved before this was added does not hold them either.
+- Check 16: the read of mail contacts, mail users and groups has been tested with stand-ins only. It has not yet been tried on a live tenant.
 - Check 16: the tool reports the forwarding mode of each outbound spam policy. It does not know what Microsoft does with the mode `Automatic` in a given tenant.
 - Check 17: a mailbox that Microsoft 365 makes for itself, such as the discovery search mailbox, is known by its type or by the start of its address. Such a mailbox does not count against the check.
 - Check 18: the tool does not read the rules of anti-phishing policies, so it cannot say whether a custom policy is applied, or to whom. It does not read the preset security policies, which take the place of these settings for the people they cover.

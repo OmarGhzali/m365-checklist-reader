@@ -6,6 +6,16 @@ All notable changes to this tool are listed here.
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. One of those reads was complete, with Exchange Online. The changes made after the latest read are listed first.
 
+### Mail contacts and groups as forwarding targets
+
+A later read placed almost every forwarding target. One was left as "address not resolved", because it was not a mailbox.
+
+- New read: `Get-Recipient`, for mail contacts, mail users, guests, distribution groups, mail-enabled security groups and Microsoft 365 groups. Only names, IDs, addresses and the kind of recipient are kept. The members of a group are not read. The scan holds the command to two exact forms in one file.
+- Check 16: a mail contact or a mail user is placed by the address that its mail goes to, and is named as such: "Erin Example (mail contact, erin@example.net)". It counts as outside the business unless that address is on a domain of the tenant.
+- Check 16: a group is listed as a group with its address, and counts as inside. The report says that the tool does not read its members, so a member outside the business would not show.
+- If this read fails, the rest of the read carries on. The report names the missed part, and such targets stay "not placed", as before. A snapshot from before still evaluates.
+- This has been tested with stand-ins only, not yet on a live tenant.
+
 ### After the first complete read of a live tenant
 
 In this read the sign-in to Exchange Online worked, so checks 14 and 16 to 18 had real data for the first time. The faults below were all in how that data was reported.
