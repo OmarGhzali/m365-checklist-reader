@@ -216,7 +216,7 @@ Describe 'Group A. Accounts and sign-in' {
         It 'passes with an enabled policy for all users and all apps' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A5'
             $result[0].Status | Should -Be 'Pass'
-            ($result[0].Evidence -join ' ') | Should -Match 'excludes 1 users'
+            ($result[0].Evidence -join ' ') | Should -Match 'excludes 1 user(,|\.|\)|$| )'
         }
         It 'passes when security defaults are on' {
             $snapshot = Get-TestSnapshot -Name 'poor-tenant'
@@ -427,7 +427,7 @@ Describe 'Group B. Applications' {
         It 'warns when an application has not signed in for a long time' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'B10'
             $result[0].Status | Should -Be 'Warning'
-            ($result[0].Evidence -join ' ') | Should -Match 'Old Mail Migration \(ID cccccccc\): last sign-in 2023-02-01'
+            ($result[0].Evidence -join ' ') | Should -Match 'Old Mail Migration \(ID cccccccc\): last sign-in 1 February 2023'
             ($result[0].Evidence -join ' ') | Should -Not -Match 'Calendar Helper \(ID \w+\): '
         }
         It 'warns when an old application has no sign-in recorded' {
@@ -464,7 +464,7 @@ Describe 'Group B. Applications' {
             $result[0].Status | Should -Be 'NotAvailable'
             $result[0].Detail | Should -Match 'out of date'
             $result[0].Detail | Should -Match 'cannot tell'
-            ($result[0].Evidence -join ' ') | Should -Match 'Newest sign-in in the whole report, for any application: 2026-01-13'
+            ($result[0].Evidence -join ' ') | Should -Match 'Newest sign-in in the whole report, for any application: 13 January 2026\. The data was read on \d{1,2} [A-Z][a-z]+ \d{4}\.'
             ($result[0].Evidence -join ' ') | Should -Not -Match 'no sign-in recorded'
             ($result[0].Evidence -join ' ') | Should -Not -Match 'last sign-in 20'
         }
@@ -1724,5 +1724,55 @@ Describe 'A snapshot from before the tool kept less still evaluates' {
         if ($snapshot.sections.userRegistrationDetails.status -eq 'Ok') {
             (@($snapshot.sections.userRegistrationDetails.data.PSObject.Properties.Name | Sort-Object) -join ',') | Should -BeExactly 'mobilePhoneCount,userCount'
         }
+    }
+}
+
+Describe 'Wording: counts, dates and next steps for a part that was not read' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+    It 'says "1 user" and "2 users"' {
+        (& $module { Get-CountText -Count 1 -One 'user' -Many 'users' }) | Should -BeExactly '1 user'
+        (& $module { Get-CountText -Count 2 -One 'user' -Many 'users' }) | Should -BeExactly '2 users'
+        (& $module { Get-CountText -Count 0 -One 'user' -Many 'users' }) | Should -BeExactly '0 users'
+        $one = & $module { Get-ExclusionText -Summary ([pscustomobject]@{ ExcludedUsers = 1; ExcludedGroups = 1; ExcludedRoles = 1; ExcludedApps = 1; ExcludesGuests = $false }) }
+        $one | Should -BeExactly 'excludes 1 user, 1 group, 1 admin role, 1 application'
+        $many = & $module { Get-ExclusionText -Summary ([pscustomobject]@{ ExcludedUsers = 2; ExcludedGroups = 3; ExcludedRoles = 0; ExcludedApps = 0; ExcludesGuests = $true }) }
+        $many | Should -BeExactly 'excludes 2 users, 3 groups, guests or external users'
+    }
+    It 'writes a date for people in one way' {
+        (& $module { Get-DateWords -Date ([datetime]::new(2026, 11, 30)) }) | Should -BeExactly '30 November 2026'
+        (& $module { Get-ReportDateText '2026-11-30T09:00:00Z' }) | Should -BeExactly '30 November 2026, 09:00 UTC'
+    }
+    It 'has no other date form in the text of a result or a report' {
+        foreach ($name in @('good-tenant', 'poor-tenant')) {
+            $snapshot = Get-TestSnapshot -Name $name
+            $results = @(Test-M365Checklist -Snapshot $snapshot)
+            $text = (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) + (@($results | ForEach-Object { $_.Detail; $_.Evidence }) -join ' ')
+            $text | Should -Not -Match '\b20\d\d-\d\d-\d\d\b'
+            $text | Should -Not -Match '\b\d{1,2}/\d{1,2}/20\d\d\b'
+        }
+    }
+    It 'gives a next step for a read that was denied, in words that fit the app and the command line' {
+        $problem = & $module { Get-SectionProblem -Section ([pscustomobject]@{ status = 'Unavailable'; reason = 'x'; code = 'Permission' }) }
+        $problem.Remedy | Should -Match 'Global Reader role'
+        $problem.Remedy | Should -Match 'approve the read permissions'
+        $problem.Remedy | Should -Match 'run the read again\.$'
+        $problem.Full | Should -Match ([regex]::Escape($problem.Remedy))
+    }
+    It 'does not tell an app user to close a PowerShell window they never saw: <_>' -ForEach @('ExchangeOtherTenant', 'ExchangeTenantUnknown', 'MissingCommand') {
+        $code = $_
+        $problem = & $module { param($c) Get-SectionProblem -Section ([pscustomobject]@{ status = 'Unavailable'; reason = 'x'; code = $c }) } $code
+        $problem.Remedy | Should -Not -BeNullOrEmpty
+        $problem.Remedy | Should -Not -Match 'Close this PowerShell window|start a new PowerShell window'
+        $problem.Remedy | Should -Match 'lose the app, or the PowerShell window the read ran in'
+    }
+    It 'puts the next step into the result of a check that could not be read for lack of permission' {
+        $snapshot = Get-TestSnapshot -Name 'good-tenant'
+        $snapshot.sections.conditionalAccess = [pscustomobject]@{ status = 'Unavailable'; reason = 'Permission was denied. The signed-in account or the granted scopes do not allow this read.'; data = $null; code = 'Permission' }
+        $snapshot.sections.securityDefaults = [pscustomobject]@{ status = 'Unavailable'; reason = 'Permission was denied. The signed-in account or the granted scopes do not allow this read.'; data = $null; code = 'Permission' }
+        $denied = @(Test-M365Checklist -Snapshot $snapshot | Where-Object { $_.Status -eq 'NotAvailable' -and $_.ReasonCode -eq 'Permission' })
+        $denied.Count | Should -BeGreaterThan 0
+        $denied[0].Detail | Should -Match 'Global Reader role'
     }
 }

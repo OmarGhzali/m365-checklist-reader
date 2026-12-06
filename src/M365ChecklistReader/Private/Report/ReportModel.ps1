@@ -41,7 +41,7 @@ function Get-ReportDateText {
     if ($null -eq $date) {
         return 'not recorded'
     }
-    return $date.ToString('d MMMM yyyy, HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) + ' UTC'
+    return (Get-DateWords -Date $date) + $date.ToString(', HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) + ' UTC'
 }
 
 function Get-CheckListText {

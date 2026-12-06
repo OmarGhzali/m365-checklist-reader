@@ -94,9 +94,8 @@ function Test-CheckB10 {
             $what = 'The sign-in activity report holds no sign-in date for any application, Microsoft''s own included.'
         }
         else {
-            $newest = $signIn.Newest.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
-            $newestWords = $signIn.Newest.ToString('d MMMM yyyy', [System.Globalization.CultureInfo]::InvariantCulture)
-            $evidence.Add("Newest sign-in in the whole report, for any application: $newest. The data was read on $($signIn.Reference.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)).")
+            $newestWords = Get-DateWords -Date $signIn.Newest
+            $evidence.Add("Newest sign-in in the whole report, for any application: $newestWords. The data was read on $(Get-DateWords -Date $signIn.Reference).")
             $what = "The newest sign-in in the whole activity report is from $newestWords, for any application, Microsoft's own included."
         }
         if ($expiredLine -ne '') { $evidence.Add($expiredLine) }

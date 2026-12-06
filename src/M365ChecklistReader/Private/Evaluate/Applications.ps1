@@ -277,7 +277,7 @@ function Get-ApplicationRow {
             else { $state = 'New' }
         }
         $lastText = ''
-        if ($null -ne $last) { $lastText = $last.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture) }
+        if ($null -ne $last) { $lastText = Get-DateWords -Date $last }
         switch ($state) {
             'Recent' { $signInText = $lastText }
             'Old' { $signInText = "$lastText, more than $($script:UnusedAppDays) days ago" }

@@ -202,11 +202,17 @@ function Get-SectionProblem {
         'Skipped' { $remedy = 'Run the read again without skipping this step.' }
         'ExchangeOtherTenant' {
             $plain = 'The Exchange Online session was for another tenant than the Microsoft Graph session, so nothing was read from it.'
-            $remedy = 'Close this PowerShell window, or end the other session with Disconnect-ExchangeOnline. Then run the read again and make the second sign-in with an account of the tenant that is being read.'
+            $remedy = 'Close the app, or the PowerShell window the read ran in, so that the other session ends. Then start again, run the read again and make the second sign-in with an account of the tenant that is being read.'
         }
         'ExchangeTenantUnknown' {
             $plain = 'The tool could not tell which tenant the Exchange Online session was for, so nothing was read from it.'
-            $remedy = 'Update the ExchangeOnlineManagement module, start a new PowerShell window and run the read again.'
+            $remedy = 'Update the ExchangeOnlineManagement module. Then close the app, or the PowerShell window the read ran in, start again and run the read again.'
+        }
+        'Permission' {
+            $remedy = 'Ask an administrator of the tenant to give the account that makes the read the Global Reader role, and to approve the read permissions the tool asks for at sign-in. Then run the read again.'
+        }
+        'MissingCommand' {
+            $remedy = 'Check that the Microsoft modules the tool needs are installed and up to date. Then close the app, or the PowerShell window the read ran in, start again and run the read again.'
         }
         'NotRecorded' { $plain = 'No reason was recorded.' }
         'Failed' { $remedy = 'Run the read again. If it fails again, the snapshot file holds the message from the service.' }
@@ -378,6 +384,28 @@ function ConvertTo-OnOffText {
     if ($Value -eq $true) { return 'on' }
     if ($Value -eq $false) { return 'off' }
     return 'not set'
+}
+
+function Get-CountText {
+    # A count with its noun: '1 user', '2 users'. The two forms are given whole,
+    # so that neither is built by adding a letter.
+    param(
+        [Parameter(Mandatory = $true)][int]$Count,
+        [Parameter(Mandatory = $true)][string]$One,
+        [Parameter(Mandatory = $true)][string]$Many
+    )
+
+    if ($Count -eq 1) { return "1 $One" }
+    return "$Count $Many"
+}
+
+function Get-DateWords {
+    # A date as a person reads it: 30 November 2026. Every date in the text of a
+    # report or of the app is written this way. Dates in file names and in the
+    # JSON files keep their own fixed forms.
+    param([Parameter(Mandatory = $true)][datetime]$Date)
+
+    return $Date.ToString('d MMMM yyyy', [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
 function Get-ResultDocument {

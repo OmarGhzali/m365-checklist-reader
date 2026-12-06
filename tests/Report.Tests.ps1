@@ -606,7 +606,7 @@ Describe 'What the reports say about each check' {
         $table | Should -Match '<strong>full_access_as_app</strong>'
         $table | Should -Match 'Microsoft Graph:</span> Mail\.Read, offline_access<br /><span class="small">Consented by 2 users, each for themselves</span>'
         $table | Should -Match '<th scope="col">Last sign-in</th>'
-        $table | Should -Match '2023-02-01, more than 90 days ago'
+        $table | Should -Match '1 February 2023, more than 90 days ago'
         $table | Should -Match '<td colspan="6"><span class="label">No permissions granted \(2\):</span> Old Notes Tool \(ID cccc0006\); Team Wiki \(ID cccc0007\)</td>'
     }
     It 'shows the same application table in Markdown' {

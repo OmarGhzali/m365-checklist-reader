@@ -193,6 +193,9 @@ function Show-UiRunNotice {
     $run.Notice = [string]$notice.Code
     $control.RunNoticeTitle.Text = [string]$notice.Title
     $control.RunNoticeText.Text = [string]$notice.Text
+    $control.RunNoticeMoreText.Text = [string]$notice.More
+    $control.RunNoticeMore.IsExpanded = $false
+    $control.RunNoticeMore.Visibility = $(if ([string]$notice.More -eq '') { 'Collapsed' } else { 'Visible' })
     [System.Windows.Automation.AutomationProperties]::SetName($control.RunNoticeTitle, "$($notice.Title). $($notice.Text)")
     $control.RunNotice.Visibility = 'Visible'
     $control.RunPanel.ScrollToTop()

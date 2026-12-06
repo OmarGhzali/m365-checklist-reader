@@ -333,10 +333,10 @@ function Get-ExclusionText {
     param($Summary)
 
     $parts = @()
-    if ($Summary.ExcludedUsers -gt 0) { $parts += "$($Summary.ExcludedUsers) users" }
-    if ($Summary.ExcludedGroups -gt 0) { $parts += "$($Summary.ExcludedGroups) groups" }
-    if ($Summary.ExcludedRoles -gt 0) { $parts += "$($Summary.ExcludedRoles) admin roles" }
-    if ($Summary.ExcludedApps -gt 0) { $parts += "$($Summary.ExcludedApps) applications" }
+    if ($Summary.ExcludedUsers -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedUsers) -One 'user' -Many 'users') }
+    if ($Summary.ExcludedGroups -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedGroups) -One 'group' -Many 'groups') }
+    if ($Summary.ExcludedRoles -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedRoles) -One 'admin role' -Many 'admin roles') }
+    if ($Summary.ExcludedApps -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedApps) -One 'application' -Many 'applications') }
     if ($Summary.ExcludesGuests) { $parts += 'guests or external users' }
     if ($parts.Count -eq 0) {
         return 'no exclusions'

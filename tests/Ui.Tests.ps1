@@ -732,14 +732,60 @@ Describe 'App window: steps of a run' {
     It 'has a lasting notice for a sign-in to Exchange Online that did not finish' {
         $notice = & $module { Get-UiRunNotice -Code 'SignInCancelled' }
         $notice.Title | Should -Be 'The sign-in to Exchange Online did not finish'
+        # Two sentences stay in view: what will be missing, and the choice.
         $notice.Text | Should -Match '^The mail checks, 14 and 16 to 18, will be missing or incomplete in this report\.'
-        $notice.Text | Should -Match 'reported the sign-in as cancelled\. That also happens when the window closes by itself, which has been seen with a passkey\.'
-        $notice.Text | Should -Match 'You can let the read finish'
-        $notice.Text | Should -Match 'Or choose Cancel and read again\.'
-        $notice.Text | Should -Match "tick 'Use the older sign-in window for Exchange Online' under Options"
+        $notice.Text | Should -Match 'You can let the read finish, because every other check is still read, or choose Cancel and read again\.$'
+        @([regex]::Matches($notice.Text, '\.(\s|$)')).Count | Should -Be 2
+        # The rest is behind 'More about this'.
+        $notice.More | Should -Match 'reported the sign-in as cancelled\. That also happens when the window closes by itself, which has been seen with a passkey\.'
+        $notice.More | Should -Match "tick 'Use the older sign-in window for Exchange Online' under Options"
         # Nothing is promised, and nobody is blamed.
-        $notice.Text | Should -Match 'It is not known to help\.'
-        "$($notice.Title) $($notice.Text)" | Should -Not -Match '(?i)you cancell?ed|was cancell?ed by|will work|fixes|solves'
+        $notice.More | Should -Match 'It is not known to help\.'
+        "$($notice.Title) $($notice.Text) $($notice.More)" | Should -Not -Match '(?i)you cancell?ed|was cancell?ed by|will work|fixes|solves'
+    }
+    It 'keeps every notice to two sentences in view' -ForEach @('SignInCancelled', 'ExchangeOtherTenant', 'ExchangeTenantUnknown', 'ExchangeNotReached') {
+        $code = $_
+        $notice = & $module { param($code) Get-UiRunNotice -Code $code } $code
+        @([regex]::Matches($notice.Text, '\.(\s|$)')).Count | Should -Be 2
+        $notice.Text.Length | Should -BeLessThan 200
+    }
+    It 'keeps room for the list of steps, and puts the rest of a notice behind an expander' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $list = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunStepList' })[0]
+        [int]$list.GetAttribute('MinHeight') | Should -BeGreaterThan 119
+        $more = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunNoticeMore' })
+        $more | Should -HaveCount 1
+        $more[0].LocalName | Should -Be 'Expander'
+        $more[0].GetAttribute('IsExpanded') | Should -Not -Be 'True'
+        @($more[0].SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunNoticeMoreText' }) | Should -HaveCount 1
+        # The least height of the screen grows with what stands above the list.
+        $text = Get-TestXamlText
+        $text | Should -Match '(?s)<DataTrigger Binding="\{Binding Visibility, ElementName=RunNotice\}" Value="Visible">\s*<Setter Property="MinHeight" Value="\d+"/>'
+        $text | Should -Match '(?s)<DataTrigger Binding="\{Binding IsExpanded, ElementName=RunNoticeMore\}" Value="True">\s*<Setter Property="MinHeight" Value="\d+"/>'
+    }
+    It 'shows a problem with a field by a shape as well as by colour' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $errors = @($elements | Where-Object { $_.GetAttribute('Style') -eq '{StaticResource Text.FieldError}' })
+        $errors | Should -HaveCount 5
+        foreach ($item in $errors) {
+            $name = Get-TestXamlName -Element $item
+            $row = $item.ParentNode
+            $row.GetAttribute('Visibility') | Should -Be "{Binding Visibility, ElementName=$name}"
+            $shape = @($row.ChildNodes | Where-Object { $_.LocalName -eq 'Path' })
+            $shape | Should -HaveCount 1
+            $shape[0].GetAttribute('Data') | Should -Be '{StaticResource Shape.Triangle}'
+        }
+    }
+    It 'draws the track of the progress bar with a border that can be seen' {
+        $text = Get-TestXamlText
+        $text | Should -Match '(?s)<Border x:Name="PART_Track"[^>]*BorderBrush="\{DynamicResource Brush\.ControlBorder\}"'
+        $palette = & $module { Get-UiPalette }
+        foreach ($surface in @('Brush.Raised', 'Brush.Paper')) {
+            (& $module { param($a, $b) Get-UiContrastRatio -Foreground $a -Background $b } $palette['Brush.ControlBorder'] $palette[$surface]) | Should -BeGreaterThan 3
+        }
+    }
+    It 'does not let the window get so short that the results cannot be used' {
+        [int](Get-TestXamlDocument).DocumentElement.GetAttribute('MinHeight') | Should -BeGreaterThan 519
     }
     It 'has a notice for <_> that says which checks will be missing' -ForEach @('ExchangeOtherTenant', 'ExchangeTenantUnknown', 'ExchangeNotReached') {
         $code = $_
@@ -748,6 +794,7 @@ Describe 'App window: steps of a run' {
         $notice.Title | Should -Not -Match 'did not finish'
         $notice.Text | Should -Match '14 and 16 to 18'
         $notice.Text | Should -Match 'let the read finish'
+        $notice.PSObject.Properties.Name | Should -Contain 'More'
     }
     It 'shows the notice from the tagged message of the read, and nothing from a tenant' {
         $runText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiRun.ps1') -Raw

@@ -880,7 +880,7 @@ function Get-UiResultHeading {
         }
         $date = ConvertTo-UtcDate $Document.collectedAt
         if ($null -ne $date) {
-            $when = $date.ToString('d MMMM yyyy, HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) + ' UTC'
+            $when = Get-ReportDateText $date
         }
     }
     if ($name -eq '') { $name = 'Tenant name not recorded' }
@@ -1061,30 +1061,33 @@ function Get-UiRunNotice {
     # cancelled it, and it promises nothing about the older sign-in window.
     param([string]$Code)
 
-    $missing = 'The mail checks, 14 and 16 to 18, will be missing or incomplete in this report.'
-    $choice = 'You can let the read finish: every other check is still read. Or choose Cancel and read again.'
+    # Two sentences are always in view: what will be missing, and the choice the
+    # person has. The rest is behind 'More about this', so that the list of steps
+    # keeps its room.
+    $text = 'The mail checks, 14 and 16 to 18, will be missing or incomplete in this report. You can let the read finish, because every other check is still read, or choose Cancel and read again.'
     switch ($Code) {
         'SignInCancelled' {
             $title = 'The sign-in to Exchange Online did not finish'
-            $text = "$missing Microsoft's sign-in window reported the sign-in as cancelled. That also happens when the window closes by itself, which has been seen with a passkey. $choice When you read again, you can choose another sign-in method at the Exchange Online sign-in, or tick 'Use the older sign-in window for Exchange Online' under Options first. That is something to try. It is not known to help."
+            $more = "Microsoft's sign-in window reported the sign-in as cancelled. That also happens when the window closes by itself, which has been seen with a passkey. When you read again, you can choose another sign-in method at the Exchange Online sign-in, or tick 'Use the older sign-in window for Exchange Online' under Options first. That is something to try. It is not known to help."
         }
         'ExchangeOtherTenant' {
             $title = 'Exchange Online is signed in to another tenant'
-            $text = "$missing Nothing is read from Exchange Online, so that the mail of another tenant cannot get into this report. $choice The report will say what to do."
+            $more = 'Nothing is read from Exchange Online, so that the mail of another tenant cannot get into this report. The report will say what to do.'
         }
         'ExchangeTenantUnknown' {
             $title = 'The tenant of the Exchange Online session is not known'
-            $text = "$missing Nothing is read from Exchange Online, because the tool could not tell which tenant its session is for. $choice The report will say what to do."
+            $more = 'Nothing is read from Exchange Online, because the tool could not tell which tenant its session is for. The report will say what to do.'
         }
         default {
             $title = 'Exchange Online could not be reached'
-            $text = "$missing $choice"
+            $more = ''
         }
     }
     return [pscustomobject][ordered]@{
         Code  = [string]$Code
         Title = $title
         Text  = $text
+        More  = $more
     }
 }
 
