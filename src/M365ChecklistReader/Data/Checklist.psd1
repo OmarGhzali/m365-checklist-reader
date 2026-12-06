@@ -27,6 +27,7 @@
         exoDkim                        = @(14)
         exoAcceptedDomains             = @(16)
         exoMailboxes                   = @(16, 17)
+        exoRecipients                  = @(16)
         exoInboxRules                  = @(16)
         exoTransportRules              = @(16)
         exoOutboundSpam                = @(16)

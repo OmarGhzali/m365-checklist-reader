@@ -149,6 +149,29 @@ Describe 'The scanner catches what it should' {
         $violations = @(Get-ReadOnlyViolation -ScriptText $Code -FileName 'Invoke-GraphGetRequest.ps1')
         $violations.Count | Should -BeGreaterThan 0
     }
+    It 'holds the read of mail contacts and groups to its two exact forms, in the one file' {
+        $first = 'Get-Recipient -RecipientTypeDetails MailContact, MailUser, GuestMailUser, MailUniversalDistributionGroup, MailUniversalSecurityGroup, MailNonUniversalGroup, DynamicDistributionGroup, RoomList -ResultSize Unlimited -ErrorAction Stop'
+        $second = 'Get-Recipient -RecipientTypeDetails GroupMailbox -ResultSize Unlimited -ErrorAction Stop'
+        foreach ($code in @($first, $second)) {
+            (@(Get-ReadOnlyViolation -ScriptText $code -FileName 'Exchange.ps1') -join "`n") | Should -BeNullOrEmpty
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Graph.ps1').Count | Should -BeGreaterThan 0
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'GroupC.ps1').Count | Should -BeGreaterThan 0
+        }
+        foreach ($code in @(
+                'Get-Recipient -ResultSize Unlimited -ErrorAction Stop'
+                'Get-Recipient -Identity $target -ErrorAction Stop'
+                'Get-Recipient -RecipientTypeDetails $kinds -ResultSize Unlimited -ErrorAction Stop'
+                'Get-Recipient -RecipientTypeDetails UserMailbox -ResultSize Unlimited -ErrorAction Stop'
+                'Get-Recipient -RecipientTypeDetails GroupMailbox -ResultSize Unlimited -ErrorAction Stop -Filter $filter'
+                'Get-Recipient -RecipientTypeDetails GroupMailbox -ResultSize Unlimited -ErrorAction Stop -IncludeSoftDeletedRecipients'
+                'Get-Recipient @parameters'
+                'Get-EXORecipient -ResultSize Unlimited'
+                'Get-DistributionGroupMember -Identity $group'
+                'Set-MailContact -Identity $target -ExternalEmailAddress $address'
+            )) {
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Exchange.ps1').Count | Should -BeGreaterThan 0
+        }
+    }
     It 'has no rule for a whole family of command names' {
         $rules = Get-ReadOnlyCommandRule
         foreach ($name in $rules.Keys) { $name | Should -Match '^[A-Za-z]+-[A-Za-z]+$' }

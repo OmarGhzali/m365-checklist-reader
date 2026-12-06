@@ -34,6 +34,9 @@ function Get-ReadOnlyCommandRule {
         'Get-Mailbox'                        = $exchange
         'Get-MailboxAuditBypassAssociation'  = $exchange
         'Get-OrganizationConfig'             = $exchange
+        # Mail contacts, mail users and groups, so that a forwarding target can be
+        # named. Two exact forms: the kinds are fixed, and nothing else is passed.
+        'Get-Recipient'                      = @{ File = @('Exchange.ps1'); Pattern = '^Get-Recipient -RecipientTypeDetails (MailContact, MailUser, GuestMailUser, MailUniversalDistributionGroup, MailUniversalSecurityGroup, MailNonUniversalGroup, DynamicDistributionGroup, RoomList|GroupMailbox) -ResultSize Unlimited -ErrorAction Stop$' }
         'Get-SafeLinksPolicy'                = $exchange
         'Get-TransportRule'                  = $exchange
         # Asks whether a command exists, by a fixed name.

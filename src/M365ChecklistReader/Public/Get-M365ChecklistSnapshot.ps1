@@ -68,7 +68,7 @@ function Get-M365ChecklistSnapshot {
     # long read. If it does not finish, the person knows at once and can choose to
     # stop. Nothing is read from Exchange Online until Connect-ExchangeReadOnly has
     # found that its session is for the same tenant as the Microsoft Graph session.
-    $exchangeNames = @('exoAcceptedDomains', 'exoOrganizationConfig', 'exoMailboxes', 'exoInboxRules', 'exoTransportRules', 'exoOutboundSpam', 'exoAuditBypass', 'exoDkim', 'exoAntiPhish', 'exoSafeLinks')
+    $exchangeNames = @('exoAcceptedDomains', 'exoOrganizationConfig', 'exoMailboxes', 'exoRecipients', 'exoInboxRules', 'exoTransportRules', 'exoOutboundSpam', 'exoAuditBypass', 'exoDkim', 'exoAntiPhish', 'exoSafeLinks')
     $exchangeReason = ''
     $exchangeCode = ''
     $exchangeMessage = ''

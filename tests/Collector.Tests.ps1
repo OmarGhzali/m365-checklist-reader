@@ -469,7 +469,7 @@ Describe 'Exchange Online is read from the same tenant as Microsoft Graph' {
             $snapshot.sections.$name.code | Should -Be 'ExchangeOtherTenant'
             $snapshot.sections.$name.data | Should -BeNullOrEmpty
         }
-        @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' }).Count | Should -Be 10
+        @($snapshot.sections.PSObject.Properties.Name | Where-Object { $_ -like 'exo*' }).Count | Should -Be 11
         # The session was there before the tool ran, so the tool leaves it open.
         @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -match '^(Connect|Disconnect)-' }) | Should -HaveCount 0
         $snapshot.sections.users.status | Should -Be 'Ok'
@@ -701,5 +701,61 @@ Describe 'Loading a snapshot file' {
         Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'report.md') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath 'report.html') | Should -BeFalse
+    }
+}
+
+Describe 'Reading mail contacts, mail users and groups' {
+    AfterEach {
+        Uninstall-CollectorStub
+    }
+
+    It 'asks for the kinds that the mailbox read does not cover, in two fixed calls, and keeps only what is needed' {
+        Install-CollectorStub
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+        $calls = @($global:M365StubCalls | Where-Object { $_.Command -eq 'Get-Recipient' })
+        $calls | Should -HaveCount 2
+        $calls[0].Given | Should -Be 'MailContact,MailUser,GuestMailUser,MailUniversalDistributionGroup,MailUniversalSecurityGroup,MailNonUniversalGroup,DynamicDistributionGroup,RoomList'
+        $calls[1].Given | Should -Be 'GroupMailbox'
+        $section = $snapshot.sections.exoRecipients
+        $section.status | Should -Be 'Ok'
+        $section.data.microsoft365GroupsRead | Should -BeTrue
+        $recipients = @($section.data.recipients)
+        $recipients | Should -HaveCount 3
+        foreach ($recipient in $recipients) {
+            (@($recipient.PSObject.Properties.Name) -join ',') | Should -Be 'displayName,name,identity,guid,externalDirectoryObjectId,legacyExchangeDN,primarySmtpAddress,externalEmailAddress,recipientType,recipientTypeDetails'
+            foreach ($property in $recipient.PSObject.Properties) { ($property.Value -is [string]) | Should -BeTrue }
+        }
+        $recipients[0].externalEmailAddress | Should -Be 'SMTP:erin@example.net'
+        $recipients[0].guid | Should -Be 'dddddddd-0000-0000-0000-000000000001'
+        $recipients[2].recipientTypeDetails | Should -Be 'GroupMailbox'
+        (ConvertTo-Json -InputObject $snapshot -Depth 12) | Should -Not -Match 'must not be kept'
+    }
+    It 'carries on when the read fails, and records it as a part that was missed' {
+        Install-CollectorStub -NoRecipients
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+        $snapshot.sections.exoRecipients.status | Should -Be 'Unavailable'
+        $snapshot.sections.exoRecipients.data | Should -BeNullOrEmpty
+        foreach ($name in @('exoMailboxes', 'exoInboxRules', 'exoTransportRules', 'exoAntiPhish')) {
+            $snapshot.sections.$name.status | Should -Be 'Ok'
+        }
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        $results | Should -HaveCount 24
+        $sixteen = @($results | Where-Object { $_.Id -eq 'C16' })[0]
+        ($sixteen.Evidence -join "`n") | Should -Match 'Mail contacts, mail users and groups were not read\.'
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+        $markdown | Should -Match 'Not read: Exchange Online settings\.'
+    }
+    It 'keeps the rest when only the Microsoft 365 groups cannot be read' {
+        Install-CollectorStub -NoGroups
+        $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+        $snapshot.sections.exoRecipients.status | Should -Be 'Ok'
+        $snapshot.sections.exoRecipients.data.microsoft365GroupsRead | Should -BeFalse
+        @($snapshot.sections.exoRecipients.data.recipients) | Should -HaveCount 2
+    }
+    It 'marks the section as skipped with the rest of Exchange Online' {
+        Install-CollectorStub
+        $snapshot = Get-M365ChecklistSnapshot -SkipExchange -SkipDns -WarningAction SilentlyContinue
+        $snapshot.sections.exoRecipients.status | Should -Be 'Skipped'
+        @($global:M365StubCalls | Where-Object { $_.Command -eq 'Get-Recipient' }) | Should -HaveCount 0
     }
 }

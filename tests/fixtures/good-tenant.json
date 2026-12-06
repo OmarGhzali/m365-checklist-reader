@@ -165,6 +165,7 @@
         { "primarySmtpAddress": "DiscoverySearchMailbox{BBBBBBBB-1111-2222-3333-444444444444}@contoso.onmicrosoft.com", "displayName": "Discovery Search Mailbox", "name": "DiscoverySearchMailbox{BBBBBBBB-1111-2222-3333-444444444444}", "alias": "DiscoverySearchMailbox{BBBBBBBB-1111-2222-3333-444444444444}", "identity": "DiscoverySearchMailbox{BBBBBBBB-1111-2222-3333-444444444444}", "guid": "bbbbbbbb-0000-0000-0000-000000000004", "exchangeGuid": "bbbbbbbb-0000-0000-0000-000000000014", "externalDirectoryObjectId": "", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=55555555555555555555555555555555-Discovery", "recipientTypeDetails": "DiscoveryMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": false }
       ]
     },
+    "exoRecipients": { "status": "Ok", "reason": "", "data": { "microsoft365GroupsRead": true, "recipients": [] } },
     "exoInboxRules": { "status": "Ok", "reason": "", "data": { "rules": [], "failedMailboxes": [] } },
     "exoTransportRules": { "status": "Ok", "reason": "", "data": [] },
     "exoOutboundSpam": { "status": "Ok", "reason": "", "data": [ { "name": "Default", "autoForwardingMode": "Off" } ] },

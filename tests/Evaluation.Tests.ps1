@@ -765,7 +765,7 @@ Describe 'Group C. Mail' {
             $evidence = $result[0].Evidence -join ' '
             $evidence | Should -Match 'cara\.private@example\.net'
             $evidence | Should -Match 'collector@example\.net'
-            $evidence | Should -Match 'Forwarding to an address outside the business: 2\.'
+            $evidence | Should -Match 'Forwarding to an address outside the business: 3\.'
         }
         It 'is Manual when mail is forwarded inside the business only' {
             $snapshot = Get-TestSnapshot
@@ -787,7 +787,7 @@ Describe 'Group C. Mail' {
         }
         It 'is NotAvailable when Exchange Online was skipped' {
             $snapshot = Get-TestSnapshot
-            foreach ($name in @('exoAcceptedDomains', 'exoOrganizationConfig', 'exoMailboxes', 'exoInboxRules', 'exoTransportRules', 'exoOutboundSpam', 'exoAuditBypass', 'exoDkim', 'exoAntiPhish', 'exoSafeLinks')) {
+            foreach ($name in @('exoAcceptedDomains', 'exoOrganizationConfig', 'exoMailboxes', 'exoRecipients', 'exoInboxRules', 'exoTransportRules', 'exoOutboundSpam', 'exoAuditBypass', 'exoDkim', 'exoAntiPhish', 'exoSafeLinks')) {
                 $snapshot.sections.$name = [pscustomobject]@{ status = 'Skipped'; reason = 'Exchange Online was skipped with -SkipExchange.'; data = $null }
             }
             foreach ($id in @('C16', 'C17', 'C18')) {
@@ -987,12 +987,13 @@ Describe 'What the first complete read showed' {
         It 'shows every shape of the poor example without the old Exchange address' {
             $result = Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'C16'
             $evidence = $result[0].Evidence -join "`n"
-            $evidence | Should -Match 'Forwarding to an address outside the business: 2\.'
-            $evidence | Should -Match 'Forwarding to a recipient the tool could not place: 2\.'
-            $evidence | Should -Match 'Forwarding inside the business: 2\.'
+            $evidence | Should -Match 'Forwarding to an address outside the business: 3\.'
+            $evidence | Should -Match 'Forwarding to a recipient the tool could not place: 1\.'
+            $evidence | Should -Match 'Forwarding inside the business: 3\.'
             $evidence | Should -Match 'Mailbox sales@example\.org forwards all mail to Dana Example \(dana@example\.org\)\.'
             $evidence | Should -Match "Inbox rule 'Copy to Cara' on dana@example\.org sends mail to Cara Example \(cara@example\.org\)\."
-            $evidence | Should -Match "sends mail to Erin Example \(address not resolved\) \(rule is disabled\)\."
+            $evidence | Should -Match "sends mail to Erin Example \(mail contact, erin@example\.net\) \(rule is disabled\)\."
+            $evidence | Should -Match "Inbox rule 'Orders' on cara@example\.org sends mail to Warehouse \(mail contact, warehouse@example\.org\), All Staff \(group, staff@example\.org\)\."
             $evidence | Should -Not -Match '/o=|EX:|FYDIBOHF'
             $evidence | Should -Not -Match 'Dana Forward20250101101010'
         }
@@ -1016,6 +1017,116 @@ Describe 'What the first complete read showed' {
             $snapshot.sections.exoTransportRules.data = @([pscustomobject]@{ name = 'Copy all'; state = ''; targets = @('copy@example.net') })
             $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
             ($result[0].Evidence -join "`n") | Should -Match "Transport rule 'Copy all' sends mail to copy@example\.net\."
+        }
+    }
+
+    Context 'Check 16. Mail contacts, mail users and groups' {
+        BeforeAll {
+            function Get-TestRecipientTarget {
+                # Places one target against the mailboxes and recipients of the poor fixture, plus any given.
+                param([string]$Text, [object[]]$Extra = @())
+                $poor = Get-TestSnapshot -Name 'poor-tenant'
+                $recipients = @($poor.sections.exoRecipients.data.recipients) + @($Extra)
+                return @(& (Get-Module -Name M365ChecklistReader) {
+                        param($Text, $Mailbox, $Recipient)
+                        Get-ForwardTarget -Text $Text -Lookup (Get-MailboxLookup -Mailbox $Mailbox -Recipient $Recipient) -InternalDomain @('example.org', 'fabrikam.onmicrosoft.com')
+                    } $Text @($poor.sections.exoMailboxes.data) $recipients)
+            }
+        }
+        It 'places <Text> as <Place>, shown as <Shown>' -ForEach @(
+            @{ Text = 'Erin Example'; Place = 'Outside'; Shown = 'Erin Example (mail contact, erin@example.net)' }
+            @{ Text = 'aaaaaaaa-0000-0000-0000-000000000031'; Place = 'Outside'; Shown = 'Erin Example (mail contact, erin@example.net)' }
+            @{ Text = 'erin@example.net'; Place = 'Outside'; Shown = 'Erin Example (mail contact, erin@example.net)' }
+            @{ Text = '"Someone" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98]'; Place = 'Outside'; Shown = 'Erin Example (mail contact, erin@example.net)' }
+            @{ Text = 'Warehouse'; Place = 'Inside'; Shown = 'Warehouse (mail contact, warehouse@example.org)' }
+            @{ Text = 'All Staff'; Place = 'Inside'; Shown = 'All Staff (group, staff@example.org)' }
+            @{ Text = 'aaaaaaaa-0000-0000-0000-000000000043'; Place = 'Inside'; Shown = 'All Staff (group, staff@example.org)' }
+            @{ Text = 'Guest One'; Place = 'Outside'; Shown = 'Guest One (guest, guest.one@example.net)' }
+            @{ Text = 'Sam Hybrid'; Place = 'Inside'; Shown = 'Sam Hybrid (mail user, sam@example.org)' }
+            @{ Text = 'Project Team_1a2b3c'; Place = 'Inside'; Shown = 'Project Team (Microsoft 365 group, project@example.org)' }
+            @{ Text = 'No Address'; Place = 'Unplaced'; Shown = 'No Address (mail contact, address not resolved)' }
+            @{ Text = 'Odd Thing'; Place = 'Unplaced'; Shown = 'Odd Thing (address not resolved)' }
+            @{ Text = 'Nobody Known'; Place = 'Unplaced'; Shown = 'Nobody Known (address not resolved)' }
+        ) {
+            $extra = @(
+                [pscustomobject]@{ displayName = 'Guest One'; name = 'Guest One'; identity = 'Guest One'; guid = 'eeeeeeee-0000-0000-0000-000000000001'; primarySmtpAddress = 'guest.one_example.net#EXT#@fabrikam.onmicrosoft.com'; externalEmailAddress = 'SMTP:guest.one@example.net'; recipientType = 'MailUser'; recipientTypeDetails = 'GuestMailUser' }
+                [pscustomobject]@{ displayName = 'Sam Hybrid'; name = 'Sam Hybrid'; identity = 'Sam Hybrid'; guid = 'eeeeeeee-0000-0000-0000-000000000002'; primarySmtpAddress = 'sam@example.org'; externalEmailAddress = 'smtp:sam@example.org'; recipientType = 'MailUser'; recipientTypeDetails = 'MailUser' }
+                [pscustomobject]@{ displayName = 'Project Team'; name = 'Project Team_1a2b3c'; identity = 'Project Team_1a2b3c'; guid = 'eeeeeeee-0000-0000-0000-000000000003'; primarySmtpAddress = 'project@example.org'; externalEmailAddress = ''; recipientType = 'MailUniversalDistributionGroup'; recipientTypeDetails = 'GroupMailbox' }
+                [pscustomobject]@{ displayName = 'No Address'; name = 'No Address'; identity = 'No Address'; guid = 'eeeeeeee-0000-0000-0000-000000000004'; primarySmtpAddress = ''; externalEmailAddress = ''; recipientType = 'MailContact'; recipientTypeDetails = 'MailContact' }
+                [pscustomobject]@{ displayName = 'Odd Thing'; name = 'Odd Thing'; identity = 'Odd Thing'; guid = 'eeeeeeee-0000-0000-0000-000000000005'; primarySmtpAddress = 'odd@example.org'; externalEmailAddress = ''; recipientType = 'PublicFolder'; recipientTypeDetails = 'PublicFolder' }
+            )
+            $found = Get-TestRecipientTarget -Text $Text -Extra $extra
+            $found | Should -HaveCount 1
+            $found[0].Place | Should -Be $Place
+            $found[0].Text | Should -BeExactly $Shown
+            $found[0].Text | Should -Not -Match '/o=|/cn=|EX:'
+        }
+        It 'places a contact by the address its mail goes to, not by the address it has in the tenant' {
+            $extra = @([pscustomobject]@{ displayName = 'Looks Inside'; name = 'Looks Inside'; identity = 'Looks Inside'; guid = 'eeeeeeee-0000-0000-0000-000000000006'; primarySmtpAddress = 'looks.inside@example.org'; externalEmailAddress = 'SMTP:away@example.net'; recipientType = 'MailContact'; recipientTypeDetails = 'MailContact' })
+            foreach ($text in @('Looks Inside', 'looks.inside@example.org')) {
+                $found = Get-TestRecipientTarget -Text $text -Extra $extra
+                $found[0].Place | Should -Be 'Outside'
+                $found[0].Text | Should -Be 'Looks Inside (mail contact, away@example.net)'
+            }
+        }
+        It 'does not use a name that a mailbox and a contact share' {
+            $extra = @([pscustomobject]@{ displayName = 'Cara Example'; name = 'Cara Example'; identity = 'Cara Example'; guid = 'eeeeeeee-0000-0000-0000-000000000007'; primarySmtpAddress = 'cara@example.net'; externalEmailAddress = 'SMTP:cara@example.net'; recipientType = 'MailContact'; recipientTypeDetails = 'MailContact' })
+            (Get-TestRecipientTarget -Text 'Cara Example' -Extra $extra)[0].Place | Should -Be 'Unplaced'
+        }
+        It 'says that a group is inside, and that its members are not read' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoRecipients.data.recipients = @([pscustomobject]@{ displayName = 'All Staff'; name = 'All Staff'; identity = 'All Staff'; guid = 'eeeeeeee-0000-0000-0000-000000000008'; primarySmtpAddress = 'staff@example.com'; externalEmailAddress = ''; recipientType = 'MailUniversalDistributionGroup'; recipientTypeDetails = 'MailUniversalDistributionGroup' })
+            $snapshot.sections.exoMailboxes.data[0].forwardingAddress = 'All Staff'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Manual'
+            $result[0].Finding | Should -Match 'as far as the tool can see\. Some of it goes to a group'
+            $evidence = $result[0].Evidence -join "`n"
+            $evidence | Should -Match 'Mailbox ada@example\.com forwards all mail to All Staff \(group, staff@example\.com\)\.'
+            $evidence | Should -Match 'A group is counted as inside the business\. The tool does not read the members of a group, so a member outside the business would not show here\.'
+        }
+        It 'warns for a contact outside the business, and says that it is a contact' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoRecipients.data.recipients = @([pscustomobject]@{ displayName = 'Erin Supplier'; name = 'Erin Supplier'; identity = 'Erin Supplier'; guid = 'eeeeeeee-0000-0000-0000-000000000009'; primarySmtpAddress = 'erin@example.net'; externalEmailAddress = 'SMTP:erin@example.net'; recipientType = 'MailContact'; recipientTypeDetails = 'MailContact' })
+            $snapshot.sections.exoMailboxes.data[0].forwardingAddress = 'Erin Supplier'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Warning'
+            ($result[0].Evidence -join "`n") | Should -Match 'Mailbox ada@example\.com forwards all mail to Erin Supplier \(mail contact, erin@example\.net\)\.'
+            ($result[0].Evidence -join "`n") | Should -Match 'Forwarding to an address outside the business: 1\.'
+        }
+        It 'falls back to unplaced when the contacts and groups could not be read, and says why' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoRecipients'
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Warning'
+            $evidence = $result[0].Evidence -join "`n"
+            $evidence | Should -Match 'Forwarding to a recipient the tool could not place: 3\.'
+            $evidence | Should -Match 'Erin Example \(address not resolved\)'
+            $evidence | Should -Match 'Mail contacts, mail users and groups were not read\. Permission was denied'
+            $evidence | Should -Not -Match '/o=|EX:'
+        }
+        It 'still evaluates a snapshot from before, which has no such section' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $snapshot.sections.PSObject.Properties.Remove('exoRecipients')
+            $result = Get-TestResult -Snapshot $snapshot -Id 'C16'
+            $result[0].Status | Should -Be 'Warning'
+            $evidence = $result[0].Evidence -join "`n"
+            $evidence | Should -Match 'Forwarding to a recipient the tool could not place: 3\.'
+            $evidence | Should -Match 'Mail contacts, mail users and groups were not read, so a recipient that is one of them cannot be placed\.'
+            $evidence | Should -Not -Match 'has no ''exoRecipients'' section'
+            @(Test-M365Checklist -Snapshot $snapshot) | Should -HaveCount 24
+        }
+        It 'says so when only the Microsoft 365 groups could not be read' {
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.exoRecipients.data.microsoft365GroupsRead = $false
+            ((Get-TestResult -Snapshot $snapshot -Id 'C16')[0].Evidence -join "`n") | Should -Match 'Microsoft 365 groups could not be read, so a recipient that is one of them cannot be placed\.'
+        }
+        It 'names the missed part near the top of the report' {
+            $snapshot = Get-TestSnapshot
+            Set-TestSectionUnavailable -Snapshot $snapshot -Name 'exoRecipients'
+            $results = @(Test-M365Checklist -Snapshot $snapshot)
+            $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+            $markdown | Should -Match 'Not read: Exchange Online settings\.'
+            $markdown | Should -Match 'check 16'
         }
     }
 

@@ -193,13 +193,25 @@
         { "primarySmtpAddress": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}@fabrikam.onmicrosoft.com", "displayName": "Discovery Search Mailbox", "name": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}", "alias": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}", "identity": "DiscoverySearchMailbox{AAAAAAAA-1111-2222-3333-444444444444}", "guid": "aaaaaaaa-0000-0000-0000-000000000004", "exchangeGuid": "aaaaaaaa-0000-0000-0000-000000000014", "externalDirectoryObjectId": "", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=33333333333333333333333333333333-Discovery", "recipientTypeDetails": "DiscoveryMailbox", "forwardingSmtpAddress": "", "forwardingAddress": "", "deliverToMailboxAndForward": false, "auditEnabled": false }
       ]
     },
+    "exoRecipients": {
+      "status": "Ok", "reason": "",
+      "data": {
+        "microsoft365GroupsRead": true,
+        "recipients": [
+          { "displayName": "Erin Example", "name": "Erin Example", "identity": "Erin Example", "guid": "aaaaaaaa-0000-0000-0000-000000000031", "externalDirectoryObjectId": "", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98", "primarySmtpAddress": "erin@example.net", "externalEmailAddress": "SMTP:erin@example.net", "recipientType": "MailContact", "recipientTypeDetails": "MailContact" },
+          { "displayName": "Warehouse", "name": "Warehouse", "identity": "Warehouse", "guid": "aaaaaaaa-0000-0000-0000-000000000032", "externalDirectoryObjectId": "", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=66666666666666666666666666666666-Warehouse", "primarySmtpAddress": "warehouse@example.org", "externalEmailAddress": "SMTP:warehouse@example.org", "recipientType": "MailContact", "recipientTypeDetails": "MailContact" },
+          { "displayName": "All Staff", "name": "All Staff", "identity": "All Staff", "guid": "aaaaaaaa-0000-0000-0000-000000000033", "externalDirectoryObjectId": "aaaaaaaa-0000-0000-0000-000000000043", "legacyExchangeDN": "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=77777777777777777777777777777777-AllStaff", "primarySmtpAddress": "staff@example.org", "externalEmailAddress": "", "recipientType": "MailUniversalDistributionGroup", "recipientTypeDetails": "MailUniversalDistributionGroup" }
+        ]
+      }
+    },
     "exoInboxRules": {
       "status": "Ok", "reason": "",
       "data": {
         "rules": [
           { "mailbox": "sales@example.org", "name": ".", "enabled": true, "forwardTo": [], "forwardAsAttachmentTo": [], "redirectTo": [ "\"Archive\" [SMTP:collector@example.net]" ] },
           { "mailbox": "dana@example.org", "name": "Copy to Cara", "enabled": true, "forwardTo": [ "\"Cara Example\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=0123456789abcdef0123456789abcdef-01234567-89]" ], "forwardAsAttachmentTo": [], "redirectTo": [] },
-          { "mailbox": "dana@example.org", "name": "Old supplier", "enabled": false, "forwardTo": [ "\"Erin Example\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98]" ], "forwardAsAttachmentTo": [], "redirectTo": [] }
+          { "mailbox": "dana@example.org", "name": "Old supplier", "enabled": false, "forwardTo": [ "\"Erin Example\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=fedcba9876543210fedcba9876543210-76543210-98]" ], "forwardAsAttachmentTo": [], "redirectTo": [] },
+          { "mailbox": "cara@example.org", "name": "Orders", "enabled": true, "forwardTo": [ "\"Warehouse\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=66666666666666666666666666666666-Warehouse]" ], "forwardAsAttachmentTo": [], "redirectTo": [ "\"All Staff\" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=77777777777777777777777777777777-AllStaff]" ] }
         ],
         "failedMailboxes": []
       }

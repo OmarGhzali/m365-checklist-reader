@@ -202,25 +202,36 @@ function Test-CheckC15 {
 }
 
 function Get-MailboxLookup {
-    # A lookup of the mailboxes that were read, by every name Exchange Online may
-    # use for one: address, name, alias, IDs and the older Exchange address.
-    # A key that two mailboxes share is not used, so that nothing is guessed.
-    # The display name is left out on purpose: it is not unique, and a contact
-    # outside the business can carry the same one.
-    param([object[]]$Mailbox)
+    # A lookup of the mailboxes and other recipients that were read, by every name
+    # Exchange Online may use for one: address, name, alias, IDs and the older
+    # Exchange address. A key that two recipients share is not used, so that
+    # nothing is guessed. The display name is left out on purpose: it is not
+    # unique, and a contact outside the business can carry the same one.
+    # -Recipient takes the mail contacts, mail users and groups, when they were read.
+    param([object[]]$Mailbox, [object[]]$Recipient)
 
     $lookup = @{}
+    $entries = New-Object 'System.Collections.Generic.List[object]'
     foreach ($item in @(Get-ItemList $Mailbox)) {
-        foreach ($text in @(
-                [string]$item.primarySmtpAddress, [string]$item.name, [string]$item.alias, [string]$item.identity,
-                [string]$item.guid, [string]$item.exchangeGuid, [string]$item.externalDirectoryObjectId, [string]$item.legacyExchangeDN
-            )) {
-            $key = $text.Trim().ToLowerInvariant()
+        $entries.Add([pscustomobject]@{
+                Kind = 'Mailbox'; Id = "mailbox|$([string]$item.primarySmtpAddress)"; Item = $item
+                Keys = @([string]$item.primarySmtpAddress, [string]$item.name, [string]$item.alias, [string]$item.identity, [string]$item.guid, [string]$item.exchangeGuid, [string]$item.externalDirectoryObjectId, [string]$item.legacyExchangeDN)
+            })
+    }
+    foreach ($item in @(Get-ItemList $Recipient)) {
+        $entries.Add([pscustomobject]@{
+                Kind = 'Recipient'; Id = "recipient|$([string]$item.guid)|$([string]$item.primarySmtpAddress)|$([string]$item.identity)"; Item = $item
+                Keys = @([string]$item.primarySmtpAddress, [string]$item.name, [string]$item.identity, [string]$item.guid, [string]$item.externalDirectoryObjectId, [string]$item.legacyExchangeDN)
+            })
+    }
+    foreach ($entry in $entries) {
+        foreach ($text in @(Get-ItemList $entry.Keys)) {
+            $key = ([string]$text).Trim().ToLowerInvariant()
             if ($key -eq '') { continue }
             if (-not $lookup.ContainsKey($key)) {
-                $lookup[$key] = $item
+                $lookup[$key] = $entry
             }
-            elseif ($null -ne $lookup[$key] -and [string]$lookup[$key].primarySmtpAddress -ne [string]$item.primarySmtpAddress) {
+            elseif ($null -ne $lookup[$key] -and [string]$lookup[$key].Id -ne [string]$entry.Id) {
                 $lookup[$key] = $null
             }
         }
@@ -229,27 +240,68 @@ function Get-MailboxLookup {
 }
 
 function Get-MailboxLabel {
-    # A mailbox of this tenant, as "Name (address)".
-    param($Mailbox)
+    # A recipient of this tenant, as "Name (address)". -Kind adds what it is,
+    # as in "Name (mail contact, address)".
+    param($Mailbox, [string]$Address = '', [string]$Kind = '')
 
-    $address = ([string]$Mailbox.primarySmtpAddress).Trim()
+    $shown = ([string]$Address).Trim()
+    if ($shown -eq '') { $shown = ([string]$Mailbox.primarySmtpAddress).Trim() }
     $name = ([string]$Mailbox.displayName).Trim()
-    if ($name -eq '' -or $name -eq $address) {
-        return $address
+    if ($name -eq '') { $name = ([string]$Mailbox.name).Trim() }
+    $inside = @(@($Kind, $shown) | Where-Object { $_ -ne '' }) -join ', '
+    if ($name -eq '' -or $name -eq $shown) {
+        if ($Kind -eq '') { return $shown }
+        $name = $shown
+        $inside = $Kind
     }
-    if ($address -eq '') {
+    if ($inside -eq '') {
         return $name
     }
-    return "$name ($address)"
+    return "$name ($inside)"
+}
+
+function Get-RecipientPlace {
+    # Places an entry of the lookup. A mailbox is inside. A mail contact, a mail
+    # user or a guest is placed by the address its mail is sent on to. A group is
+    # inside, and is marked as a group, because its members are not read.
+    param($Entry, [string[]]$InternalDomain)
+
+    $item = $Entry.Item
+    if ($Entry.Kind -eq 'Mailbox') {
+        return [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $item); Group = $false }
+    }
+    $type = ([string]$item.recipientType).Trim().ToLowerInvariant()
+    $details = ([string]$item.recipientTypeDetails).Trim().ToLowerInvariant()
+    if ($type -eq 'mailcontact' -or $type -eq 'mailuser') {
+        $kind = 'mail contact'
+        if ($type -eq 'mailuser') { $kind = 'mail user' }
+        if ($details -eq 'guestmailuser') { $kind = 'guest' }
+        $address = ([string]$item.externalEmailAddress).Trim() -replace '^(?i)smtp:', ''
+        if ($address -eq '') { $address = ([string]$item.primarySmtpAddress).Trim() }
+        if ($address -notmatch '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$') {
+            return [pscustomobject]@{ Place = 'Unplaced'; Text = (Get-MailboxLabel $item -Address 'address not resolved' -Kind $kind); Group = $false }
+        }
+        $place = 'Outside'
+        if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $place = 'Inside' }
+        return [pscustomobject]@{ Place = $place; Text = (Get-MailboxLabel $item -Address $address -Kind $kind); Group = $false }
+    }
+    if ($type -match 'group$' -or $details -eq 'groupmailbox' -or $details -eq 'roomlist') {
+        $kind = 'group'
+        if ($details -eq 'groupmailbox') { $kind = 'Microsoft 365 group' }
+        return [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $item -Kind $kind); Group = $true }
+    }
+    # A kind of recipient that the tool does not know how to place.
+    return [pscustomobject]@{ Place = 'Unplaced'; Text = (Get-MailboxLabel $item -Address 'address not resolved'); Group = $false }
 }
 
 function Get-ForwardTarget {
     # Says where one forwarding target leads: Inside, Outside or Unplaced.
     # Exchange Online gives a target in several shapes: an address, a name, an ID,
     # or a display name with an address of some type in square brackets.
-    # A target is inside only when it is an address on a domain of this tenant, or
-    # when it is one of the mailboxes that were read. A target that is neither is
-    # outside when it is an address, and unplaced when the tool cannot tell.
+    # A target is inside only when it is an address on a domain of this tenant, a
+    # mailbox that was read, a contact whose address is on such a domain, or a
+    # group. A target that is none of these is outside when it is an address, and
+    # unplaced when the tool cannot tell.
     # The older Exchange address (EX:/o=...) is never shown.
     param([string]$Text, [hashtable]$Lookup, [string[]]$InternalDomain)
 
@@ -275,26 +327,26 @@ function Get-ForwardTarget {
         $addresses = @([regex]::Matches($value, $addressPattern) | ForEach-Object { $_.Value })
         if ($addresses.Count -gt 0) {
             foreach ($address in $addresses) {
-                $mailbox = $null
-                if ($null -ne $Lookup) { $mailbox = $Lookup[$address.ToLowerInvariant()] }
-                if ($null -ne $mailbox) {
-                    [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $mailbox) }
+                $entry = $null
+                if ($null -ne $Lookup) { $entry = $Lookup[$address.ToLowerInvariant()] }
+                if ($null -ne $entry) {
+                    Get-RecipientPlace -Entry $entry -InternalDomain $InternalDomain
                     continue
                 }
                 $shown = $address
                 if ($label -ne '' -and $addresses.Count -eq 1) { $shown = "$label ($address)" }
                 $place = 'Outside'
                 if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $place = 'Inside' }
-                [pscustomobject]@{ Place = $place; Text = $shown }
+                [pscustomobject]@{ Place = $place; Text = $shown; Group = $false }
             }
             return
         }
     }
 
-    $mailbox = $null
-    if ($null -ne $Lookup -and $value -ne '') { $mailbox = $Lookup[$value.ToLowerInvariant()] }
-    if ($null -ne $mailbox) {
-        return [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $mailbox) }
+    $entry = $null
+    if ($null -ne $Lookup -and $value -ne '') { $entry = $Lookup[$value.ToLowerInvariant()] }
+    if ($null -ne $entry) {
+        return (Get-RecipientPlace -Entry $entry -InternalDomain $InternalDomain)
     }
     if ($label -ne '') {
         return [pscustomobject]@{ Place = 'Unplaced'; Text = "$label (address not resolved)" }
@@ -316,8 +368,10 @@ function Get-ForwardTargetText {
     $external = @()
     $internal = @()
     $unplaced = @()
+    $groups = 0
     foreach ($item in @(Get-ItemList $Target)) {
         foreach ($found in @(Get-ForwardTarget -Text ([string]$item) -Lookup $Lookup -InternalDomain $InternalDomain)) {
+            if ($found.Group -eq $true) { $groups++ }
             switch ($found.Place) {
                 'Inside' { $internal += [string]$found.Text }
                 'Outside' { $external += [string]$found.Text }
@@ -325,7 +379,7 @@ function Get-ForwardTargetText {
             }
         }
     }
-    return [pscustomobject]@{ External = @($external); Internal = @($internal); Unplaced = @($unplaced) }
+    return [pscustomobject]@{ External = @($external); Internal = @($internal); Unplaced = @($unplaced); Groups = $groups }
 }
 
 function Get-AutoForwardingText {
@@ -368,7 +422,15 @@ function Test-CheckC16 {
     $internalLines = New-Object 'System.Collections.Generic.List[string]'
     $unplacedLines = New-Object 'System.Collections.Generic.List[string]'
     $mailboxes = @(Get-ItemList $mailboxSection.data)
-    $lookup = Get-MailboxLookup -Mailbox $mailboxes
+    # Mail contacts, mail users and groups. A snapshot from before does not hold
+    # them, and a read may fail to get them. Targets that are one of them then
+    # stay unplaced, as before.
+    $recipientSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoRecipients'
+    $recipientsRead = Test-SectionOk $recipientSection
+    $recipients = @()
+    if ($recipientsRead) { $recipients = @(Get-ItemList $recipientSection.data.recipients) }
+    $lookup = Get-MailboxLookup -Mailbox $mailboxes -Recipient $recipients
+    $groupTargets = 0
 
     foreach ($mailbox in $mailboxes) {
         $targets = @()
@@ -376,6 +438,7 @@ function Test-CheckC16 {
         if (-not [string]::IsNullOrWhiteSpace([string]$mailbox.forwardingAddress)) { $targets += [string]$mailbox.forwardingAddress }
         if ($targets.Count -eq 0) { continue }
         $split = Get-ForwardTargetText -Target $targets -Lookup $lookup -InternalDomain $internalDomains
+        $groupTargets += [int]$split.Groups
         if ($split.External.Count -gt 0) { $externalLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.External -join ', ').") }
         if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.Unplaced -join ', ').") }
         if ($split.Internal.Count -gt 0) { $internalLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.Internal -join ', ').") }
@@ -392,6 +455,7 @@ function Test-CheckC16 {
             $state = ''
             if ($rule.enabled -eq $false) { $state = ' (rule is disabled)' }
             $split = Get-ForwardTargetText -Target $targets -Lookup $lookup -InternalDomain $internalDomains
+            $groupTargets += [int]$split.Groups
             if ($split.External.Count -gt 0) { $externalLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.External -join ', ')$state.") }
             if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.Unplaced -join ', ')$state.") }
             if ($split.Internal.Count -gt 0) { $internalLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.Internal -join ', ')$state.") }
@@ -404,6 +468,7 @@ function Test-CheckC16 {
             $state = ([string]$rule.state).Trim()
             if ($state -ne '') { $state = " ($state)" }
             $split = Get-ForwardTargetText -Target @(Get-ItemList $rule.targets) -Lookup $lookup -InternalDomain $internalDomains
+            $groupTargets += [int]$split.Groups
             if ($split.External.Count -gt 0) { $externalLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.External -join ', ').") }
             if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.Unplaced -join ', ').") }
             if ($split.Internal.Count -gt 0) { $internalLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.Internal -join ', ').") }
@@ -417,13 +482,27 @@ function Test-CheckC16 {
     $evidence.Add("Forwarding to a recipient the tool could not place: $($unplacedLines.Count).")
     foreach ($line in $unplacedLines) { $evidence.Add($line) }
     if ($unplacedLines.Count -gt 0) {
-        $evidence.Add('A recipient is placed inside the business only when it is an address on a domain of this tenant, or one of the mailboxes that were read. A mail contact or a group is not read, so it cannot be placed.')
+        if ($recipientsRead) {
+            $evidence.Add('A recipient is placed only when it is an address, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A recipient listed here matched none of them. It may have been deleted.')
+        }
+        else {
+            $evidence.Add('A recipient is placed inside the business only when it is an address on a domain of this tenant, or one of the mailboxes that were read. Mail contacts, mail users and groups were not read, so a recipient that is one of them cannot be placed.')
+        }
         if (@($mailboxes | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.name) }).Count -eq 0) {
             $evidence.Add('This snapshot holds no mailbox names, so a recipient given by name could not be matched to a mailbox. A new read keeps them.')
         }
     }
     $evidence.Add("Forwarding inside the business: $($internalLines.Count).")
     foreach ($line in $internalLines) { $evidence.Add($line) }
+    if ($groupTargets -gt 0) {
+        $evidence.Add('A group is counted as inside the business. The tool does not read the members of a group, so a member outside the business would not show here.')
+    }
+    if (-not $recipientsRead -and [string]$recipientSection.code -ne 'NotInSnapshot') {
+        $evidence.Add("Mail contacts, mail users and groups were not read. $(Get-SectionReasonText $recipientSection)")
+    }
+    elseif ($recipientsRead -and $recipientSection.data.microsoft365GroupsRead -eq $false) {
+        $evidence.Add('Microsoft 365 groups could not be read, so a recipient that is one of them cannot be placed.')
+    }
     if (-not $rulesRead) {
         $evidence.Add("Inbox rules were not read. $(Get-SectionReasonText $ruleSection)")
     }
@@ -450,7 +529,9 @@ function Test-CheckC16 {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded to a recipient that the tool could not place inside or outside the business. Find out where each one leads, and treat it as outside until that is known.' -ToConfirm $closing
     }
     if ($internalLines.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded inside the business only. Confirm that each rule is wanted.' -ToConfirm $closing
+        $detail = 'Mail is forwarded inside the business only. Confirm that each rule is wanted.'
+        if ($groupTargets -gt 0) { $detail = 'Mail is forwarded inside the business only, as far as the tool can see. Some of it goes to a group, and the tool does not read who is in a group. Confirm that each rule is wanted.' }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
     }
     if (-not $rulesRead -or $ruleFailures -gt 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete.' -ToConfirm $closing

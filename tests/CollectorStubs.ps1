@@ -18,11 +18,17 @@ function Install-CollectorStub {
         [switch]$NotConnected,
         [switch]$CancelExchange,
         [switch]$NoOlderSignIn,
+        # -NoRecipients makes the read of mail contacts and groups fail.
+        # -NoGroups makes only the read of Microsoft 365 groups fail.
+        [switch]$NoRecipients,
+        [switch]$NoGroups,
         [AllowEmptyString()][string]$ExchangeTenant = '00000000-0000-0000-0000-00000000aaaa',
         [AllowEmptyString()][string]$ConnectTenant = '00000000-0000-0000-0000-00000000aaaa'
     )
 
     $global:M365StubCalls = New-Object 'System.Collections.Generic.List[object]'
+    $global:M365StubNoRecipients = [bool]$NoRecipients
+    $global:M365StubNoGroups = [bool]$NoGroups
     $global:M365StubSession = @{
         MayConnect     = [bool]$NotConnected
         Graph          = (-not $NotConnected)
@@ -243,6 +249,18 @@ function Install-CollectorStub {
         [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; DisplayName = 'Ada Example'; Name = 'Ada Example20250101101010'; Alias = 'ada'; Identity = 'Ada Example20250101101010'; Guid = [guid]'cccccccc-0000-0000-0000-000000000001'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000011'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000021'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=11111111111111111111111111111111-Ada'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = 'smtp:ada.home@example.net'; ForwardingAddress = $null; DeliverToMailboxAndForward = $true; AuditEnabled = $true }
         [pscustomobject]@{ PrimarySmtpAddress = 'ben@example.com'; DisplayName = 'Ben Example'; Name = 'Ben Example'; Alias = 'ben'; Identity = 'Ben Example'; Guid = [guid]'cccccccc-0000-0000-0000-000000000002'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000012'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000022'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=22222222222222222222222222222222-Ben'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = $null; ForwardingAddress = 'Ada Example20250101101010'; DeliverToMailboxAndForward = $false; AuditEnabled = $true }
     }
+    function global:Get-Recipient {
+        param($RecipientTypeDetails, $ResultSize)
+        $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-Recipient'; Given = (@($RecipientTypeDetails) -join ',') })
+        if (@($RecipientTypeDetails) -contains 'GroupMailbox') {
+            if ($global:M365StubNoGroups) { throw 'The operation could not be performed for this kind of recipient.' }
+            [pscustomobject]@{ DisplayName = 'Project Team'; Name = 'Project Team_1a2b3c'; Identity = 'Project Team_1a2b3c'; Guid = [guid]'dddddddd-0000-0000-0000-000000000003'; ExternalDirectoryObjectId = 'dddddddd-0000-0000-0000-000000000023'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=33333333333333333333333333333333-Project'; PrimarySmtpAddress = 'project@example.com'; ExternalEmailAddress = ''; RecipientType = 'MailUniversalDistributionGroup'; RecipientTypeDetails = 'GroupMailbox'; Members = @('must not be kept') }
+            return
+        }
+        if ($global:M365StubNoRecipients) { throw 'Access was denied to Get-Recipient.' }
+        [pscustomobject]@{ DisplayName = 'Erin Supplier'; Name = 'Erin Supplier'; Identity = 'Erin Supplier'; Guid = [guid]'dddddddd-0000-0000-0000-000000000001'; ExternalDirectoryObjectId = ''; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=44444444444444444444444444444444-Erin'; PrimarySmtpAddress = 'erin@example.net'; ExternalEmailAddress = 'SMTP:erin@example.net'; RecipientType = 'MailContact'; RecipientTypeDetails = 'MailContact'; Notes = 'must not be kept' }
+        [pscustomobject]@{ DisplayName = 'All Staff'; Name = 'All Staff'; Identity = 'All Staff'; Guid = [guid]'dddddddd-0000-0000-0000-000000000002'; ExternalDirectoryObjectId = 'dddddddd-0000-0000-0000-000000000022'; LegacyExchangeDN = ''; PrimarySmtpAddress = 'staff@example.com'; ExternalEmailAddress = ''; RecipientType = 'MailUniversalDistributionGroup'; RecipientTypeDetails = 'MailUniversalDistributionGroup' }
+    }
     function global:Get-InboxRule {
         param($Mailbox)
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-InboxRule' })
@@ -286,7 +304,7 @@ function Install-CollectorStub {
 function Uninstall-CollectorStub {
     $names = @(
         'Get-MgContext', 'Connect-MgGraph', 'Connect-ExchangeOnline', 'Disconnect-MgGraph', 'Disconnect-ExchangeOnline', 'Get-ConnectionInformation', 'Invoke-MgGraphRequest',
-        'Get-AcceptedDomain', 'Get-OrganizationConfig', 'Get-Mailbox', 'Get-InboxRule', 'Get-TransportRule',
+        'Get-AcceptedDomain', 'Get-OrganizationConfig', 'Get-Mailbox', 'Get-Recipient', 'Get-InboxRule', 'Get-TransportRule',
         'Get-HostedOutboundSpamFilterPolicy', 'Get-MailboxAuditBypassAssociation', 'Get-DkimSigningConfig', 'Get-AntiPhishPolicy',
         'Resolve-DnsName'
     )

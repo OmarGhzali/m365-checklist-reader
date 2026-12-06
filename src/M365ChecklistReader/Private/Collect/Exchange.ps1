@@ -52,6 +52,39 @@ function Get-ExchangeSectionSet {
         }
     }
 
+    # The recipients that Get-Mailbox does not return: mail contacts, mail users,
+    # guests and groups. A forwarding target may be any of them. Only what is
+    # needed to name and place a target is kept. Members of groups are not read.
+    # Microsoft 365 groups are asked for by themselves, as Microsoft documents,
+    # and a failure there does not lose the rest.
+    $sections.exoRecipients = Invoke-CollectorStep -ScriptBlock {
+        $found = @(Get-Recipient -RecipientTypeDetails MailContact, MailUser, GuestMailUser, MailUniversalDistributionGroup, MailUniversalSecurityGroup, MailNonUniversalGroup, DynamicDistributionGroup, RoomList -ResultSize Unlimited -ErrorAction Stop)
+        $groupsRead = $true
+        try {
+            $found += @(Get-Recipient -RecipientTypeDetails GroupMailbox -ResultSize Unlimited -ErrorAction Stop)
+        }
+        catch {
+            $groupsRead = $false
+        }
+        [pscustomobject][ordered]@{
+            microsoft365GroupsRead = $groupsRead
+            recipients             = @($found | ForEach-Object {
+                    [pscustomobject][ordered]@{
+                        displayName               = [string]$_.DisplayName
+                        name                      = [string]$_.Name
+                        identity                  = [string]$_.Identity
+                        guid                      = [string]$_.Guid
+                        externalDirectoryObjectId = [string]$_.ExternalDirectoryObjectId
+                        legacyExchangeDN          = [string]$_.LegacyExchangeDN
+                        primarySmtpAddress        = [string]$_.PrimarySmtpAddress
+                        externalEmailAddress      = [string]$_.ExternalEmailAddress
+                        recipientType             = [string]$_.RecipientType
+                        recipientTypeDetails      = [string]$_.RecipientTypeDetails
+                    }
+                })
+        }
+    }
+
     Invoke-StepNote -Step InboxRules
     $sections.exoInboxRules = Invoke-CollectorStep -ScriptBlock {
         if ($sections.exoMailboxes.status -ne 'Ok') { throw 'Mailboxes could not be read, so inbox rules were not read.' }
