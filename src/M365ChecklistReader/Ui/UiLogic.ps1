@@ -221,9 +221,19 @@ function Get-UiDefaultOutputPath {
         [datetime]$Now = (Get-Date)
     )
 
+    return (Get-UiDatedOutputPath -Parent (Join-Path -Path $Root -ChildPath 'M365 Checklist Reader') -Now $Now)
+}
+
+function Get-UiDatedOutputPath {
+    # A new dated folder inside the given folder. It makes nothing: it only names it.
+    param(
+        [Parameter(Mandatory = $true)][string]$Parent,
+        [datetime]$Now = (Get-Date)
+    )
+
     $stamp = $Now.ToString('yyyy-MM-dd HHmm', [System.Globalization.CultureInfo]::InvariantCulture)
-    $parent = Join-Path -Path $Root -ChildPath 'M365 Checklist Reader'
-    $first = Join-Path -Path $parent -ChildPath $stamp
+    # Joined as text, so that a drive that is not there at the moment does not matter.
+    $first = $Parent.TrimEnd('\') + '\' + $stamp
     $path = $first
     $number = 2
     while ((Test-Path -LiteralPath $path) -and -not (Test-UiEmptyFolder -Path $path)) {
@@ -231,6 +241,99 @@ function Get-UiDefaultOutputPath {
         $number++
     }
     return $path
+}
+
+function Get-UiNextOutputFolder {
+    # Which folder the start screen offers when it is shown again.
+    # A folder the person typed or chose, and has not used yet, is kept as it is.
+    # A folder that has just been used is not offered again, because a read does not
+    # write into a folder that holds a report. If the person chose that folder, a
+    # new dated folder beside it is offered, so that the place they chose is kept.
+    # If it was the app's own suggestion, a new suggestion is made in the same place.
+    param(
+        [AllowEmptyString()][string]$Current,
+        [AllowEmptyString()][string]$Suggested,
+        [AllowEmptyString()][string]$Used,
+        [AllowEmptyString()][string]$ChosenParent,
+        [Parameter(Mandatory = $true)][string]$DefaultRoot,
+        [datetime]$Now = (Get-Date)
+    )
+
+    $folder = ([string]$Current).Trim()
+    $untouched = ($folder -eq '' -or $folder -eq $Suggested)
+    $justUsed = ($folder -ne '' -and $folder -eq $Used)
+    if (-not $untouched -and -not $justUsed) {
+        return [pscustomobject][ordered]@{ Replace = $false; Path = $folder; ChosenParent = [string]$ChosenParent; IsDefault = $false }
+    }
+    $parent = [string]$ChosenParent
+    if ($justUsed -and -not $untouched) {
+        # The person chose this folder themselves. Stay beside it.
+        $parent = Get-UiParentFolder -Path $folder
+    }
+    if ([string]::IsNullOrWhiteSpace($parent)) {
+        return [pscustomobject][ordered]@{ Replace = $true; Path = (Get-UiDefaultOutputPath -Root $DefaultRoot -Now $Now); ChosenParent = ''; IsDefault = $true }
+    }
+    return [pscustomobject][ordered]@{ Replace = $true; Path = (Get-UiDatedOutputPath -Parent $parent -Now $Now); ChosenParent = $parent; IsDefault = $false }
+}
+
+function Get-UiParentFolder {
+    # The folder that holds the given folder, worked out from the text alone, so
+    # that a drive that is not there at the moment does not matter. '' when the
+    # path has no folder above it.
+    param([AllowEmptyString()][string]$Path)
+
+    $text = ([string]$Path).Trim().TrimEnd('\')
+    $cut = $text.LastIndexOf('\')
+    if ($cut -lt 2) {
+        return ''
+    }
+    $parent = $text.Substring(0, $cut)
+    # 'D:' is not a folder. 'D:\' is.
+    if ($parent -match '^[A-Za-z]:$') { $parent = "$parent\" }
+    return $parent
+}
+
+function Get-UiSnapshotStartFolder {
+    # Where the picker for a saved snapshot opens: the first of these folders that
+    # exists. Reports are kept in dated folders, so the folder that holds them is
+    # the place to start. Returns '' when none exists, and the picker then opens
+    # where Windows last left it.
+    param([string[]]$Candidate)
+
+    foreach ($folder in @($Candidate)) {
+        $path = ([string]$folder).Trim()
+        if ($path -eq '') { continue }
+        if (Test-Path -LiteralPath $path -PathType Container) {
+            return $path
+        }
+    }
+    return ''
+}
+
+function Get-UiSnapshotFilter {
+    # The kinds of file the picker for a saved snapshot shows. The first one shows
+    # snapshots only, so that results.json, which is not a snapshot, is not offered.
+    return 'Saved snapshots (snapshot*.json)|snapshot*.json|All JSON files (*.json)|*.json'
+}
+
+function Get-UiSavedText {
+    # The line at the foot of the results screen that says where the results are.
+    param(
+        [AllowEmptyString()][string]$OutputPath,
+        [AllowEmptyString()][string]$SnapshotPath
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
+        return "Saved to $OutputPath"
+    }
+    return "Opened from $SnapshotPath. Nothing has been written."
+}
+
+function Get-UiSaveTargetText {
+    # Says where 'Save a report' would write, before the person presses it.
+    param([AllowEmptyString()][string]$Folder)
+
+    return "'Save a report' writes a report of this snapshot to $Folder. To choose another folder, go back to the start."
 }
 
 function Test-UiReportOffered {
@@ -753,11 +856,11 @@ function Get-UiResultDocument {
 
     $file = Join-Path -Path $OutputPath -ChildPath 'results.json'
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-        throw "The results file '$file' was not found."
+        throw (Get-ToolFailure -Code ResultsNotFound -Message "The results file '$file' was not found.")
     }
     $document = ConvertFrom-Json -InputObject (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
     if ($null -eq $document -or @(Get-ItemList $document.results).Count -eq 0) {
-        throw "The results file '$file' holds no results."
+        throw (Get-ToolFailure -Code ResultsEmpty -Message "The results file '$file' holds no results.")
     }
     return $document
 }
@@ -1044,43 +1147,73 @@ function ConvertTo-UiErrorMessage {
     # Action names the buttons the message offers.
     param(
         [AllowEmptyString()][string]$Message,
-        [ValidateSet('Read', 'Snapshot', 'Open', 'Other')][string]$Context = 'Other'
+        [ValidateSet('Read', 'View', 'Snapshot', 'Open', 'Other')][string]$Context = 'Other',
+        # The code of a failure the tool threw itself. See Get-ToolFailure.
+        [AllowEmptyString()][string]$Code = '',
+        # The .NET names of the failure and of the failures inside it.
+        [string[]]$TypeName = @()
     )
 
     $detail = ConvertTo-SafeMessage -Text $Message -MaxLength 2000
-    $kind = 'Unknown'
     $action = @()
     $title = 'Something went wrong'
-    $advice = 'Try again. If it happens again, report it to the person who gave you this app. Open Technical details below and copy the text, but leave out anything that names your tenant.'
+    $advice = 'Try again. If it happens again, tell the person who gave you this app. Open Technical details below and copy the text for them, but leave out anything that names your tenant.'
 
-    if ($Message -match '(?i)not valid JSON|is not a snapshot|schema version|snapshot file .* was not found|holds no results|results file .* was not found') {
-        $kind = 'SnapshotNotValid'
+    # First by code and by the name of the failure. Both are the same in every
+    # language. The words of a message are matched only after that, and only for
+    # what Microsoft's modules and services say, which carries no code of ours.
+    $kind = 'Unknown'
+    $ioNames = @('UnauthorizedAccessException', 'DirectoryNotFoundException', 'PathTooLongException', 'DriveNotFoundException', 'IOException', 'NotSupportedException')
+    switch -Regex ($Code) {
+        '^Snapshot(NotFound|NotJson|NotSnapshot|Schema)$|^Results(NotFound|Empty)$' { $kind = 'SnapshotNotValid' }
+        '^SnapshotIsResults$' { $kind = 'SnapshotIsResults' }
+        '^FileExists$' { $kind = 'FolderHoldsReport' }
+        '^NotFullPath$' { $kind = 'OutputFolder' }
+        '^Module(Missing|Version)$' { $kind = 'MissingModule' }
+        '^OtherTenant$' { $kind = 'OtherTenant' }
+        '^(FolderNotFound|ReportNotFound)$' { $kind = 'OpenFailed' }
+    }
+    if ($kind -eq 'Unknown' -and $Code -eq '') {
+        if (@($TypeName | Where-Object { $ioNames -contains $_ }).Count -gt 0) { $kind = 'OutputFolder' }
+        elseif (@($TypeName) -contains 'CommandNotFoundException') { $kind = 'MissingModule' }
+        elseif ($Message -match '(?i)Access to the path|UnauthorizedAccessException|could not find a part of the path|PathTooLong|path is too long|not enough space|disk is full|illegal characters in path|cannot find drive|drive .* does not exist|network path was not found|read-only') { $kind = 'OutputFolder' }
+        elseif ($Message -match '(?i)Connect-MgGraph.* is not recognized|Connect-ExchangeOnline.* is not recognized|could not load file or assembly|module .* could not be loaded|was not loaded because no valid module') { $kind = 'MissingModule' }
+    }
+
+    if ($kind -eq 'SnapshotNotValid') {
         $action = @('ChooseFile')
         $title = 'That file is not a snapshot this app can read'
-        $advice = 'Choose the file named snapshot.json from a folder that this tool saved a report in. A results.json file or a report cannot be opened here. A snapshot from a newer version of the tool needs that version.'
+        $advice = 'Choose the file named snapshot.json from a folder that this tool saved a report in. A report cannot be opened here. A snapshot from a newer version of the tool needs that version.'
     }
-    elseif ($Message -match '(?i)already exists') {
+    elseif ($kind -eq 'SnapshotIsResults') {
+        $kind = 'SnapshotNotValid'
+        $action = @('ChooseFile')
+        $title = 'That file holds results, not a snapshot'
+        $advice = 'You chose results.json. Choose the file named snapshot.json from the same folder.'
+    }
+    elseif ($kind -eq 'FolderHoldsReport') {
         $kind = 'OutputFolder'
         $action = @('ChangeFolder')
         $title = 'The folder already holds a report'
         $advice = 'The app does not replace files. Choose a new or empty folder, then try again.'
     }
-    elseif ($Message -match '(?i)Access to the path|UnauthorizedAccessException|could not find a part of the path|PathTooLong|path is too long|not enough space|disk is full|illegal characters in path|cannot find drive|drive .* does not exist|network path was not found|read-only') {
-        $kind = 'OutputFolder'
+    elseif ($kind -eq 'OutputFolder') {
         $action = @('ChangeFolder')
         $title = 'The report cannot be saved in that folder'
         $advice = 'Choose another folder, then try again. Check that the folder is not read-only and that the disk is not full. Nothing was read from the tenant.'
     }
-    elseif ($Message -match '(?i)module is needed|Connect-MgGraph.* is not recognized|Connect-ExchangeOnline.* is not recognized|could not load file or assembly|module .* could not be loaded|was not loaded because no valid module') {
-        $kind = 'MissingModule'
+    elseif ($kind -eq 'MissingModule') {
         $action = @('CheckAgain')
         $title = 'A PowerShell module is needed first'
         $advice = "Look at 'Set-up for reading a tenant' on the start screen. Install the module with the command shown there, then choose 'Check again'. If the module is installed but will not load, close the app and open it again."
     }
-    elseif ($Message -match '(?i)current Microsoft Graph session is for tenant') {
-        $kind = 'OtherTenant'
+    elseif ($kind -eq 'OtherTenant') {
         $title = 'You are already signed in to another tenant'
         $advice = "Close the app and open it again, then sign in to the tenant you want to read. Or clear 'Tenant ID or domain' under Options to read the tenant you are signed in to."
+    }
+    elseif ($kind -eq 'OpenFailed') {
+        $title = 'The file or folder could not be opened'
+        $advice = 'Open the folder yourself in File Explorer. Its path is shown at the foot of the results screen.'
     }
     elseif ($Message -match '(?i)AADSTS65001|AADSTS65004|AADSTS90094|AADSTS50105|AADSTS500113|admin approval|admin consent|need[s]? consent|has not consented|Authorization_RequestDenied|Insufficient privileges|Forbidden|AccessDenied|Access is denied|not authorized|isn''t authorized|\b403\b') {
         $kind = 'MissingPermission'

@@ -79,11 +79,11 @@ function Connect-GraphReadOnly {
     $script:SessionOpened.GraphStarted = $false
     $script:SessionOpened.ExchangeStarted = $false
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
-        throw 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.'
+        throw (Get-ToolFailure -Code ModuleMissing -Message 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.')
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'Microsoft.Graph.Authentication' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue)) -MinimumMajor 2
     if ($versionProblem -ne '') {
-        throw $versionProblem
+        throw (Get-ToolFailure -Code ModuleVersion -Message $versionProblem)
     }
 
     $scopes = @(Get-GraphScopeName)
@@ -94,7 +94,7 @@ function Connect-GraphReadOnly {
         $wanted = $TenantId.Trim().TrimStart('{').TrimEnd('}')
         if ($wanted -match '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$') {
             if (([string]$context.TenantId).Trim() -ne $wanted) {
-                throw "The current Microsoft Graph session is for tenant $($context.TenantId), not $TenantId. Disconnect it first."
+                throw (Get-ToolFailure -Code OtherTenant -Message "The current Microsoft Graph session is for tenant $($context.TenantId), not $TenantId. Disconnect it first.")
             }
         }
         else {
@@ -196,11 +196,11 @@ function Connect-ExchangeReadOnly {
     param([switch]$OlderSignIn)
 
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
-        throw 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.'
+        throw (Get-ToolFailure -Code ModuleMissing -Message 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.')
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) -MinimumMajor 3
     if ($versionProblem -ne '') {
-        throw $versionProblem
+        throw (Get-ToolFailure -Code ModuleVersion -Message $versionProblem)
     }
     $graphTenantId = ''
     $context = Get-MgContext

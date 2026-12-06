@@ -1085,3 +1085,26 @@ Describe 'A tenant that is given by its domain name' {
         (@($warnings) -join "`n") | Should -Match '00000000-0000-0000-0000-00000000aaaa'
     }
 }
+
+Describe 'Collector: a failed read is told apart by a name or a code, not by English words' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+    It 'knows a missing command by the name of the failure' {
+        $section = & $module { Invoke-CollectorStep -ScriptBlock { Get-NoSuchCommandOfThisTool-12345 } }
+        $section.status | Should -Be 'Unavailable'
+        $section.code | Should -Be 'MissingCommand'
+        $source = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Collect\CollectorCommon.ps1') -Raw -Encoding UTF8
+        $source | Should -Match "if \(\`$types -contains 'CommandNotFoundException'\) \{\s+\`$code = 'MissingCommand'"
+    }
+    It 'keeps the plain words of a failure of the tool''s own that carries a code' {
+        $section = & $module { Invoke-CollectorStep -ScriptBlock { throw (Get-ToolFailure -Code ModuleMissing -Message 'The module is needed.') } }
+        $section.code | Should -Be 'Dependent'
+        $section.reason | Should -Be 'The module is needed.'
+    }
+    It 'still keeps the plain words of a failure thrown as text' {
+        $section = & $module { Invoke-CollectorStep -ScriptBlock { throw 'Mailboxes could not be read, so inbox rules were not read.' } }
+        $section.code | Should -Be 'Dependent'
+        $section.reason | Should -Be 'Mailboxes could not be read, so inbox rules were not read.'
+    }
+}

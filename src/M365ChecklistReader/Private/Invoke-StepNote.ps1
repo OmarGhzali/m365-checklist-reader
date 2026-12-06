@@ -32,11 +32,14 @@ function Get-StepPlan {
     param(
         [switch]$SkipExchange,
         [switch]$SkipDns,
-        [switch]$FromSnapshot
+        [switch]$FromSnapshot,
+        # A snapshot is looked at and nothing is written.
+        [switch]$NoFiles
     )
 
     foreach ($step in $script:StepList) {
         $part = [string]$step.Part
+        if ($NoFiles -and [string]$step.Key -eq 'WriteReports') { continue }
         if ($FromSnapshot) {
             if ($part -ne 'Saved' -and $part -ne 'Always') { continue }
         }

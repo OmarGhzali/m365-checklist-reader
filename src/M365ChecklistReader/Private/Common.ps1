@@ -379,3 +379,23 @@ function ConvertTo-OnOffText {
     if ($Value -eq $false) { return 'off' }
     return 'not set'
 }
+
+function Get-ResultDocument {
+    # What results.json holds: the results with the facts of the read around them.
+    # It reads nothing and writes nothing.
+    param(
+        [Parameter(Mandatory = $true)]$Snapshot,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Result
+    )
+
+    return [pscustomobject][ordered]@{
+        schemaVersion = $script:SnapshotSchemaVersion
+        tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
+        collectedAt   = ConvertTo-IsoText $Snapshot.collectedAt
+        tenant        = $Snapshot.tenant
+        # The account that made the read, as the report shows it. Empty for a
+        # snapshot from before the account was recorded.
+        signedInAs    = [string]$Snapshot.signedInAs
+        results       = @($Result)
+    }
+}

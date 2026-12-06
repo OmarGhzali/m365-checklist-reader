@@ -1174,7 +1174,7 @@
                             <StackPanel Grid.Column="1">
                                 <TextBlock Style="{StaticResource Text.Section}" Text="A saved snapshot"/>
                                 <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0"
-                                           Text="Look at a snapshot.json file saved earlier. Works offline, with no sign-in."/>
+                                           Text="Look at an earlier read: open its snapshot.json file. Works offline, with no sign-in, and writes nothing."/>
                             </StackPanel>
                             <Button x:Name="SnapshotButton" Style="{StaticResource RowAction}" Content="_Open a saved snapshot..."/>
                         </Grid>
@@ -1755,6 +1755,9 @@
                             </WrapPanel.Style>
                             <Button x:Name="OpenReportButton" Style="{StaticResource Button.Primary}" Margin="0,2,8,2" Content="Open the _report"/>
                             <Button x:Name="OpenFolderButton" Margin="0,2,0,2" Content="_Open the folder"/>
+                            <!-- Shown for a snapshot that was opened to look at. Nothing is written until it is pressed. -->
+                            <Button x:Name="SaveReportButton" Margin="0,2,0,2" Visibility="Collapsed" Content="Sa_ve a report"
+                                    AutomationProperties.HelpText="Writes a report of this snapshot to the folder named beside this button."/>
                         </WrapPanel>
                         <Grid VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
@@ -1764,7 +1767,8 @@
                             <Path Grid.Column="0" Style="{StaticResource Icon}" VerticalAlignment="Top" Margin="0,2,12,0"
                                   Data="{StaticResource Icon.Lock}" Stroke="{DynamicResource Brush.InkMuted}"/>
                             <StackPanel Grid.Column="1">
-                                <TextBox x:Name="OutputPathText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="Where the report is saved"/>
+                                <TextBox x:Name="OutputPathText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="Where the results are"/>
+                                <TextBlock x:Name="SaveTargetNote" Style="{StaticResource Text.Muted}" Visibility="Collapsed"/>
                                 <TextBlock Style="{StaticResource Text.Muted}" Text="The report names administrators, mailboxes and apps. Keep it private."/>
                                 <TextBlock x:Name="SignedOutNote" Style="{StaticResource Text.Muted}" Visibility="Collapsed"/>
                             </StackPanel>

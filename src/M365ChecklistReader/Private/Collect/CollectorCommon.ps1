@@ -9,15 +9,24 @@ function Get-FailureInfo {
     if ($null -ne $ErrorRecord) {
         $message = [string]$ErrorRecord.Exception.Message
         # A message the tool threw itself, as plain text, is already a plain reason.
-        $own = ($ErrorRecord.TargetObject -is [string] -and [string]$ErrorRecord.TargetObject -eq $message)
+        # So is a failure of the tool's own that carries a code.
+        $own = (($ErrorRecord.TargetObject -is [string] -and [string]$ErrorRecord.TargetObject -eq $message) -or (Get-ToolFailureCode -ErrorObject $ErrorRecord) -ne '')
         if ($null -ne $ErrorRecord.ErrorDetails -and -not [string]::IsNullOrWhiteSpace([string]$ErrorRecord.ErrorDetails.Message)) {
             $message = "$message $($ErrorRecord.ErrorDetails.Message)"
         }
     }
 
+    # The words below are Microsoft's, from its modules and services. Most are
+    # error codes that are the same in every language. Where PowerShell itself
+    # gives a name for the failure, the name is used first.
+    $types = @(Get-FailureTypeName -ErrorObject $ErrorRecord)
     $code = 'Failed'
     $reason = 'The read failed.'
-    if ($message -match '(?i)cancell?ed authentication|authentication (was |has been )?cancell?ed|user cancell?ed|authentication_canceled|cancell?ed by the user') {
+    if ($types -contains 'CommandNotFoundException') {
+        $code = 'MissingCommand'
+        $reason = 'A command needed for this read is not available in this session.'
+    }
+    elseif ($message -match '(?i)cancell?ed authentication|authentication (was |has been )?cancell?ed|user cancell?ed|authentication_canceled|cancell?ed by the user') {
         $code = 'SignInCancelled'
         $reason = 'The sign-in was cancelled before it finished.'
     }

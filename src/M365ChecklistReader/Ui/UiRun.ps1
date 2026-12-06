@@ -6,7 +6,8 @@
 # What the second runspace runs. It is the same command a person would type.
 # Sign-in is done by the Microsoft modules, in their own window. Nothing here sees a
 # password or a token. For a read, the parameters hold -SignOut, so the command ends
-# the sessions it opened when it finishes, fails or is stopped.
+# the sessions it opened when it finishes, fails or is stopped. To look at a saved
+# snapshot, the parameters hold -NoFiles, and the command writes nothing.
 $script:UiWorkerScript = {
     param([string]$ManifestPath, [hashtable]$Parameter)
 
@@ -15,9 +16,11 @@ $script:UiWorkerScript = {
 }
 
 function Invoke-UiRun {
-    # Starts a run and shows the running screen.
+    # Starts a run and shows the running screen. 'Read' reads a tenant. 'View'
+    # evaluates a saved snapshot to show it, and writes nothing. 'Snapshot' writes
+    # the report of a saved snapshot, when the person has asked for that.
     param(
-        [Parameter(Mandatory = $true)][ValidateSet('Read', 'Snapshot')][string]$Mode,
+        [Parameter(Mandatory = $true)][ValidateSet('Read', 'View', 'Snapshot')][string]$Mode,
         [Parameter(Mandatory = $true)][hashtable]$Parameter
     )
 
@@ -44,7 +47,7 @@ function Invoke-UiRun {
     [void]$shell.AddScript($script:UiWorkerScript.ToString()).AddArgument($manifest).AddArgument($Parameter)
 
     # The steps are known before the run starts, so that the screen can count them.
-    $plan = @(Get-StepPlan -SkipExchange:([bool]$Parameter.SkipExchange) -SkipDns:([bool]$Parameter.SkipDns) -FromSnapshot:($Mode -eq 'Snapshot'))
+    $plan = @(Get-StepPlan -SkipExchange:([bool]$Parameter.SkipExchange) -SkipDns:([bool]$Parameter.SkipDns) -FromSnapshot:($Mode -ne 'Read') -NoFiles:($Mode -eq 'View'))
 
     $control.RunElapsedText.Text = ''
     $control.RunNotice.Visibility = 'Collapsed'
@@ -57,10 +60,15 @@ function Invoke-UiRun {
         $control.RunHelp.Text = 'This takes a few minutes. Nothing in the tenant is changed.'
         $control.CancelNote.Text = 'Cancel stops the read. If a sign-in window is open, you must close that window yourself.'
     }
-    else {
+    elseif ($Mode -eq 'View') {
         $control.RunTitle.Text = 'Opening the saved snapshot'
-        $control.RunHelp.Text = 'This works offline. Nobody signs in and nothing is read from a tenant.'
+        $control.RunHelp.Text = 'This works offline. Nobody signs in, nothing is read from a tenant and nothing is written.'
         $control.CancelNote.Text = 'Cancel stops the work. Nothing is saved.'
+    }
+    else {
+        $control.RunTitle.Text = 'Saving the report'
+        $control.RunHelp.Text = 'This works offline. Nobody signs in and nothing is read from a tenant.'
+        $control.CancelNote.Text = 'Cancel stops the work.'
     }
 
     $state.CloseWhenStopped = $false
@@ -69,6 +77,7 @@ function Invoke-UiRun {
         Handle           = $null
         Mode             = $Mode
         OutputPath       = [string]$Parameter.OutputPath
+        SnapshotPath     = [string]$Parameter.SnapshotPath
         # Whether this run was asked to write report.html.
         Html             = ($Parameter.Html -eq $true)
         InformationIndex = 0
@@ -266,9 +275,14 @@ function Complete-UiRun {
     $cancelled = [bool]$run.CancelRequested
     $outputPath = [string]$run.OutputPath
     $wroteReport = ($run.Html -eq $true)
+    $snapshotPath = [string]$run.SnapshotPath
+    $document = $null
     $signedOut = @()
     foreach ($item in $output) {
         if ($null -eq $item) { continue }
+        if ($mode -eq 'View' -and $null -ne $item.PSObject.Properties['results']) {
+            $document = $item
+        }
         if ($null -ne $item.PSObject.Properties['OutputPath'] -and -not [string]::IsNullOrWhiteSpace([string]$item.OutputPath)) {
             $outputPath = [string]$item.OutputPath
         }
@@ -284,6 +298,9 @@ function Complete-UiRun {
             $failure = 'The run ended without a result.'
         }
     }
+    if ($null -eq $failure -and $mode -eq 'View' -and $null -eq $document) {
+        $failure = 'The run ended without a result.'
+    }
     Close-UiRun
 
     if ($state.CloseWhenStopped) {
@@ -292,6 +309,19 @@ function Complete-UiRun {
     }
     if ($null -ne $failure) {
         Hide-UiMessage -KeepFocus
+        if ($mode -eq 'Snapshot') {
+            # Saving the report of a snapshot that is on screen. The results stay on
+            # screen, and the person can try again.
+            Show-UiScreen -Name Result
+            if ($cancelled) {
+                Show-UiMessage -Message ([pscustomobject]@{ Level = 'Info'; Title = 'Saving the report was cancelled'; Advice = 'Nothing more is being written. The results are still on screen.'; Detail = '' })
+            }
+            else {
+                Show-UiError -ErrorObject $failure -Context $mode
+            }
+            $state.ReturnFocus = $state.Control.SaveReportButton
+            return
+        }
         Show-UiStart
         if ($cancelled) {
             $advice = 'Nothing more is being read, and nothing in the tenant was changed. If a sign-in window is still open, close it.'
@@ -306,14 +336,19 @@ function Complete-UiRun {
         else {
             Show-UiError -ErrorObject $failure -Context $mode
         }
-        if ($mode -eq 'Snapshot') {
+        if ($mode -eq 'View') {
             # Closing the message goes back to the button that was used.
             $state.ReturnFocus = $state.Control.SnapshotButton
         }
         return
     }
     Hide-UiMessage -KeepFocus
-    Show-UiResult -OutputPath $outputPath -SignedOut $signedOut -WroteReport:$wroteReport
+    if ($mode -eq 'View') {
+        Show-UiResult -Document $document -SnapshotPath $snapshotPath
+    }
+    else {
+        Show-UiResult -OutputPath $outputPath -SignedOut $signedOut -WroteReport:$wroteReport
+    }
     if ($mode -eq 'Read') {
         Invoke-UiRemember
     }

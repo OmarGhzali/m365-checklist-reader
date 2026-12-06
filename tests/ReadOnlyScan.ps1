@@ -92,6 +92,8 @@ function Get-ReadOnlyPlainType {
         # The type of a parameter that holds a script block of the module itself.
         'scriptblock'
         'System.Collections.IDictionary', 'System.Collections.IEnumerable'
+        # A failure that was caught, to read its code, its name and the failures inside it.
+        'System.Exception', 'System.Management.Automation.ErrorRecord'
         # Tells a DNS name that does not exist from a lookup that failed.
         'System.ComponentModel.Win32Exception'
     )
@@ -117,6 +119,8 @@ function Get-ReadOnlyStaticRule {
         'System.IO.File'                      = @{ Member = @('WriteAllText'); File = @('Save-TextFile.ps1'); Text = '[System.IO.File]::WriteAllText($Path, $content, $encoding)' }
         'System.Text.UTF8Encoding'            = @{ Member = @('new'); File = @('Save-TextFile.ps1'); Text = '[System.Text.UTF8Encoding]::new($false)' }
         'System.Environment'                  = @{ Member = @('NewLine'); File = @('Save-TextFile.ps1') }
+        # A failure of the tool's own, made to be thrown. It holds the words and a fixed code.
+        'System.InvalidOperationException'    = @{ Member = @('new'); File = @('ToolFailure.ps1'); Text = '[System.InvalidOperationException]::new($Message)' }
     }
 }
 
@@ -198,7 +202,6 @@ function Get-ReadOnlyUiPlainType {
     # Extra types the window code may name where nothing is called on the type.
     return @(
         'timespan', 'version', 'void'
-        'System.Exception', 'System.Management.Automation.ErrorRecord'
         # Hears that Windows changed to or from a high-contrast theme.
         'System.ComponentModel.PropertyChangedEventHandler'
     )
@@ -294,11 +297,11 @@ function Get-ReadOnlyUiPropertyName {
         # A key press or a closing window that the code has dealt with.
         'Cancel', 'Handled'
         # The file and folder pickers.
-        'CheckFileExists', 'Description', 'Filter', 'SelectedPath', 'ShowNewFolderButton', 'Title'
+        'CheckFileExists', 'Description', 'Filter', 'InitialDirectory', 'SelectedPath', 'ShowNewFolderButton', 'Title'
         # The timer and the second runspace.
         'Interval', 'ApartmentState', 'ThreadOptions', 'Runspace'
         # The window's own notes about itself, and the options of a read.
-        'AboutReturnFocus', 'CancelRequested', 'CancelTime', 'CloseWhenStopped', 'CurrentIndex', 'DefaultOutputPath'
+        'AboutReturnFocus', 'CancelRequested', 'CancelTime', 'ChosenParent', 'CloseWhenStopped', 'CurrentIndex', 'DefaultOutputPath'
         'DefaultRedirected', 'Document', 'Handle', 'HighContrast', 'LightBrush', 'Memory', 'Notice', 'NotRun'
         'Prerequisite', 'Result', 'ReturnFocus', 'Row', 'Run', 'Screen', 'ThemeHandler', 'Timer'
         'DnsServer', 'Html', 'MaxSignIns', 'OlderExchangeSignIn', 'OutputPath', 'SignInLogDays', 'SignOut'

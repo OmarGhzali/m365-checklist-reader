@@ -54,7 +54,7 @@ function Get-M365ChecklistSnapshot {
     )
 
     if (-not $SkipDns -and -not [string]::IsNullOrWhiteSpace($DnsServer) -and -not (Test-DnsServerName -Name $DnsServer)) {
-        throw 'The DNS server must be an IP address or a host name.'
+        throw (Get-ToolFailure -Code DnsServerNotValid -Message 'The DNS server must be an IP address or a host name.')
     }
 
     Invoke-StepNote -Step GraphSignIn

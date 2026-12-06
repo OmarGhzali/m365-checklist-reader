@@ -34,6 +34,10 @@ function Initialize-UiWindow {
         DefaultOutputPath = ''
         DefaultRedirected = $false
         OutputPath        = ''
+        # The saved snapshot that is on screen, when it was opened to look at.
+        SnapshotPath      = ''
+        # The folder the person keeps reports in, once they have chosen one of their own.
+        ChosenParent      = ''
         Row               = @()
         Result            = @()
         Run               = $null
@@ -136,6 +140,7 @@ function Add-UiHandler {
     $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
     $control.OpenFolderButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item Folder } catch { Show-UiError -ErrorObject $_ -Context Open } })
+    $control.SaveReportButton.Add_Click({ try { Invoke-UiSaveReport } catch { Show-UiError -ErrorObject $_ } })
     $control.StartAgainButton.Add_Click({ try { Invoke-UiStartAgain } catch { Show-UiError -ErrorObject $_ } })
 
     $timer = [System.Windows.Threading.DispatcherTimer]::new()
@@ -356,12 +361,16 @@ function Show-UiStart {
     $state = $script:UiState
     $control = $state.Control
     $box = $control.OutputFolderBox
-    $current = ([string]$box.Text).Trim()
-    if ($current -eq '' -or $current -eq $state.DefaultOutputPath -or $current -eq $state.OutputPath) {
-        $root = Get-UiDefaultOutputRoot
-        $state.DefaultRedirected = [bool]$root.Redirected
-        $state.DefaultOutputPath = Get-UiDefaultOutputPath -Root ([string]$root.Root)
+    $root = Get-UiDefaultOutputRoot
+    $next = Get-UiNextOutputFolder -Current ([string]$box.Text) -Suggested ([string]$state.DefaultOutputPath) -Used ([string]$state.OutputPath) -ChosenParent ([string]$state.ChosenParent) -DefaultRoot ([string]$root.Root)
+    $state.ChosenParent = [string]$next.ChosenParent
+    if ($next.Replace) {
+        $state.DefaultRedirected = ([bool]$root.Redirected -and [bool]$next.IsDefault)
+        $state.DefaultOutputPath = [string]$next.Path
         $box.Text = $state.DefaultOutputPath
+    }
+    # The box for typing a path is closed again, unless it shows a problem.
+    if ($control.OutputFolderError.Visibility -ne 'Visible') {
         $control.EditFolderPanel.Visibility = 'Collapsed'
     }
     $control.CopyNote.Visibility = 'Collapsed'
@@ -386,6 +395,7 @@ function Invoke-UiStartAgain {
     $state.Result = @()
     $state.Row = @()
     $state.Document = $null
+    $state.SnapshotPath = ''
     $control.ResultList.ItemsSource = $null
     $control.DetailEvidenceList.ItemsSource = $null
     $control.DetailPanel.Visibility = 'Hidden'
@@ -594,6 +604,8 @@ function Select-UiOutputFolder {
         if ($start -ne '') { $dialog.SelectedPath = $start }
         if ([string]$dialog.ShowDialog() -eq 'OK') {
             $box.Text = $dialog.SelectedPath
+            # The folder is chosen. The box for typing a path has done its work.
+            $control.EditFolderPanel.Visibility = 'Collapsed'
         }
     }
     finally {
@@ -606,10 +618,18 @@ function Select-UiSnapshotFile {
     # Lets the person choose a saved snapshot. Returns the path, or nothing.
     param()
 
+    $state = $script:UiState
     $dialog = [Microsoft.Win32.OpenFileDialog]::new()
     $dialog.Title = 'Open a saved snapshot'
-    $dialog.Filter = 'Snapshot files (*.json)|*.json|All files (*.*)|*.*'
+    $dialog.Filter = Get-UiSnapshotFilter
     $dialog.CheckFileExists = $true
+    # Start where the reports are kept: beside the folder on the start screen, or
+    # in the folder the app suggests. Looking there reads no file.
+    $chosen = ([string]$state.Control.OutputFolderBox.Text).Trim()
+    $beside = Get-UiParentFolder -Path $chosen
+    $usual = Join-Path -Path ([string](Get-UiDefaultOutputRoot).Root) -ChildPath 'M365 Checklist Reader'
+    $start = Get-UiSnapshotStartFolder -Candidate @($beside, $usual)
+    if ($start -ne '') { $dialog.InitialDirectory = $start }
     if ($dialog.ShowDialog($script:UiState.Window) -eq $true) {
         return [string]$dialog.FileName
     }
@@ -748,11 +768,13 @@ function Show-UiError {
     # cleaned of anything token-like. No stack trace is shown.
     param(
         $ErrorObject,
-        [ValidateSet('Read', 'Snapshot', 'Open', 'Other')][string]$Context = 'Other'
+        [ValidateSet('Read', 'View', 'Snapshot', 'Open', 'Other')][string]$Context = 'Other'
     )
 
     $text = Get-UiErrorText -ErrorObject $ErrorObject
-    Show-UiMessage -Message (ConvertTo-UiErrorMessage -Message $text -Context $Context)
+    $code = Get-ToolFailureCode -ErrorObject $ErrorObject
+    $names = @(Get-FailureTypeName -ErrorObject $ErrorObject)
+    Show-UiMessage -Message (ConvertTo-UiErrorMessage -Message $text -Context $Context -Code $code -TypeName $names)
 }
 
 function Get-UiRunOption {
@@ -888,9 +910,39 @@ function Invoke-UiOpenSnapshot {
         [void]$script:UiState.Control.SnapshotButton.Focus()
         return
     }
-    $option = Get-UiRunOption -SnapshotPath $Path
+    # Looking at a snapshot writes nothing, so the folder on the start screen is
+    # not needed and is not checked.
+    Invoke-UiRun -Mode View -Parameter @{ SnapshotPath = $Path; NoFiles = $true }
+}
+
+function Invoke-UiSaveReport {
+    # The 'Save a report' button, shown for a snapshot that was opened to look at.
+    # This is the only way such a snapshot leads to files, and only when asked.
+    param()
+
+    $state = $script:UiState
+    $path = [string]$state.SnapshotPath
+    if ([string]::IsNullOrWhiteSpace($path)) {
+        return
+    }
+    Hide-UiMessage -KeepFocus
+    $option = Get-UiRunOption -SnapshotPath $path
     if (-not $option.Valid) {
-        Show-UiOptionProblem -Option $option
+        # The folder is chosen on the start screen. Go there and say what was wrong.
+        # Going there can already put it right, with a new dated folder.
+        Invoke-UiStartAgain
+        $again = Get-UiRunOption -SnapshotPath $path
+        if (-not $again.Valid) {
+            Show-UiOptionProblem -Option $again
+        }
+        else {
+            Show-UiMessage -Message ([pscustomobject]@{
+                    Level  = 'Info'
+                    Title  = 'The report was not saved'
+                    Advice = "$($option.Problem) Check the folder under 'Where the report is saved', then open the snapshot again and choose 'Save a report'."
+                    Detail = ''
+                })
+        }
         return
     }
     Invoke-UiRun -Mode Snapshot -Parameter $option.Parameter
@@ -938,9 +990,13 @@ function Show-UiFocusedTile {
 }
 
 function Show-UiResult {
-    # Loads the results the tool has just written and shows the results screen.
+    # Shows the results screen. After a read, the results come from the file the
+    # tool has just written. For a snapshot that was opened to look at, they come
+    # from -Document, and nothing has been written.
     param(
-        [Parameter(Mandatory = $true)][string]$OutputPath,
+        [string]$OutputPath = '',
+        $Document = $null,
+        [string]$SnapshotPath = '',
         [string[]]$SignedOut = @(),
         # This run wrote report.html. Without it the report is not offered, even if
         # the folder holds a report.html, because that file is from an earlier run.
@@ -949,15 +1005,24 @@ function Show-UiResult {
 
     $state = $script:UiState
     $control = $state.Control
-    $document = Get-UiResultDocument -OutputPath $OutputPath
+    $viewOnly = ($null -ne $Document)
+    if ($viewOnly) {
+        # Through JSON and back, so that the screen shows what results.json would hold.
+        $document = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $Document -Depth 10)
+        $OutputPath = ''
+    }
+    else {
+        $document = Get-UiResultDocument -OutputPath $OutputPath
+    }
 
     $state.OutputPath = $OutputPath
+    $state.SnapshotPath = $(if ($viewOnly) { $SnapshotPath } else { '' })
     $state.Document = $document
     $state.Result = @(Get-ItemList $document.results)
     $state.Row = @(ConvertTo-UiResultRow -Result $state.Result)
 
     $control.ResultSummary.Text = Get-UiSummarySentence -Result $state.Result
-    $control.OutputPathText.Text = "Saved to $OutputPath"
+    $control.OutputPathText.Text = Get-UiSavedText -OutputPath $OutputPath -SnapshotPath $SnapshotPath
     $signedOutText = Get-UiSignedOutText -Service $SignedOut
     $control.SignedOutNote.Text = $signedOutText
     $control.SignedOutNote.Visibility = $(if ($signedOutText -eq '') { 'Collapsed' } else { 'Visible' })
@@ -966,6 +1031,11 @@ function Show-UiResult {
     $hasReport = (Test-UiReportOffered -OutputPath $OutputPath -WroteReport:$WroteReport)
     $control.OpenReportButton.Visibility = $(if ($hasReport) { 'Visible' } else { 'Collapsed' })
     $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Secondary' } else { 'Button.Primary' }))
+    # A snapshot that was opened to look at has no folder yet. Saving is a choice.
+    $control.OpenFolderButton.Visibility = $(if ($viewOnly) { 'Collapsed' } else { 'Visible' })
+    $control.SaveReportButton.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
+    $control.SaveTargetNote.Text = $(if ($viewOnly) { Get-UiSaveTargetText -Folder ([string]$control.OutputFolderBox.Text).Trim() } else { '' })
+    $control.SaveTargetNote.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
 
     $tile = @(Get-UiTile)
     $data = @(Get-UiSummaryTile -Result $state.Result)

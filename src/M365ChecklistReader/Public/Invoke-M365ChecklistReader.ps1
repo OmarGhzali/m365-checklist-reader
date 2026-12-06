@@ -23,6 +23,11 @@ function Invoke-M365ChecklistReader {
     .PARAMETER SnapshotPath
     A saved snapshot.json to evaluate. Nothing is read from a tenant, and no sign-in happens.
 
+    .PARAMETER NoFiles
+    With -SnapshotPath: evaluate the saved snapshot and write nothing at all. No
+    folder is made and no file is written. The command returns the same document
+    that results.json would hold. The app window uses this to show an earlier read.
+
     .PARAMETER SkipExchange
     Do not connect to Exchange Online. Checks 16 to 18 are then reported as NotAvailable.
 
@@ -68,22 +73,26 @@ function Invoke-M365ChecklistReader {
 
     .EXAMPLE
     Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\example\snapshot.json -Html
+
+    .EXAMPLE
+    (Invoke-M365ChecklistReader -SnapshotPath .\output\example\snapshot.json -NoFiles).results
     #>
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'Write')]
     param(
-        [Parameter(Mandatory = $true)][string]$OutputPath,
-        [string]$SnapshotPath,
-        [switch]$SkipExchange,
-        [switch]$SkipDns,
-        [string]$TenantId,
-        [ValidateRange(1, 30)][int]$SignInLogDays = 30,
-        [ValidateRange(100, 100000)][int]$MaxSignIns = 5000,
-        [string]$DnsServer,
-        [switch]$OlderExchangeSignIn,
-        [switch]$Html,
-        [switch]$Force,
-        [switch]$PassThru,
-        [switch]$SignOut
+        [Parameter(Mandatory = $true, ParameterSetName = 'Write')][string]$OutputPath,
+        [Parameter(ParameterSetName = 'Write')][Parameter(Mandatory = $true, ParameterSetName = 'View')][string]$SnapshotPath,
+        [Parameter(Mandatory = $true, ParameterSetName = 'View')][switch]$NoFiles,
+        [Parameter(ParameterSetName = 'Write')][switch]$SkipExchange,
+        [Parameter(ParameterSetName = 'Write')][switch]$SkipDns,
+        [Parameter(ParameterSetName = 'Write')][string]$TenantId,
+        [Parameter(ParameterSetName = 'Write')][ValidateRange(1, 30)][int]$SignInLogDays = 30,
+        [Parameter(ParameterSetName = 'Write')][ValidateRange(100, 100000)][int]$MaxSignIns = 5000,
+        [Parameter(ParameterSetName = 'Write')][string]$DnsServer,
+        [Parameter(ParameterSetName = 'Write')][switch]$OlderExchangeSignIn,
+        [Parameter(ParameterSetName = 'Write')][switch]$Html,
+        [Parameter(ParameterSetName = 'Write')][switch]$Force,
+        [Parameter(ParameterSetName = 'Write')][switch]$PassThru,
+        [Parameter(ParameterSetName = 'Write')][switch]$SignOut
     )
 
     # A saved snapshot is loaded first, so that a file that is not a snapshot leaves
@@ -93,6 +102,14 @@ function Invoke-M365ChecklistReader {
         Write-Verbose "Loading the snapshot from $SnapshotPath. Nothing is read from a tenant."
         Invoke-StepNote -Step LoadSnapshot
         $snapshot = Get-SnapshotFromFile -Path $SnapshotPath
+    }
+
+    # Looking at an earlier read. Nothing is written: no folder and no file. The
+    # code below this block is the only part of the command that writes.
+    if ($NoFiles) {
+        Invoke-StepNote -Step Evaluate
+        $viewed = @(Test-M365Checklist -Snapshot $snapshot)
+        return (Get-ResultDocument -Snapshot $snapshot -Result $viewed)
     }
 
     # The output folder is made before anything is read from a tenant, so that a
@@ -120,18 +137,18 @@ function Invoke-M365ChecklistReader {
     # tool removes no file, so it stops and says what to do. -Force does not change
     # this, because -Force replaces files and this file would not be replaced.
     if (-not $Html -and (Test-Path -LiteralPath $htmlFile)) {
-        throw "The folder already holds '$htmlFile' from an earlier run, and this run would not write a new one. Choose another output folder, or pass -Html and -Force to replace it."
+        throw (Get-ToolFailure -Code FileExists -Message "The folder already holds '$htmlFile' from an earlier run, and this run would not write a new one. Choose another output folder, or pass -Html and -Force to replace it.")
     }
     if (-not [string]::IsNullOrWhiteSpace($SnapshotPath) -and (Test-Path -LiteralPath $snapshotFile)) {
         # Evaluating a snapshot again in its own folder is fine: it is the same file.
         if ((Resolve-Path -LiteralPath $SnapshotPath).ProviderPath -ne $snapshotFile) {
-            throw "The folder already holds '$snapshotFile' from an earlier run, and it is not the snapshot that is being evaluated. Choose another output folder."
+            throw (Get-ToolFailure -Code FileExists -Message "The folder already holds '$snapshotFile' from an earlier run, and it is not the snapshot that is being evaluated. Choose another output folder.")
         }
     }
     if (-not $Force) {
         foreach ($file in $planned) {
             if (Test-Path -LiteralPath $file) {
-                throw "The file '$file' already exists. Choose another output folder, or pass -Force to replace it."
+                throw (Get-ToolFailure -Code FileExists -Message "The file '$file' already exists. Choose another output folder, or pass -Force to replace it.")
             }
         }
     }
@@ -160,16 +177,7 @@ function Invoke-M365ChecklistReader {
         $results = @(Test-M365Checklist -Snapshot $snapshot)
         Invoke-StepNote -Step WriteReports
 
-        $resultDocument = [pscustomobject][ordered]@{
-            schemaVersion = $script:SnapshotSchemaVersion
-            tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
-            collectedAt   = ConvertTo-IsoText $snapshot.collectedAt
-            tenant        = $snapshot.tenant
-            # The account that made the read, as the report shows it. Empty for a
-            # snapshot from before the account was recorded.
-            signedInAs    = [string]$snapshot.signedInAs
-            results       = $results
-        }
+        $resultDocument = Get-ResultDocument -Snapshot $snapshot -Result $results
         Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth 10) -Force:$Force
         Save-TextFile -Path $markdownFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) -Force:$Force
         if ($Html) {

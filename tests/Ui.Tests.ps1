@@ -980,8 +980,8 @@ Describe 'App window: results as rows' {
 
 Describe 'App window: messages in plain words' {
     It 'explains <Kind> for: <Message>' -ForEach @(
-        @{ Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
-        @{ Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.' }
         @{ Kind = 'SignInCancelled'; Message = 'InteractiveBrowserCredential authentication failed: User canceled authentication.' }
         @{ Kind = 'SignInCancelled'; Message = 'A task was canceled.' }
         @{ Kind = 'SignInCancelled'; Message = 'authentication_canceled: User cancelled the sign-in.' }
@@ -989,17 +989,17 @@ Describe 'App window: messages in plain words' {
         @{ Kind = 'MissingPermission'; Message = 'Authorization_RequestDenied: Insufficient privileges to complete the operation.' }
         @{ Kind = 'MissingPermission'; Message = 'AADSTS90094: Admin consent is required.' }
         @{ Kind = 'OutputFolder'; Message = "Access to the path 'C:\Windows\output' is denied." }
-        @{ Kind = 'OutputFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
+        @{ Code = 'FileExists'; Kind = 'OutputFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
         @{ Kind = 'OutputFolder'; Message = "Could not find a part of the path 'Q:\none\output'." }
-        @{ Kind = 'SnapshotNotValid'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
-        @{ Kind = 'SnapshotNotValid'; Message = "The file 'C:\x\results.json' is not a snapshot from this tool. It has no sections." }
-        @{ Kind = 'SnapshotNotValid'; Message = "The snapshot uses schema version '9'. This version of the tool reads version 1." }
-        @{ Kind = 'OtherTenant'; Message = 'The current Microsoft Graph session is for tenant aaa, not bbb. Disconnect it first.' }
+        @{ Code = 'SnapshotNotJson'; Kind = 'SnapshotNotValid'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
+        @{ Code = 'SnapshotNotSnapshot'; Kind = 'SnapshotNotValid'; Message = "The file 'C:\x\results.json' is not a snapshot from this tool. It has no sections." }
+        @{ Code = 'SnapshotSchema'; Kind = 'SnapshotNotValid'; Message = "The snapshot uses schema version '9'. This version of the tool reads version 1." }
+        @{ Code = 'OtherTenant'; Kind = 'OtherTenant'; Message = 'The current Microsoft Graph session is for tenant aaa, not bbb. Disconnect it first.' }
         @{ Kind = 'Network'; Message = 'No such host is known. (login.microsoftonline.com:443)' }
         @{ Kind = 'Unknown'; Message = 'Object reference not set to an instance of an object.' }
         @{ Kind = 'Unknown'; Message = '' }
     ) {
-        $result = & $module { param($message) ConvertTo-UiErrorMessage -Message $message -Context Read } $Message
+        $result = & $module { param($message, $code) ConvertTo-UiErrorMessage -Message $message -Context Read -Code ([string]$code) } $Message $Code
         $result.Kind | Should -Be $Kind
         $result.Level | Should -Be 'Error'
         $result.Title | Should -Not -BeNullOrEmpty
@@ -1008,15 +1008,88 @@ Describe 'App window: messages in plain words' {
         $result.Advice | Should -Not -Match '(?i)exception|stack trace'
     }
     It 'offers <Action> for: <Message>' -ForEach @(
-        @{ Action = 'ChooseFile'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
+        @{ Code = 'SnapshotNotJson'; Action = 'ChooseFile'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
         @{ Action = 'ChangeFolder'; Message = "Access to the path 'C:\Windows\output' is denied." }
-        @{ Action = 'ChangeFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
-        @{ Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
+        @{ Code = 'FileExists'; Action = 'ChangeFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
+        @{ Code = 'ModuleMissing'; Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
         @{ Action = ''; Message = 'A task was canceled.' }
         @{ Action = ''; Message = 'Object reference not set to an instance of an object.' }
     ) {
-        $result = & $module { param($message) ConvertTo-UiErrorMessage -Message $message -Context Read } $Message
+        $result = & $module { param($message, $code) ConvertTo-UiErrorMessage -Message $message -Context Read -Code ([string]$code) } $Message $Code
         (@($result.Action) -join ',') | Should -Be $Action
+    }
+    It 'tells the tool''s own failures apart by their code, whatever the words say: <Code>' -ForEach @(
+        @{ Code = 'SnapshotNotFound'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'SnapshotNotJson'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'SnapshotNotSnapshot'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'SnapshotIsResults'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'SnapshotSchema'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'ResultsNotFound'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'ResultsEmpty'; Kind = 'SnapshotNotValid'; Action = 'ChooseFile' }
+        @{ Code = 'FileExists'; Kind = 'OutputFolder'; Action = 'ChangeFolder' }
+        @{ Code = 'NotFullPath'; Kind = 'OutputFolder'; Action = 'ChangeFolder' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Action = 'CheckAgain' }
+        @{ Code = 'ModuleVersion'; Kind = 'MissingModule'; Action = 'CheckAgain' }
+        @{ Code = 'OtherTenant'; Kind = 'OtherTenant'; Action = '' }
+        @{ Code = 'FolderNotFound'; Kind = 'OpenFailed'; Action = '' }
+        @{ Code = 'ReportNotFound'; Kind = 'OpenFailed'; Action = '' }
+    ) {
+        # Words in another language, with nothing in them that the old matching knew.
+        $result = & $module { param($code) ConvertTo-UiErrorMessage -Message 'Die Datei ist kein Schnappschuss.' -Context Read -Code $code } $Code
+        $result.Kind | Should -Be $Kind
+        (@($result.Action) -join ',') | Should -Be $Action
+    }
+    It 'has a place for every code the tool can throw' {
+        $codes = @(& $module { $script:ToolFailureCodes })
+        $codes.Count | Should -BeGreaterThan 10
+        foreach ($code in $codes) {
+            if ($code -eq 'DnsServerNotValid') { continue }   # The app checks the DNS server before a read starts.
+            (& $module { param($code) ConvertTo-UiErrorMessage -Message 'x' -Code $code } $code).Kind | Should -Not -Be 'Unknown'
+        }
+    }
+    It 'no longer reads the tool''s own words to tell what failed' {
+        (& $module { ConvertTo-UiErrorMessage -Message "The snapshot file 'C:\x\notes.json' is not valid JSON." -Context Read }).Kind | Should -Be 'Unknown'
+    }
+    It 'says that results.json is not a snapshot, and names the file to choose' {
+        $result = & $module { ConvertTo-UiErrorMessage -Message 'x' -Code SnapshotIsResults -Context View }
+        $result.Title | Should -BeExactly 'That file holds results, not a snapshot'
+        $result.Advice | Should -Match 'snapshot\.json from the same folder'
+    }
+    It 'tells a failure of Windows by its name, not by its words: <Name>' -ForEach @(
+        @{ Name = 'UnauthorizedAccessException'; Kind = 'OutputFolder' }
+        @{ Name = 'DirectoryNotFoundException'; Kind = 'OutputFolder' }
+        @{ Name = 'PathTooLongException'; Kind = 'OutputFolder' }
+        @{ Name = 'CommandNotFoundException'; Kind = 'MissingModule' }
+    ) {
+        (& $module { param($name) ConvertTo-UiErrorMessage -Message 'Der Zugriff auf den Pfad wurde verweigert.' -TypeName @('RuntimeException', $name) } $Name).Kind | Should -Be $Kind
+    }
+    It 'carries the code of a failure through a throw, and through a failure wrapped round it' {
+        $caught = $null
+        try { & $module { throw (Get-ToolFailure -Code FileExists -Message 'There is a file.') } } catch { $caught = $_ }
+        $caught.Exception.Message | Should -BeExactly 'There is a file.'
+        (& $module { param($e) Get-ToolFailureCode -ErrorObject $e } $caught) | Should -BeExactly 'FileExists'
+        $wrapped = [System.Exception]::new('outer', $caught.Exception)
+        (& $module { param($e) Get-ToolFailureCode -ErrorObject $e } $wrapped) | Should -BeExactly 'FileExists'
+        (& $module { param($e) Get-ToolFailureCode -ErrorObject $e } ([System.Exception]::new('plain'))) | Should -BeExactly ''
+        (& $module { param($e) @(Get-FailureTypeName -ErrorObject $e) -join ',' } $wrapped) | Should -BeExactly 'Exception,InvalidOperationException'
+        { & $module { Get-ToolFailure -Code NoSuchCode -Message 'x' } } | Should -Throw
+    }
+    It 'gives the code of a snapshot that cannot be read: <Code>' -ForEach @(
+        @{ Code = 'SnapshotNotJson'; Text = 'not json at all {' }
+        @{ Code = 'SnapshotNotSnapshot'; Text = '{ "hello": "world" }' }
+        @{ Code = 'SnapshotIsResults'; Text = '{ "schemaVersion": "1", "results": [ { "Id": "A1" } ] }' }
+        @{ Code = 'SnapshotSchema'; Text = '{ "schemaVersion": "999", "sections": { } }' }
+    ) {
+        $file = Join-Path -Path $TestDrive -ChildPath ("code-$Code.json")
+        Set-Content -LiteralPath $file -Value $Text -Encoding UTF8
+        $caught = $null
+        try { & $module { param($f) Get-SnapshotFromFile -Path $f } $file } catch { $caught = $_ }
+        (& $module { param($e) Get-ToolFailureCode -ErrorObject $e } $caught) | Should -BeExactly $Code
+    }
+    It 'gives the code of a snapshot file that is not there' {
+        $caught = $null
+        try { & $module { param($f) Get-SnapshotFromFile -Path $f } (Join-Path -Path $TestDrive -ChildPath 'none.json') } catch { $caught = $_ }
+        (& $module { param($e) Get-ToolFailureCode -ErrorObject $e } $caught) | Should -BeExactly 'SnapshotNotFound'
     }
     It 'has words for the button <Name>' -ForEach @(
         @{ Name = 'ChooseFile'; Words = 'Choose another file' }
@@ -1032,7 +1105,7 @@ Describe 'App window: messages in plain words' {
         { & $module { Get-UiMessageAction -Name 'DeleteEverything' } } | Should -Throw
     }
     It 'says what to do when a file cannot be opened' {
-        $result = & $module { ConvertTo-UiErrorMessage -Message 'The HTML report was not found in C:\out.' -Context Open }
+        $result = & $module { ConvertTo-UiErrorMessage -Message 'The HTML report was not found in C:\out.' -Context Open -Code ReportNotFound }
         $result.Kind | Should -Be 'OpenFailed'
         $result.Advice | Should -Match 'File Explorer'
     }
@@ -1456,7 +1529,8 @@ Describe 'App window: the window code' {
         $result[0].DefaultButton | Should -BeTrue
         $result[0].Suggested | Should -Match 'M365 Checklist Reader\\\d{4}-\d{2}-\d{2} \d{4}'
         $result[0].StartedOffThread | Should -BeTrue
-        $result[0].StepsShown | Should -Be 3
+        # Loading and evaluating. Nothing is written, so there is no third step.
+        $result[0].StepsShown | Should -Be 2
         $result[0].SignInCard | Should -Be 'Collapsed'
         $result[0].Screen | Should -Be 'Result'
         $result[0].Rows | Should -Be 24
@@ -1468,14 +1542,13 @@ Describe 'App window: the window code' {
         $result[0].Summary | Should -Be '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
         $result[0].Selected | Should -Match '^1\. '
         $result[0].Heading | Should -Match 'Example Supplies Ltd'
-        $result[0].ReportButton | Should -Be 'Visible'
-        $result[0].SavedTo | Should -Be "Saved to $($result[0].OutputPath)"
+        # Looking at a snapshot writes nothing, so there is no report to open yet.
+        $result[0].ReportButton | Should -Be 'Collapsed'
+        $result[0].SavedTo | Should -Be "Opened from $fixture. Nothing has been written."
+        $result[0].OutputPath | Should -Be ''
         # Nobody signed in, so there is nothing to sign out of.
         $result[0].SignedOutNote | Should -Be 'Collapsed'
-        foreach ($name in @('results.json', 'report.md', 'report.html')) {
-            Test-Path -LiteralPath (Join-Path -Path $output -ChildPath $name) | Should -BeTrue
-        }
-        Test-Path -LiteralPath (Join-Path -Path $output -ChildPath 'snapshot.json') | Should -BeFalse
+        Test-Path -LiteralPath $output | Should -BeFalse
     }
     It 'shows a message with a way forward when the file is not a snapshot, and leaves no folder behind' -Skip:$NoWpf {
         $output = Join-Path -Path $TestDrive -ChildPath 'window-bad-output'
@@ -2859,5 +2932,256 @@ Describe 'App window: the detail of a check says what the report says' {
         $lines = @(1..41 | ForEach-Object { "Line $_" })
         $view = @(& $module { param($lines) Get-UiEvidenceView -Evidence $lines } $lines)
         $view[40] | Should -BeExactly '1 more line is not shown here. The report has every line, and Copy copies every line.'
+    }
+}
+
+Describe 'App window: an earlier read is looked at without writing anything' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
+    }
+    It 'evaluates a snapshot with -NoFiles and makes no folder and no file' {
+        $before = @(Get-ChildItem -LiteralPath $TestDrive -Recurse -Force | ForEach-Object { $_.FullName })
+        $document = Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles
+        @($document.results) | Should -HaveCount 24
+        $document.tenant.displayName | Should -Be 'Example Supplies Ltd'
+        $document.tool.version | Should -Not -BeNullOrEmpty
+        (@($document.PSObject.Properties.Name) -join ',') | Should -Be 'schemaVersion,tool,collectedAt,tenant,signedInAs,results'
+        $after = @(Get-ChildItem -LiteralPath $TestDrive -Recurse -Force | ForEach-Object { $_.FullName })
+        ($after -join '|') | Should -Be ($before -join '|')
+    }
+    It 'gives the same results as a run that writes results.json' {
+        $out = Join-Path -Path $TestDrive -ChildPath ('same-' + [guid]::NewGuid().ToString('N'))
+        [void](Invoke-M365ChecklistReader -SnapshotPath $fixture -OutputPath $out)
+        $written = ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path -Path $out -ChildPath 'results.json') -Raw -Encoding UTF8)
+        $viewed = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject (Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles) -Depth 10)
+        (ConvertTo-Json -InputObject $viewed.results -Depth 10) | Should -BeExactly (ConvertTo-Json -InputObject $written.results -Depth 10)
+    }
+    It 'does not take -NoFiles without a snapshot, or together with a folder to write to' {
+        { Invoke-M365ChecklistReader -NoFiles } | Should -Throw
+        { Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -OutputPath (Join-Path -Path $TestDrive -ChildPath 'never') } | Should -Throw
+        { Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -Html } | Should -Throw
+        Test-Path -LiteralPath (Join-Path -Path $TestDrive -ChildPath 'never') | Should -BeFalse
+    }
+    It 'returns from -NoFiles before the first line that can write' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Public\Invoke-M365ChecklistReader.ps1') -Raw -Encoding UTF8
+        $view = $text.IndexOf('if ($NoFiles) {')
+        $view | Should -BeGreaterThan 0
+        foreach ($word in @('New-Item', 'Save-TextFile -Path', '[System.IO.Directory]::Delete')) {
+            $text.IndexOf($word, [System.StringComparison]::Ordinal) | Should -BeGreaterThan $view
+        }
+        $text.Substring($view, 400) | Should -Match '(?s)^if \(\$NoFiles\) \{.*?return \(Get-ResultDocument -Snapshot \$snapshot -Result \$viewed\)\s+\}'
+    }
+    It 'plans two steps for looking, and three for a report' {
+        (@(& $module { Get-StepPlan -FromSnapshot -NoFiles } | ForEach-Object { $_.Key }) -join ',') | Should -Be 'LoadSnapshot,Evaluate'
+        (@(& $module { Get-StepPlan -FromSnapshot } | ForEach-Object { $_.Key }) -join ',') | Should -Be 'LoadSnapshot,Evaluate,WriteReports'
+    }
+    It 'shows snapshots first in the picker, and does not offer every file' {
+        $filter = & $module { Get-UiSnapshotFilter }
+        $parts = @($filter -split '\|')
+        $parts[1] | Should -BeExactly 'snapshot*.json'
+        $parts | Should -Not -Contain '*.*'
+        'results.json' -like $parts[1] | Should -BeFalse
+        'snapshot.json' -like $parts[1] | Should -BeTrue
+    }
+    It 'starts the picker in the first folder that exists' {
+        $there = Join-Path -Path $TestDrive -ChildPath ('reports-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $there | Out-Null
+        $gone = Join-Path -Path $TestDrive -ChildPath 'no-such-folder'
+        (& $module { param($c) Get-UiSnapshotStartFolder -Candidate $c } @('', $gone, $there)) | Should -BeExactly $there
+        (& $module { param($c) Get-UiSnapshotStartFolder -Candidate $c } @($gone)) | Should -BeExactly ''
+        (& $module { Get-UiSnapshotStartFolder -Candidate @() }) | Should -BeExactly ''
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $text | Should -Match '(?s)function Select-UiSnapshotFile \{.*?\$dialog\.Filter = Get-UiSnapshotFilter.*?\$dialog\.InitialDirectory = \$start'
+    }
+    It 'says where the results are, and where a report would go' {
+        (& $module { Get-UiSavedText -OutputPath 'C:\out\a' -SnapshotPath '' }) | Should -BeExactly 'Saved to C:\out\a'
+        (& $module { Get-UiSavedText -OutputPath '' -SnapshotPath 'C:\old\snapshot.json' }) | Should -BeExactly 'Opened from C:\old\snapshot.json. Nothing has been written.'
+        (& $module { Get-UiSaveTargetText -Folder 'C:\out\b' }) | Should -Match "^'Save a report' writes a report of this snapshot to C:\\out\\b\. "
+    }
+    It 'opens a snapshot, writes nothing, and writes a report only when asked' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('view-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $target = Join-Path -Path $folder -ChildPath 'report-folder'
+        $script = {
+            param($Manifest, $Snapshot, $Folder, $Target)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Snapshot, $Folder, $Target)
+                function Wait-TestRun {
+                    $state = $script:UiState
+                    $deadline = (Get-Date).AddSeconds(120)
+                    while ($null -ne $state.Run -and (Get-Date) -lt $deadline) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                }
+                function Get-TestFileList { (@(Get-ChildItem -LiteralPath $Folder -Recurse -Force | Where-Object { $_.FullName -notlike '*\memory*' } | ForEach-Object { $_.Name }) -join ',') }
+                $out = [ordered]@{}
+                $window = Initialize-UiWindow -MemoryFolder (Join-Path -Path $Folder -ChildPath 'memory')
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    # A folder that could not be written to does not stand in the way of looking.
+                    $control.OutputFolderBox.Text = 'not a path at all'
+                    Invoke-UiOpenSnapshot -Path $Snapshot
+                    $out.Mode = [string]$state.Run.Mode
+                    $out.Steps = @($control.RunStepList.ItemsSource).Count
+                    $out.RunHelp = [string]$control.RunHelp.Text
+                    Wait-TestRun
+                    $out.Screen = [string]$state.Screen
+                    $out.Message = [string]$control.MessageTitle.Text
+                    $out.Rows = [int]$control.ResultList.Items.Count
+                    $out.Saved = [string]$control.OutputPathText.Text
+                    $out.OutputPath = [string]$state.OutputPath
+                    $out.Report = [string]$control.OpenReportButton.Visibility
+                    $out.OpenFolder = [string]$control.OpenFolderButton.Visibility
+                    $out.Save = [string]$control.SaveReportButton.Visibility
+                    $out.Target = [string]$control.SaveTargetNote.Text
+                    $out.Heading = [string]$control.HeaderContext.Text
+                    $out.FilesAfterView = Get-TestFileList
+
+                    # Back, choose a folder, look again, and ask for the report.
+                    Invoke-UiStartAgain
+                    $control.OutputFolderBox.Text = $Target
+                    Invoke-UiOpenSnapshot -Path $Snapshot
+                    Wait-TestRun
+                    $out.TargetShown = [string]$control.SaveTargetNote.Text
+                    $out.FilesBeforeSave = Get-TestFileList
+                    $control.SaveReportButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    $out.SaveMode = [string]$state.Run.Mode
+                    $out.SaveTitle = [string]$control.RunTitle.Text
+                    Wait-TestRun
+                    $out.SavedScreen = [string]$state.Screen
+                    $out.SavedMessage = [string]$control.MessageTitle.Text
+                    $out.SavedText = [string]$control.OutputPathText.Text
+                    $out.SaveAfter = [string]$control.SaveReportButton.Visibility
+                    $out.OpenFolderAfter = [string]$control.OpenFolderButton.Visibility
+                    $out.ReportAfter = [string]$control.OpenReportButton.Visibility
+                    $out.RowsAfter = [int]$control.ResultList.Items.Count
+                    $out.FilesAfterSave = (@(Get-ChildItem -LiteralPath $Target -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+
+                    # Saving again into the same folder is refused, and the results stay on screen.
+                    $state.SnapshotPath = $Snapshot
+                    $control.OutputFolderBox.Text = $Target
+                    Invoke-UiSaveReport
+                    Wait-TestRun
+                    $out.AgainScreen = [string]$state.Screen
+                    $out.AgainTitle = [string]$control.MessageTitle.Text
+                    $out.AgainAdvice = [string]$control.MessageAdvice.Text
+                    $out.AgainFolder = [string]$control.OutputFolderBox.Text
+                    $out.AgainFiles = (@(Get-ChildItem -LiteralPath $Target -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+                }
+                finally {
+                    $window.Close()
+                    Close-UiSession
+                }
+                [pscustomobject]$out
+            } $Snapshot $Folder $Target
+        }.ToString()
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $fixture, $folder, $target))
+        $result | Should -HaveCount 1
+        $result[0].Mode | Should -Be 'View'
+        $result[0].Steps | Should -Be 2
+        $result[0].RunHelp | Should -Match 'nothing is written'
+        $result[0].Message | Should -Be ''
+        $result[0].Screen | Should -Be 'Result'
+        $result[0].Rows | Should -Be 24
+        $result[0].Saved | Should -Be "Opened from $fixture. Nothing has been written."
+        $result[0].OutputPath | Should -Be ''
+        $result[0].Report | Should -Be 'Collapsed'
+        $result[0].OpenFolder | Should -Be 'Collapsed'
+        $result[0].Save | Should -Be 'Visible'
+        $result[0].Heading | Should -Match 'Example Supplies Ltd'
+        # Nothing at all was written by looking.
+        $result[0].FilesAfterView | Should -Be ''
+        $result[0].FilesBeforeSave | Should -Be ''
+        $result[0].TargetShown | Should -Match ([regex]::Escape($target))
+        # The report is written when the person asks, through the same command as always.
+        $result[0].SaveMode | Should -Be 'Snapshot'
+        $result[0].SaveTitle | Should -Be 'Saving the report'
+        $result[0].SavedMessage | Should -Be ''
+        $result[0].SavedScreen | Should -Be 'Result'
+        $result[0].SavedText | Should -Be "Saved to $target"
+        $result[0].SaveAfter | Should -Be 'Collapsed'
+        $result[0].OpenFolderAfter | Should -Be 'Visible'
+        $result[0].ReportAfter | Should -Be 'Visible'
+        $result[0].RowsAfter | Should -Be 24
+        $result[0].FilesAfterSave | Should -Be 'report.html,report.md,results.json'
+        $result[0].AgainScreen | Should -Be 'Start'
+        $result[0].AgainTitle | Should -Be 'The report was not saved'
+        $result[0].AgainAdvice | Should -Match 'already holds a file'
+        $result[0].AgainFolder | Should -Not -Be $target
+        $result[0].AgainFiles | Should -Be 'report.html,report.md,results.json'
+    }
+}
+
+Describe 'App window: the folder the person chose is kept' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $now = [datetime]::new(2026, 12, 2, 14, 30, 0)
+        $root = Join-Path -Path $TestDrive -ChildPath 'documents'
+        $suggested = Join-Path -Path (Join-Path -Path $root -ChildPath 'M365 Checklist Reader') -ChildPath '2026-12-02 1400'
+        function Get-TestNext {
+            param($Current, $Used, $ChosenParent = '')
+            & $module { param($c, $s, $u, $p, $r, $n) Get-UiNextOutputFolder -Current $c -Suggested $s -Used $u -ChosenParent $p -DefaultRoot $r -Now $n } $Current $suggested $Used $ChosenParent $root $now
+        }
+    }
+    It 'makes a new suggestion in the usual place when the suggestion was not touched' {
+        $next = Get-TestNext -Current $suggested -Used ''
+        $next.Replace | Should -BeTrue
+        $next.Path | Should -BeExactly (Join-Path -Path (Join-Path -Path $root -ChildPath 'M365 Checklist Reader') -ChildPath '2026-12-02 1430')
+        $next.ChosenParent | Should -BeExactly ''
+        $next.IsDefault | Should -BeTrue
+    }
+    It 'does the same after a read into the suggested folder' {
+        $next = Get-TestNext -Current $suggested -Used $suggested
+        $next.Path | Should -BeExactly (Join-Path -Path (Join-Path -Path $root -ChildPath 'M365 Checklist Reader') -ChildPath '2026-12-02 1430')
+        $next.IsDefault | Should -BeTrue
+    }
+    It 'keeps a folder the person chose and has not used yet' {
+        $next = Get-TestNext -Current 'D:\Clients\Example\first' -Used ''
+        $next.Replace | Should -BeFalse
+        $next.Path | Should -BeExactly 'D:\Clients\Example\first'
+    }
+    It 'offers a new dated folder beside a chosen folder that has just been used' {
+        $next = Get-TestNext -Current 'D:\Clients\Example\first' -Used 'D:\Clients\Example\first'
+        $next.Replace | Should -BeTrue
+        $next.Path | Should -BeExactly 'D:\Clients\Example\2026-12-02 1430'
+        $next.ChosenParent | Should -BeExactly 'D:\Clients\Example'
+        $next.IsDefault | Should -BeFalse
+        $next.Path | Should -Not -Match 'documents'
+    }
+    It 'stays in the chosen place for the reads after that' {
+        $next = & $module { param($r, $n) Get-UiNextOutputFolder -Current 'D:\Clients\Example\2026-12-02 1400' -Suggested 'D:\Clients\Example\2026-12-02 1400' -Used 'D:\Clients\Example\2026-12-02 1400' -ChosenParent 'D:\Clients\Example' -DefaultRoot $r -Now $n } $root $now
+        $next.Path | Should -BeExactly 'D:\Clients\Example\2026-12-02 1430'
+        $next.ChosenParent | Should -BeExactly 'D:\Clients\Example'
+    }
+    It 'finds the folder above a folder from the text alone: <Path>' -ForEach @(
+        @{ Path = 'D:\Clients\Example\first'; Parent = 'D:\Clients\Example' }
+        @{ Path = 'D:\Clients\Example\first\'; Parent = 'D:\Clients\Example' }
+        @{ Path = 'Q:\out'; Parent = 'Q:\' }
+        @{ Path = '\\server\share\reports\one'; Parent = '\\server\share\reports' }
+        @{ Path = 'Q:\'; Parent = '' }
+        @{ Path = ''; Parent = '' }
+    ) {
+        (& $module { param($p) Get-UiParentFolder -Path $p } $Path) | Should -BeExactly $Parent
+    }
+    It 'adds a number when the dated folder is there already and holds something' {
+        $parent = Join-Path -Path $TestDrive -ChildPath ('chosen-' + [guid]::NewGuid().ToString('N'))
+        $taken = Join-Path -Path $parent -ChildPath '2026-12-02 1430'
+        New-Item -ItemType Directory -Path $taken -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path -Path $taken -ChildPath 'report.md') -Value 'x'
+        (& $module { param($p, $n) Get-UiDatedOutputPath -Parent $p -Now $n } $parent $now) | Should -BeExactly "$taken (2)"
+    }
+    It 'uses this in the window, and closes the box for typing a path' {
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $text | Should -Match '(?s)function Show-UiStart \{.*?Get-UiNextOutputFolder -Current .*?\$state\.ChosenParent = \[string\]\$next\.ChosenParent.*?EditFolderPanel\.Visibility = ''Collapsed'''
+        $text | Should -Match '(?s)function Select-UiOutputFolder \{.*?\$box\.Text = \$dialog\.SelectedPath.*?EditFolderPanel\.Visibility = ''Collapsed'''
     }
 }
