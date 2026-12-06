@@ -145,6 +145,11 @@ function Get-GraphSectionSet {
 
     Invoke-StepNote -Step RoleAssignments
     $sections.roleAssignments = Invoke-CollectorStep -ScriptBlock {
+        # A holder of a role is named from the lists of users and applications.
+        # Without one of them, every holder of that kind would read as "not in
+        # this tenant", which is a wrong finding. So the step needs both.
+        if ($sections.users.status -ne 'Ok') { throw 'Users could not be read, so the holders of admin roles could not be named.' }
+        if ($servicePrincipalRead.status -ne 'Ok') { throw 'Applications could not be read, so the holders of admin roles could not be named.' }
         $roleMap = @{}
         foreach ($role in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,templateId')) {
             $roleMap[[string]$role.id] = $role
@@ -167,6 +172,7 @@ function Get-GraphSectionSet {
         }
         $eligibleRead = $false
         $eligibleReason = ''
+        $eligibleCode = ''
         try {
             foreach ($assignment in @(Get-GraphCollection -Uri '/v1.0/roleManagement/directory/roleEligibilityScheduleInstances')) {
                 foreach ($row in @(Get-RoleAssignmentRow -Assignment $assignment -AssignmentType 'Eligible' -RoleMap $roleMap -UserMap $userMap -ServicePrincipalMap $servicePrincipalMap -GroupCache $groupCache)) { $rows.Add($row) }
@@ -174,13 +180,25 @@ function Get-GraphSectionSet {
             $eligibleRead = $true
         }
         catch {
-            $eligibleReason = Get-FailureReason -ErrorRecord $_
+            # The code is kept with the reason, so that a refused read is not
+            # reported as a missing licence.
+            $failure = Get-FailureInfo -ErrorRecord $_
+            $eligibleReason = [string]$failure.Reason
+            $eligibleCode = [string]$failure.Code
         }
         [pscustomobject][ordered]@{
             assignments    = @($rows.ToArray())
             eligibleRead   = $eligibleRead
             eligibleReason = $eligibleReason
+            eligibleCode   = $eligibleCode
         }
+    }
+    # The reason and the code of the read that failed first are the ones to show.
+    if ($sections.roleAssignments.status -ne 'Ok' -and [string]$sections.roleAssignments.code -eq 'Dependent') {
+        $failedRead = $servicePrincipalRead
+        if ($sections.users.status -ne 'Ok') { $failedRead = $sections.users }
+        $sections.roleAssignments.reason = $failedRead.reason
+        $sections.roleAssignments.code = $failedRead.code
     }
 
     Invoke-StepNote -Step PartnerSettings
@@ -251,7 +269,12 @@ function Get-GraphSectionSet {
         catch {
             Write-Verbose 'The admin consent request policy could not be read.'
         }
+        # Whether the setting came back at all. Without it, an empty list below
+        # would read as "users cannot consent", which nobody has shown.
+        $permissions = $policy.defaultUserRolePermissions
+        $permissionsRead = ($null -ne $permissions -and $null -ne $permissions.permissionGrantPoliciesAssigned)
         [pscustomobject][ordered]@{
+            defaultUserRolePermissionsRead  = $permissionsRead
             permissionGrantPoliciesAssigned = @(Get-ItemList $policy.defaultUserRolePermissions.permissionGrantPoliciesAssigned | ForEach-Object { [string]$_ })
             adminConsentWorkflowEnabled     = $workflow
         }

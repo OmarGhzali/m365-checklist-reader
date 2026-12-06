@@ -130,7 +130,9 @@ function Test-CheckB11 {
         return Get-NotAvailableResult -Definition $Definition -Section $spSection -What 'Applications and their permissions'
     }
 
-    $flagged = @(Get-ApplicationRow -Snapshot $Snapshot | Where-Object { $_.HasBroadPermission })
+    $allRows = @(Get-ApplicationRow -Snapshot $Snapshot)
+    $flagged = @($allRows | Where-Object { $_.HasBroadPermission })
+    $forUser = @($allRows | Where-Object { $_.HasBroadUserPermission })
     $microsoft = @($flagged | Where-Object { $_.IsMicrosoft })
     $evidence = New-Object 'System.Collections.Generic.List[string]'
     $evidence.Add("Applications with a broad tenant-wide permission: $($flagged.Count). Of these, Microsoft's own: $($microsoft.Count).")
@@ -143,11 +145,25 @@ function Test-CheckB11 {
         $evidence.Add($note)
         $summary += $note
     }
+    # A broad permission that a user gave for themselves reaches that user's own
+    # mail or files, not the whole tenant. It is still worth a look, so it is
+    # listed in its own part and the check does not stay silent about it.
+    $userLine = "Applications with a broad permission that single users gave for themselves: $($forUser.Count)."
+    $evidence.Add($userLine)
+    $summary += $userLine
+    foreach ($row in $forUser) {
+        $evidence.Add("$(Get-AppLabel $row): $(Get-AppPermissionText $row -BroadForUserOnly).")
+    }
     $data = [pscustomobject][ordered]@{ Summary = $summary }
 
     $closing = 'The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.'
     if ($flagged.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first.' -ToConfirm $closing -Data $data
+        $detail = 'Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first.'
+        if ($forUser.Count -gt 0) { $detail = "$detail Some also hold a broad permission that single users gave for themselves." }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing -Data $data
+    }
+    if ($forUser.Count -gt 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'No application holds a broad permission across the whole tenant, but single users gave some applications a broad permission for themselves. That reaches the mail, files or settings of those users. Review each one.' -ToConfirm $closing -Data $data
     }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'No permission on the tool''s list of broad permissions was found. The list is not complete.' -ToConfirm $closing -Data $data
 }
@@ -175,7 +191,15 @@ function Test-CheckB12 {
         return Get-NotAvailableResult -Definition $Definition -Section $section -What 'The authorization policy'
     }
 
+    # The check passes when no consent policy is assigned to users. An empty list
+    # proves that only when Microsoft Graph did return the setting. A newer
+    # snapshot records that. An older one does not, so its empty list proves nothing.
     $assigned = @(Get-ItemList $section.data.permissionGrantPoliciesAssigned | ForEach-Object { [string]$_ })
+    $returned = ($null -ne $section.data -and $null -ne $section.data.permissionGrantPoliciesAssigned -and $section.data.defaultUserRolePermissionsRead -ne $false)
+    if ($returned -and $assigned.Count -eq 0 -and $section.data.defaultUserRolePermissionsRead -ne $true) { $returned = $false }
+    if (-not $returned) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail 'The authorization policy was read, but it did not say which consent policies apply to users, so this check was not evaluated. A snapshot from an older version of the tool does not record this. Run the read again.'
+    }
     $selfConsent = @($assigned | Where-Object { $_ -like 'ManagePermissionGrantsForSelf.*' })
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'

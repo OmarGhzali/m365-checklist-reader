@@ -94,7 +94,7 @@
     },
     "authorizationPolicy": {
       "status": "Ok", "reason": "",
-      "data": { "permissionGrantPoliciesAssigned": [], "adminConsentWorkflowEnabled": true }
+      "data": { "defaultUserRolePermissionsRead": true, "permissionGrantPoliciesAssigned": [], "adminConsentWorkflowEnabled": true }
     },
     "userRegistrationDetails": {
       "status": "Ok", "reason": "",

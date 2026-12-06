@@ -218,8 +218,13 @@ function Get-ApplicationRow {
                     else { $consentBy = "$userCount users, each for themselves" }
                     $consent = $consentBy
                 }
+                # Broad holds the broad scopes of a grant for all users. BroadForUser
+                # holds those of a grant that single users made for themselves. That
+                # reaches less, so check 11 lists the two apart.
                 $broad = @()
+                $broadForUser = @()
                 if ($forAll) { $broad = @($scopes | Where-Object { Test-IsBroadPermission $_ }) }
+                else { $broadForUser = @($scopes | Where-Object { Test-IsBroadPermission $_ }) }
                 [pscustomobject][ordered]@{
                     Resource    = $resource
                     ForAllUsers = $forAll
@@ -228,6 +233,7 @@ function Get-ApplicationRow {
                     UserCount   = $userCount
                     Scopes      = $scopes
                     Broad       = $broad
+                    BroadForUser = $broadForUser
                 }
             }
         )
@@ -235,6 +241,7 @@ function Get-ApplicationRow {
         $broadApplication = @($applicationPermissions | ForEach-Object { $_.Broad })
         $broadDelegated = @($delegatedPermissions | ForEach-Object { $_.Broad })
         $hasBroad = (($broadApplication.Count + $broadDelegated.Count) -gt 0)
+        $hasBroadForUser = (@($delegatedPermissions | ForEach-Object { $_.BroadForUser }).Count -gt 0)
         $hasPermissions = (($applicationPermissions.Count + $delegatedPermissions.Count) -gt 0)
         $tenantWide = ($applicationPermissions.Count -gt 0 -or @($delegatedPermissions | Where-Object { $_.ForAllUsers }).Count -gt 0)
 
@@ -286,6 +293,7 @@ function Get-ApplicationRow {
             DelegatedPermissions   = $delegatedPermissions
             HasPermissions         = $hasPermissions
             HasBroadPermission     = $hasBroad
+            HasBroadUserPermission = $hasBroadForUser
             LastSignIn             = $lastText
             SignInState            = $state
             SignInText             = $signInText
@@ -310,11 +318,13 @@ function Get-AppLabel {
 
 function Get-AppPermissionText {
     # The permissions of one application in one line. With -BroadOnly, only the
-    # tenant-wide permissions on the tool's list of broad ones.
-    param($Row, [switch]$BroadOnly)
+    # tenant-wide permissions on the tool's list of broad ones. With
+    # -BroadForUserOnly, only the broad ones that single users gave for themselves.
+    param($Row, [switch]$BroadOnly, [switch]$BroadForUserOnly)
 
     $parts = New-Object 'System.Collections.Generic.List[string]'
     foreach ($group in @(Get-ItemList $Row.ApplicationPermissions)) {
+        if ($BroadForUserOnly) { continue }
         $names = @(Get-ItemList $group.Permissions)
         if ($BroadOnly) { $names = @(Get-ItemList $group.Broad) }
         if ($names.Count -gt 0) { $parts.Add("application permissions on $($group.Resource): $($names -join ', ')") }
@@ -322,6 +332,7 @@ function Get-AppPermissionText {
     foreach ($group in @(Get-ItemList $Row.DelegatedPermissions)) {
         $names = @(Get-ItemList $group.Scopes)
         if ($BroadOnly) { $names = @(Get-ItemList $group.Broad) }
+        if ($BroadForUserOnly) { $names = @(Get-ItemList $group.BroadForUser) }
         if ($names.Count -eq 0) { continue }
         if ($group.ForAllUsers -eq $true) {
             $parts.Add("delegated permissions on $($group.Resource), for all users by an administrator: $($names -join ', ')")

@@ -5,6 +5,23 @@ $script:GlobalAdminTemplateId = '62e90394-69f5-4237-9190-012177145e10'
 $script:GlobalAdminMinimum = 2
 $script:GlobalAdminMaximum = 4
 $script:ModernClientAppNames = @('Browser', 'Mobile Apps and Desktop clients')
+# How many accounts a policy for all users may leave out, by name or through a
+# group, before checks 5 and 7 stop passing. CIS recommends two emergency
+# accounts, and those are the accounts that are usually left out.
+$script:PolicyExclusionMaximum = 2
+# The conditions of a Conditional Access policy that the tool reads. A policy
+# that carries any other condition applies in fewer cases than the tool can
+# tell, so it is treated as one with a gap.
+$script:KnownPolicyConditions = @('users', 'applications', 'clientAppTypes', 'locations', 'platforms', 'devices', 'signInRiskLevels', 'userRiskLevels')
+# The authentication strengths that Microsoft ships. Each one asks for more
+# than one step, or for a method that is strong by itself.
+$script:BuiltInStrengthIds = @(
+    '00000000-0000-0000-0000-000000000002'
+    '00000000-0000-0000-0000-000000000003'
+    '00000000-0000-0000-0000-000000000004'
+)
+# Single methods that Microsoft counts as multi-factor by themselves.
+$script:StrongSingleMethods = @('fido2', 'windowsHelloForBusiness', 'x509CertificateMultiFactor', 'deviceBasedPush', 'federatedMultiFactor')
 
 function Test-IsGlobalAdminRow {
     param($Row)
@@ -121,12 +138,62 @@ function Get-DistinctPrincipalRow {
     }
 }
 
+function Get-EligibleProblem {
+    # Why the eligible assignments were not read, from the code that the read
+    # kept. An older snapshot has no code, so its reason is read by its wording.
+    param($RoleData)
+
+    return (Get-SectionProblem -Section ([pscustomobject]@{ reason = [string]$RoleData.eligibleReason; code = [string]$RoleData.eligibleCode }))
+}
+
 function Get-EligibleLicenceNote {
+    # The licence is named only when the licence was the reason, or when no
+    # reason was kept.
     param($RoleData)
     if ($RoleData.eligibleRead -eq $true) {
         return ''
     }
-    return 'Eligible (just in time) role assignments need Microsoft Entra ID P2. They were not read, so the list shows active assignments only.'
+    $code = [string](Get-EligibleProblem $RoleData).Code
+    if ($code -eq 'Licence' -or $code -eq 'NotRecorded') {
+        return 'Eligible (just in time) role assignments need Microsoft Entra ID P2. They were not read, so the list shows active assignments only.'
+    }
+    return ''
+}
+
+function Get-EligibleEvidenceLine {
+    # The line of evidence for eligible assignments that were not read.
+    param($RoleData)
+
+    $problem = Get-EligibleProblem $RoleData
+    if ([string]$problem.Code -eq 'Licence' -or [string]$problem.Code -eq 'NotRecorded') {
+        return 'Eligible assignments were not read.'
+    }
+    return "Eligible (just in time) role assignments were not read, so the list shows active assignments only. $($problem.Full)"
+}
+
+function Test-IsStrongStrength {
+    # True when an authentication strength asks for multi-factor sign-in in every
+    # combination it allows. One that Microsoft ships does. A custom one is read
+    # from its combinations: each must name two methods, or one method that is
+    # multi-factor by itself. A strength that cannot be read is not counted.
+    param($Strength)
+
+    if ($null -eq $Strength) {
+        return $false
+    }
+    if ($script:BuiltInStrengthIds -contains ([string]$Strength.id).Trim()) {
+        return $true
+    }
+    $combinations = @(Get-ItemList $Strength.allowedCombinations | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' })
+    if ($combinations.Count -eq 0) {
+        return $false
+    }
+    foreach ($combination in $combinations) {
+        $methods = @($combination.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+        if ($methods.Count -ge 2) { continue }
+        if ($script:StrongSingleMethods -notcontains $methods[0]) { return $false }
+    }
+    return $true
 }
 
 function Get-CaPolicySummary {
@@ -138,6 +205,9 @@ function Get-CaPolicySummary {
     $controls = @(Get-ItemList $Policy.grantControls.builtInControls)
     $hasStrength = ($null -ne $Policy.grantControls.authenticationStrength)
     $requiresMfa = (($controls -contains 'mfa') -or $hasStrength)
+    # A strength that allows one weak step, or that cannot be read, still marks
+    # the policy as one about multi-factor sign-in. It does not let it pass.
+    $weakStrength = ($hasStrength -and ($controls -notcontains 'mfa') -and -not (Test-IsStrongStrength $Policy.grantControls.authenticationStrength))
     $otherControls = @($controls | Where-Object { $_ -ne 'mfa' })
     $operator = [string]$Policy.grantControls.operator
 
@@ -153,6 +223,25 @@ function Get-CaPolicySummary {
     if ($null -ne $Policy.conditions.devices) { $scoped = $true }
     if (@(Get-ItemList $Policy.conditions.signInRiskLevels).Count -gt 0) { $scoped = $true }
     if (@(Get-ItemList $Policy.conditions.userRiskLevels).Count -gt 0) { $scoped = $true }
+    if ($null -ne $apps.applicationFilter) { $scoped = $true }
+    # Any other condition that is set. An empty list is not a condition.
+    $unknownConditions = @()
+    if ($null -ne $Policy.conditions) {
+        foreach ($property in @($Policy.conditions.PSObject.Properties)) {
+            $conditionName = [string]$property.Name
+            if ($conditionName.StartsWith('@') -or $script:KnownPolicyConditions -contains $conditionName) { continue }
+            $value = $property.Value
+            if ($null -eq $value) { continue }
+            # An empty list and an empty text both leave nothing here.
+            if (@(Get-ItemList $value | Where-Object { -not ($_ -is [string]) -or $_.Trim() -ne '' }).Count -eq 0) { continue }
+            $unknownConditions += $conditionName
+        }
+    }
+    if ($unknownConditions.Count -gt 0) { $scoped = $true }
+
+    # The list of excluded users can hold the entry for guests in place of an ID.
+    $excludedUserIds = @(Get-ItemList $users.excludeUsers | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' -and $_ -ne 'GuestsOrExternalUsers' })
+    $guestEntry = (@(Get-ItemList $users.excludeUsers) -contains 'GuestsOrExternalUsers')
 
     return [pscustomobject]@{
         Name            = [string]$Policy.displayName
@@ -164,12 +253,68 @@ function Get-CaPolicySummary {
         Blocks          = ($controls -contains 'block')
         ClientAppTypes  = @(Get-ItemList $Policy.conditions.clientAppTypes)
         Scoped          = $scoped
-        ExcludedUsers   = @(Get-ItemList $users.excludeUsers).Count
+        UnknownConditions = $unknownConditions
+        WeakStrength    = $weakStrength
+        StrengthName    = [string]$Policy.grantControls.authenticationStrength.displayName
+        ExcludedUsers   = $excludedUserIds.Count
         ExcludedGroups  = @(Get-ItemList $users.excludeGroups).Count
         ExcludedRoles   = @(Get-ItemList $users.excludeRoles).Count
         ExcludedApps    = @(Get-ItemList $apps.excludeApplications).Count
-        ExcludesGuests  = ($null -ne $users.excludeGuestsOrExternalUsers)
+        ExcludesGuests  = (($null -ne $users.excludeGuestsOrExternalUsers) -or $guestEntry)
         Policy          = $Policy
+    }
+}
+
+function Get-PolicyExclusion {
+    # The accounts that a policy leaves out, by name or as a member of an excluded
+    # group. Each account is counted once. UnreadGroups is the number of excluded
+    # groups whose members were not read, or are not in the snapshot.
+    param($Policy, $GroupMember)
+
+    $users = $Policy.conditions.users
+    $ids = @{}
+    foreach ($id in @(Get-ItemList $users.excludeUsers)) {
+        $key = ([string]$id).Trim().ToLowerInvariant()
+        if ($key -ne '' -and $key -ne 'guestsorexternalusers') { $ids[$key] = $true }
+    }
+    $unread = 0
+    foreach ($groupId in @(Get-ItemList $users.excludeGroups)) {
+        $entry = @(Get-ItemList $GroupMember | Where-Object { [string]$_.groupId -eq [string]$groupId }) | Select-Object -First 1
+        if ($null -eq $entry -or $entry.read -eq $false) {
+            $unread++
+            continue
+        }
+        foreach ($id in @(Get-ItemList $entry.memberIds)) {
+            $key = ([string]$id).Trim().ToLowerInvariant()
+            if ($key -ne '') { $ids[$key] = $true }
+        }
+    }
+    return [pscustomobject]@{ Count = $ids.Count; UnreadGroups = $unread }
+}
+
+function Get-PolicyGapLine {
+    # The lines of evidence that say why an enabled policy for all users has a
+    # gap in who or what it covers. Nothing is returned for a policy without one.
+    param($Summary, $GroupMember)
+
+    $name = [string]$Summary.Name
+    $exclusion = Get-PolicyExclusion -Policy $Summary.Policy -GroupMember $GroupMember
+    if ($exclusion.Count -gt $script:PolicyExclusionMaximum) {
+        "Accounts left out of '$name', by name or through a group: $($exclusion.Count). The tool accepts up to $($script:PolicyExclusionMaximum), which is the number of emergency accounts that CIS recommends."
+    }
+    if ($exclusion.UnreadGroups -eq 1) {
+        "The members of 1 excluded group were not read, so the tool cannot say how many accounts '$name' leaves out."
+    }
+    elseif ($exclusion.UnreadGroups -gt 1) {
+        "The members of $($exclusion.UnreadGroups) excluded groups were not read, so the tool cannot say how many accounts '$name' leaves out."
+    }
+    if (@(Get-ItemList $Summary.UnknownConditions).Count -gt 0) {
+        "'$name' carries a condition that the tool does not know ($(@(Get-ItemList $Summary.UnknownConditions) -join ', ')), so it may apply in fewer cases than it seems."
+    }
+    if ($Summary.WeakStrength -eq $true) {
+        $strength = ([string]$Summary.StrengthName).Trim()
+        if ($strength -eq '') { $strength = 'with no name' }
+        "'$name' uses the authentication strength '$strength', which the tool cannot count as multi-factor. It allows a single step that is not multi-factor by itself, or the methods it allows were not read."
     }
 }
 
@@ -240,16 +385,26 @@ function Test-CheckA1 {
     $otherRows = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.principalType -ne 'user' }))
     $guests = @($userRows | Where-Object { $_.userType -eq 'Guest' })
     $count = $userRows.Count
+    # An account that is blocked from signing in cannot be used to get back in,
+    # so it does not count towards the lower limit. It still holds the role, and
+    # can be unblocked, so it counts towards the upper one.
+    $blocked = @($userRows | Where-Object { $_.accountEnabled -eq $false })
+    $usable = $count - $blocked.Count
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $evidence.Add("Users holding Global Administrator: $count.")
+    if ($blocked.Count -gt 0) {
+        $evidence.Add("Users holding Global Administrator: $count. Of these, able to sign in: $usable. Sign-in blocked: $($blocked.Count).")
+    }
+    else {
+        $evidence.Add("Users holding Global Administrator: $count.")
+    }
     foreach ($row in $userRows) { $evidence.Add((Get-PrincipalText $row)) }
     if ($otherRows.Count -gt 0) {
         $evidence.Add("Other principals holding Global Administrator: $($otherRows.Count).")
         foreach ($row in $otherRows) { $evidence.Add((Get-PrincipalText $row)) }
     }
     if ($section.data.eligibleRead -ne $true) {
-        $evidence.Add('Eligible assignments were not read.')
+        $evidence.Add((Get-EligibleEvidenceLine $section.data))
     }
     if (Test-ReaderHoldsGlobalAdmin -Snapshot $Snapshot) {
         $evidence.Add("The account that made this read, $(([string]$Snapshot.signedInAs).Trim()), is one of these Global Administrators. The read needs only read access. The Global Reader role is enough.")
@@ -261,6 +416,10 @@ function Test-CheckA1 {
         $status = 'Fail'
         $detail = "Fewer than $($script:GlobalAdminMinimum) users hold Global Administrator. Losing one account could lock the business out. The tool uses the range $range, as in the related CIS recommendation."
     }
+    elseif ($usable -lt $script:GlobalAdminMinimum) {
+        $status = 'Fail'
+        $detail = "Fewer than $($script:GlobalAdminMinimum) of the users who hold Global Administrator can sign in. Losing one account could lock the business out. An account that is blocked from signing in does not count. The tool uses the range $range, as in the related CIS recommendation."
+    }
     elseif ($count -gt $script:GlobalAdminMaximum) {
         $status = 'Fail'
         $detail = "More than $($script:GlobalAdminMaximum) users hold Global Administrator. Each extra one is another way in. The tool uses the range $range, as in the related CIS recommendation."
@@ -268,6 +427,10 @@ function Test-CheckA1 {
     elseif ($otherRows.Count -gt 0 -or $guests.Count -gt 0) {
         $status = 'Warning'
         $detail = "The number of users is within the range $range. A guest, an application or a principal the tool could not identify also holds the role. Review each one."
+    }
+    elseif ($blocked.Count -gt 0) {
+        $status = 'Warning'
+        $detail = "The number of users is within the range $range, but an account that is blocked from signing in still holds the role. Remove the role from an account that is no longer used."
     }
     else {
         $status = 'Pass'
@@ -309,7 +472,7 @@ function Test-CheckA2 {
         }
     }
     if ($section.data.eligibleRead -ne $true) {
-        $evidence.Add('Eligible assignments were not read.')
+        $evidence.Add((Get-EligibleEvidenceLine $section.data))
     }
 
     $flagged = @($rows | Where-Object { $_.userType -eq 'Guest' -or $_.principalType -eq 'unknown' })
@@ -462,7 +625,8 @@ function Test-CheckA5 {
     $mfa = @($summaries | Where-Object { $_.RequiresMfa })
     $full = @($mfa | Where-Object { $_.AllUsers -and $_.AllApps -and (Test-CoversModernClient $_) })
     $enabledFull = @($full | Where-Object { $_.State -eq 'enabled' })
-    $strict = @($enabledFull | Where-Object { -not $_.Scoped -and -not $_.MfaOrOther -and $_.ExcludedRoles -eq 0 -and $_.ExcludedApps -eq 0 -and -not $_.ExcludesGuests })
+    $members = $caSection.data.excludedGroupMembers
+    $strict = @($enabledFull | Where-Object { -not $_.Scoped -and -not $_.MfaOrOther -and $_.ExcludedRoles -eq 0 -and $_.ExcludedApps -eq 0 -and -not $_.ExcludesGuests -and @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -eq 0 })
     $reportOnly = @($full | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
     $partial = @($mfa | Where-Object { $_.State -eq 'enabled' -and -not ($_.AllUsers -and $_.AllApps) })
 
@@ -470,12 +634,15 @@ function Test-CheckA5 {
     foreach ($summary in $enabledFull) { $evidence.Add("Enabled policy for all users and all apps: '$($summary.Name)', $(Get-ExclusionText $summary).") }
     foreach ($summary in $reportOnly) { $evidence.Add("Report-only policy, not enforced: '$($summary.Name)'.") }
     if ($partial.Count -gt 0) { $evidence.Add("Enabled policies that require multi-factor sign-in for some users or apps only: $($partial.Count).") }
+    foreach ($summary in $enabledFull) {
+        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence.Add($line) }
+    }
 
     if ($strict.Count -gt 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'An enabled policy requires multi-factor sign-in for all users and all apps.' -ToConfirm "Any account left out is a gap. Review each exclusion, and confirm that it is recorded and protected in another way. $note"
     }
     if ($enabledFull.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail "A policy requires multi-factor sign-in for all users and all apps, but it has gaps. It may exclude admin roles, applications or guests, apply only in some places or on some devices, or accept another control in place of multi-factor sign-in. Review the policy." -ToConfirm $note
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail "A policy requires multi-factor sign-in for all users and all apps, but it has gaps. It may exclude admin roles, applications, guests or more than $($script:PolicyExclusionMaximum) accounts, apply only in some places or on some devices, carry a condition the tool does not know, or accept another control or a single step in place of multi-factor sign-in. Review the policy." -ToConfirm $note
     }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence.ToArray() -Licence $licence -Detail "Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything." -ToConfirm $note
 }
@@ -571,7 +738,10 @@ function Test-CheckA7 {
     if (Test-SectionOk $signInSection) {
         $legacy = @(Get-LegacySignIn $signInSection.data)
         $successfulLegacy = @($legacy | Where-Object { [string]$_.errorCode -eq '0' }).Count
-        $logLine = "Sign-ins with an older method in the logs read: $($legacy.Count), of which successful: $successfulLegacy."
+        $logLine = "Interactive sign-ins with an older method in the logs read: $($legacy.Count), of which successful: $successfulLegacy. Sign-ins that are not interactive are not read."
+        if ($signInSection.data.truncated -eq $true) {
+            $logLine = "$logLine The read stopped at the item limit, so the period is not complete, and an older sign-in may be missing."
+        }
     }
     else {
         $logLine = "Sign-in logs were not read, so the tool could not look for sign-ins with an older method. $(Get-SectionReasonText $signInSection)"
@@ -597,10 +767,14 @@ function Test-CheckA7 {
         $enabled = @($blocking | Where-Object { $_.State -eq 'enabled' })
         $reportOnly = @($blocking | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
         $covered = @($enabled | ForEach-Object { $_.ClientAppTypes } | Where-Object { $_ -eq 'exchangeActiveSync' -or $_ -eq 'other' } | Select-Object -Unique)
-        $loose = @($enabled | Where-Object { $_.Scoped -or $_.ExcludedRoles -gt 0 -or $_.ExcludedApps -gt 0 -or $_.ExcludesGuests })
+        $members = $caSection.data.excludedGroupMembers
+        $loose = @($enabled | Where-Object { $_.Scoped -or $_.ExcludedRoles -gt 0 -or $_.ExcludedApps -gt 0 -or $_.ExcludesGuests -or @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -gt 0 })
 
         foreach ($summary in $enabled) { $evidence.Add("Enabled blocking policy: '$($summary.Name)', client types $($summary.ClientAppTypes -join ', '), $(Get-ExclusionText $summary).") }
         foreach ($summary in $reportOnly) { $evidence.Add("Report-only blocking policy, not enforced: '$($summary.Name)'.") }
+        foreach ($summary in $enabled) {
+            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence.Add($line) }
+        }
 
         if ($covered.Count -ge 2) {
             if ($loose.Count -gt 0) {

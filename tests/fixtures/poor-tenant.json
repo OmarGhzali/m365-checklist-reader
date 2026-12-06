@@ -71,7 +71,7 @@
     },
     "authorizationPolicy": {
       "status": "Ok", "reason": "",
-      "data": { "permissionGrantPoliciesAssigned": [ "ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-team", "ManagePermissionGrantsForSelf.microsoft-user-default-legacy", "ManagePermissionGrantsForSelf.microsoft-user-default-future-example", "ManagePermissionGrantsForSelf.example-consent-policy-v1" ], "adminConsentWorkflowEnabled": false }
+      "data": { "defaultUserRolePermissionsRead": true, "permissionGrantPoliciesAssigned": [ "ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-team", "ManagePermissionGrantsForSelf.microsoft-user-default-legacy", "ManagePermissionGrantsForSelf.microsoft-user-default-future-example", "ManagePermissionGrantsForSelf.example-consent-policy-v1" ], "adminConsentWorkflowEnabled": false }
     },
     "userRegistrationDetails": {
       "status": "Unavailable",
