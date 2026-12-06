@@ -78,6 +78,29 @@ Describe 'The table of strings' {
         $ids.Count | Should -BeGreaterThan 3
         foreach ($id in $ids) { $english.ContainsKey($id) | Should -BeTrue -Because $id }
     }
+    It 'uses every ID of the table, by name or through one of the reviewed families' {
+        # A family is a set of IDs that the code builds from a fixed start and a
+        # value from a fixed list, such as a status or the number of a month.
+        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'summary.part.', 'attention.')
+        $code = (@(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
+        foreach ($id in $english.Keys) {
+            $inFamily = (@($families | Where-Object { $id.StartsWith($_) }).Count -gt 0)
+            ($inFamily -or $code.Contains("'$id'")) | Should -BeTrue -Because "$id is in the table"
+        }
+        foreach ($family in $families) { ($code.Contains("'$family") -or $code.Contains("""$family") -or $family -eq 'language.') | Should -BeTrue -Because $family }
+    }
+    It 'has the entries of each family that is built from a status' {
+        foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) { $english.ContainsKey("status.label.$status") | Should -BeTrue }
+        foreach ($status in @('Fail', 'Warning', 'Error', 'NotAvailable', 'Manual', 'ManualStill')) { $english["summary.part.$status"].ContainsKey('other') | Should -BeTrue }
+        foreach ($id in @('attention.Fail', 'attention.Fail.with', 'attention.Warning', 'attention.Warning.with', 'attention.Error', 'attention.Manual', 'attention.other')) { $english.ContainsKey($id) | Should -BeTrue }
+    }
+    It 'has the same numbered places in every plural form of an entry' {
+        foreach ($id in $english.Keys) {
+            if ($english[$id] -isnot [hashtable]) { continue }
+            $places = @($english[$id].Values | ForEach-Object { (@([regex]::Matches($_, '\{(\d+)\}') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',') } | Sort-Object -Unique)
+            $places | Should -HaveCount 1 -Because $id
+        }
+    }
     It 'chooses the plural form by the number, and puts values in their places' {
         $table = @{ 'x' = @{ one = '{0} line'; other = '{0} lines' }; 'y' = 'A {1} and a {0}, with {{braces}}.' }
         & $module { param($t) $script:StringTableCache['en'] = $t } $table

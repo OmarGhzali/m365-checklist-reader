@@ -1182,6 +1182,7 @@ function ConvertTo-UiErrorMessage {
         '^Module(Missing|Version)$' { $kind = 'MissingModule' }
         '^OtherTenant$' { $kind = 'OtherTenant' }
         '^(FolderNotFound|ReportNotFound)$' { $kind = 'OpenFailed' }
+        '^String(sNotFound|sNotValid|Missing)$' { $kind = 'AppFiles' }
     }
     if ($kind -eq 'Unknown' -and $Code -eq '') {
         if (@($TypeName | Where-Object { $ioNames -contains $_ }).Count -gt 0) { $kind = 'OutputFolder' }
@@ -1220,6 +1221,10 @@ function ConvertTo-UiErrorMessage {
     elseif ($kind -eq 'OtherTenant') {
         $title = 'You are already signed in to another tenant'
         $advice = "Close the app and open it again, then sign in to the tenant you want to read. Or clear 'Tenant ID or domain' under Options to read the tenant you are signed in to."
+    }
+    elseif ($kind -eq 'AppFiles') {
+        $title = 'A file of the app is missing or damaged'
+        $advice = 'The app could not read one of its own language files. Download the ZIP again, extract all of it to a new folder, and start the app from there.'
     }
     elseif ($kind -eq 'OpenFailed') {
         $title = 'The file or folder could not be opened'

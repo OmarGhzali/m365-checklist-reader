@@ -1094,6 +1094,11 @@ Describe 'App window: messages in plain words' {
             (& $module { param($code) ConvertTo-UiErrorMessage -Message 'x' -Code $code } $code).Kind | Should -Not -Be 'Unknown'
         }
     }
+    It 'says that the app''s own files are at fault when a language file cannot be read' {
+        $shown = & $module { ConvertTo-UiErrorMessage -Message 'x' -Code 'StringsNotValid' }
+        $shown.Kind | Should -Be 'AppFiles'
+        $shown.Advice | Should -Match 'Download the ZIP again'
+    }
     It 'no longer reads the tool''s own words to tell what failed' {
         (& $module { ConvertTo-UiErrorMessage -Message "The snapshot file 'C:\x\notes.json' is not valid JSON." -Context Read }).Kind | Should -Be 'Unknown'
     }

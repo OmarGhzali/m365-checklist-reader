@@ -319,19 +319,14 @@ function Get-AttentionHeadline {
     if ($null -ne $definition -and $null -ne $definition.Headline -and $definition.Headline.ContainsKey($status)) {
         $wrong = [string]$definition.Headline[$status]
     }
-    switch ($status) {
-        'Fail' {
-            if ($wrong -eq '') { return ('Check {0} failed.' -f $number) }
-            return ('Check {0} failed: {1}' -f $number, $wrong)
-        }
-        'Warning' {
-            if ($wrong -eq '') { return ('Check {0} needs a look.' -f $number) }
-            return ('Check {0} needs a look: {1}' -f $number, $wrong)
-        }
-        'Error' { return ('Check {0} could not be evaluated, because of a fault in the tool.' -f $number) }
-        'Manual' { return ('Check {0} is for a person to confirm.' -f $number) }
+    if (@('Fail', 'Warning') -contains $status) {
+        if ($wrong -eq '') { return (Get-Text -Id "attention.$status" -Value $number) }
+        return (Get-Text -Id "attention.$status.with" -Value $number, $wrong)
     }
-    return ('Check {0}.' -f $number)
+    if (@('Error', 'Manual') -contains $status) {
+        return (Get-Text -Id "attention.$status" -Value $number)
+    }
+    return (Get-Text -Id 'attention.other' -Value $number)
 }
 
 function Get-AttentionOrderText {
@@ -344,15 +339,13 @@ function Get-AttentionOrderText {
     if ($attention.Count -eq 0) {
         $manual = @($all | Where-Object { [string]$_.Status -eq 'Manual' }).Count
         if ($manual -eq 0) { return '' }
-        if ($manual -eq 1) { return 'Nothing failed or needs a look. 1 check is still to do by hand.' }
-        return ('Nothing failed or needs a look. {0} checks are still to do by hand.' -f $manual)
+        return (Get-Text -Id 'attention.order.byHand' -Value $manual -Count $manual)
     }
     $numbers = @($attention | Select-Object -First $script:FirstLookCount | ForEach-Object { [int]$_.Number })
     if ($numbers.Count -eq 1) {
-        return ('Look at this first: check {0}.' -f $numbers[0])
+        return (Get-Text -Id 'attention.order.one' -Value $numbers[0])
     }
-    $head = @($numbers | Select-Object -First ($numbers.Count - 1)) -join ', '
-    return ('Look at these first: checks {0} and {1}.' -f $head, $numbers[$numbers.Count - 1])
+    return (Get-Text -Id 'attention.order.many' -Value (Get-TextList -Item $numbers))
 }
 
 function Get-ReportPlainText {
@@ -365,24 +358,21 @@ function Get-ReportPlainText {
     $lines = New-Object 'System.Collections.Generic.List[string]'
     $lines.Add((Get-SummarySentence -Result $all))
     if ($list.Count -gt 0) {
-        $lines.Add(('First, check {0}: {1}' -f [int]$list[0].Number, (Get-ReportNextStep $list[0])))
+        $lines.Add((Get-Text -Id 'plain.first' -Value ([int]$list[0].Number), (Get-ReportNextStep $list[0])))
     }
     if ($list.Count -gt 1) {
-        $lines.Add(('Then, check {0}: {1}' -f [int]$list[1].Number, (Get-ReportNextStep $list[1])))
+        $lines.Add((Get-Text -Id 'plain.then' -Value ([int]$list[1].Number), (Get-ReportNextStep $list[1])))
     }
-    if ($list.Count -eq 3) {
-        $lines.Add('1 more check needs attention. It is listed under "What to look at first".')
-    }
-    elseif ($list.Count -gt 3) {
-        $lines.Add(('{0} more checks need attention. They are listed under "What to look at first".' -f ($list.Count - 2)))
+    if ($list.Count -ge 3) {
+        $more = $list.Count - 2
+        $lines.Add((Get-Text -Id 'plain.more' -Value $more -Count $more))
     }
     if ($list.Count -eq 0) {
         $manual = @($all | Where-Object { [string]$_.Status -eq 'Manual' }).Count
-        if ($manual -eq 1) { $lines.Add('1 check is for a person to confirm. It is listed under "Still to do by hand".') }
-        elseif ($manual -gt 1) { $lines.Add(('{0} checks are for a person to confirm. They are listed under "Still to do by hand".' -f $manual)) }
+        if ($manual -gt 0) { $lines.Add((Get-Text -Id 'plain.byHand' -Value $manual -Count $manual)) }
     }
     if ($MissedCount -gt 0) {
-        $lines.Add('Parts of the read were missed, so this report is not complete.')
+        $lines.Add((Get-Text -Id 'plain.missed'))
     }
     return $lines.ToArray()
 }

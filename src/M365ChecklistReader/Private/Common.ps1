@@ -138,7 +138,7 @@ function ConvertTo-CheckResult {
     # A pass on a partly automated check covers only what the tool can measure. Say so.
     $label = Get-StatusLabel -Status $Status
     if ($Status -eq 'Pass' -and [string]$Definition.Automation -eq 'Partly automated') {
-        $label = 'Pass: the part the tool can measure'
+        $label = Get-Text -Id 'status.label.PassPartly'
     }
     $nextStep = ''
     if ($null -ne $Definition.NextStep -and $Definition.NextStep.ContainsKey($Status)) {
@@ -284,11 +284,10 @@ function Get-StatusLabel {
     # The machine values in results.json stay as they are.
     param([string]$Status)
 
-    switch ($Status) {
-        'Manual' { return 'Manual check' }
-        'NotAvailable' { return 'Not available' }
-        default { return $Status }
+    if (@('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') -contains $Status) {
+        return (Get-Text -Id "status.label.$Status")
     }
+    return $Status
 }
 
 function Get-ShortId {
@@ -342,38 +341,25 @@ function Get-SummarySentence {
         $count[$status] = @($all | Where-Object { [string]$_.Status -eq $status }).Count
     }
     $fail = [int]$count['Fail']
+    # Each part is a whole entry of the table with its plural forms, and the parts
+    # are joined as a list in the way of the language.
     $part = New-Object 'System.Collections.Generic.List[string]'
-    if ($fail -eq 1) { $part.Add('1 check failed') }
-    elseif ($fail -gt 1) { $part.Add("$fail checks failed") }
-
-    $wording = [ordered]@{
-        Warning      = @('needs a look', 'need a look')
-        Error        = @('ended in an error', 'ended in an error')
-        NotAvailable = @('could not be read', 'could not be read')
-        Manual       = @('needs a person to check', 'need a person to check')
-    }
-    foreach ($status in $wording.Keys) {
+    foreach ($status in @('Fail', 'Warning', 'Error', 'NotAvailable', 'Manual')) {
         $number = [int]$count[$status]
         if ($number -eq 0) { continue }
-        $words = $wording[$status][1]
-        if ($number -eq 1) { $words = $wording[$status][0] }
-        if ($fail -eq 0 -and $status -eq 'Manual') { $words = "still $words" }
-        $part.Add("$number $words")
+        $id = "summary.part.$status"
+        if ($fail -eq 0 -and $status -eq 'Manual') { $id = 'summary.part.ManualStill' }
+        $part.Add((Get-Text -Id $id -Value $number -Count $number))
     }
-
-    $lead = ''
+    if ($part.Count -eq 0) {
+        if ($all.Count -eq 0) { return (Get-Text -Id 'summary.none') }
+        return (Get-Text -Id 'summary.allPassed' -Value $all.Count)
+    }
+    $text = Get-TextList -Item $part.ToArray()
     if ($fail -eq 0) {
-        $lead = 'No check failed.'
-        if ($part.Count -eq 0) {
-            if ($all.Count -eq 0) { return 'There are no results.' }
-            return "$lead All $($all.Count) checks passed."
-        }
+        return (Get-Text -Id 'summary.sentence.noFail' -Value $text)
     }
-    $text = [string]$part[0]
-    if ($part.Count -gt 1) {
-        $text = (@($part.GetRange(0, $part.Count - 1)) -join ', ') + ' and ' + $part[$part.Count - 1]
-    }
-    return ("$lead $text.").Trim()
+    return (Get-Text -Id 'summary.sentence' -Value $text)
 }
 
 function ConvertTo-OnOffText {
@@ -381,9 +367,9 @@ function ConvertTo-OnOffText {
     # reach a reader, and a value that was not reported is said to be not set.
     param($Value)
 
-    if ($Value -eq $true) { return 'on' }
-    if ($Value -eq $false) { return 'off' }
-    return 'not set'
+    if ($Value -eq $true) { return (Get-Text -Id 'value.on') }
+    if ($Value -eq $false) { return (Get-Text -Id 'value.off') }
+    return (Get-Text -Id 'value.notSet')
 }
 
 function Get-CountText {
@@ -405,7 +391,7 @@ function Get-DateText {
     # JSON files keep their own fixed forms.
     param([Parameter(Mandatory = $true)][datetime]$Date)
 
-    return $Date.ToString('d MMMM yyyy', [System.Globalization.CultureInfo]::InvariantCulture)
+    return (Get-TextDate -Date $Date)
 }
 
 function Get-ResultDocument {
