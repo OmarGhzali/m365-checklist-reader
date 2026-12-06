@@ -52,3 +52,50 @@ Describe 'Example data uses made-up names only' {
         }
     }
 }
+
+Describe 'The local check does not say more than it did' {
+    BeforeAll {
+        # The two small functions of the script are taken out of it and loaded. The
+        # script itself is not run here: it would run these tests again.
+        $checkFile = Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools\Invoke-LocalCheck.ps1'
+        $checkText = Get-Content -LiteralPath $checkFile -Raw
+        $tokens = $null
+        $errors = $null
+        $checkAst = [System.Management.Automation.Language.Parser]::ParseFile($checkFile, [ref]$tokens, [ref]$errors)
+        foreach ($definition in @($checkAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false))) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+    }
+    It 'says passed only when every part ran' {
+        $result = Get-LocalCheckResult -Skipped @()
+        $result.Line | Should -BeExactly 'Result: passed.'
+        $result.ExitCode | Should -Be 0
+    }
+    It 'does not say passed when <Count> of the parts was skipped' -ForEach @(
+        @{ Count = 1; Skipped = @('PSScriptAnalyzer'); Words = '1 of 3 parts was skipped: PSScriptAnalyzer\.' }
+        @{ Count = 2; Skipped = @('PSScriptAnalyzer', 'Pester'); Words = '2 of 3 parts were skipped: PSScriptAnalyzer, Pester\.' }
+    ) {
+        $result = Get-LocalCheckResult -Skipped $Skipped
+        $result.Line | Should -Not -Match 'Result: passed'
+        $result.Line | Should -Match '^Result: not complete\.'
+        $result.Line | Should -Match $Words
+    }
+    It 'says failed when a part failed, whatever was skipped' {
+        (Get-LocalCheckResult -Failed -Skipped @('Pester')).Line | Should -Match '^Result: failed\. 1 of 3 parts was skipped: Pester\.'
+        (Get-LocalCheckResult -Failed -Skipped @('Pester')).ExitCode | Should -Be 1
+        (Get-LocalCheckResult -Failed -Skipped @()).Line | Should -BeExactly 'Result: failed.'
+    }
+    It 'takes Pester <Version> as <Expected>' -ForEach @(
+        @{ Version = '5.0.0'; Expected = $true }
+        @{ Version = '5.7.1'; Expected = $true }
+        @{ Version = '3.4.0'; Expected = $false }
+        @{ Version = '4.10.1'; Expected = $false }
+        @{ Version = '6.0.0'; Expected = $false }
+    ) {
+        Test-LocalCheckPesterVersion -Version ([version]$Version) | Should -Be $Expected
+    }
+    It 'checks the version of the Pester that is loaded, before it runs the tests' {
+        $checkText | Should -Match '(?s)Test-LocalCheckPesterVersion -Version \(Get-Module -Name Pester\)\.Version.*Invoke-Pester'
+        $checkText | Should -Not -Match "Write-Output 'Result: passed\.'"
+    }
+}

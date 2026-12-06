@@ -526,7 +526,7 @@ Where a check relates to the CIS Microsoft 365 Foundations Benchmark, a public c
 .\tools\Invoke-LocalCheck.ps1
 ```
 
-This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and runs the Pester 5 tests if Pester 5 is installed. The tests never need a tenant. They cover:
+This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and runs the tests if Pester 5 is installed. The tests are written for Pester 5, and another major version is not used. The last line says `Result: passed.` only when all three parts ran and passed. When a part was skipped it says `Result: not complete.` and names the part. With `-Strict` a missing part is a failure. The tests never need a tenant. They cover:
 
 - every automated check, with a passing and a failing example;
 - one result, and only one, for each of the 24 checks;
