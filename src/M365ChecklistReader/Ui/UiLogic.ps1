@@ -2,34 +2,35 @@
 # without WPF: colours, paths, prerequisites, options, steps, view rows and messages.
 
 function Get-UiPalette {
-    # The colours of the light theme, by brush name. They are kept in Palette.ps1,
-    # which the HTML report uses too. MainWindow.xaml holds the same values in its
-    # palette block, and a test compares the two.
+    # The colours of the light theme, by brush name. They are kept in Palette.ps1.
+    # MainWindow.xaml holds the same values in its palette block, and a test
+    # compares the two.
     param()
 
-    return (Get-ColourPalette)
+    return (Get-WindowPalette)
 }
 
 function Get-UiHighContrastMap {
     # In high-contrast mode Windows chooses every colour. This says which colour of
-    # Windows stands in for each brush. There are no tints: text and backgrounds use
-    # the window colours only, borders use the text colour, and a status is told by
-    # its shape and its words. The core point of the mark uses the highlight colour,
-    # so that it stays in view on the icon.
+    # Windows stands in for each brush. Surfaces use the window colour and text uses
+    # the text colour, so that the two can never be the same. Hairlines and borders
+    # use the text colour, and a status is told by its shape and its words. The fill
+    # of the main action and of a ticked switch uses the highlight colour, with the
+    # highlight text colour on it. Text that acts as a link uses the colour of a link.
     param()
 
     $map = [ordered]@{}
     foreach ($name in (Get-UiPalette).Keys) {
-        if ($name -match '^Brush\.(Paper|Raised|Hover|Pressed|Selected|DisabledFill)$' -or $name -like 'Brush.Tint.*') {
+        if ($name -match '^Brush\.(Window|Content|Sidebar|Fill|FillStrong|AccentTint)$') {
             $map[$name] = 'Window'
         }
-        elseif ($name -match '^Brush\.(Primary|PrimaryDeep|MarkCore)$') {
+        elseif ($name -match '^Brush\.(Accent|AccentDeep|MarkCore|MarkCoreLight)$') {
             $map[$name] = 'Highlight'
         }
-        elseif ($name -eq 'Brush.OnPrimary') {
+        elseif ($name -eq 'Brush.OnAccent') {
             $map[$name] = 'HighlightText'
         }
-        elseif ($name -eq 'Brush.Accent') {
+        elseif ($name -eq 'Brush.AccentText') {
             $map[$name] = 'HotTrack'
         }
         elseif ($name -eq 'Brush.DisabledText') {
@@ -40,6 +41,32 @@ function Get-UiHighContrastMap {
         }
     }
     return $map
+}
+
+function Get-UiFocusRingOpacity {
+    # How solid the focus ring is drawn. The ring is in the accent colour and lets
+    # a little of what lies behind it through. MainWindow.xaml holds the same
+    # number, and a test compares the two.
+    param()
+
+    return 0.7
+}
+
+function Get-UiBlendedColour {
+    # The colour that is seen when one colour is drawn over another and is not
+    # fully solid. Both are written as #RRGGBB.
+    param(
+        [Parameter(Mandatory = $true)][string]$Foreground,
+        [Parameter(Mandatory = $true)][string]$Background,
+        [double]$Opacity = 1.0
+    )
+
+    $part = for ($index = 0; $index -lt 3; $index++) {
+        $over = [int]("0x" + $Foreground.Substring(1 + (2 * $index), 2))
+        $under = [int]("0x" + $Background.Substring(1 + (2 * $index), 2))
+        '{0:X2}' -f [int][System.Math]::Round(($over * $Opacity) + ($under * (1 - $Opacity)))
+    }
+    return ('#' + ($part -join ''))
 }
 
 function Get-UiContrastRatio {
@@ -66,50 +93,55 @@ function Get-UiContrastRatio {
 
 function Get-UiPalettePair {
     # Every pair of colours the window puts together, with the least contrast it must
-    # have: 4.5 to 1 for text, 3 to 1 for the focus ring and for the borders that show
-    # where a control is. A test fails when a pair falls short.
+    # have: 4.5 to 1 for text, 3 to 1 for the focus ring, for the shape of a status
+    # and for the borders that show where a control is. A test fails when a pair
+    # falls short. Opacity is less than 1 for the focus ring, which is not fully
+    # solid: its ratio is that of the colour that is seen.
     param()
 
     $pair = New-Object 'System.Collections.Generic.List[object]'
-    foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected', 'Brush.Pressed')) {
-        $pair.Add(@('Brush.Ink', $surface, 4.5, 'Text'))
-        $pair.Add(@('Brush.InkMuted', $surface, 4.5, 'Secondary text'))
-        $pair.Add(@('Brush.Accent', $surface, 4.5, 'Quiet button text'))
+    # The surfaces that hold text: the window, a group, the sidebar and the fill of
+    # a row under the pointer or of a chosen row.
+    $surfaces = @('Brush.Window', 'Brush.Content', 'Brush.Sidebar', 'Brush.Fill')
+    foreach ($surface in $surfaces) {
+        $pair.Add(@('Brush.Label', $surface, 4.5, 'Text', 1.0))
+        $pair.Add(@('Brush.Secondary', $surface, 4.5, 'Secondary text', 1.0))
+        $pair.Add(@('Brush.AccentText', $surface, 4.5, 'Text that acts as a link', 1.0))
+        $pair.Add(@('Brush.ControlBorder', $surface, 3.0, 'Border of a button, a box, a switch or the thumb of a scroll bar', 1.0))
+        $pair.Add(@('Brush.Accent', $surface, 3.0, 'Main button, ticked switch, progress bar and the bar of a chosen row', 1.0))
+        $pair.Add(@('Brush.Focus', $surface, 3.0, 'Focus ring', (Get-UiFocusRingOpacity)))
     }
-    $pair.Add(@('Brush.OnPrimary', 'Brush.Primary', 4.5, 'Primary button text'))
-    $pair.Add(@('Brush.OnPrimary', 'Brush.PrimaryDeep', 4.5, 'Primary button text, under the pointer'))
-    # A pressed primary button is darkened with ink, so its fill lies between these two.
-    $pair.Add(@('Brush.OnPrimary', 'Brush.Ink', 4.5, 'Primary button text, pressed'))
-    $pair.Add(@('Brush.DisabledText', 'Brush.DisabledFill', 4.5, 'Disabled button text'))
-    $pair.Add(@('Brush.DisabledText', 'Brush.Paper', 4.5, 'Tile with no checks'))
+    $pair.Add(@('Brush.Label', 'Brush.FillStrong', 4.5, 'Text on a pressed button', 1.0))
+    $pair.Add(@('Brush.AccentText', 'Brush.AccentTint', 4.5, 'Text that acts as a link, under the pointer', 1.0))
+    $pair.Add(@('Brush.OnAccent', 'Brush.Accent', 4.5, 'Main button text, and the icon on its tile', 1.0))
+    $pair.Add(@('Brush.OnAccent', 'Brush.AccentDeep', 4.5, 'Main button text, under the pointer', 1.0))
+    # A pressed main button is darkened with the text colour, so its fill lies between these two.
+    $pair.Add(@('Brush.OnAccent', 'Brush.Label', 4.5, 'Main button text, pressed', 1.0))
+    $pair.Add(@('Brush.DisabledText', 'Brush.Fill', 4.5, 'Disabled button text', 1.0))
+    $pair.Add(@('Brush.Content', 'Brush.TileNeutral', 3.0, 'The icon on a grey tile', 1.0))
     foreach ($status in @('Pass', 'Warning', 'Fail', 'Manual', 'NotAvailable', 'Error')) {
-        $pair.Add(@("Brush.Status.$status", 'Brush.Raised', 4.5, 'Status words and shape'))
-        $pair.Add(@("Brush.Status.$status", 'Brush.Paper', 4.5, 'Status words and shape, row under the pointer'))
-        $pair.Add(@("Brush.Status.$status", 'Brush.Selected', 4.5, 'Status words and shape, selected row or tile'))
-        $pair.Add(@("Brush.Status.$status", "Brush.Tint.$status", 4.5, 'Status tag'))
+        foreach ($surface in $surfaces) {
+            $pair.Add(@("Brush.Status.$status", $surface, 3.0, 'Shape of a status', 1.0))
+            $pair.Add(@("Brush.StatusText.$status", $surface, 4.5, 'Words of a status', 1.0))
+        }
     }
-    foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected')) {
-        $pair.Add(@('Brush.Focus', $surface, 3.0, 'Focus ring'))
-    }
-    foreach ($surface in @('Brush.Paper', 'Brush.Raised', 'Brush.Selected')) {
-        $pair.Add(@('Brush.ControlBorder', $surface, 3.0, 'Border of a button, a box, a tag or the chosen segment of the filter'))
-        $pair.Add(@('Brush.Primary', $surface, 3.0, 'Primary button, progress bar, selected-row bar and the bar of the chosen segment'))
-    }
-    $pair.Add(@('Brush.Paper', 'Brush.Ink', 3.0, 'The letter of the mark on the icon'))
-    $pair.Add(@('Brush.MarkCore', 'Brush.Ink', 3.0, 'The core point of the mark on the icon'))
-    foreach ($status in @('Manual', 'Warning')) {
-        $pair.Add(@('Brush.Ink', "Brush.Tint.$status", 4.5, 'Text of a notice'))
-        $pair.Add(@('Brush.InkMuted', "Brush.Tint.$status", 4.5, 'Secondary text of a notice'))
-    }
+    $pair.Add(@('Brush.Mark', 'Brush.Content', 3.0, 'The letter of the mark', 1.0))
+    $pair.Add(@('Brush.Mark', 'Brush.Window', 3.0, 'The letter of the mark, in the toolbar', 1.0))
+    $pair.Add(@('Brush.MarkCore', 'Brush.Content', 3.0, 'The core point of the mark', 1.0))
+    $pair.Add(@('Brush.MarkCore', 'Brush.Window', 3.0, 'The core point of the mark, in the toolbar', 1.0))
+    $pair.Add(@('Brush.Content', 'Brush.Mark', 3.0, 'The letter of the mark on the icon', 1.0))
+    $pair.Add(@('Brush.MarkCoreLight', 'Brush.Mark', 3.0, 'The core point of the mark on the icon', 1.0))
 
     $palette = Get-UiPalette
     foreach ($item in $pair) {
+        $seen = Get-UiBlendedColour -Foreground $palette[[string]$item[0]] -Background $palette[[string]$item[1]] -Opacity ([double]$item[4])
         [pscustomobject][ordered]@{
             Foreground = [string]$item[0]
             Background = [string]$item[1]
             Minimum    = [double]$item[2]
             Use        = [string]$item[3]
-            Ratio      = (Get-UiContrastRatio -Foreground $palette[[string]$item[0]] -Background $palette[[string]$item[1]])
+            Opacity    = [double]$item[4]
+            Ratio      = (Get-UiContrastRatio -Foreground $seen -Background $palette[[string]$item[1]])
         }
     }
 }
@@ -122,36 +154,19 @@ function Get-UiShape {
 
 function Get-UiLayout {
     # How the screens are arranged for a window of the given size.
-    # Narrow: the two action cards, and the list and the detail, go one above the other.
-    # Short: the start screen is tightened, so that both actions stay in view.
+    # Narrow: the list and the detail of the results go one above the other.
+    # The start screen is one column of a fixed width, which fits the smallest
+    # window, so it is arranged the same way at every size.
     param(
         [Parameter(Mandatory = $true)][double]$Width,
         [Parameter(Mandatory = $true)][double]$Height
     )
 
-    $short = ($Height -lt 560)
-    $start = 'Wide'
-    # In a short window the cards stay side by side. One above the other would push
-    # the second action out of view.
-    if ($Width -lt 720 -and -not $short) { $start = 'Narrow' }
     $result = 'Wide'
     if ($Width -lt 760) { $result = 'Narrow' }
     return [pscustomobject][ordered]@{
-        Start  = $start
-        Short  = $short
         Result = $result
     }
-}
-
-function Get-UiStartFit {
-    # Whether the words of an action on the start screen have room beside its
-    # button. 'Wide' when they have. 'Narrow' when the button, which is as wide
-    # as its label needs, leaves the words too little room: the button then goes
-    # under the words. -TextWidth is the width the words have beside the button.
-    param([double]$TextWidth)
-
-    if ($TextWidth -gt 0 -and $TextWidth -lt 220) { return 'Narrow' }
-    return 'Wide'
 }
 
 function Get-UiResultFit {
@@ -209,11 +224,13 @@ function Get-UiAbout {
     return [pscustomobject][ordered]@{
         Title = [string]$script:ProductName
         Owner = (Get-UiText -Id 'ui.about.owner')
+        # First marks the row with no hairline above it.
         Row   = @(foreach ($entry in $row) {
                 [pscustomobject][ordered]@{
                     Label          = [string]$entry.Label
                     Value          = [string]$entry.Value
                     AccessibleName = (Get-UiText -Id 'text.label' -Value ([string]$entry.Label), ([string]$entry.Value))
+                    First          = ([string]$entry.Label -eq [string]$row[0].Label)
                 }
             })
         Note  = (Get-UiText -Id 'ui.about.note')
@@ -733,18 +750,26 @@ function Get-UiStatusStyle {
     # carry the meaning. The colour only repeats it, and comes from the palette.
     param([Parameter(Mandatory = $true)][string]$Status)
 
-    # The words and the shape are the same ones the reports use.
-    $style = @{ ShapeName = (Get-StatusShapeName -Status $Status); Label = (Get-StatusLabel -Status $Status) }
-    $brush = "Brush.Status.$Status"
+    # The words are the same ones the reports use. ShapeName and Shape are the
+    # shape of the report, which a row of the results carries. GlyphName and Glyph
+    # are the shape the window draws: MainWindow.xaml holds the same data as its
+    # Glyph.* resources and chooses one by the status, and a test compares the two.
+    $style = @{ ShapeName = (Get-StatusShapeName -Status $Status); GlyphName = (Get-StatusGlyphName -Status $Status); Label = (Get-StatusLabel -Status $Status) }
+    $known = $Status
     $palette = Get-UiPalette
-    if (-not $palette.Contains($brush)) { $brush = 'Brush.Status.NotAvailable' }
+    if (-not $palette.Contains("Brush.Status.$known")) { $known = 'NotAvailable' }
     return [pscustomobject][ordered]@{
-        Status    = $Status
-        Label     = [string]$style.Label
-        ShapeName = [string]$style.ShapeName
-        Shape     = (Get-UiShape -Name ([string]$style.ShapeName))
-        Brush     = $brush
-        Colour    = [string]$palette[$brush]
+        Status     = $Status
+        Label      = [string]$style.Label
+        ShapeName  = [string]$style.ShapeName
+        Shape      = (Get-UiShape -Name ([string]$style.ShapeName))
+        GlyphName  = [string]$style.GlyphName
+        Glyph      = (Get-UiShape -Name ([string]$style.GlyphName))
+        # The fill of the shape, and the darker colour of the words.
+        Brush      = "Brush.Status.$known"
+        Colour     = [string]$palette["Brush.Status.$known"]
+        TextBrush  = "Brush.StatusText.$known"
+        TextColour = [string]$palette["Brush.StatusText.$known"]
     }
 }
 

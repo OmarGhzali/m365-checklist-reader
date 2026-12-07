@@ -124,21 +124,38 @@ Describe 'App window: colours' {
             $palette[$name] | Should -Match '^#[0-9A-F]{6}$'
         }
     }
-    It 'uses the colours of the design: paper, ink, garnet and the six status colours' {
-        $palette['Brush.Paper'] | Should -Be '#F6F7F5'
-        $palette['Brush.Raised'] | Should -Be '#FFFFFF'
-        $palette['Brush.Ink'] | Should -Be '#16202A'
-        $palette['Brush.InkMuted'] | Should -Be '#5C6B78'
-        $palette['Brush.Rule'] | Should -Be '#C9D0D6'
-        $palette['Brush.Primary'] | Should -Be '#8E1F2F'
-        $palette['Brush.PrimaryDeep'] | Should -Be '#6E1624'
-        $palette['Brush.Focus'] | Should -Be '#0B6E8A'
-        $palette['Brush.Status.Pass'] | Should -Be '#1D5FA3'
-        $palette['Brush.Status.Warning'] | Should -Be '#8A5A00'
-        $palette['Brush.Status.Fail'] | Should -Be '#96470F'
-        $palette['Brush.Status.Manual'] | Should -Be '#0B6E8A'
-        $palette['Brush.Status.NotAvailable'] | Should -Be '#5C6B78'
-        $palette['Brush.Status.Error'] | Should -Be '#6E1624'
+    It 'uses the colours of the design: the window, its surfaces, the label, the accent and the six status colours' {
+        $palette['Brush.Window'] | Should -Be '#F5F5F7'
+        $palette['Brush.Content'] | Should -Be '#FFFFFF'
+        $palette['Brush.Sidebar'] | Should -Be '#EDEDF0'
+        $palette['Brush.Label'] | Should -Be '#1D1D1F'
+        $palette['Brush.Secondary'] | Should -Be '#636368'
+        $palette['Brush.Separator'] | Should -Be '#E3E3E8'
+        $palette['Brush.Accent'] | Should -Be '#A3202F'
+        $palette['Brush.AccentDeep'] | Should -Be '#861A26'
+        $palette['Brush.Focus'] | Should -Be '#A3202F'
+        $palette['Brush.Status.Pass'] | Should -Be '#248F42'
+        $palette['Brush.Status.Warning'] | Should -Be '#C26A00'
+        $palette['Brush.Status.Fail'] | Should -Be '#E0342B'
+        $palette['Brush.Status.Manual'] | Should -Be '#0A72E0'
+        $palette['Brush.Status.NotAvailable'] | Should -Be '#7C7C82'
+        $palette['Brush.Status.Error'] | Should -Be '#3A3A3C'
+    }
+    It 'has a darker colour for the words of each status than for its shape' {
+        foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) {
+            @($palette.Keys) | Should -Contain "Brush.StatusText.$status"
+            $shape = Get-TestContrastRatio -First $palette["Brush.Status.$status"] -Second $palette['Brush.Content']
+            $words = Get-TestContrastRatio -First $palette["Brush.StatusText.$status"] -Second $palette['Brush.Content']
+            $words | Should -Not -BeLessThan $shape
+        }
+    }
+    It 'keeps the palette of the window apart from the palette of the HTML report' {
+        # The report keeps its own colours and shapes until it is redesigned.
+        $report = & $module { Get-ColourPalette }
+        $report['Brush.Paper'] | Should -Be '#F6F7F5'
+        @($palette.Keys) | Should -Not -Contain 'Brush.Paper'
+        (& $module { Get-StatusShapeName -Status 'Pass' }) | Should -Be 'tick'
+        (& $module { Get-StatusGlyphName -Status 'Pass' }) | Should -Be 'status.pass'
     }
     It 'names no colour outside the palette block' {
         $rest = [regex]::Replace($xamlText, '(?s)<!-- Palette: start -->.*?<!-- Palette: end -->', '')
@@ -169,9 +186,25 @@ Describe 'App window: colours' {
             @($palette.Keys) | Should -Contain $pair.Foreground
             @($palette.Keys) | Should -Contain $pair.Background
             $pair.Minimum | Should -BeIn @(3.0, 4.5)
-            # The ratio in the list is the one this test works out itself.
-            [Math]::Abs($pair.Ratio - (Get-TestContrastRatio -First $palette[$pair.Foreground] -Second $palette[$pair.Background])) | Should -BeLessThan 0.01
+            # The ratio in the list is the one this test works out itself. A colour
+            # that is not fully solid is first mixed with what lies behind it.
+            $front = $palette[$pair.Foreground]
+            if ($pair.Opacity -lt 1) {
+                $front = '#' + (-join @(foreach ($at in 1, 3, 5) {
+                            $over = [Convert]::ToInt32($palette[$pair.Foreground].Substring($at, 2), 16)
+                            $under = [Convert]::ToInt32($palette[$pair.Background].Substring($at, 2), 16)
+                            ([int][Math]::Round(($over * $pair.Opacity) + ($under * (1 - $pair.Opacity)))).ToString('X2')
+                        }))
+            }
+            [Math]::Abs($pair.Ratio - (Get-TestContrastRatio -First $front -Second $palette[$pair.Background])) | Should -BeLessThan 0.02
         }
+        # The focus ring is not fully solid, and the markup draws it as the list says.
+        $ring = & $module { Get-UiFocusRingOpacity }
+        $ring | Should -BeLessThan 1
+        @($pairs | Where-Object { $_.Foreground -eq 'Brush.Focus' -and $_.Opacity -ne $ring }) | Should -HaveCount 0
+        $drawn = @([regex]::Matches($xamlText, '<(?:Rectangle|Border)\b[^>]*Brush\.Focus[^>]*>') | ForEach-Object { $_.Value })
+        $drawn.Count | Should -BeGreaterThan 3
+        foreach ($one in $drawn) { $one | Should -Match ('Opacity="' + [regex]::Escape(([double]$ring).ToString([cultureinfo]::InvariantCulture)) + '"') }
         @($pairs | Where-Object { $_.Foreground -eq 'Brush.Focus' -and $_.Minimum -eq 3.0 }).Count | Should -BeGreaterThan 2
         @($pairs | Where-Object { $_.Foreground -like 'Brush.Status.*' }).Count | Should -Be 24
     }
@@ -186,14 +219,15 @@ Describe 'App window: colours' {
             $map[$name] | Should -BeIn @('Window', 'WindowText', 'Highlight', 'HighlightText', 'HotTrack', 'GrayText')
         }
         # Backgrounds use the window colour and text uses the text colour, so that they can never be the same.
-        $map['Brush.Paper'] | Should -Be 'Window'
-        $map['Brush.Raised'] | Should -Be 'Window'
-        $map['Brush.Ink'] | Should -Be 'WindowText'
+        $map['Brush.Window'] | Should -Be 'Window'
+        $map['Brush.Content'] | Should -Be 'Window'
+        $map['Brush.Sidebar'] | Should -Be 'Window'
+        $map['Brush.Fill'] | Should -Be 'Window'
+        $map['Brush.Label'] | Should -Be 'WindowText'
         $map['Brush.Focus'] | Should -Be 'WindowText'
-        $map['Brush.Primary'] | Should -Be 'Highlight'
-        $map['Brush.OnPrimary'] | Should -Be 'HighlightText'
-        @($map.Keys | Where-Object { $_ -like 'Brush.Status.*' -and $map[$_] -ne 'WindowText' }) | Should -HaveCount 0
-        @($map.Keys | Where-Object { $_ -like 'Brush.Tint.*' -and $map[$_] -ne 'Window' }) | Should -HaveCount 0
+        $map['Brush.Accent'] | Should -Be 'Highlight'
+        $map['Brush.OnAccent'] | Should -Be 'HighlightText'
+        @($map.Keys | Where-Object { $_ -like 'Brush.Status*' -and $map[$_] -ne 'WindowText' }) | Should -HaveCount 0
     }
     It 'shows <_> as words and a shape, not as colour alone' -ForEach @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') {
         $style = & $module { param($status) Get-UiStatusStyle -Status $status } $_
@@ -202,6 +236,8 @@ Describe 'App window: colours' {
         $style.Shape | Should -Match '^(F0 )?M[0-9.,]+ '
         $style.Brush | Should -Be "Brush.Status.$_"
         $style.Colour | Should -Be $palette["Brush.Status.$_"]
+        $style.TextBrush | Should -Be "Brush.StatusText.$_"
+        $style.TextColour | Should -Be $palette["Brush.StatusText.$_"]
     }
     It 'uses a different shape and different words for each status' {
         $styles = @(foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) { & $module { param($status) Get-UiStatusStyle -Status $status } $status })
@@ -209,24 +245,44 @@ Describe 'App window: colours' {
         @($styles | ForEach-Object { $_.ShapeName } | Select-Object -Unique) | Should -HaveCount 6
         @($styles | ForEach-Object { $_.Label } | Select-Object -Unique) | Should -HaveCount 6
     }
+    It 'draws the shape of <_> in the window from the same data as Get-UiShape' -ForEach @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') {
+        $style = & $module { param($status) Get-UiStatusStyle -Status $status } $_
+        $style.GlyphName | Should -Match '^status\.'
+        $style.Glyph | Should -Match '^F0 M[0-9.,]+ '
+        $inXaml = [regex]::Match($xamlText, '<Geometry x:Key="Glyph\.' + $_ + '">([^<]+)</Geometry>')
+        $inXaml.Success | Should -BeTrue
+        $inXaml.Groups[1].Value | Should -BeExactly $style.Glyph
+        # The markup chooses the shape and its colour by the status.
+        $xamlText | Should -Match ('(?s)<DataTrigger Binding="\{Binding Status\}" Value="' + $_ + '">\s*<Setter Property="Data" Value="\{StaticResource Glyph\.' + $_ + '\}"/>\s*<Setter Property="Fill" Value="\{DynamicResource Brush\.Status\.' + $_ + '\}"/>')
+    }
+    It 'uses a different shape in the window for each status, and the same data for a notice' {
+        $glyphs = @(foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) { (& $module { param($status) Get-UiStatusStyle -Status $status } $status).Glyph })
+        @($glyphs | Select-Object -Unique) | Should -HaveCount 6
+        $between = [regex]::Match($xamlText, '(?s)Glyph: start\..*?<!-- Glyph: end -->').Value
+        foreach ($one in [regex]::Matches($between, '<Geometry x:Key="Glyph\.([A-Za-z]+)">([^<]+)</Geometry>')) {
+            $name = $one.Groups[1].Value
+            $name = 'status.' + $name.Substring(0, 1).ToLowerInvariant() + $name.Substring(1)
+            $one.Groups[2].Value | Should -BeExactly (& $module { param($n) Get-UiShape -Name $n } $name)
+        }
+        @([regex]::Matches($between, '<Geometry ')).Count | Should -Be 7
+    }
     It 'refuses a shape it does not know' {
         { & $module { Get-UiShape -Name 'star' } } | Should -Throw
     }
 }
 
 Describe 'App window: layout' {
-    It 'arranges a window of <Width> by <Height> as start <Start>, results <Result>, short <Short>' -ForEach @(
-        @{ Width = 1000; Height = 680; Start = 'Wide'; Result = 'Wide'; Short = $false }
-        @{ Width = 800; Height = 600; Start = 'Wide'; Result = 'Wide'; Short = $false }
-        @{ Width = 640; Height = 900; Start = 'Narrow'; Result = 'Narrow'; Short = $false }
-        @{ Width = 740; Height = 700; Start = 'Wide'; Result = 'Narrow'; Short = $false }
-        # In a short window the two actions stay side by side, so that both stay in view.
-        @{ Width = 640; Height = 420; Start = 'Wide'; Result = 'Narrow'; Short = $true }
+    # The start screen is one column that fits the smallest window, so only the
+    # results screen has more than one arrangement.
+    It 'arranges the results in a window of <Width> by <Height> as <Result>' -ForEach @(
+        @{ Width = 1000; Height = 680; Result = 'Wide' }
+        @{ Width = 800; Height = 600; Result = 'Wide' }
+        @{ Width = 640; Height = 900; Result = 'Narrow' }
+        @{ Width = 740; Height = 700; Result = 'Narrow' }
+        @{ Width = 640; Height = 420; Result = 'Narrow' }
     ) {
         $layout = & $module { param($w, $h) Get-UiLayout -Width $w -Height $h } $Width $Height
-        $layout.Start | Should -Be $Start
         $layout.Result | Should -Be $Result
-        $layout.Short | Should -Be $Short
     }
 }
 
@@ -394,7 +450,7 @@ Describe 'App window: prerequisites' {
     It 'says in a few words that it is ready when both modules are installed' {
         $ready = & $module { param($list) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule $list) -ShellName 'Windows PowerShell' -ShellVersion '5.1' } $both
         $ready.State | Should -Be 'Ready'
-        $ready.Text | Should -Be 'Ready to read'
+        $ready.Text | Should -Be 'Ready to read. Both Microsoft modules are installed.'
         $ready.Intro | Should -BeNullOrEmpty
         $ready.OfferSkip | Should -BeFalse
         @($ready.Missing) | Should -HaveCount 0
@@ -402,7 +458,7 @@ Describe 'App window: prerequisites' {
     It 'asks for set-up when both modules are missing, and does not offer to skip the mail checks' {
         $ready = & $module { Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule @()) -ShellName 'Windows PowerShell' -ShellVersion '5.1' }
         $ready.State | Should -Be 'SetupNeeded'
-        $ready.Text | Should -Be 'Set-up needed. The steps are below.'
+        $ready.Text | Should -Be 'Set-up needed. The steps are above.'
         $ready.Intro | Should -Match 'two PowerShell modules'
         $ready.Intro | Should -Match 'saved snapshot'
         $ready.OfferSkip | Should -BeFalse
@@ -790,14 +846,14 @@ Describe 'App window: steps of a run' {
             $row.GetAttribute('Visibility') | Should -Be "{Binding Visibility, ElementName=$name}"
             $shape = @($row.ChildNodes | Where-Object { $_.LocalName -eq 'Path' })
             $shape | Should -HaveCount 1
-            $shape[0].GetAttribute('Data') | Should -Be '{StaticResource Shape.Triangle}'
+            $shape[0].GetAttribute('Data') | Should -Be '{StaticResource Glyph.Warning}'
         }
     }
     It 'draws the track of the progress bar with a border that can be seen' {
         $text = Get-TestXamlText
         $text | Should -Match '(?s)<Border x:Name="PART_Track"[^>]*BorderBrush="\{DynamicResource Brush\.ControlBorder\}"'
         $palette = & $module { Get-UiPalette }
-        foreach ($surface in @('Brush.Raised', 'Brush.Paper')) {
+        foreach ($surface in @('Brush.Content', 'Brush.Window')) {
             (& $module { param($a, $b) Get-UiContrastRatio -Foreground $a -Background $b } $palette['Brush.ControlBorder'] $palette[$surface]) | Should -BeGreaterThan 3
         }
     }
@@ -1184,7 +1240,7 @@ Describe 'App window: messages in plain words' {
     It 'has words for the button <Name>' -ForEach @(
         @{ Name = 'ChooseFile'; Words = 'Choose another file' }
         @{ Name = 'ChangeFolder'; Words = 'Change folder' }
-        @{ Name = 'CheckAgain'; Words = 'Check again' }
+        @{ Name = 'CheckAgain'; Words = 'Check Again' }
         @{ Name = 'SkipMail'; Words = 'Skip the mail checks' }
         @{ Name = 'StopAndClose'; Words = 'Stop the read and close' }
         @{ Name = 'KeepReading'; Words = 'Keep reading' }
@@ -1369,11 +1425,11 @@ Describe 'App window: the window file' {
     It 'has the controls the app needs' {
         $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ })
         $needed = @(
-            'HeaderContext'
+            'Toolbar', 'HeaderContext', 'LanguageBox', 'AboutButton'
             'MessagePanel', 'MessageTitle', 'MessageAdvice', 'MessageAction1', 'MessageAction2', 'MessageDetailExpander', 'MessageDetailText', 'MessageCloseButton'
-            'StartPanel', 'ReadButton', 'ReadyText', 'SetupPanel', 'GraphInstallCommand', 'GraphCopyButton', 'ExchangeInstallCommand', 'ExchangeCopyButton', 'CheckAgainButton', 'SkipExchangeButton'
-            'SnapshotButton', 'OutputFolderText', 'DefaultFolderNote', 'BrowseButton', 'EditFolderButton', 'OutputFolderBox', 'OutputFolderError', 'SyncNote'
-            'OptionsExpander', 'OptionSummaryText', 'SkipExchangeBox', 'SkipDnsBox', 'HtmlBox', 'TenantIdBox', 'TenantIdError', 'SignInDaysBox', 'SignInDaysError', 'MaxSignInsBox', 'MaxSignInsError', 'DnsServerBox', 'DnsServerError', 'VersionText'
+            'StartPanel', 'ReadButton', 'ReadyShape', 'ReadyText', 'MemoryPanel', 'MemoryText', 'ForgetButton', 'ModuleDetailExpander', 'ModuleDetailText', 'FirstReadNote', 'SetupPanel', 'GraphInstallCommand', 'GraphCopyButton', 'ExchangeInstallCommand', 'ExchangeCopyButton', 'CheckAgainButton', 'SkipExchangeButton'
+            'SnapshotButton', 'DefaultFolderNote', 'BrowseButton', 'OutputFolderBox', 'OutputFolderError', 'SyncNote', 'SyncText'
+            'OptionsExpander', 'OptionSummaryText', 'SkipExchangeBox', 'OlderSignInBox', 'SkipDnsBox', 'HtmlBox', 'RememberBox', 'MemoryNote', 'TenantIdBox', 'TenantIdError', 'SignInDaysBox', 'SignInDaysError', 'MaxSignInsBox', 'MaxSignInsError', 'DnsServerBox', 'DnsServerError', 'VersionText'
             'RunPanel', 'RunTitle', 'SignInCard', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
             'ResultPanel', 'ResultSummary', 'TilePanel', 'TileAll', 'TileFail', 'TileWarning', 'TileError', 'TileNotAvailable', 'TileManual', 'TilePass'
             'ResultList', 'EmptyListNote', 'DetailTitle', 'DetailStatus', 'CopyDetailButton', 'DetailText', 'DetailNextSection', 'DetailNext', 'DetailConfirmSection', 'DetailConfirm', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCisSection', 'DetailCis', 'DetailLicenceSection', 'DetailLicence'
@@ -1422,8 +1478,8 @@ Describe 'App window: the window file' {
         foreach ($tile in @($elements | Where-Object { (Get-TestXamlName -Element $_) -like 'Tile*' -and $_.LocalName -eq 'RadioButton' })) {
             $tile.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
         }
-        # Seven tiles, and the three segments of each of the two language pickers.
-        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 13
+        # The seven tiles. The language is chosen in a pop-up button, not in segments.
+        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 7
     }
     It 'uses each access key once on the <_>' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
         $screenName = $_
@@ -1446,7 +1502,7 @@ Describe 'App window: the window file' {
     }
     It 'gives an access key to every button and box on the start screen that is always shown' {
         $text = Get-TestScreenText -ScreenName 'StartPanel'
-        foreach ($words in @('_Read a tenant', '_Open a saved snapshot...', '_Change...', '_Type a path', 'Check _again', 'Tenant _ID or domain', 'Days of sign-in _logs to read', '_Maximum sign-in entries to read', 'DNS _server')) {
+        foreach ($words in @('_Read', '_Open...', '_Change...', 'Sa_ve the report in', 'Check _Again', 'Tenant _ID or domain', 'Days of sign-in _logs to read', '_Maximum sign-in entries to read', 'DNS _server')) {
             $text | Should -Match ([regex]::Escape($words))
         }
         foreach ($words in @('O_ptions', 'Skip _Exchange Online', 'Use the older sign-in _window for Exchange Online', 'Skip _DNS lookups', 'Also write an _HTML report')) {
@@ -1479,25 +1535,39 @@ Describe 'App window: the window file' {
         # Escape presses no button by itself. The window code decides what Escape does.
         (@($elements | Where-Object { $_.GetAttribute('IsCancel') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be ''
     }
-    It 'says in the header that the app is read-only' {
-        @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Read-only' }) | Should -HaveCount 1
+    It 'has one toolbar at the top of every screen, and says on the start screen that the app only reads' {
+        # The toolbar is the first row of the window, above the message and the three screens.
+        $toolbar = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })
+        $toolbar | Should -HaveCount 1
+        $toolbar[0].GetAttribute('Grid.Row') | Should -Be '0'
+        foreach ($screenName in @('StartPanel', 'RunPanel', 'ResultPanel')) {
+            @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0].GetAttribute('Grid.Row') | Should -Be '2'
+        }
+        # It leads with the mark and whose app this is, and ends with the language and the way to About.
+        $inside = @($toolbar[0].SelectNodes('.//*') | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })
+        ($inside -join ',') | Should -Be 'HeaderContext,LanguageBox,AboutButton'
+        @($toolbar[0].SelectNodes('.//*[local-name()="ContentControl"]')) | Should -HaveCount 1
+        @($toolbar[0].SelectNodes('.//*[local-name()="TextBlock"]') | Where-Object { $_.GetAttribute('Text') -ceq 'Nexa Core Security' }) | Should -HaveCount 1
+        # The pill that said 'Read-only' is gone. The start screen says it in a sentence.
+        @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Read-only' }) | Should -HaveCount 0
+        (Get-TestScreenText -ScreenName 'StartPanel') | Should -Match 'The app only reads\.'
         @($elements | Where-Object { $_.GetAttribute('Text') -ceq 'Microsoft 365 Checklist Reader' }) | Should -HaveCount 1
     }
     It 'tells the person to keep the report private, on the start screen and on the results screen' {
         foreach ($screenName in @('StartPanel', 'ResultPanel')) {
             $text = Get-TestScreenText -ScreenName $screenName
-            $text | Should -Match 'The report names administrators, mailboxes and apps'
-            $text | Should -Match 'Keep it private'
+            $text | Should -Match '(The report|It) names administrators, mailboxes and apps'
+            $text | Should -Match '(?i)keep it private'
             $text | Should -Match 'A passing report does not mean that (a|the) tenant is secure'
         }
     }
     It 'says that it only reads, that it never sees the password, and that a sign-in window must be closed by the person' {
         $start = Get-TestScreenText -ScreenName 'StartPanel'
-        $start | Should -Match 'Only reads'
+        $start | Should -Match 'The app only reads'
         $start | Should -Match 'Nothing in the tenant is created, changed or removed'
         $start | Should -Match 'never sees or stores your password'
-        $start | Should -Match 'The report is saved here and sent nowhere'
-        $start | Should -Match 'No sign-in\. Writes nothing\.'
+        $start | Should -Match 'The report stays on this computer and is sent nowhere'
+        $start | Should -Match 'No sign-in, and nothing is written\.'
         $run = Get-TestScreenText -ScreenName 'RunPanel'
         $run | Should -Match 'You sign in to Microsoft, not to this app'
         $run | Should -Match 'look behind this window or on the taskbar'
@@ -2267,12 +2337,12 @@ Describe 'App window: the design system, the owner and the About sheet' {
     }
 
     It 'names its type, radius, space and motion as resources' {
-        foreach ($key in @('Font.Text', 'Font.Display', 'Font.Mono', 'Radius.Small', 'Radius.Control', 'Radius.Group', 'Space.Page', 'Space.Group', 'Motion.Fast', 'Motion.Base', 'Motion.Ease')) {
+        foreach ($key in @('Font.Text', 'Font.Display', 'Font.Mono', 'Radius.Field', 'Radius.Control', 'Radius.Row', 'Radius.Group', 'Radius.Sheet', 'Space.Page', 'Space.Group', 'Motion.Fast', 'Motion.Base', 'Motion.Ease')) {
             $xamlText | Should -Match ('x:Key="' + [regex]::Escape($key) + '"')
         }
         # One radius scale: a corner is rounded by a named radius, or is a small fixed part of a shape.
         $loose = @([regex]::Matches($xamlText, 'CornerRadius="(?!\{StaticResource Radius\.)([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-        ($loose | Sort-Object) -join ' | ' | Should -Be '1.5 | 11 | 11,0,0,11 | 3 | 4'
+        ($loose | Sort-Object) -join ' | ' | Should -Be '1.5 | 10 | 16 | 3 | 5 | 7 | 9'
     }
     It 'uses fonts that are on Windows, with Segoe UI to fall back on, and none of another maker' {
         foreach ($key in @('Font.Text', 'Font.Display')) {
@@ -2293,9 +2363,11 @@ Describe 'App window: the design system, the owner and the About sheet' {
         }
         # An icon is drawn through the one Icon style, which sets the stroke. None sets a fill.
         foreach ($path in @($elements | Where-Object { $_.LocalName -eq 'Path' -and $_.GetAttribute('Data') -like '{StaticResource Icon.*' })) {
-            $path.GetAttribute('Style') | Should -BeIn @('{StaticResource Icon}', '{StaticResource TrustShape}')
-            $path.GetAttribute('Fill') | Should -BeNullOrEmpty
+            $path.GetAttribute('Style') | Should -Be '{StaticResource Icon}'
+            # The cloud on its tile is solid: it is filled with the colour of its own stroke.
+            if ($path.GetAttribute('Fill') -ne '') { $path.GetAttribute('Fill') | Should -Be $path.GetAttribute('Stroke') }
         }
+        @($elements | Where-Object { $_.LocalName -eq 'Path' -and $_.GetAttribute('Data') -like '{StaticResource Icon.*' -and $_.GetAttribute('Fill') -ne '' }) | Should -HaveCount 1
     }
     It 'keeps motion short, and takes it away when Windows shows no animation' {
         $durations = @([regex]::Matches($xamlText, '<Duration x:Key="Motion\.[A-Za-z]+">0:0:0\.(\d+)</Duration>') | ForEach-Object { [double]("0." + $_.Groups[1].Value) })
@@ -2313,17 +2385,32 @@ Describe 'App window: the design system, the owner and the About sheet' {
         (& $module { param($text) Get-UiMarkup -Markup $text -Animate $true } $xamlText) | Should -BeExactly $xamlText
         (Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8) | Should -Match 'Get-UiMarkup -Markup \$markup -Animate \(\[bool\]\[System\.Windows\.SystemParameters\]::ClientAreaAnimation\)'
     }
-    It 'draws no shadow, and nothing that looks like the window of another system' {
-        @($elements | Where-Object { $_.LocalName -match 'Effect$' }) | Should -HaveCount 0
+    It 'draws three shadows and no other effect, and nothing that looks like the window of another system' {
+        # Under the tile of the app on the start screen, under a sheet and under an open pop-up.
+        $effects = @($elements | Where-Object { $_.LocalName -match 'Effect$' -and $_.LocalName -notmatch '\.' })
+        $effects | Should -HaveCount 3
+        foreach ($effect in $effects) {
+            $effect.LocalName | Should -Be 'DropShadowEffect'
+            # The colour of a shadow is not named, so no colour is written outside the palette.
+            $effect.GetAttribute('Color') | Should -BeNullOrEmpty
+            [double]::Parse($effect.GetAttribute('Opacity'), [cultureinfo]::InvariantCulture) | Should -BeLessThan 0.31
+        }
+        # A shadow is drawn by a surface that holds no words, so that words stay sharp.
+        foreach ($effect in $effects) {
+            $owner = $effect.ParentNode.ParentNode
+            if ($owner.LocalName -eq 'Setter') { continue }
+            @($owner.SelectNodes('.//*[local-name()="TextBlock" or local-name()="TextBox" or local-name()="ItemsPresenter"]')) | Should -HaveCount 0
+        }
         $document.DocumentElement.GetAttribute('WindowStyle') | Should -BeIn @('', 'SingleBorderWindow')
         $document.DocumentElement.GetAttribute('AllowsTransparency') | Should -BeIn @('', 'False')
     }
     It 'says in the header whose app this is' {
-        $header = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'HeaderBar' })[0]
+        $header = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })[0]
         $header | Should -Not -BeNullOrEmpty
-        @($header.SelectNodes('.//*') | Where-Object { $_.GetAttribute('Text') -ceq 'by Nexa Core Security' }) | Should -HaveCount 1
-        # The mark is drawn from paths. No picture is loaded.
-        @([regex]::Matches($xamlText, 'Template="\{StaticResource Mark\}"')).Count | Should -Be 2
+        @($header.SelectNodes('.//*') | Where-Object { $_.GetAttribute('Text') -ceq 'Nexa Core Security' }) | Should -HaveCount 1
+        # The mark is drawn from paths. No picture is loaded. It is in the toolbar, on the
+        # tile of the start screen and on the About sheet.
+        @([regex]::Matches($xamlText, 'Template="\{StaticResource Mark\}"')).Count | Should -Be 3
         $xamlText | Should -Not -Match '(?i)Nexacore|Nexa-Core Security|NexaCore Security'
     }
     It 'says in the About sheet whose app this is, its version and its licence' {
@@ -3270,10 +3357,23 @@ Describe 'App window: the folder the person chose is kept' {
         Set-Content -LiteralPath (Join-Path -Path $taken -ChildPath 'report.md') -Value 'x'
         (& $module { param($p, $n) Get-UiDatedOutputPath -Parent $p -Now $n } $parent $now) | Should -BeExactly "$taken (2)"
     }
-    It 'uses this in the window, and closes the box for typing a path' {
+    It 'uses this in the window, where the box for typing a path is always shown' {
         $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
-        $text | Should -Match '(?s)function Show-UiStart \{.*?Get-UiNextOutputFolder -Current .*?\$state\.ChosenParent = \[string\]\$next\.ChosenParent.*?EditFolderPanel\.Visibility = ''Collapsed'''
-        $text | Should -Match '(?s)function Select-UiOutputFolder \{.*?\$box\.Text = \$dialog\.SelectedPath.*?EditFolderPanel\.Visibility = ''Collapsed'''
+        $text | Should -Match '(?s)function Show-UiStart \{.*?Get-UiNextOutputFolder -Current .*?\$state\.ChosenParent = \[string\]\$next\.ChosenParent'
+        $text | Should -Match '(?s)function Select-UiOutputFolder \{.*?\$box\.Text = \$dialog\.SelectedPath'
+        # The path can be typed without opening anything first: the box is a row of the
+        # group, under its label, and nothing hides it.
+        $text | Should -Not -Match 'EditFolderPanel|EditFolderButton|Show-UiFolderEditor'
+        $all = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $box = @($all | Where-Object { (Get-TestXamlName -Element $_) -eq 'OutputFolderBox' })
+        $box | Should -HaveCount 1
+        $box[0].LocalName | Should -Be 'TextBox'
+        $box[0].GetAttribute('Visibility') | Should -BeNullOrEmpty
+        $box[0].GetAttribute('IsReadOnly') | Should -BeNullOrEmpty
+        @($box[0].SelectNodes('ancestor::*') | Where-Object { $_.GetAttribute('Visibility') -ne '' -or $_.LocalName -eq 'Expander' }) | Should -HaveCount 0
+        $label = @($all | Where-Object { (Get-TestXamlName -Element $_) -eq 'OutputFolderLabel' })[0]
+        $label.GetAttribute('Target') | Should -Be '{Binding ElementName=OutputFolderBox}'
+        $label.GetAttribute('Content') | Should -Match '_\w'
     }
 }
 
@@ -3574,40 +3674,39 @@ Describe 'App window: direction, and room for longer words' {
         $rawElements = @($raw.SelectNodes('//*'))
         $rawText = Get-TestXamlText
     }
-    It 'has a language picker on the start screen: a labelled group of three segments, hidden until there is a choice' {
-        $picker = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguagePicker' })
-        $picker | Should -HaveCount 1
-        $picker[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
-        $start = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'StartPanel' })[0]
-        @($start.SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguagePicker' }) | Should -HaveCount 1
-        $segments = @($picker[0].SelectNodes('.//*[local-name()="RadioButton"]'))
-        (@($segments | ForEach-Object { "$(Get-TestXamlName -Element $_)=$($_.GetAttribute('Tag'))" }) -join ',') | Should -BeExactly 'LanguageEn=en,LanguageFr=fr,LanguageAr=ar'
-        $label = @($picker[0].SelectNodes('.//*[local-name()="Label"]'))
-        $label | Should -HaveCount 1
-        $label[0].GetAttribute('Target') | Should -Be '{Binding ElementName=LanguagePanel}'
-        $label[0].GetAttribute('Content') | Should -Be '{DynamicResource ui.language.label}'
-        (& $module { Get-Text -Id 'ui.language.label' }) | Should -Match '_\w'
-        # The codes of the segments are the languages the tool knows.
+    It 'has one language control: a pop-up button in the toolbar, hidden until there is a choice' {
+        $box = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguageBox' })
+        $box | Should -HaveCount 1
+        $box[0].LocalName | Should -Be 'ComboBox'
+        $box[0].GetAttribute('Style') | Should -Be '{StaticResource PopUpButton}'
+        $box[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
+        # It is in the toolbar, which is above every screen, and nowhere else.
+        $toolbar = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })[0]
+        @($toolbar.SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguageBox' }) | Should -HaveCount 1
+        @($rawElements | Where-Object { $_.LocalName -eq 'ComboBox' -and @($_.SelectNodes('ancestor::*[local-name()="ControlTemplate" or local-name()="Style"]')).Count -eq 0 }) | Should -HaveCount 1
+        @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -match '^(About)?Language(Picker|Panel|En|Fr|Ar)$' }) | Should -HaveCount 0
+        # A screen reader hears what it is, and that a choice works at once. The same
+        # sentence is the tip for a pointer.
+        $box[0].GetAttribute('AutomationProperties.Name') | Should -Be '{DynamicResource ui.language.name}'
+        $box[0].GetAttribute('AutomationProperties.HelpText') | Should -Be '{DynamicResource ui.about.language.note}'
+        $box[0].GetAttribute('ToolTip') | Should -Be '{DynamicResource ui.about.language.note}'
+        (& $module { Get-Text -Id 'ui.language.name' }) | Should -Not -Match '_'
+        (& $module { Get-Text -Id 'ui.about.language.note' }) | Should -Match 'at once'
+        # Each language is shown, read out and found by a letter under its own name.
+        $box[0].GetAttribute('DisplayMemberPath') | Should -Be 'Name'
+        $box[0].GetAttribute('TextSearch.TextPath') | Should -Be 'Name'
+        $rawText | Should -Match '(?s)<Style x:Key="PopUpButton\.Item" TargetType="ComboBoxItem">.*?<Setter Property="AutomationProperties\.Name" Value="\{Binding Name\}"/>'
+        # The part of the button that is pressed carries the name of the button.
+        $rawText | Should -Match '(?s)<ToggleButton Style="\{StaticResource PopUpButton\.Chrome\}"\s+AutomationProperties\.Name="\{Binding Path=\(AutomationProperties\.Name\), RelativeSource=\{RelativeSource TemplatedParent\}\}"'
+        # The languages on offer are the ones the tool knows.
         (@(& $module { Get-LanguageList } | ForEach-Object { $_.Code }) -join ',') | Should -Be 'en,fr,ar'
     }
-    It 'has a second language picker in the About sheet, which opens from every screen' {
-        $picker = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutLanguagePicker' })
-        $picker | Should -HaveCount 1
-        $picker[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
-        $about = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutPanel' })[0]
-        @($about.SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutLanguagePicker' }) | Should -HaveCount 1
-        $segments = @($picker[0].SelectNodes('.//*[local-name()="RadioButton"]'))
-        (@($segments | ForEach-Object { "$(Get-TestXamlName -Element $_)=$($_.GetAttribute('Tag'))" }) -join ',') | Should -BeExactly 'AboutLanguageEn=en,AboutLanguageFr=fr,AboutLanguageAr=ar'
-        # A group of its own. In the group of the start screen, a choice here would
-        # untick the segment there, and the two pickers would never agree.
-        foreach ($segment in $segments) { $segment.GetAttribute('GroupName') | Should -BeExactly 'AboutLanguage' }
-        $label = @($picker[0].SelectNodes('.//*[local-name()="Label"]'))
-        $label | Should -HaveCount 1
-        $label[0].GetAttribute('Target') | Should -Be '{Binding ElementName=AboutLanguagePanel}'
-        # No key on this label: the key of the language belongs to the start screen.
-        $label[0].GetAttribute('Content') | Should -Be '{DynamicResource ui.language.name}'
-        (& $module { Get-Text -Id 'ui.language.name' }) | Should -Not -Match '_'
-        $rawText | Should -Match 'x:Name="AboutLanguageNote"[^>]*Text="\{DynamicResource ui\.about\.language\.note\}"'
+    It 'chooses a language in the code from the thing that is chosen in the pop-up, and saves it as before' {
+        $code = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $code | Should -Match '(?s)LanguageBox\.Add_SelectionChanged\(\{.*?Invoke-UiLanguageChoice -Language \(\[string\]\$chosen\.Code\)'
+        $code | Should -Match '(?s)function Invoke-UiLanguageChoice \{.*?Show-UiLanguage -Language \$Language\s+\[void\]\(Save-UiSetting -Folder \(\[string\]\$state\.MemoryFolder\) -Language \$Language\)'
+        $code | Should -Match '(?s)function Show-UiLanguage \{.*?\$box\.Visibility = \$\(if \(\$choice\.Count -gt 1\) \{ ''Visible'' \} else \{ ''Collapsed'' \}\)'
+        $code | Should -Not -Match 'Get-UiLanguageSegment'
     }
     It 'does not turn the mark, the icons or the shapes of a status round' {
         $rawText | Should -Match '<ControlTemplate x:Key="Mark" TargetType="ContentControl">\s*<Viewbox FlowDirection="LeftToRight">'
@@ -3630,8 +3729,10 @@ Describe 'App window: direction, and room for longer words' {
             $box | Should -HaveCount 1
             $box[0].GetAttribute('FlowDirection') | Should -Be 'LeftToRight' -Because $name
         }
-        @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'OutputFolderText' })[0].GetAttribute('Style') | Should -Be '{StaticResource TextBox.Path}'
-        $rawText | Should -Match '<Style x:Key="TextBox.Path" TargetType="TextBox" BasedOn="\{StaticResource TextBox.Plain\}">\s*<Setter Property="FlowDirection" Value="LeftToRight"/>'
+        # The names of the two modules are not words of a language either.
+        foreach ($moduleName in @('Microsoft.Graph.Authentication', 'ExchangeOnlineManagement')) {
+            @($rawElements | Where-Object { $_.GetAttribute('Text') -ceq $moduleName })[0].GetAttribute('FlowDirection') | Should -Be 'LeftToRight'
+        }
     }
     It 'changes the marks round a value for the pair that the window knows, and nothing else' {
         $marked = [string][char]0x2066 + 'a@example.org' + [string][char]0x2069
@@ -3681,9 +3782,14 @@ Describe 'App window: direction, and room for longer words' {
         (& $module { Get-UiResultFit -Now 'Wide' -Body 40 -Viewport 586 -Extent 586 }) | Should -Be 'Long'
         (& $module { Get-UiResultFit -Now 'Long' -Body 420 -Viewport 586 -Extent 1000 }) | Should -Be 'Long'
         (& $module { Get-UiResultFit -Now 'Long' -Body 420 -Viewport 700 -Extent 800 }) | Should -Be 'Wide'
-        (& $module { Get-UiStartFit -TextWidth 300 }) | Should -Be 'Wide'
-        (& $module { Get-UiStartFit -TextWidth 90 }) | Should -Be 'Narrow'
-        (& $module { Get-UiStartFit -TextWidth 0 }) | Should -Be 'Wide'
+    }
+    It 'keeps the start screen in one column that fits the smallest window, so that it needs no second arrangement' {
+        $column = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'StartColumn' })[0]
+        $width = [int]$column.GetAttribute('MaxWidth')
+        $width | Should -Be 520
+        $side = @($column.GetAttribute('Margin').Split(','))
+        ($width + [int]$side[0] + [int]$side[2]) | Should -BeLessThan ([int]$raw.DocumentElement.GetAttribute('MinWidth') - 39)
+        @(& $module { Get-Command -Name 'Get-UiStartFit' -ErrorAction SilentlyContinue }) | Should -HaveCount 0
     }
 }
 
@@ -3748,11 +3854,12 @@ Describe 'App window: the language changes at once, on every screen' {
                         $control = $state.Control
                         # A folder of the test, so that nothing here can write anywhere else.
                         $control.OutputFolderBox.Text = (Join-Path -Path $Folder -ChildPath 'output')
-                        $out.PickerShown = [string]$control.LanguagePicker.Visibility
-                        $out.Segments = (@(Get-UiLanguageSegment | ForEach-Object { "$($_.Tag)=$([string]$_.Visibility):$([int]($_.IsChecked -eq $true))" }) -join ',')
-                        $out.EnglishName = [string]$control.LanguageEn.Content
-                        $out.OtherName = [string]$control.LanguageFr.Content
-                        $out.StartEnglish = [string]$window.Resources['ui.start.title']
+                        $box = $control.LanguageBox
+                        $out.PickerShown = [string]$box.Visibility
+                        $out.Segments = (@($box.Items | ForEach-Object { "$($_.Code):$([int]([string]$_.Code -ceq [string]$box.SelectedItem.Code))" }) -join ',')
+                        $out.EnglishName = [string]$box.Items[0].Name
+                        $out.OtherName = [string]$box.Items[1].Name
+                        $out.StartEnglish = [string]$window.Resources['ui.start.lede']
                         $out.FlowEnglish = [string]$window.FlowDirection
 
                         # The start screen, with a problem next to a field and a message open.
@@ -3760,11 +3867,12 @@ Describe 'App window: the language changes at once, on every screen' {
                         Show-UiOptionProblem -Option (Get-UiRunOption)
                         $out.ProblemEnglish = [string]$control.TenantIdError.Text
                         $out.MessageEnglish = [string]$control.MessageTitle.Text
-                        $control.LanguageFr.IsChecked = $true
+                        # The person chooses the second language in the pop-up.
+                        $box.SelectedIndex = 1
                         $out.LanguageChosen = [string]$state.Language
                         $out.InUse = [string]$script:Language
                         $out.FlowOther = [string]$window.FlowDirection
-                        $out.StartOther = [string]$window.Resources['ui.start.title']
+                        $out.StartOther = [string]$window.Resources['ui.start.lede']
                         $out.ProblemOther = [string]$control.TenantIdError.Text
                         $out.MessageOther = [string]$control.MessageTitle.Text
                         $out.AdviceOther = [string]$control.MessageAdvice.Text
@@ -3772,7 +3880,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.ReadyOther = [string]$control.ReadyText.Text
                         $out.Unfilled = (@($state.WordId | Where-Object { [string]$window.Resources[$_] -cne (Get-UiText -Id $_) }) -join ',')
                         $out.WordCount = @($state.WordId).Count
-                        $out.UnmarkedStart = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
+                        $out.UnmarkedStart = (@(& $walk $control @('AboutTitle', 'StartTitle')) -join ' | ')
                         $settings = Join-Path -Path $Folder -ChildPath 'settings.json'
                         $out.SettingsText = [System.IO.File]::ReadAllText($settings)
                         $out.SettingsFirstByte = [int][System.IO.File]::ReadAllBytes($settings)[0]
@@ -3781,30 +3889,34 @@ Describe 'App window: the language changes at once, on every screen' {
                         Show-UiAbout
                         $out.AboutOther = [string]$control.AboutOwner.Text
                         $out.AboutRowOther = [string]@($control.AboutList.ItemsSource)[1].Label
-                        $out.UnmarkedAbout = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
-                        # The picker of the sheet shows the language in use, and a choice
-                        # there changes the window and the picker of the start screen.
-                        $out.AboutPickerShown = [string]$control.AboutLanguagePicker.Visibility
-                        $out.AboutSegments = (@(Get-UiLanguageSegment -About | ForEach-Object { "$($_.Tag)=$([string]$_.Visibility):$([int]($_.IsChecked -eq $true))" }) -join ',')
-                        $control.AboutLanguageAr.IsChecked = $true
+                        $out.UnmarkedAbout = (@(& $walk $control @('AboutTitle', 'StartTitle')) -join ' | ')
+                        # The sheet has no language control of its own. The pop-up of the
+                        # toolbar is the one control, and it follows the language in use.
+                        $out.AboutSegments = [string]$box.SelectedItem.Code
+                        Show-UiLanguage -Language 'ar'
                         $out.AboutChosen = [string]$state.Language
                         $out.AboutFlow = [string]$window.FlowDirection
-                        $out.AboutBoth = ((@(Get-UiLanguageSegment | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ',') + '/' + (@(Get-UiLanguageSegment -About | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ','))
-                        $out.AboutKept = [System.IO.File]::ReadAllText($settings)
+                        $out.AboutBoth = [string]$box.SelectedItem.Code
                         $out.AboutOpenAfterChoice = [string]$control.AboutPanel.Visibility
-                        $control.AboutLanguageFr.IsChecked = $true
-                        $out.AboutBack = ((@(Get-UiLanguageSegment | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ',') + '/' + (@(Get-UiLanguageSegment -About | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ','))
                         Show-UiLanguage -Language 'en'
                         $out.AboutEnglish = [string]$control.AboutOwner.Text
                         $out.AboutRowEnglish = [string]@($control.AboutList.ItemsSource)[1].Label
                         $out.AboutOpen = [string]$control.AboutPanel.Visibility
                         Hide-UiAbout
 
+                        # A second and a third choice in the pop-up, each kept in the file.
+                        $box.SelectedIndex = 2
+                        $out.BoxChosen = [string]$state.Language + '/' + [string]$box.SelectedItem.Code
+                        $out.BoxKept = [System.IO.File]::ReadAllText($settings)
+                        $box.SelectedIndex = 1
+                        $out.BoxBack = [string]$state.Language + '/' + [string]$box.SelectedItem.Code
+                        $out.BoxBackKept = [System.IO.File]::ReadAllText($settings)
+
                         # Right to left.
                         Show-UiLanguage -Language 'ar'
                         $out.FlowRtl = [string]$window.FlowDirection
-                        $out.CheckedRtl = (@(Get-UiLanguageSegment | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ',')
-                        $out.BoxFlow = (@('OutputFolderBox', 'OutputFolderText', 'TenantIdBox', 'SignInDaysBox', 'MaxSignInsBox', 'DnsServerBox', 'GraphInstallCommand', 'ExchangeInstallCommand', 'MessageDetailText', 'ReadyShape', 'MessageShape') | ForEach-Object { [string]$control[$_].FlowDirection } | Sort-Object -Unique) -join ','
+                        $out.CheckedRtl = [string]$box.SelectedItem.Code
+                        $out.BoxFlow = (@('OutputFolderBox', 'TenantIdBox', 'SignInDaysBox', 'MaxSignInsBox', 'DnsServerBox', 'GraphInstallCommand', 'ExchangeInstallCommand', 'MessageDetailText', 'ReadyShape', 'MessageShape') | ForEach-Object { [string]$control[$_].FlowDirection } | Sort-Object -Unique) -join ','
                         $out.TitleFlowRtl = [string]$control.StartTitle.FlowDirection
                         $control.TenantIdBox.Text = ''
                         Hide-UiFieldProblem -Field TenantId
@@ -3822,7 +3934,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.RunLanguage = (@($state.Run.PowerShell.Streams.Information | Where-Object { @($_.Tags) -contains 'TestLanguage' } | ForEach-Object { [string]$_.MessageData }) -join ',')
                         $out.RunTitleRtl = [string]$control.RunTitle.Text
                         $out.RunStepRtl = [string]$control.RunStepText.Text
-                        $out.UnmarkedRun = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
+                        $out.UnmarkedRun = (@(& $walk $control @('AboutTitle', 'StartTitle')) -join ' | ')
                         Show-UiLanguage -Language 'en'
                         $out.RunTitleEnglish = [string]$control.RunTitle.Text
                         $out.RunStepEnglish = [string]$control.RunStepText.Text
@@ -3858,7 +3970,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.HeadingOther = [string]$control.HeaderContext.Text
                         $out.SavedOther = [string]$control.OutputPathText.Text
                         $out.RowUnmarked = (@($control.ResultList.Items | ForEach-Object { $_.ListTitle; $_.StatusLabel; $_.AccessibleName; $_.GroupHeading } | Where-Object { -not ([string]$_).Contains($open) }) -join ' | ')
-                        $out.UnmarkedResult = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
+                        $out.UnmarkedResult = (@(& $walk $control @('AboutTitle', 'StartTitle')) -join ' | ')
                         Show-UiLanguage -Language 'en'
                         $out.ChosenIdBack = [string]$control.ResultList.SelectedItem.Id
                         $out.SummaryBack = [string]$control.ResultSummary.Text
@@ -3879,13 +3991,13 @@ Describe 'App window: the language changes at once, on every screen' {
     }
     It 'shows the picker when there is more than one language, each in its own name' -Skip:$NoWpf {
         $languageRun.PickerShown | Should -Be 'Visible'
-        $languageRun.Segments | Should -Be 'en=Visible:1,fr=Visible:0,ar=Visible:0'
+        $languageRun.Segments | Should -Be 'en:1,fr:0,ar:0'
         $languageRun.EnglishName | Should -BeExactly 'English'
         $languageRun.OtherName.Contains($open) | Should -BeTrue
         $languageRun.FlowEnglish | Should -Be 'LeftToRight'
     }
     It 'puts the start screen into the chosen language, with its open message and the problem next to a field' -Skip:$NoWpf {
-        $languageRun.StartEnglish | Should -BeExactly 'Check a Microsoft 365 tenant against the 24-point checklist'
+        $languageRun.StartEnglish | Should -BeExactly 'Reads the settings of a tenant and checks them against the 24-point checklist.'
         $languageRun.LanguageChosen | Should -Be 'fr'
         $languageRun.InUse | Should -Be 'fr'
         $languageRun.FlowOther | Should -Be 'LeftToRight'
@@ -3924,15 +4036,18 @@ Describe 'App window: the language changes at once, on every screen' {
         $languageRun.AboutRowEnglish | Should -BeExactly 'Made by'
         $languageRun.AboutOpen | Should -Be 'Visible'
     }
-    It 'changes the language from the About sheet, keeps the two pickers the same, and keeps the choice' -Skip:$NoWpf {
-        $languageRun.AboutPickerShown | Should -Be 'Visible'
-        $languageRun.AboutSegments | Should -Be 'en=Visible:0,fr=Visible:1,ar=Visible:0'
+    It 'keeps the pop-up on the language in use, also when it changes while the About sheet is open' -Skip:$NoWpf {
+        $languageRun.AboutSegments | Should -BeExactly 'fr'
         $languageRun.AboutChosen | Should -BeExactly 'ar'
         $languageRun.AboutFlow | Should -Be 'RightToLeft'
-        $languageRun.AboutBoth | Should -BeExactly 'ar/ar'
-        (ConvertFrom-Json -InputObject $languageRun.AboutKept).language | Should -BeExactly 'ar'
+        $languageRun.AboutBoth | Should -BeExactly 'ar'
         $languageRun.AboutOpenAfterChoice | Should -Be 'Visible'
-        $languageRun.AboutBack | Should -BeExactly 'fr/fr'
+    }
+    It 'changes the language with each choice in the pop-up, and keeps each choice' -Skip:$NoWpf {
+        $languageRun.BoxChosen | Should -BeExactly 'ar/ar'
+        (ConvertFrom-Json -InputObject $languageRun.BoxKept).language | Should -BeExactly 'ar'
+        $languageRun.BoxBack | Should -BeExactly 'fr/fr'
+        (ConvertFrom-Json -InputObject $languageRun.BoxBackKept).language | Should -BeExactly 'fr'
     }
     It 'turns the window round for a language that runs right to left, and keeps paths, IDs and shapes as they are' -Skip:$NoWpf {
         $languageRun.FlowRtl | Should -Be 'RightToLeft'

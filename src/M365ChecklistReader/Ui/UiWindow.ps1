@@ -68,8 +68,6 @@ function Initialize-UiWindow {
         Issue             = @()
         Copied            = ''
         MemoryNote        = $null
-        # How the start screen is arranged for the size of the window.
-        StartLayout       = 'Wide'
     }
 
     # Keep the window inside the screen. At 200% scaling a small screen has less room than the window asks for.
@@ -108,7 +106,7 @@ function Add-UiHandler {
     $control.GraphCopyButton.Add_Click({ try { Copy-UiInstallCommand -Key Graph } catch { Show-UiError -ErrorObject $_ } })
     $control.ExchangeCopyButton.Add_Click({ try { Copy-UiInstallCommand -Key Exchange } catch { Show-UiError -ErrorObject $_ } })
     $control.BrowseButton.Add_Click({ try { Select-UiOutputFolder } catch { Show-UiError -ErrorObject $_ } })
-    $control.EditFolderButton.Add_Click({ try { Show-UiFolderEditor } catch { Show-UiError -ErrorObject $_ } })
+
     $control.OutputFolderBox.Add_TextChanged({ try { Show-UiOutputFolder } catch { Show-UiError -ErrorObject $_ } })
 
     $control.SkipExchangeBox.Add_Click({ try { Show-UiOptionSummary; Show-UiReadyState } catch { Show-UiError -ErrorObject $_ } })
@@ -130,35 +128,14 @@ function Add-UiHandler {
     $control.MessageAction2.Add_Click({ try { Invoke-UiMessageAction -Name ([string]$script:UiState.Control.MessageAction2.Tag) } catch { Show-UiError -ErrorObject $_ } })
     $control.CancelButton.Add_Click({ try { Invoke-UiCancelRequest } catch { Show-UiError -ErrorObject $_ } })
 
-    # The language picker. Choosing a language puts the whole window into it at once.
-    # There are two: one on the start screen and one in the About sheet.
-    foreach ($segment in @(@(Get-UiLanguageSegment) + @(Get-UiLanguageSegment -About))) {
-        $segment.Add_Checked({ try { Invoke-UiLanguageChoice -Language ([string]$args[0].Tag) } catch { Show-UiError -ErrorObject $_ } })
-    }
-    $control.AboutLanguagePanel.Add_PreviewKeyDown({
+    # The language pop-up in the toolbar. Choosing a language puts the whole window into it at once.
+    $control.LanguageBox.Add_SelectionChanged({
             try {
-                $step = Get-UiArrowStep -Key ([string]$args[1].Key) -RightToLeft ([string]$script:UiState.Window.FlowDirection -eq 'RightToLeft')
-                if ($step -ne 0) {
-                    Select-UiSegment -Segment @(Get-UiLanguageSegment -About) -Step $step
-                    $args[1].Handled = $true
-                }
+                $chosen = $script:UiState.Control.LanguageBox.SelectedItem
+                if ($null -ne $chosen) { Invoke-UiLanguageChoice -Language ([string]$chosen.Code) }
             }
             catch { Show-UiError -ErrorObject $_ }
         })
-    $control.AboutLanguagePanel.Add_GotKeyboardFocus({ try { Show-UiFocusedSegment -Panel $script:UiState.Control.AboutLanguagePanel -Segment @(Get-UiLanguageSegment -About) } catch { Show-UiError -ErrorObject $_ } })
-    $control.AboutLanguagePanel.Add_GotFocus({ try { Show-UiFocusedSegment -Panel $script:UiState.Control.AboutLanguagePanel -Segment @(Get-UiLanguageSegment -About) } catch { Show-UiError -ErrorObject $_ } })
-    $control.LanguagePanel.Add_PreviewKeyDown({
-            try {
-                $step = Get-UiArrowStep -Key ([string]$args[1].Key) -RightToLeft ([string]$script:UiState.Window.FlowDirection -eq 'RightToLeft')
-                if ($step -ne 0) {
-                    Select-UiSegment -Segment @(Get-UiLanguageSegment) -Step $step
-                    $args[1].Handled = $true
-                }
-            }
-            catch { Show-UiError -ErrorObject $_ }
-        })
-    $control.LanguagePanel.Add_GotKeyboardFocus({ try { Show-UiFocusedSegment -Panel $script:UiState.Control.LanguagePanel -Segment @(Get-UiLanguageSegment) } catch { Show-UiError -ErrorObject $_ } })
-    $control.LanguagePanel.Add_GotFocus({ try { Show-UiFocusedSegment -Panel $script:UiState.Control.LanguagePanel -Segment @(Get-UiLanguageSegment) } catch { Show-UiError -ErrorObject $_ } })
 
     foreach ($tile in @(Get-UiTile)) {
         $tile.Add_Checked({ try { Show-UiResultList } catch { Show-UiError -ErrorObject $_ } })
@@ -296,48 +273,13 @@ function Show-UiLayout {
     if ($height -le 0) { $height = $window.Height }
     $layout = Get-UiLayout -Width $width -Height $height
 
-    $state.StartLayout = [string]$layout.Start
-    $control.StartPanel.Tag = [string]$layout.Start
-    Show-UiStartFit
+    # The start screen is one column that fits the smallest window, so only the
+    # results screen has more than one arrangement.
     # A window that is wide enough keeps 'Long' until Show-UiResultFit says otherwise.
     if ([string]$layout.Result -eq 'Narrow' -or [string]$control.ResultPanel.Tag -eq 'Narrow') {
         $control.ResultPanel.Tag = [string]$layout.Result
     }
     Show-UiResultFit
-    if ($layout.Short) {
-        $control.TrustGrid.Tag = 'Short'
-        $control.TrustGrid.Columns = 3
-        $control.StartTitle.FontSize = 20
-        $control.StartLede.Visibility = 'Collapsed'
-        $control.StartColumn.Margin = '24,14,24,16'
-    }
-    else {
-        $control.TrustGrid.Tag = 'Tall'
-        $control.TrustGrid.Columns = $(if ($layout.Start -eq 'Narrow') { 1 } else { 3 })
-        $control.StartTitle.FontSize = 24
-        $control.StartLede.Visibility = 'Visible'
-        $control.StartColumn.Margin = '24,24,24,24'
-    }
-}
-
-function Show-UiStartFit {
-    # On the start screen, in a window that shows each action beside its words:
-    # puts the button under the words when its label is so long that the words
-    # would be squeezed. See Get-UiStartFit.
-    param()
-
-    $state = $script:UiState
-    $control = $state.Control
-    if ($state.Screen -ne 'Start' -or [string]$state.StartLayout -ne 'Wide' -or $control.StartPanel.ActualWidth -le 0) {
-        return
-    }
-    $control.StartPanel.Tag = 'Wide'
-    $state.Window.UpdateLayout()
-    $fit = Get-UiStartFit -TextWidth $control.LiveTitle.ActualWidth
-    if ($fit -ne 'Wide') {
-        $control.StartPanel.Tag = $fit
-        $state.Window.UpdateLayout()
-    }
 }
 
 function Show-UiResultFit {
@@ -374,7 +316,7 @@ function Show-UiScreen {
         $control.HeaderContext.Text = ''
     }
     # A message is as wide as the column of the screen it sits above.
-    if ($Name -eq 'Result') { $control.MessagePanel.MaxWidth = 100000 } else { $control.MessagePanel.MaxWidth = 760 }
+    $control.MessagePanel.MaxWidth = @{ Start = 520; Run = 760; Result = 100000 }[$Name]
 
     # A screen that has just been shown must be laid out before it can take the focus.
     $script:UiState.Window.UpdateLayout()
@@ -384,7 +326,6 @@ function Show-UiScreen {
     # Cancel, so that Enter or Space cannot stop a read by accident. Enter presses
     # 'Read a tenant' on the start screen only.
     $control.ReadButton.IsDefault = ($Name -eq 'Start')
-    Show-UiStartFit
     Show-UiResultFit
     $focus = @{ Start = $control.ReadButton; Run = $control.RunStepText; Result = $control.ResultSummary }
     [void]$focus[$Name].Focus()
@@ -395,7 +336,7 @@ function Get-UiAboutCover {
     param()
 
     $control = $script:UiState.Control
-    return @($control.HeaderBar, $control.MessagePanel, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
+    return @($control.Toolbar, $control.MessagePanel, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
 }
 
 function Show-UiAbout {
@@ -461,10 +402,7 @@ function Show-UiStart {
         $state.DefaultOutputPath = [string]$next.Path
         $box.Text = $state.DefaultOutputPath
     }
-    # The box for typing a path is closed again, unless it shows a problem.
-    if ($control.OutputFolderError.Visibility -ne 'Visible') {
-        $control.EditFolderPanel.Visibility = 'Collapsed'
-    }
+
     $control.CopyNote.Visibility = 'Collapsed'
     $state.Copied = ''
     Show-UiOutputFolder
@@ -582,7 +520,7 @@ function Show-UiOutputFolder {
     $state = $script:UiState
     $control = $state.Control
     $path = ([string]$control.OutputFolderBox.Text).Trim()
-    $control.OutputFolderText.Text = $path
+
     Hide-UiFieldProblem -Field OutputPath
 
     $warning = Get-UiOutputFolderWarning -Path $path
@@ -594,16 +532,6 @@ function Show-UiOutputFolder {
     if ($synced -and (-not $wasShown -or $changed)) { Send-UiLiveNote -Element $control.SyncText }
     $showDefaultNote = ($state.DefaultRedirected -and $path -eq $state.DefaultOutputPath -and -not $synced)
     $control.DefaultFolderNote.Visibility = $(if ($showDefaultNote) { 'Visible' } else { 'Collapsed' })
-}
-
-function Show-UiFolderEditor {
-    # Shows the box in which a folder path can be typed.
-    param()
-
-    $control = $script:UiState.Control
-    $control.EditFolderPanel.Visibility = 'Visible'
-    [void]$control.OutputFolderBox.Focus()
-    $control.OutputFolderBox.SelectAll()
 }
 
 function Show-UiPrerequisite {
@@ -624,8 +552,8 @@ function Show-UiReadyState {
     $readiness = Get-UiReadyState -Prerequisite $state.Prerequisite -SkipExchange:$skipExchange
 
     $needed = ($readiness.State -eq 'SetupNeeded')
-    $shape = 'tick'
-    if ($needed) { $shape = 'triangle' }
+    $shape = 'status.pass'
+    if ($needed) { $shape = 'status.warning' }
     $control.ReadyShape.DataContext = [pscustomobject]@{ State = [string]$readiness.State; Shape = (Get-UiShape -Name $shape) }
     $control.ReadyText.Text = [string]$readiness.Text
     $control.SetupIntro.Text = [string]$readiness.Intro
@@ -708,8 +636,6 @@ function Select-UiOutputFolder {
         if ($start -ne '') { $dialog.SelectedPath = $start }
         if ([string]$dialog.ShowDialog() -eq 'OK') {
             $box.Text = $dialog.SelectedPath
-            # The folder is chosen. The box for typing a path has done its work.
-            $control.EditFolderPanel.Visibility = 'Collapsed'
         }
     }
     finally {
@@ -752,7 +678,7 @@ function Show-UiMessage {
     $state.Message = $Message
     $level = 'Error'
     if ($null -ne $Message.PSObject.Properties['Level'] -and -not [string]::IsNullOrWhiteSpace([string]$Message.Level)) { $level = [string]$Message.Level }
-    $shape = @{ Error = 'diamond'; Warning = 'triangle'; Info = 'info' }[$level]
+    $shape = @{ Error = 'status.error'; Warning = 'status.warning'; Info = 'status.info' }[$level]
     $control.MessagePanel.DataContext = [pscustomobject]@{ Level = $level; Shape = (Get-UiShape -Name $shape) }
 
     $control.MessageDetailText.Text = [string]$Message.Detail
@@ -959,7 +885,7 @@ function Show-UiOptionProblem {
         if ($null -eq $part) { continue }
         $part.Problem.Text = [string]$issue.Problem
         $part.Problem.Visibility = 'Visible'
-        if ($part.InOptions) { $control.OptionsExpander.IsExpanded = $true } else { $control.EditFolderPanel.Visibility = 'Visible' }
+        if ($part.InOptions) { $control.OptionsExpander.IsExpanded = $true }
         if ($null -eq $first) { $first = $part }
     }
     # The first problem, as a message of the table where it is one.
@@ -1161,7 +1087,7 @@ function Show-UiResult {
     # With no HTML report, opening the folder is the main action.
     $hasReport = (Test-UiReportOffered -OutputPath $OutputPath -WroteReport:$WroteReport)
     $control.OpenReportButton.Visibility = $(if ($hasReport) { 'Visible' } else { 'Collapsed' })
-    $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Secondary' } else { 'Button.Primary' }))
+    $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Plain' } else { 'Button.Prominent' }))
     # A snapshot that was opened to look at has no folder yet. Saving is a choice.
     $control.OpenFolderButton.Visibility = $(if ($viewOnly) { 'Collapsed' } else { 'Visible' })
     $control.SaveReportButton.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
@@ -1335,18 +1261,6 @@ function Close-UiSession {
     $script:UiState = $null
 }
 
-function Get-UiLanguageSegment {
-    # The segments of a language picker, in the order they are shown: those of
-    # the start screen, or with -About those of the About sheet.
-    param([switch]$About)
-
-    $control = $script:UiState.Control
-    if ($About) {
-        return @($control.AboutLanguageEn, $control.AboutLanguageFr, $control.AboutLanguageAr)
-    }
-    return @($control.LanguageEn, $control.LanguageFr, $control.LanguageAr)
-}
-
 function Get-UiCopiedText {
     # What the set-up card says after the command of a module was copied.
     param([Parameter(Mandatory = $true)]$Row)
@@ -1391,23 +1305,16 @@ function Show-UiLanguage {
     $rightToLeft = ([string](Get-LanguageInfo -Language $code).Direction -eq 'rtl')
     $state.Window.FlowDirection = $(if ($rightToLeft) { 'RightToLeft' } else { 'LeftToRight' })
 
-    # Each picker names each language in its own words. It is shown when there is
+    # The pop-up names each language in its own words. It is shown when there is
     # more than one language to choose from.
-    foreach ($segment in @(@(Get-UiLanguageSegment) + @(Get-UiLanguageSegment -About))) {
-        $entry = @($choice | Where-Object { [string]$_.Code -ceq [string]$segment.Tag }) | Select-Object -First 1
-        if ($null -eq $entry) {
-            $segment.Visibility = 'Collapsed'
-            $segment.IsChecked = $false
-        }
-        else {
-            $segment.Content = [string]$entry.Name
-            $segment.Visibility = 'Visible'
-            $segment.IsChecked = ([string]$entry.Code -ceq $code)
-        }
-        $segment.IsTabStop = ($segment.IsChecked -eq $true)
+    $box = $control.LanguageBox
+    if ($null -eq $box.ItemsSource) { $box.ItemsSource = $choice }
+    $at = 0
+    for ($index = 0; $index -lt $choice.Count; $index++) {
+        if ([string]$choice[$index].Code -ceq $code) { $at = $index }
     }
-    $control.LanguagePicker.Visibility = $(if ($choice.Count -gt 1) { 'Visible' } else { 'Collapsed' })
-    $control.AboutLanguagePicker.Visibility = $control.LanguagePicker.Visibility
+    $box.SelectedIndex = $at
+    $box.Visibility = $(if ($choice.Count -gt 1) { 'Visible' } else { 'Collapsed' })
 
     Show-UiWord
 }
@@ -1483,6 +1390,5 @@ function Show-UiWord {
         }
     }
     # Longer or shorter words can need another arrangement.
-    Show-UiStartFit
     Show-UiResultFit
 }

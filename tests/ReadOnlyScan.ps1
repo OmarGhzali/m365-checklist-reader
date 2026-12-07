@@ -472,6 +472,13 @@ function Get-XamlViolation {
         'RectangleGeometry', 'RepeatButton', 'RotateTransform', 'RowDefinition', 'ScrollViewer', 'Setter', 'SolidColorBrush'
         'StackPanel', 'Storyboard', 'Style', 'TextBlock', 'TextBox', 'Thickness', 'Thumb', 'ToggleButton', 'Track', 'Trigger'
         'UniformGrid', 'Viewbox', 'Window', 'WrapPanel'
+        # The pop-up button that chooses the language of the window: a ComboBox, the
+        # things in its list and the Popup that holds the list. A ComboBox shows what
+        # it is given and runs nothing.
+        'ComboBox', 'ComboBoxItem', 'Popup'
+        # The shadow under the tile of the app, under a sheet and under an open pop-up.
+        # It only draws.
+        'DropShadowEffect'
     )
     $extensions = @('Binding', 'DynamicResource', 'RelativeSource', 'StaticResource', 'TemplateBinding')
     $languageAttributes = @('Key', 'Name')
