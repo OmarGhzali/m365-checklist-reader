@@ -333,6 +333,28 @@ Describe 'The scanner holds the window code to its rules' {
             @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Graph.ps1').Count | Should -BeGreaterThan 0
         }
     }
+    It 'holds the write of the chosen language to its own file and form: <Name>' -ForEach @(
+        @{ Name = 'the form of the other file'; File = 'UiSettings.ps1'; Code = '[System.IO.File]::WriteAllText($memoryFile, $content, $encoding)' }
+        @{ Name = 'its form in the other file'; File = 'UiMemory.ps1'; Code = '[System.IO.File]::WriteAllText($settingsFile, $content, $encoding)' }
+        @{ Name = 'its form in the window file'; File = 'UiWindow.ps1'; Code = '[System.IO.File]::WriteAllText($settingsFile, $content, $encoding)' }
+        @{ Name = 'another file written'; File = 'UiSettings.ps1'; Code = '[System.IO.File]::WriteAllText($path, $content, $encoding)' }
+        @{ Name = 'other text written'; File = 'UiSettings.ps1'; Code = '[System.IO.File]::WriteAllText($settingsFile, $snapshot, $encoding)' }
+        @{ Name = 'a byte order mark'; File = 'UiSettings.ps1'; Code = '$encoding = [System.Text.UTF8Encoding]::new($true)' }
+        @{ Name = 'the file written with a command'; File = 'UiSettings.ps1'; Code = 'Set-Content -LiteralPath $settingsFile -Value $json' }
+        @{ Name = 'the file removed'; File = 'UiSettings.ps1'; Code = 'Remove-Item -LiteralPath $settingsFile' }
+        @{ Name = 'another folder made'; File = 'UiSettings.ps1'; Code = 'New-Item -ItemType Directory -Path $memoryFolder -ErrorAction Stop' }
+        @{ Name = 'its folder made from the other file'; File = 'UiMemory.ps1'; Code = 'New-Item -ItemType Directory -Path $settingsFolder -ErrorAction Stop' }
+        @{ Name = 'the folder made with -Force'; File = 'UiSettings.ps1'; Code = 'New-Item -ItemType Directory -Path $settingsFolder -Force' }
+    ) {
+        @(Get-ReadOnlyViolation -ScriptText $Code -FileName $File -RuleSet Ui).Count | Should -BeGreaterThan 0
+    }
+    It 'accepts the two exact forms of the chosen language in its one file, and not in the rest of the module' {
+        foreach ($code in @('[System.IO.File]::WriteAllText($settingsFile, $content, $encoding)', 'New-Item -ItemType Directory -Path $settingsFolder -ErrorAction Stop | Out-Null')) {
+            (@(Get-ReadOnlyViolation -ScriptText $code -FileName 'UiSettings.ps1' -RuleSet Ui) -join "`n") | Should -BeNullOrEmpty
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'UiSettings.ps1').Count | Should -BeGreaterThan 0
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Graph.ps1').Count | Should -BeGreaterThan 0
+        }
+    }
     It 'does not give the additions to the rest of the module' {
         foreach ($code in @('Start-Process -FilePath $target', 'Add-Type -AssemblyName PresentationFramework', 'Import-Module -Name $ManifestPath -ErrorAction Stop', '[System.Windows.Clipboard]::SetText($t)', '[powershell]::Create()')) {
             foreach ($file in @('Open-UiLocalPath.ps1', 'Show-M365ChecklistReader.ps1', 'UiRun.ps1', 'Graph.ps1')) {

@@ -143,6 +143,41 @@ function Get-UiLayout {
     }
 }
 
+function Get-UiStartFit {
+    # Whether the words of an action on the start screen have room beside its
+    # button. 'Wide' when they have. 'Narrow' when the button, which is as wide
+    # as its label needs, leaves the words too little room: the button then goes
+    # under the words. -TextWidth is the width the words have beside the button.
+    param([double]$TextWidth)
+
+    if ($TextWidth -gt 0 -and $TextWidth -lt 220) { return 'Narrow' }
+    return 'Wide'
+}
+
+function Get-UiResultFit {
+    # Whether the list and the detail of the results fit under the words above
+    # them, in a window that shows them side by side. 'Wide' when they fit:
+    # nothing scrolls but the list and the detail. 'Long' when they do not, as
+    # can happen in a language with longer words: the page then scrolls, and the
+    # list and the detail keep a height that can be used.
+    # -Body is the height the list has now, -Viewport what the screen shows and
+    # -Extent the height of everything on it.
+    param(
+        [Parameter(Mandatory = $true)][string]$Now,
+        [double]$Body,
+        [double]$Viewport,
+        [double]$Extent
+    )
+
+    if ($Now -eq 'Long') {
+        # Back only when there is clear room, so that the screen does not flip.
+        if (($Viewport - ($Extent - $Body)) -ge 240) { return 'Wide' }
+        return 'Long'
+    }
+    if ($Body -lt 200) { return 'Long' }
+    return 'Wide'
+}
+
 function Get-UiMarkup {
     # The text of the window file, ready to load. The window file names how long its
     # two kinds of motion last. When Windows is set to show no animation, both are
@@ -163,25 +198,25 @@ function Get-UiAbout {
     # The web address is plain text. The app opens nothing on the web.
     param([string]$Version = [string]$script:ToolVersion)
 
-    $owner = 'Nexa Core Security'
-    $row = [ordered]@{
-        'Version'   = $Version
-        'Made by'   = $owner
-        'Copyright' = "(c) 2026 $owner"
-        'Licence'   = 'MIT licence. The full text is in the LICENSE file.'
-        'Website'   = 'www.nexa-coresolutions.com'
-    }
+    # The version and the address run left to right in every language.
+    $row = @(
+        @{ Label = (Get-UiText -Id 'ui.about.label.version'); Value = (Get-UiText -Id 'text.value' -Value (ConvertTo-LtrValue -Text $Version)) }
+        @{ Label = (Get-UiText -Id 'ui.about.label.madeBy'); Value = (Get-UiText -Id 'ui.about.value.owner') }
+        @{ Label = (Get-UiText -Id 'ui.about.label.copyright'); Value = (Get-UiText -Id 'ui.about.value.copyright') }
+        @{ Label = (Get-UiText -Id 'ui.about.label.licence'); Value = (Get-UiText -Id 'ui.about.value.licence') }
+        @{ Label = (Get-UiText -Id 'ui.about.label.website'); Value = (Get-UiText -Id 'text.value' -Value (ConvertTo-LtrValue -Text 'www.nexa-coresolutions.com')) }
+    )
     return [pscustomobject][ordered]@{
-        Title = 'Microsoft 365 Checklist Reader'
-        Owner = "Made and owned by $owner."
-        Row   = @(foreach ($label in $row.Keys) {
+        Title = [string]$script:ProductName
+        Owner = (Get-UiText -Id 'ui.about.owner')
+        Row   = @(foreach ($entry in $row) {
                 [pscustomobject][ordered]@{
-                    Label          = [string]$label
-                    Value          = [string]$row[$label]
-                    AccessibleName = "$($label): $($row[$label])"
+                    Label          = [string]$entry.Label
+                    Value          = [string]$entry.Value
+                    AccessibleName = (Get-UiText -Id 'text.label' -Value ([string]$entry.Label), ([string]$entry.Value))
                 }
             })
-        Note  = 'This app only reads. It makes no update check and sends no usage data. It is not made, endorsed or supported by Microsoft.'
+        Note  = (Get-UiText -Id 'ui.about.note')
     }
 }
 
@@ -313,7 +348,10 @@ function Get-UiSnapshotStartFolder {
 function Get-UiSnapshotFilter {
     # The kinds of file the picker for a saved snapshot shows. The first one shows
     # snapshots only, so that results.json, which is not a snapshot, is not offered.
-    return 'Saved snapshots (snapshot*.json)|snapshot*.json|All JSON files (*.json)|*.json'
+    # The bar parts the names from the patterns, so a name must not hold one.
+    $snapshots = (Get-UiText -Id 'ui.snapshot.filter.snapshots').Replace('|', '')
+    $json = (Get-UiText -Id 'ui.snapshot.filter.json').Replace('|', '')
+    return ($snapshots + '|snapshot*.json|' + $json + '|*.json')
 }
 
 function Get-UiSavedText {
@@ -324,16 +362,16 @@ function Get-UiSavedText {
     )
 
     if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
-        return "Saved to $OutputPath"
+        return (Get-UiText -Id 'ui.result.savedTo' -Value (ConvertTo-LtrValue -Text $OutputPath))
     }
-    return "Opened from $SnapshotPath. Nothing has been written."
+    return (Get-UiText -Id 'ui.result.openedFrom' -Value (ConvertTo-LtrValue -Text $SnapshotPath))
 }
 
 function Get-UiSaveTargetText {
     # Says where 'Save a report' would write, before the person presses it.
     param([AllowEmptyString()][string]$Folder)
 
-    return "'Save a report' writes a report of this snapshot to $Folder. To choose another folder, go back to the start."
+    return (Get-UiText -Id 'ui.result.saveTarget' -Value (ConvertTo-LtrValue -Text $Folder))
 }
 
 function Test-UiReportOffered {
@@ -391,10 +429,10 @@ function Get-UiOutputFolderWarning {
 
     $folder = ([string]$Path).Trim()
     if ($folder -match '^\\\\(?!\?\\[A-Za-z]:)') {
-        return 'This folder is on another computer, so the report would be saved there and could be read by others who can open that folder. Choose another folder if it must stay on this computer.'
+        return (Get-UiText -Id 'ui.folder.warning.share')
     }
     if (Test-UiSyncedPath -Path $folder -SyncRoot $SyncRoot) {
-        return 'This folder is inside OneDrive, so the report would be copied to OneDrive. Choose another folder if it must stay on this computer.'
+        return (Get-UiText -Id 'ui.folder.warning.oneDrive')
     }
     return ''
 }
@@ -416,8 +454,8 @@ function Get-UiPrerequisite {
     param([object[]]$AvailableModule)
 
     $wanted = @(
-        @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = '2.0.0'; Purpose = 'Needed to read a tenant.' }
-        @{ Key = 'Exchange'; Name = 'ExchangeOnlineManagement'; MinimumVersion = '3.0.0'; Purpose = 'Needed for the mail checks, 16 to 18.' }
+        @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = '2.0.0' }
+        @{ Key = 'Exchange'; Name = 'ExchangeOnlineManagement'; MinimumVersion = '3.0.0' }
     )
     if (-not $PSBoundParameters.ContainsKey('AvailableModule')) {
         $AvailableModule = @(Get-Module -ListAvailable -Name @($wanted | ForEach-Object { $_.Name }) -ErrorAction SilentlyContinue)
@@ -435,23 +473,18 @@ function Get-UiPrerequisite {
         $found = ($null -ne $newest)
         $ready = ($found -and $newest -ge [version]$entry.MinimumVersion)
         $command = "Install-Module $($entry.Name) -Scope CurrentUser"
-        if ($ready) {
-            $statusText = "Found, version $newest. $($entry.Purpose)"
-        }
-        elseif ($found) {
-            $statusText = "Version $newest was found. Version $($entry.MinimumVersion) or later is needed. $($entry.Purpose)"
+        if ($found -and -not $ready) {
             $command = "$command -Force"
         }
-        else {
-            $statusText = "Not found. $($entry.Purpose)"
-        }
 
+        $version = $(if ($found) { [string]$newest } else { '' })
+        $statusText = Get-UiModuleStatusText -Row ([pscustomobject]@{ Key = [string]$entry.Key; Found = $found; Ready = $ready; Version = $version; MinimumVersion = [string]$entry.MinimumVersion })
         [pscustomobject][ordered]@{
             Key            = [string]$entry.Key
             Name           = [string]$entry.Name
             Found          = $found
             Ready          = $ready
-            Version        = $(if ($found) { [string]$newest } else { '' })
+            Version        = $version
             MinimumVersion = [string]$entry.MinimumVersion
             StatusText     = $statusText
             InstallCommand = $command
@@ -489,41 +522,43 @@ function Get-UiReadyState {
 
     $detail = New-Object 'System.Collections.Generic.List[string]'
     foreach ($row in $all) {
-        if ($row.Found) { $detail.Add("$($row.Name): version $($row.Version).") } else { $detail.Add("$($row.Name): not found.") }
+        $name = ConvertTo-LtrValue -Text ([string]$row.Name)
+        if ($row.Found) { $detail.Add((Get-UiText -Id 'ui.ready.detail.found' -Value $name, (ConvertTo-LtrValue -Text ([string]$row.Version)))) } else { $detail.Add((Get-UiText -Id 'ui.ready.detail.missing' -Value $name)) }
     }
-    $detail.Add("This app is running in $ShellName $ShellVersion.")
+    $shell = ConvertTo-LtrValue -Text $ShellName
+    $detail.Add((Get-UiText -Id 'ui.ready.detail.shell' -Value $shell, (ConvertTo-LtrValue -Text $ShellVersion)))
 
     $state = 'Ready'
-    $text = 'Ready to read'
+    $text = Get-UiText -Id 'ui.ready.ready'
     $intro = ''
-    # What PowerShell may ask during the install, so that nobody stops at a question.
-    $prompts = 'PowerShell may ask to install the NuGet provider, and may say that the repository PSGallery is untrusted. Answer Yes to both: PSGallery is the PowerShell Gallery, where Microsoft publishes these modules.'
     $offerSkip = $false
     if ($missing.Count -gt 0) {
         $state = 'SetupNeeded'
-        $text = 'Set-up needed. The steps are below.'
+        $text = Get-UiText -Id 'ui.ready.setup'
         if ($graphReady) {
-            $intro = 'The mail checks, 16 to 18, need one more PowerShell module from Microsoft. Install it, or skip the mail checks and read the rest of the tenant.'
+            $intro = Get-UiText -Id 'ui.ready.intro.mail'
             $offerSkip = $true
         }
         elseif ($missing.Count -eq 1) {
-            $intro = 'Reading a tenant needs a PowerShell module from Microsoft. Opening a saved snapshot does not.'
+            $intro = Get-UiText -Id 'ui.ready.intro.one'
         }
         else {
-            $intro = 'Reading a tenant needs two PowerShell modules from Microsoft. Opening a saved snapshot needs neither.'
+            $intro = Get-UiText -Id 'ui.ready.intro.two'
         }
+        # Then what PowerShell may ask during the install, so that nobody stops at a question.
+        $intro = Get-UiText -Id 'text.join2' -Value $intro, (Get-UiText -Id 'ui.ready.prompts')
     }
     elseif ($SkipExchange -and -not $exchangeReady) {
-        $text = 'Ready to read. The mail checks, 16 to 18, will be skipped.'
+        $text = Get-UiText -Id 'ui.ready.readySkip'
     }
 
     return [pscustomobject][ordered]@{
         State       = $state
         Text        = $text
-        Intro       = $(if ($intro -eq '') { '' } else { "$intro $prompts" })
+        Intro       = $intro
         OfferSkip   = $offerSkip
         Missing     = @($missing | ForEach-Object { $_.Key })
-        InstallHelp = "This app does not install anything. Open $ShellName from the Start menu, paste the command and press Enter. Then choose 'Check again'."
+        InstallHelp = (Get-UiText -Id 'ui.ready.installHelp' -Value $shell)
         Detail      = ($detail.ToArray() -join "`n")
     }
 }
@@ -536,20 +571,15 @@ function Get-UiMissingModuleMessage {
     )
 
     $names = @(Get-ItemList $Missing | ForEach-Object { $_.Name })
-    $advice = "The app does not install anything. Open $ShellName from the Start menu, paste the command shown under 'Set-up for reading a tenant' and press Enter. Then choose 'Check again'."
+    $list = ConvertTo-ListValue -Item @($names | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
+    $shell = ConvertTo-LtrValue -Text $ShellName
+    $advice = Get-Message -Id 'ui.missing.advice' -Value $list, $shell
     $action = @('CheckAgain')
     if ($names -contains 'ExchangeOnlineManagement' -and $names -notcontains 'Microsoft.Graph.Authentication') {
-        $advice = "$advice Or skip the mail checks and read the rest of the tenant."
+        $advice = Get-Message -Id 'ui.missing.advice.skip' -Value $list, $shell
         $action = @('CheckAgain', 'SkipMail')
     }
-    return [pscustomobject][ordered]@{
-        Kind   = 'MissingModule'
-        Level  = 'Warning'
-        Title  = 'A PowerShell module is needed first'
-        Advice = "Missing: $($names -join ', '). $advice"
-        Detail = ''
-        Action = $action
-    }
+    return (Get-UiNote -Kind MissingModule -Level Warning -Title (Get-Message -Id 'ui.missing.title') -Advice $advice -Action $action)
 }
 
 function ConvertTo-UiRunParameter {
@@ -580,10 +610,10 @@ function ConvertTo-UiRunParameter {
     $fromSnapshot = -not [string]::IsNullOrWhiteSpace($SnapshotPath)
 
     if ([string]::IsNullOrWhiteSpace($folder)) {
-        $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = 'Choose a folder to save the report in.' })
+        $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Message = (Get-Message -Id 'ui.problem.folder.none') })
     }
     elseif ($folder -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)' -or $folder -match '[<>"|?*]' -or $folder.Substring(2) -match ':') {
-        $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = 'The folder must be a full path, such as C:\Users\you\Documents\M365 Checklist Reader. It must not hold any of these characters: < > " | ? *' })
+        $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Message = (Get-Message -Id 'ui.problem.folder.path' -Value (ConvertTo-LtrValue -Text 'C:\Users\you\Documents\M365 Checklist Reader'), (ConvertTo-LtrValue -Text '< > " | ? *')) })
     }
     else {
         # Every file the tool can write counts, also one that this run will not
@@ -591,7 +621,7 @@ function ConvertTo-UiRunParameter {
         # of this run.
         foreach ($name in @('results.json', 'report.md', 'snapshot.json', 'report.html')) {
             if (Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath $name)) {
-                $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Problem = "This folder already holds a file named $name. The app does not replace files. Choose a new or empty folder." })
+                $issue.Add([pscustomobject]@{ Field = 'OutputPath'; Message = (Get-Message -Id 'ui.problem.folder.holds' -Value (ConvertTo-LtrValue -Text $name)) })
                 break
             }
         }
@@ -599,24 +629,24 @@ function ConvertTo-UiRunParameter {
 
     if (-not $fromSnapshot) {
         if ($tenant -ne '' -and $tenant -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$') {
-            $issue.Add([pscustomobject]@{ Field = 'TenantId'; Problem = 'Type an ID such as 00000000-0000-0000-0000-000000000000, or a domain name such as example.com. Or leave it empty.' })
+            $issue.Add([pscustomobject]@{ Field = 'TenantId'; Message = (Get-Message -Id 'ui.problem.tenant' -Value (ConvertTo-LtrValue -Text '00000000-0000-0000-0000-000000000000'), (ConvertTo-LtrValue -Text 'example.com')) })
         }
         if ($daysText -eq '') { $daysText = '30' }
         if ($daysText -notmatch '^[0-9]{1,2}$' -or [int]$daysText -lt 1 -or [int]$daysText -gt 30) {
-            $issue.Add([pscustomobject]@{ Field = 'SignInLogDays'; Problem = 'Type a whole number from 1 to 30.' })
+            $issue.Add([pscustomobject]@{ Field = 'SignInLogDays'; Message = (Get-Message -Id 'ui.problem.days') })
         }
         else {
             $days = [int]$daysText
         }
         if ($maxText -eq '') { $maxText = '5000' }
         if ($maxText -notmatch '^[0-9]{1,6}$' -or [int]$maxText -lt 100 -or [int]$maxText -gt 100000) {
-            $issue.Add([pscustomobject]@{ Field = 'MaxSignIns'; Problem = 'Type a whole number from 100 to 100000.' })
+            $issue.Add([pscustomobject]@{ Field = 'MaxSignIns'; Message = (Get-Message -Id 'ui.problem.max') })
         }
         else {
             $max = [int]$maxText
         }
         if ($server -ne '' -and -not $SkipDns -and -not (Test-DnsServerName -Name $server)) {
-            $issue.Add([pscustomobject]@{ Field = 'DnsServer'; Problem = 'Type an IP address such as 192.0.2.53, or a host name such as dns.example.com. Or leave it empty.' })
+            $issue.Add([pscustomobject]@{ Field = 'DnsServer'; Message = (Get-Message -Id 'ui.problem.dns' -Value (ConvertTo-LtrValue -Text '192.0.2.53'), (ConvertTo-LtrValue -Text 'dns.example.com')) })
         }
     }
 
@@ -640,13 +670,17 @@ function ConvertTo-UiRunParameter {
         }
     }
 
+    # Each problem is a message of the table, and its words in the language in use.
+    $issues = @(foreach ($one in $issue) {
+            [pscustomobject]@{ Field = [string]$one.Field; Problem = (ConvertTo-UiShownText -Text (ConvertTo-MessageText -Message $one.Message)); Message = $one.Message }
+        })
     $first = $null
-    if ($issue.Count -gt 0) { $first = $issue[0] }
+    if ($issues.Count -gt 0) { $first = $issues[0] }
     return [pscustomobject][ordered]@{
-        Valid     = ($issue.Count -eq 0)
+        Valid     = ($issues.Count -eq 0)
         Problem   = $(if ($null -ne $first) { [string]$first.Problem } else { '' })
         Field     = $(if ($null -ne $first) { [string]$first.Field } else { '' })
-        Issue     = $issue.ToArray()
+        Issue     = $issues
         Parameter = $parameter
     }
 }
@@ -667,21 +701,31 @@ function Get-UiOptionSummary {
     )
 
     $part = New-Object 'System.Collections.Generic.List[string]'
-    if ($SkipExchange) { $part.Add('Skipping Exchange Online') }
-    elseif ($OlderExchangeSignIn) { $part.Add('Older sign-in window for Exchange Online') }
-    if ($SkipDns) { $part.Add('Skipping DNS lookups') }
-    if (-not $Html) { $part.Add('No HTML report') }
-    if (([string]$TenantId).Trim() -ne '') { $part.Add('Tenant chosen') }
-    if ($Remember) { $part.Add('Remembering the tenant') }
+    if ($SkipExchange) { $part.Add((Get-UiText -Id 'ui.summary.skipExchange')) }
+    elseif ($OlderExchangeSignIn) { $part.Add((Get-UiText -Id 'ui.summary.olderSignIn')) }
+    if ($SkipDns) { $part.Add((Get-UiText -Id 'ui.summary.skipDns')) }
+    if (-not $Html) { $part.Add((Get-UiText -Id 'ui.summary.noHtml')) }
+    if (([string]$TenantId).Trim() -ne '') { $part.Add((Get-UiText -Id 'ui.summary.tenant')) }
+    if ($Remember) { $part.Add((Get-UiText -Id 'ui.summary.remember')) }
+    # What was typed is shown as it is. A whole number chooses the plural form.
+    $number = 0
     $days = ([string]$SignInLogDays).Trim()
-    if ($days -ne '' -and $days -ne '30') { $part.Add("$days days of sign-in logs") }
-    $max = ([string]$MaxSignIns).Trim()
-    if ($max -ne '' -and $max -ne '5000') { $part.Add("At most $max sign-in entries") }
-    if (([string]$DnsServer).Trim() -ne '' -and -not $SkipDns) { $part.Add('Own DNS server') }
-    if ($part.Count -eq 0) {
-        return 'Standard settings'
+    if ($days -ne '' -and $days -ne '30') {
+        $count = $null
+        if ([int]::TryParse($days, [ref]$number)) { $count = $number }
+        $part.Add((Get-UiText -Id 'ui.summary.days' -Value $days -Count $count))
     }
-    return ($part.ToArray() -join '. ')
+    $max = ([string]$MaxSignIns).Trim()
+    if ($max -ne '' -and $max -ne '5000') {
+        $count = $null
+        if ([int]::TryParse($max, [ref]$number)) { $count = $number }
+        $part.Add((Get-UiText -Id 'ui.summary.max' -Value $max -Count $count))
+    }
+    if (([string]$DnsServer).Trim() -ne '' -and -not $SkipDns) { $part.Add((Get-UiText -Id 'ui.summary.dns')) }
+    if ($part.Count -eq 0) {
+        return (Get-UiText -Id 'ui.summary.standard')
+    }
+    return (Get-TextJoin -Item $part.ToArray() -Id 'ui.summary.join')
 }
 
 function Get-UiStatusStyle {
@@ -723,22 +767,25 @@ function ConvertTo-UiResultRow {
         if ($cis -match '^(?i)none\.?$') { $cis = '' }
         $licence = ([string]$item.Licence).Trim()
         if ($licence -match '^(?i)none\.?$') { $licence = '' }
-        $method = [string]$item.Automation
-        if (-not [string]::IsNullOrWhiteSpace([string]$item.DataSource)) {
-            $method = "$method. Data source: $($item.DataSource)"
-        }
+        $cis = Get-ReportCisText -Reference $cis
+        $automation = Get-AutomationLabel -Automation ([string]$item.Automation)
+        $source = [string]$item.DataSource
         # The same extra sentence about the method as the reports give.
+        $more = ''
         $definition = @((Get-ChecklistData).Checks | Where-Object { [string]$_.Id -eq [string]$item.Id }) | Select-Object -First 1
-        if ($null -ne $definition -and -not [string]::IsNullOrWhiteSpace([string]$definition.Method)) {
-            $method = "$method $($definition.Method)"
-        }
-        $listTitle = "$($item.Number). $($item.Title)"
+        if ($null -ne $definition -and -not [string]::IsNullOrWhiteSpace([string]$definition.Method)) { $more = [string]$definition.Method }
+        $hasSource = -not [string]::IsNullOrWhiteSpace($source)
+        if ($hasSource -and $more -ne '') { $method = Get-UiText -Id 'ui.result.method.more' -Value $automation, $source, $more }
+        elseif ($hasSource) { $method = Get-UiText -Id 'ui.result.method' -Value $automation, $source }
+        elseif ($more -ne '') { $method = Get-UiText -Id 'text.join2' -Value $automation, $more }
+        else { $method = $automation }
+        $listTitle = Get-UiText -Id 'text.numbered' -Value ([string]$item.Number), ([string]$item.Title)
 
-        [pscustomobject][ordered]@{
+        $row = [ordered]@{
             Id             = [string]$item.Id
             Number         = [int]$item.Number
             Group          = [string]$item.Group
-            GroupHeading   = "$($item.Group). $($item.GroupTitle)"
+            GroupHeading   = (Get-UiText -Id 'text.numbered' -Value ([string]$item.Group), ([string]$item.GroupTitle))
             Title          = [string]$item.Title
             ListTitle      = $listTitle
             SearchText     = $listTitle
@@ -755,8 +802,14 @@ function ConvertTo-UiResultRow {
             CisReference   = $cis
             Licence        = $licence
             Method         = $method
-            AccessibleName = "Check $listTitle Status: $label."
+            AccessibleName = (Get-UiText -Id 'ui.result.row.name' -Value $listTitle, $label)
         }
+        # The marks round a value that stays left to right, as the window knows them.
+        foreach ($name in @('GroupHeading', 'Title', 'ListTitle', 'SearchText', 'StatusLabel', 'Detail', 'Finding', 'NextStep', 'ToConfirm', 'CisReference', 'Licence', 'Method')) {
+            $row[$name] = ConvertTo-UiShownText -Text ([string]$row[$name])
+        }
+        $row['Evidence'] = @($evidence | ForEach-Object { ConvertTo-UiShownText -Text $_ })
+        [pscustomobject]$row
     }
 }
 
@@ -769,18 +822,16 @@ function Get-UiSummaryTile {
     $all = @(Get-ItemList $Result)
     [pscustomobject][ordered]@{
         Status         = 'All'
-        StatusLabel    = 'All'
+        StatusLabel    = (Get-UiText -Id 'ui.tile.all')
         Shape          = ''
         Count          = $all.Count
         Muted          = $false
         Enabled        = $true
-        AccessibleName = "All checks: $($all.Count)"
+        AccessibleName = (Get-UiText -Id 'ui.tile.all.name' -Value $all.Count)
     }
     foreach ($status in $script:StatusOrder) {
         $style = Get-UiStatusStyle -Status $status
         $count = @($all | Where-Object { [string]$_.Status -eq $status }).Count
-        $noun = 'checks'
-        if ($count -eq 1) { $noun = 'check' }
         [pscustomobject][ordered]@{
             Status         = $status
             StatusLabel    = $style.Label
@@ -788,7 +839,7 @@ function Get-UiSummaryTile {
             Count          = $count
             Muted          = ($count -eq 0)
             Enabled        = ($count -gt 0)
-            AccessibleName = "$($style.Label): $count $noun"
+            AccessibleName = (Get-UiText -Id 'ui.tile.name' -Value ([string]$style.Label), $count -Count $count)
         }
     }
 }
@@ -823,8 +874,7 @@ function Get-UiEvidenceView {
         return $all
     }
     $left = $all.Count - $Max
-    $note = "$left more lines are not shown here. The report has every line, and Copy copies every line."
-    if ($left -eq 1) { $note = '1 more line is not shown here. The report has every line, and Copy copies every line.' }
+    $note = Get-UiText -Id 'ui.evidence.more' -Value $left -Count $left
     return @($all | Select-Object -First $Max) + $note
 }
 
@@ -835,23 +885,23 @@ function Get-UiDetailCopyText {
 
     $line = New-Object 'System.Collections.Generic.List[string]'
     $line.Add([string]$Row.ListTitle)
-    $line.Add("Status: $($Row.StatusLabel)")
+    $line.Add((Get-UiText -Id 'ui.copy.status' -Value ([string]$Row.StatusLabel)))
     $line.Add('')
     $finding = [string]$Row.Finding
     if ([string]::IsNullOrWhiteSpace($finding)) { $finding = [string]$Row.Detail }
     $line.Add($finding)
     if (-not [string]::IsNullOrWhiteSpace([string]$Row.NextStep)) {
         $line.Add('')
-        $line.Add("Next step: $($Row.NextStep)")
+        $line.Add((Get-UiText -Id 'ui.copy.next' -Value ([string]$Row.NextStep)))
     }
     if (-not [string]::IsNullOrWhiteSpace([string]$Row.ToConfirm)) {
         $line.Add('')
-        $line.Add("Still to confirm: $($Row.ToConfirm)")
+        $line.Add((Get-UiText -Id 'ui.copy.confirm' -Value ([string]$Row.ToConfirm)))
     }
     $evidence = @(Get-ItemList $Row.Evidence)
     if ($evidence.Count -gt 0) {
         $line.Add('')
-        $line.Add('Evidence:')
+        $line.Add((Get-UiText -Id 'ui.copy.evidence'))
         foreach ($item in $evidence) { $line.Add("- $item") }
     }
     return ($line.ToArray() -join "`r`n")
@@ -863,11 +913,11 @@ function Get-UiResultDocument {
 
     $file = Join-Path -Path $OutputPath -ChildPath 'results.json'
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-        throw (Get-ToolFailure -Code ResultsNotFound -Message "The results file '$file' was not found.")
+        throw (Get-ToolFailure -Code ResultsNotFound -Message (Get-UiText -Id 'failure.resultsNotFound' -Value (ConvertTo-LtrValue -Text $file)))
     }
     $document = ConvertFrom-Json -InputObject (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
     if ($null -eq $document -or @(Get-ItemList $document.results).Count -eq 0) {
-        throw (Get-ToolFailure -Code ResultsEmpty -Message "The results file '$file' holds no results.")
+        throw (Get-ToolFailure -Code ResultsEmpty -Message (Get-UiText -Id 'failure.resultsEmpty' -Value (ConvertTo-LtrValue -Text $file)))
     }
     return $document
 }
@@ -880,6 +930,7 @@ function Get-UiResultHeading {
     $name = ''
     $domain = ''
     $when = ''
+    $date = $null
     if ($null -ne $Document) {
         if ($null -ne $Document.tenant) {
             $name = ([string]$Document.tenant.displayName).Trim()
@@ -890,10 +941,12 @@ function Get-UiResultHeading {
             $when = Get-ReportDateText $date
         }
     }
-    if ($name -eq '') { $name = 'Tenant name not recorded' }
-    if ($domain -ne '') { $name = "$name ($domain)" }
-    if ($when -eq '') { $when = 'date not recorded' }
-    return "$name. Read on $when."
+    if ($name -eq '') { $name = Get-UiText -Id 'ui.heading.noName' }
+    $domainValue = ConvertTo-LtrValue -Text $domain
+    if ($domain -ne '' -and $null -ne $date) { return (Get-UiText -Id 'ui.heading.full' -Value $name, $domainValue, $when) }
+    if ($domain -ne '') { return (Get-UiText -Id 'ui.heading.full.noDate' -Value $name, $domainValue) }
+    if ($null -ne $date) { return (Get-UiText -Id 'ui.heading.noDomain' -Value $name, $when) }
+    return (Get-UiText -Id 'ui.heading.noDomain.noDate' -Value $name)
 }
 
 function Get-UiSignedOutText {
@@ -904,7 +957,7 @@ function Get-UiSignedOutText {
     if ($names.Count -eq 0) {
         return ''
     }
-    return "You have been signed out of $($names -join ' and ') in this app."
+    return (Get-UiText -Id 'ui.result.signedOut' -Value (Get-TextList -Item $names))
 }
 
 function Get-UiStepRow {
@@ -923,7 +976,7 @@ function Get-UiStepRow {
 
     $steps = @(Get-ItemList $Plan)
     for ($index = 0; $index -lt $steps.Count; $index++) {
-        $text = [string]$steps[$index].Text
+        $text = Get-UiStepText -Step $steps[$index]
         $noteText = ''
         if ($Note.ContainsKey($index)) { $noteText = [string]$Note[$index] }
         $state = 'Pending'
@@ -931,15 +984,18 @@ function Get-UiStepRow {
         elseif ($index -lt $CurrentIndex -or $Finished) { $state = 'Done' }
         elseif ($index -eq $CurrentIndex) { $state = 'Current' }
         if ($state -eq 'Done' -and $noteText -ne '') { $state = 'Problem' }
-        if ($state -eq 'NotRun' -and $noteText -eq '') { $noteText = 'Not read.' }
+        if ($state -eq 'NotRun' -and $noteText -eq '') { $noteText = Get-UiText -Id 'ui.step.notRead' }
 
         switch ($state) {
-            'Done' { $shape = 'tick'; $said = 'Finished.' }
-            'Current' { $shape = 'arc'; $said = 'In progress.' }
-            'Problem' { $shape = 'triangle'; $said = 'Finished, with a note.' }
-            'NotRun' { $shape = 'dash'; $said = 'Passed over.' }
-            default { $shape = 'circle'; $said = 'Not started.' }
+            'Done' { $shape = 'tick' }
+            'Current' { $shape = 'arc' }
+            'Problem' { $shape = 'triangle' }
+            'NotRun' { $shape = 'dash' }
+            default { $shape = 'circle' }
         }
+        $said = Get-UiText -Id "ui.step.state.$state"
+        $name = Get-UiText -Id 'ui.step.name' -Value ($index + 1), $steps.Count, $text, $said
+        if ($noteText -ne '') { $name = Get-UiText -Id 'ui.step.name.note' -Value ($index + 1), $steps.Count, $text, $said, $noteText }
         [pscustomobject][ordered]@{
             Index          = $index
             Text           = $text
@@ -947,7 +1003,7 @@ function Get-UiStepRow {
             Shape          = (Get-UiShape -Name $shape)
             Note           = $noteText
             Animate        = ($state -eq 'Current' -and [bool]$Animate)
-            AccessibleName = ("Step $($index + 1) of $($steps.Count). $text $said $noteText").Trim()
+            AccessibleName = $name.Trim()
         }
     }
 }
@@ -1029,23 +1085,9 @@ function Get-UiQuestion {
     param([Parameter(Mandatory = $true)][ValidateSet('CancelRead', 'CloseDuringRead')][string]$Kind)
 
     if ($Kind -eq 'CancelRead') {
-        return [pscustomobject][ordered]@{
-            Kind   = 'CancelRead'
-            Level  = 'Warning'
-            Title  = 'Stop the read?'
-            Advice = 'You have signed in, and nothing has been saved yet. If you stop now, you sign in again for the next read. Stopping changes nothing in the tenant, and this app signs you out.'
-            Detail = ''
-            Action = @('StopRead', 'KeepReading')
-        }
+        return (Get-UiNote -Kind CancelRead -Level Warning -Title (Get-Message -Id 'ui.question.cancel.title') -Advice (Get-Message -Id 'ui.question.cancel.advice') -Action @('StopRead', 'KeepReading'))
     }
-    return [pscustomobject][ordered]@{
-        Kind   = 'CloseDuringRead'
-        Level  = 'Warning'
-        Title  = 'A read is still going. Stop it and close?'
-        Advice = 'Nothing has been saved yet. Stopping changes nothing in the tenant. If you have signed in, this app signs you out.'
-        Detail = ''
-        Action = @('StopAndClose', 'KeepReading')
-    }
+    return (Get-UiNote -Kind CloseDuringRead -Level Warning -Title (Get-Message -Id 'ui.question.close.title') -Advice (Get-Message -Id 'ui.question.close.advice') -Action @('StopAndClose', 'KeepReading'))
 }
 
 function Get-UiSignInCardText {
@@ -1054,11 +1096,10 @@ function Get-UiSignInCardText {
     param([object[]]$Plan)
 
     $count = @(Get-ItemList $Plan | Where-Object { $_.SignIn }).Count
-    $where = 'If you cannot see it, look behind this window or on the taskbar.'
     if ($count -ge 2) {
-        return "There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. A Microsoft sign-in window should open for each. $where"
+        return (Get-UiText -Id 'ui.run.signIn.two')
     }
-    return "A Microsoft sign-in window should open. $where"
+    return (Get-UiText -Id 'ui.run.signIn.one')
 }
 
 function Get-UiRunNotice {
@@ -1071,24 +1112,14 @@ function Get-UiRunNotice {
     # Two sentences are always in view: what will be missing, and the choice the
     # person has. The rest is behind 'More about this', so that the list of steps
     # keeps its room.
-    $text = 'The mail checks, 14 and 16 to 18, will be missing or incomplete in this report. You can let the read finish, because every other check is still read, or choose Cancel and read again.'
-    switch ($Code) {
-        'SignInCancelled' {
-            $title = 'The sign-in to Exchange Online did not finish'
-            $more = "Microsoft's sign-in window reported the sign-in as cancelled. That also happens when the window closes by itself, which has been seen with a passkey. When you read again, you can choose another sign-in method at the Exchange Online sign-in, or tick 'Use the older sign-in window for Exchange Online' under Options first. That is something to try. It is not known to help."
-        }
-        'ExchangeOtherTenant' {
-            $title = 'Exchange Online is signed in to another tenant'
-            $more = 'Nothing is read from Exchange Online, so that the mail of another tenant cannot get into this report. The report will say what to do.'
-        }
-        'ExchangeTenantUnknown' {
-            $title = 'The tenant of the Exchange Online session is not known'
-            $more = 'Nothing is read from Exchange Online, because the tool could not tell which tenant its session is for. The report will say what to do.'
-        }
-        default {
-            $title = 'Exchange Online could not be reached'
-            $more = ''
-        }
+    $text = Get-UiText -Id 'ui.notice.text'
+    if (@('SignInCancelled', 'ExchangeOtherTenant', 'ExchangeTenantUnknown') -contains $Code) {
+        $title = Get-UiText -Id "ui.notice.$Code.title"
+        $more = Get-UiText -Id "ui.notice.$Code.more"
+    }
+    else {
+        $title = Get-UiText -Id 'ui.notice.other.title'
+        $more = ''
     }
     return [pscustomobject][ordered]@{
         Code  = [string]$Code
@@ -1108,13 +1139,7 @@ function Get-UiResultNotice {
         return $null
     }
     $problem = Get-SectionProblem -Section ([pscustomobject]@{ reason = ''; code = 'SignInCancelled' })
-    return [pscustomobject][ordered]@{
-        Level  = 'Warning'
-        Title  = 'The mail checks, 14 and 16 to 18, are missing or incomplete'
-        Advice = [string]$problem.Full
-        Detail = ''
-        Action = @()
-    }
+    return (Get-UiNote -Kind ResultNotice -Level Warning -Title (Get-Message -Id 'ui.result.mailMissing.title') -Advice ([string]$problem.Full))
 }
 
 function Get-UiErrorText {
@@ -1166,8 +1191,9 @@ function ConvertTo-UiErrorMessage {
 
     $detail = ConvertTo-SafeMessage -Text $Message -MaxLength 2000
     $action = @()
-    $title = 'Something went wrong'
-    $advice = 'Try again. If it happens again, tell the person who gave you this app. Open Technical details below and copy the text for them, but leave out anything that names your tenant.'
+    # The name of the pair of entries of the table that holds the words.
+    $words = 'unknown'
+    $values = @()
 
     # First by code and by the name of the failure. Both are the same in every
     # language. The words of a message are matched only after that, and only for
@@ -1193,90 +1219,66 @@ function ConvertTo-UiErrorMessage {
 
     if ($kind -eq 'SnapshotNotValid') {
         $action = @('ChooseFile')
-        $title = 'That file is not a snapshot this app can read'
-        $advice = 'Choose the file named snapshot.json from a folder that this tool saved a report in. A report cannot be opened here. A snapshot from a newer version of the tool needs that version.'
+        $words = 'snapshotNotValid'
     }
     elseif ($kind -eq 'SnapshotIsResults') {
         $kind = 'SnapshotNotValid'
         $action = @('ChooseFile')
-        $title = 'That file holds results, not a snapshot'
-        $advice = 'You chose results.json. Choose the file named snapshot.json from the same folder.'
+        $words = 'snapshotIsResults'
     }
     elseif ($kind -eq 'FolderHoldsReport') {
         $kind = 'OutputFolder'
         $action = @('ChangeFolder')
-        $title = 'The folder already holds a report'
-        $advice = 'The app does not replace files. Choose a new or empty folder, then try again.'
+        $words = 'folderHoldsReport'
     }
     elseif ($kind -eq 'OutputFolder') {
         $action = @('ChangeFolder')
-        $title = 'The report cannot be saved in that folder'
-        $advice = 'Choose another folder, then try again. Check that the folder is not read-only and that the disk is not full. Nothing was read from the tenant.'
+        $words = 'outputFolder'
     }
     elseif ($kind -eq 'MissingModule') {
         $action = @('CheckAgain')
-        $title = 'A PowerShell module is needed first'
-        $advice = "Look at 'Set-up for reading a tenant' on the start screen. Install the module with the command shown there, then choose 'Check again'. If the module is installed but will not load, close the app and open it again."
+        $words = 'missingModule'
     }
     elseif ($kind -eq 'OtherTenant') {
-        $title = 'You are already signed in to another tenant'
-        $advice = "Close the app and open it again, then sign in to the tenant you want to read. Or clear 'Tenant ID or domain' under Options to read the tenant you are signed in to."
+        $words = 'otherTenant'
     }
     elseif ($kind -eq 'AppFiles') {
-        $title = 'A file of the app is missing or damaged'
-        $advice = 'The app could not read one of its own language files. Download the ZIP again, extract all of it to a new folder, and start the app from there.'
+        $words = 'appFiles'
     }
     elseif ($kind -eq 'OpenFailed') {
-        $title = 'The file or folder could not be opened'
-        $advice = 'Open the folder yourself in File Explorer. Its path is shown at the foot of the results screen.'
+        $words = 'openFailed'
     }
     elseif ($Message -match '(?i)AADSTS65001|AADSTS65004|AADSTS90094|AADSTS50105|AADSTS500113|admin approval|admin consent|need[s]? consent|has not consented|Authorization_RequestDenied|Insufficient privileges|Forbidden|AccessDenied|Access is denied|not authorized|isn''t authorized|\b403\b') {
         $kind = 'MissingPermission'
-        $title = 'The account does not have permission'
+        $words = 'missingPermission'
         # The four scopes are named, so that the administrator knows what to approve.
-        $scopes = @(Get-M365ChecklistPermission | ForEach-Object { [string]$_.Scope }) -join ', '
-        $advice = ('The account you signed in with may not read this data, or an administrator has not yet approved the read permissions. Ask an administrator of the tenant to approve these read permissions for the application "Microsoft Graph Command Line Tools": {0}. Ask them also to give your account the Global Reader role. Then try again. The README says how, under "Before the first read".' -f $scopes)
+        $scopes = @(Get-M365ChecklistPermission | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_.Scope) })
+        $values = @(, (ConvertTo-ListValue -Item $scopes -Join comma))
     }
     elseif ($Message -match '(?i)authentication_canceled|user cancel{1,2}ed|cancel{1,2}ed by the user|was cancel{1,2}ed|operation was cancel{1,2}ed|task was cancel{1,2}ed|AADSTS50126|InteractiveBrowserCredential authentication failed|authentication failed|window was closed|timed out waiting|pipeline has been stopped') {
         $kind = 'SignInCancelled'
-        $title = 'Sign-in did not finish'
-        $advice = "Microsoft's sign-in window closed, or reported the sign-in as cancelled. That can also happen when the window closes by itself. Nothing was read. Choose 'Read a tenant' to try again. The sign-in window can open behind this window."
+        $words = 'signInCancelled'
     }
     elseif ($Message -match '(?i)No such host|could not be resolved|unable to connect|connection (attempt )?failed|actively refused|network is unreachable|proxy|SSL connection|name resolution') {
         $kind = 'Network'
-        $title = 'Microsoft 365 could not be reached'
-        $advice = 'Check the internet connection of this computer, then try again. On a business network, a proxy or firewall may block PowerShell.'
+        $words = 'network'
     }
     elseif ($Context -eq 'Open') {
         $kind = 'OpenFailed'
-        $title = 'The file or folder could not be opened'
-        $advice = 'Open the folder yourself in File Explorer. Its path is shown at the foot of the results screen.'
+        $words = 'openFailed'
     }
 
-    return [pscustomobject][ordered]@{
-        Kind   = $kind
-        Level  = 'Error'
-        Title  = $title
-        Advice = $advice
-        Detail = $detail
-        Action = $action
-    }
+    return (Get-UiNote -Kind $kind -Level Error -Title (Get-Message -Id "ui.error.$words.title") -Advice (Get-Message -Id "ui.error.$words.advice" -Value $values) -Detail $detail -Action $action)
 }
 
 function Get-UiMessageAction {
     # The words on a button that a message offers.
     param([Parameter(Mandatory = $true)][string]$Name)
 
-    switch ($Name) {
-        'ChooseFile' { return 'Choose another file' }
-        'ChangeFolder' { return 'Change folder' }
-        'CheckAgain' { return 'Check again' }
-        'SkipMail' { return 'Skip the mail checks' }
-        'StopAndClose' { return 'Stop the read and close' }
-        'StopRead' { return 'Stop the read' }
-        'KeepReading' { return 'Keep reading' }
-        default { throw "Unknown action '$Name'." }
+    if (@('ChooseFile', 'ChangeFolder', 'CheckAgain', 'SkipMail', 'StopAndClose', 'StopRead', 'KeepReading') -cnotcontains $Name) {
+        throw "Unknown action '$Name'."
     }
+    return (Get-UiText -Id "ui.action.$Name")
 }
 
 function Get-UiElapsedText {
@@ -1286,7 +1288,108 @@ function Get-UiElapsedText {
     $minutes = [int][System.Math]::Floor($Elapsed.TotalMinutes)
     $seconds = $Elapsed.Seconds
     if ($minutes -le 0) {
-        return "Time so far: $seconds s"
+        return (Get-UiText -Id 'ui.elapsed.seconds' -Value $seconds)
     }
-    return "Time so far: $minutes min $seconds s"
+    return (Get-UiText -Id 'ui.elapsed.minutes' -Value $minutes, $seconds)
+}
+
+function Get-UiNote {
+    # A message for the person: what happened and what to do next. The title and
+    # the advice are given as messages of the table. The note holds their words in
+    # the language in use, and the messages themselves under Words, so that the
+    # window can put an open message into another language. Several messages as
+    # the advice are several sentences. Action names the buttons the note offers.
+    param(
+        [string]$Kind = '',
+        [string]$Level = 'Error',
+        $Title,
+        $Advice,
+        [AllowEmptyString()][string]$Detail = '',
+        [string[]]$Action = @()
+    )
+
+    $note = [ordered]@{}
+    if ($Kind -ne '') { $note['Kind'] = $Kind }
+    $note['Level'] = $Level
+    $note['Title'] = ConvertTo-UiShownText -Text (ConvertTo-MessageText -Message $Title)
+    $note['Advice'] = ConvertTo-UiShownText -Text (ConvertTo-MessageText -Message $Advice)
+    $note['Detail'] = $Detail
+    $note['Action'] = @($Action)
+    $note['Words'] = [pscustomobject]@{ Title = $Title; Advice = $Advice }
+    return [pscustomobject]$note
+}
+
+function Get-UiStepText {
+    # The words of one step of a run: from the table, by the key of the step.
+    # A step that has no key the table knows keeps the words it came with.
+    param($Step, [string]$Language = $script:Language)
+
+    $key = ''
+    if ($null -ne $Step.PSObject.Properties['Key']) { $key = [string]$Step.Key }
+    if ($key -ne '' -and @($script:StepList | Where-Object { [string]$_.Key -ceq $key }).Count -eq 1) {
+        return (Get-UiText -Id "step.$key" -Language $Language)
+    }
+    return [string]$Step.Text
+}
+
+function Get-UiModuleStatusText {
+    # What the set-up card says about one of the two modules, in the language in use.
+    param([Parameter(Mandatory = $true)]$Row)
+
+    $key = [string]$Row.Key
+    if (@('Graph', 'Exchange') -cnotcontains $key) {
+        return ''
+    }
+    $version = ConvertTo-LtrValue -Text ([string]$Row.Version)
+    if ($Row.Ready) {
+        return (Get-UiText -Id "ui.module.found.$key" -Value $version)
+    }
+    if ($Row.Found) {
+        return (Get-UiText -Id "ui.module.old.$key" -Value $version, (ConvertTo-LtrValue -Text ([string]$Row.MinimumVersion)))
+    }
+    return (Get-UiText -Id "ui.module.missing.$key")
+}
+
+function ConvertTo-UiShownText {
+    # Text on its way into the window. In a language that runs right to left the
+    # tool puts the marks U+2066 and U+2069 round a value that must stay left to
+    # right. The part of Windows that draws the window does not know those two
+    # marks, and would let the full stop of a path move to its other end. It does
+    # know the older pair, U+202A and U+202C, so each mark is changed for its
+    # older one here. Text with no mark is given back as it is.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    if ([string]::IsNullOrEmpty($Text)) {
+        return ''
+    }
+    return $Text.Replace([string][char]0x2066, [string][char]0x202A).Replace([string][char]0x2069, [string][char]0x202C)
+}
+
+function Get-UiText {
+    # A text of the table for the window. It takes what Get-Text takes.
+    param(
+        [Parameter(Mandatory = $true)][string]$Id,
+        [object[]]$Value = @(),
+        [AllowNull()][object]$Count = $null,
+        [string]$Language = $script:Language
+    )
+
+    return (ConvertTo-UiShownText -Text (Get-Text -Id $Id -Value $Value -Count $Count -Language $Language))
+}
+
+function Get-UiArrowStep {
+    # Which way an arrow key moves in a row of segments: 1 for the next one, -1
+    # for the one before, 0 for any other key. In a window that runs right to
+    # left, the next segment is on the left.
+    param([string]$Key, [bool]$RightToLeft)
+
+    $step = 0
+    switch ($Key) {
+        'Left' { $step = -1 }
+        'Up' { $step = -1 }
+        'Right' { $step = 1 }
+        'Down' { $step = 1 }
+    }
+    if ($RightToLeft -and @('Left', 'Right') -contains $Key) { $step = -$step }
+    return $step
 }

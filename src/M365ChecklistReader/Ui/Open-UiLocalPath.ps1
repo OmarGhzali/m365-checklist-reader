@@ -11,7 +11,7 @@ function Get-UiOpenTarget {
     )
 
     if ([string]::IsNullOrWhiteSpace($OutputFolder) -or -not (Test-Path -LiteralPath $OutputFolder -PathType Container)) {
-        throw (Get-ToolFailure -Code FolderNotFound -Message "The output folder '$OutputFolder' was not found.")
+        throw (Get-ToolFailure -Code FolderNotFound -Message (Get-UiText -Id 'failure.folderNotFound' -Value (ConvertTo-LtrValue -Text $OutputFolder)))
     }
     $folder = (Resolve-Path -LiteralPath $OutputFolder).ProviderPath
     if ($Item -eq 'Folder') {
@@ -19,7 +19,7 @@ function Get-UiOpenTarget {
     }
     $file = Join-Path -Path $folder -ChildPath 'report.html'
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-        throw (Get-ToolFailure -Code ReportNotFound -Message "The HTML report was not found in '$folder'. It is written only when 'Also write an HTML report' is ticked.")
+        throw (Get-ToolFailure -Code ReportNotFound -Message (Get-UiText -Id 'failure.reportNotFound' -Value (ConvertTo-LtrValue -Text $folder)))
     }
     return $file
 }

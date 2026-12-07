@@ -172,11 +172,16 @@ function Get-UiMemoryLine {
     if ($null -eq $Memory) {
         return ''
     }
-    $what = "tenant $($Memory.TenantId)"
-    if (-not [string]::IsNullOrWhiteSpace([string]$Memory.DefaultDomain)) { $what = "$($Memory.DefaultDomain) ($what)" }
-    $line = "Last read: $what"
-    if (-not [string]::IsNullOrWhiteSpace([string]$Memory.Account)) { $line = "$line, as $($Memory.Account)" }
-    return "$line."
+    # Each line is a whole entry of the table. The three values run left to right.
+    $tenant = ConvertTo-LtrValue -Text ([string]$Memory.TenantId)
+    $domain = ConvertTo-LtrValue -Text ([string]$Memory.DefaultDomain)
+    $account = ConvertTo-LtrValue -Text ([string]$Memory.Account)
+    $hasDomain = -not [string]::IsNullOrWhiteSpace([string]$Memory.DefaultDomain)
+    $hasAccount = -not [string]::IsNullOrWhiteSpace([string]$Memory.Account)
+    if ($hasDomain -and $hasAccount) { return (Get-UiText -Id 'ui.memory.line.domain.as' -Value $domain, $tenant, $account) }
+    if ($hasDomain) { return (Get-UiText -Id 'ui.memory.line.domain' -Value $domain, $tenant) }
+    if ($hasAccount) { return (Get-UiText -Id 'ui.memory.line.id.as' -Value $tenant, $account) }
+    return (Get-UiText -Id 'ui.memory.line.id' -Value $tenant)
 }
 
 function Get-UiMemoryNote {
@@ -187,7 +192,7 @@ function Get-UiMemoryNote {
         return ''
     }
     if ($Forget) {
-        return "The remembered tenant could not be cleared, because the app could not write to $Folder. To clear it yourself, delete the file $($script:UiMemoryFileName) in that folder."
+        return (Get-UiText -Id 'ui.memory.notCleared' -Value (ConvertTo-LtrValue -Text $Folder), (ConvertTo-LtrValue -Text $script:UiMemoryFileName))
     }
-    return "The tenant was not remembered, because the app could not write to $Folder. Nothing else is affected."
+    return (Get-UiText -Id 'ui.memory.notKept' -Value (ConvertTo-LtrValue -Text $Folder))
 }

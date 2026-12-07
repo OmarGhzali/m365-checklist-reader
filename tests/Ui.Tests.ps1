@@ -24,9 +24,26 @@ BeforeAll {
         return (Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw -Encoding UTF8)
     }
 
-    function Get-TestXamlDocument {
+    function Get-TestXamlRawDocument {
+        # The window file as it is written: each text is a resource named by an ID.
         $document = New-Object System.Xml.XmlDocument
         $document.Load((Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml'))
+        return $document
+    }
+
+    function Get-TestXamlDocument {
+        # The window file as a person sees it in English: each text that the file
+        # names by the ID of its entry is put in from the English table.
+        $document = Get-TestXamlRawDocument
+        $table = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText((Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Strings\en.json')))
+        foreach ($element in @($document.SelectNodes('//*'))) {
+            foreach ($attribute in @($element.Attributes)) {
+                $found = [regex]::Match([string]$attribute.Value, '^\{DynamicResource (ui\.[A-Za-z0-9.]+)\}$')
+                if ($found.Success -and $null -ne $table.PSObject.Properties[$found.Groups[1].Value]) {
+                    $attribute.Value = [string]$table.($found.Groups[1].Value)
+                }
+            }
+        }
         return $document
     }
 
@@ -296,7 +313,7 @@ Describe 'App window: output folder' {
         $warning = & $module { Get-UiOutputFolderWarning -Path 'C:\Users\a\OneDrive\Reports' -SyncRoot @('C:\Users\a\OneDrive') }
         $warning | Should -BeExactly 'This folder is inside OneDrive, so the report would be copied to OneDrive. Choose another folder if it must stay on this computer.'
         # The same words as the window markup holds.
-        (Get-TestXamlText).Contains($warning) | Should -BeTrue
+        @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { $_.GetAttribute('Text') -ceq $warning }).Count | Should -Be 1
     }
     It 'gives no warning for <Path>' -ForEach @(
         @{ Path = 'C:\Users\a\Documents\x' }
@@ -1384,7 +1401,8 @@ Describe 'App window: the window file' {
         foreach ($tile in @($elements | Where-Object { (Get-TestXamlName -Element $_) -like 'Tile*' -and $_.LocalName -eq 'RadioButton' })) {
             $tile.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
         }
-        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 7
+        # Seven tiles, and the three segments of the language picker.
+        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 10
     }
     It 'uses each access key once on the <_>' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
         $screenName = $_
@@ -2055,7 +2073,7 @@ Describe 'App window: remembering the tenant' {
         $windowText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw
         @([regex]::Matches($windowText, 'Save-UiMemory ')).Count | Should -Be 2
         @([regex]::Matches($windowText, 'Save-UiMemory -Folder \(\[string\]\$state\.MemoryFolder\) ')).Count | Should -Be 2
-        $windowText | Should -Match 'param\(\[string\]\$MemoryFolder = \(Get-UiMemoryFolder\)\)'
+        $windowText | Should -Match 'param\(\[string\]\$MemoryFolder = \(Get-UiMemoryFolder\), \[string\]\$Language = ''''\)'
         $source = Get-TestSourceFolder
         foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -File -Filter '*.ps1' | Where-Object { $_.FullName -notmatch '[\\/]Ui[\\/]' })) {
             (Get-Content -LiteralPath $file.FullName -Raw) | Should -Not -Match 'UiMemory|remembered-tenant'
@@ -2066,7 +2084,7 @@ Describe 'App window: remembering the tenant' {
         (& $module { Get-UiOptionSummary -Html }) | Should -Be 'Standard settings'
     }
     It 'is off by default, and its second line says exactly what is kept' {
-        [xml]$xaml = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw
+        $xaml = Get-TestXamlDocument
         $box = @($xaml.SelectNodes('//*[local-name()="CheckBox"]') | Where-Object { $_.GetAttribute('x:Name') -eq 'RememberBox' })
         $box | Should -HaveCount 1
         $box[0].GetAttribute('IsChecked') | Should -Not -Be 'True'
@@ -2397,7 +2415,7 @@ Describe 'App window: the design system, the owner and the About sheet' {
 
 Describe 'App window: the way back to the start screen' {
     It 'puts a labelled button at the top of the results screen, in tab order, with a key and a name' {
-        [xml]$xaml = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw
+        $xaml = Get-TestXamlDocument
         $all = @($xaml.SelectNodes('//*'))
         $names = @($all | ForEach-Object { $_.GetAttribute('x:Name') })
         $button = @($all | Where-Object { $_.GetAttribute('x:Name') -eq 'StartAgainButton' })
@@ -3263,7 +3281,7 @@ Describe 'App window: the summary names the checks to look at first, in the orde
         $names.IndexOf('ResultFirstLook') | Should -BeGreaterThan $names.IndexOf('ResultSummary')
         $names.IndexOf('ResultFirstLook') | Should -BeLessThan $names.IndexOf('TilePanel')
         $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
-        $text | Should -Match '\$firstLook = Get-AttentionOrderText -Result \$state\.Result\s+\$control\.ResultFirstLook\.Text = \$firstLook'
+        $text | Should -Match '\$firstLook = ConvertTo-UiShownText -Text \(Get-AttentionOrderText -Result \$state\.Result\)\s+\$control\.ResultFirstLook\.Text = \$firstLook'
     }
     It 'shows the extra sentence about the method of a check, as the reports do' {
         $row = @(& $module { param($r) ConvertTo-UiResultRow -Result $r } $poorResults | Where-Object { $_.Id -eq 'C13' })[0]
@@ -3294,5 +3312,587 @@ Describe 'App window: what the first read of a tenant needs' {
         $missing.Intro | Should -Match 'NuGet provider'
         $missing.Intro | Should -Match 'PSGallery is untrusted'
         $missing.Intro | Should -Match 'Answer Yes to both'
+    }
+}
+
+Describe 'App window: every word comes from the table of strings' {
+    BeforeAll {
+        $raw = Get-TestXamlRawDocument
+        $rawElements = @($raw.SelectNodes('//*'))
+        $english = & $module { Get-StringTable -Language 'en' }
+        # Where a window file can hold words that a person reads or hears.
+        $slotNames = @('Text', 'Content', 'Header', 'ToolTip', 'Title', 'AutomationProperties.Name', 'AutomationProperties.HelpText')
+        # The reviewed list of what the window file may hold as it is: names that
+        # are the same in every language, and the two numbers in the boxes.
+        $fixedText = @('Microsoft 365 Checklist Reader', 'Microsoft.Graph.Authentication', 'ExchangeOnlineManagement', '30', '5000')
+        $slots = @(
+            foreach ($element in $rawElements) {
+                foreach ($slotName in $slotNames) {
+                    if ($element.HasAttribute($slotName)) { [pscustomobject]@{ Element = $element.LocalName; Slot = $slotName; Value = [string]$element.GetAttribute($slotName) } }
+                }
+                if ($element.LocalName -eq 'Setter' -and $slotNames -contains [string]$element.GetAttribute('Property')) {
+                    [pscustomobject]@{ Element = 'Setter'; Slot = [string]$element.GetAttribute('Property'); Value = [string]$element.GetAttribute('Value') }
+                }
+            }
+        )
+        # Every language that can be chosen, and the pseudo-language of the tests.
+        $tables = [ordered]@{ en = $english; pseudo = (Get-TestPseudoTable -English $english) }
+        foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Strings') -File | Where-Object { $_.Extension -eq '.json' -and $_.BaseName -ne 'en' })) {
+            $tables[$file.BaseName] = & $module { param($code) Get-StringTable -Language $code } $file.BaseName
+        }
+    }
+    It 'holds no word of its own in the window file, apart from a short list of names' {
+        $slots.Count | Should -BeGreaterThan 120
+        $left = @($slots | Where-Object { $_.Value -ne '' -and $_.Value -notmatch '^\{(Binding|TemplateBinding|DynamicResource ui\.)' -and $fixedText -cnotcontains $_.Value } | ForEach-Object { "$($_.Element) $($_.Slot)=$($_.Value)" })
+        ($left -join "`n") | Should -BeNullOrEmpty
+        # No words between the tags of an element either.
+        $inner = @($rawElements | Where-Object { @('TextBlock', 'Label', 'Button', 'AccessText', 'CheckBox', 'RadioButton', 'Expander', 'TextBox') -contains $_.LocalName } | Where-Object { @($_.SelectNodes('text()') | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Value) }).Count -gt 0 })
+        $inner | Should -HaveCount 0
+        # Each name of the list is in the file, so that the list stays short.
+        foreach ($name in $fixedText) { @($slots | Where-Object { $_.Value -ceq $name }).Count | Should -BeGreaterThan 0 -Because $name }
+    }
+    It 'names an entry of the table, with no numbered place, for every text of the window file' {
+        $ids = @($slots | ForEach-Object { [regex]::Match($_.Value, '^\{DynamicResource (ui\.[A-Za-z0-9.]+)\}$') } | Where-Object { $_.Success } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $ids.Count | Should -BeGreaterThan 100
+        foreach ($id in $ids) {
+            $english.ContainsKey($id) | Should -BeTrue -Because $id
+            ($english[$id] -is [string]) | Should -BeTrue -Because $id
+            $english[$id] | Should -Not -Match '\{\d+\}' -Because $id
+        }
+        # A text of the table is never a fixed resource: it must change with the language.
+        (Get-TestXamlText) | Should -Not -Match '\{StaticResource ui\.'
+    }
+    It 'fills the resources from the table, in one place, and by the IDs the window file names' {
+        $windowText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $windowText | Should -Match '\$resource\[\$id\] = Get-UiText -Id \$id'
+        $windowText | Should -Match "WordId\s+= @\(\[regex\]::Matches\(\`$markup, '\\\{DynamicResource \(ui"
+    }
+    It 'uses each access key once on the <_>, in every language' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
+        $screenName = $_
+        $screen = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0]
+        $message = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessagePanel' })[0]
+        $tables.Keys.Count | Should -BeGreaterThan 1
+        foreach ($code in $tables.Keys) {
+            $table = $tables[$code]
+            $keys = @(
+                foreach ($element in @($screen.SelectNodes('.//*')) + @($message.SelectNodes('.//*'))) {
+                    $attributeNames = @('Content', 'Header')
+                    if ($element.LocalName -eq 'AccessText') { $attributeNames = @('Text') }
+                    foreach ($attributeName in $attributeNames) {
+                        $text = [string]$element.GetAttribute($attributeName)
+                        $found = [regex]::Match($text, '^\{DynamicResource (ui\.[A-Za-z0-9.]+)\}$')
+                        if ($found.Success) {
+                            $text = [string]$english[$found.Groups[1].Value]
+                            if ($table.ContainsKey($found.Groups[1].Value)) { $text = [string]$table[$found.Groups[1].Value] }
+                        }
+                        $match = [regex]::Match(($text -replace '__', ''), '_(\w)')
+                        if ($match.Success) { $match.Groups[1].Value.ToUpperInvariant() }
+                    }
+                }
+            )
+            $keys.Count | Should -BeGreaterThan 1 -Because $code
+            (@($keys | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name }) -join ',') | Should -BeNullOrEmpty -Because "$code, $screenName"
+        }
+    }
+    It 'keeps an access key in every language on each entry that has one in English' {
+        $withKey = @($english.Keys | Where-Object { $_.StartsWith('ui.') -and $english[$_] -is [string] -and ($english[$_] -replace '__', '') -match '_\w' })
+        $withKey.Count | Should -BeGreaterThan 20
+        foreach ($code in $tables.Keys) {
+            foreach ($id in $withKey) {
+                if (-not $tables[$code].ContainsKey($id)) { continue }
+                ([string]$tables[$code][$id] -replace '__', '') | Should -Match '_\w' -Because "$id in $code"
+            }
+        }
+    }
+    It 'says 1 day and 2 days in the summary of the options' {
+        (& $module { Get-UiOptionSummary -Html -SignInLogDays '1' }) | Should -BeExactly '1 day of sign-in logs'
+        (& $module { Get-UiOptionSummary -Html -SignInLogDays '2' }) | Should -BeExactly '2 days of sign-in logs'
+        (& $module { Get-UiOptionSummary -Html -SignInLogDays 'x' }) | Should -BeExactly 'x days of sign-in logs'
+    }
+    It 'keeps the messages of a note, so that an open message can be said again in another language' {
+        $pseudo = $tables['pseudo']
+        & $module { param($t) $script:StringTableCache['fr'] = $t } $pseudo
+        try {
+            $note = & $module { Get-UiQuestion -Kind CancelRead }
+            $note.Title | Should -BeExactly 'Stop the read?'
+            $again = & $module { param($n) $script:Language = 'fr'; try { Get-UiNote -Kind ([string]$n.Kind) -Level ([string]$n.Level) -Title $n.Words.Title -Advice $n.Words.Advice -Action $n.Action } finally { $script:Language = 'en' } } $note
+            $again.Title | Should -BeExactly ([string]$pseudo['ui.question.cancel.title'])
+            $again.Advice | Should -BeExactly ([string]$pseudo['ui.question.cancel.advice'])
+            (@($again.Action) -join ',') | Should -Be 'StopRead,KeepReading'
+            $problem = & $module { (ConvertTo-UiRunParameter -OutputPath 'C:\x\y' -TenantId 'not a tenant!' -SignInLogDays '30' -MaxSignIns '5000' -Html).Issue[0] }
+            $problem.Problem | Should -BeExactly 'Type an ID such as 00000000-0000-0000-0000-000000000000, or a domain name such as example.com. Or leave it empty.'
+            (& $module { param($m) ConvertTo-MessageText -Message $m -Language 'fr' } $problem.Message) | Should -Match '00000000-0000-0000-0000-000000000000'
+        }
+        finally {
+            & $module { $script:Language = 'en'; $script:StringTableCache.Remove('fr') }
+        }
+    }
+    It 'words a step from its key, in the language asked for, and keeps the words of a step it does not know' {
+        $pseudo = $tables['pseudo']
+        & $module { param($t) $script:StringTableCache['fr'] = $t } $pseudo
+        try {
+            $plan = @(& $module { Get-StepPlan })
+            $plan.Count | Should -BeGreaterThan 10
+            (& $module { param($s) Get-UiStepText -Step $s } $plan[0]) | Should -BeExactly ([string]$plan[0].Text)
+            (& $module { param($s) Get-UiStepText -Step $s -Language 'fr' } $plan[0]) | Should -BeExactly ([string]$pseudo["step.$($plan[0].Key)"])
+            (& $module { Get-UiStepText -Step ([pscustomobject]@{ Key = 'NoSuchStep'; Text = 'Own words' }) -Language 'fr' }) | Should -BeExactly 'Own words'
+            (& $module { Get-UiStepText -Step ([pscustomobject]@{ Text = 'Own words' }) }) | Should -BeExactly 'Own words'
+        }
+        finally {
+            & $module { $script:StringTableCache.Remove('fr') }
+        }
+    }
+}
+
+Describe 'App window: the chosen language is kept in a small file of its own' {
+    It 'reads back what it wrote: two values, as UTF-8 with no byte order mark' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'settings-good'
+        (& $module { param($f) Save-UiSetting -Folder $f -Language 'ar' } $folder) | Should -BeTrue
+        $path = Join-Path -Path $folder -ChildPath 'settings.json'
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        $bytes[0] | Should -Be 123
+        $document = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($path))
+        (@($document.PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -BeExactly 'schemaVersion,language'
+        $document.schemaVersion | Should -Be 1
+        $document.language | Should -BeExactly 'ar'
+        (& $module { param($f) (Get-UiSetting -Folder $f).Language } $folder) | Should -BeExactly 'ar'
+        @(Get-ChildItem -LiteralPath $folder -Force) | Should -HaveCount 1
+        # Choosing again writes the same one file.
+        (& $module { param($f) Save-UiSetting -Folder $f -Language 'en' } $folder) | Should -BeTrue
+        (& $module { param($f) (Get-UiSetting -Folder $f).Language } $folder) | Should -BeExactly 'en'
+        @(Get-ChildItem -LiteralPath $folder -Force) | Should -HaveCount 1
+    }
+    It 'writes nothing for a language it does not know' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'settings-unknown'
+        foreach ($code in @('de', '', 'EN', '..\x')) {
+            (& $module { param($f, $c) Save-UiSetting -Folder $f -Language $c } $folder $code) | Should -BeFalse
+        }
+        (Test-Path -LiteralPath $folder) | Should -BeFalse
+    }
+    It 'gives nothing when there is no file or no folder, and never fails' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'settings-none'
+        (& $module { param($f) Get-UiSetting -Folder $f } $folder) | Should -BeNullOrEmpty
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        (& $module { param($f) Get-UiSetting -Folder $f } $folder) | Should -BeNullOrEmpty
+    }
+    It 'ignores the whole file when it holds <Name>' -ForEach @(
+        @{ Name = 'nothing'; Text = '' }
+        @{ Name = 'text that is not JSON'; Text = 'language=fr' }
+        @{ Name = 'a list'; Text = '[]' }
+        @{ Name = 'a list of one'; Text = '[{"schemaVersion":1,"language":"en"}]' }
+        @{ Name = 'a list of two'; Text = '[{"schemaVersion":1,"language":"en"},{"schemaVersion":1,"language":"fr"}]' }
+        @{ Name = 'a text alone'; Text = '"en"' }
+        @{ Name = 'no language'; Text = '{"schemaVersion":1}' }
+        @{ Name = 'no version'; Text = '{"language":"en"}' }
+        @{ Name = 'another version'; Text = '{"schemaVersion":2,"language":"en"}' }
+        @{ Name = 'a version that is a text'; Text = '{"schemaVersion":"1","language":"en"}' }
+        @{ Name = 'a version that is true'; Text = '{"schemaVersion":true,"language":"en"}' }
+        @{ Name = 'a version that is not whole'; Text = '{"schemaVersion":1.5,"language":"en"}' }
+        @{ Name = 'a language the tool does not know'; Text = '{"schemaVersion":1,"language":"de"}' }
+        @{ Name = 'a code in capitals'; Text = '{"schemaVersion":1,"language":"EN"}' }
+        @{ Name = 'a code with a region'; Text = '{"schemaVersion":1,"language":"fr-FR"}' }
+        @{ Name = 'a code with a line break'; Text = '{"schemaVersion":1,"language":"en\n"}' }
+        @{ Name = 'a language that is a list'; Text = '{"schemaVersion":1,"language":["en"]}' }
+        @{ Name = 'a language that is an object'; Text = '{"schemaVersion":1,"language":{"code":"en"}}' }
+        @{ Name = 'a language that is a number'; Text = '{"schemaVersion":1,"language":1}' }
+        @{ Name = 'a value more than the two'; Text = '{"schemaVersion":1,"language":"en","tenantId":"x"}' }
+        @{ Name = 'the same name twice'; Text = '{"schemaVersion":1,"language":"en","Language":"fr"}' }
+        @{ Name = 'more than its size allows'; Text = ('{"schemaVersion":1,"language":"en"' + (' ' * 300) + '}') }
+    ) {
+        (& $module { param($t) ConvertTo-UiSetting -Text $t } $Text) | Should -BeNullOrEmpty
+        $folder = Join-Path -Path $TestDrive -ChildPath ('settings-bad-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path -Path $folder -ChildPath 'settings.json'), $Text)
+        (& $module { param($f) Get-UiSetting -Folder $f } $folder) | Should -BeNullOrEmpty
+    }
+    It 'starts in the chosen language, then in that of Windows, then in English' {
+        (& $module { Get-UiStartLanguage -Setting ([pscustomobject]@{ Language = 'ar' }) -Offered @('en', 'fr', 'ar') -WindowsLanguage 'fr-FR' }) | Should -BeExactly 'ar'
+        (& $module { Get-UiStartLanguage -Setting ([pscustomobject]@{ Language = 'en' }) -Offered @('en', 'fr', 'ar') -WindowsLanguage 'fr-FR' }) | Should -BeExactly 'en'
+        # A language chosen before whose file is no longer there.
+        (& $module { Get-UiStartLanguage -Setting ([pscustomobject]@{ Language = 'ar' }) -Offered @('en', 'fr') -WindowsLanguage 'fr-CA' }) | Should -BeExactly 'fr'
+        (& $module { Get-UiStartLanguage -Setting $null -Offered @('en', 'fr', 'ar') -WindowsLanguage 'ar-SA' }) | Should -BeExactly 'ar'
+        (& $module { Get-UiStartLanguage -Setting $null -Offered @('en', 'fr', 'ar') -WindowsLanguage 'de-DE' }) | Should -BeExactly 'en'
+        (& $module { Get-UiStartLanguage -Setting $null -Offered @('en') -WindowsLanguage 'fr-FR' }) | Should -BeExactly 'en'
+        (& $module { Get-UiStartLanguage -Setting $null -Offered @('en', 'fr') -WindowsLanguage '' }) | Should -BeExactly 'en'
+    }
+    It 'offers a language only when its file of strings is there, each in its own name' {
+        $files = @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Strings') -File | Where-Object { $_.Extension -eq '.json' } | ForEach-Object { $_.BaseName } | Sort-Object)
+        $offered = @(& $module { Get-UiLanguageChoice })
+        (@($offered | ForEach-Object { $_.Code } | Sort-Object) -join ',') | Should -Be ($files -join ',')
+        @($offered | Where-Object { $_.Code -eq 'en' })[0].Name | Should -BeExactly 'English'
+        $table = @{ 'language.name' = 'Name of its own' }
+        & $module { param($t) $script:StringTableCache['ar'] = $t } $table
+        try {
+            $more = @(& $module { Get-UiLanguageChoice })
+            $entry = @($more | Where-Object { $_.Code -eq 'ar' })
+            $entry | Should -HaveCount 1
+            $entry[0].Name | Should -BeExactly 'Name of its own'
+            $entry[0].Direction | Should -Be 'rtl'
+        }
+        finally {
+            & $module { $script:StringTableCache.Remove('ar') }
+        }
+    }
+    It 'keeps the file apart from the remembered tenant, and the module commands never call it' {
+        $settingsText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiSettings.ps1') -Raw -Encoding UTF8
+        $settingsText | Should -Match "\`$script:UiSettingsFileName = 'settings\.json'"
+        $settingsText | Should -Not -Match 'remembered-tenant|tenantId|account'
+        @([regex]::Matches($settingsText, '\$settings(File|Folder) =')).Count | Should -Be 2
+        $windowText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        @([regex]::Matches($windowText, 'Save-UiSetting ')).Count | Should -Be 1
+        $windowText | Should -Match 'Save-UiSetting -Folder \(\[string\]\$state\.MemoryFolder\) -Language \$Language'
+        foreach ($file in @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -eq '.ps1' -and $_.FullName -notmatch '[\\/]Ui[\\/]' })) {
+            ([System.IO.File]::ReadAllText($file.FullName)) | Should -Not -Match 'UiSetting|settings\.json'
+        }
+    }
+}
+
+Describe 'App window: direction, and room for longer words' {
+    BeforeAll {
+        $raw = Get-TestXamlRawDocument
+        $rawElements = @($raw.SelectNodes('//*'))
+        $rawText = Get-TestXamlText
+    }
+    It 'has a language picker on the start screen: a labelled group of three segments, hidden until there is a choice' {
+        $picker = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguagePicker' })
+        $picker | Should -HaveCount 1
+        $picker[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
+        $start = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'StartPanel' })[0]
+        @($start.SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguagePicker' }) | Should -HaveCount 1
+        $segments = @($picker[0].SelectNodes('.//*[local-name()="RadioButton"]'))
+        (@($segments | ForEach-Object { "$(Get-TestXamlName -Element $_)=$($_.GetAttribute('Tag'))" }) -join ',') | Should -BeExactly 'LanguageEn=en,LanguageFr=fr,LanguageAr=ar'
+        $label = @($picker[0].SelectNodes('.//*[local-name()="Label"]'))
+        $label | Should -HaveCount 1
+        $label[0].GetAttribute('Target') | Should -Be '{Binding ElementName=LanguagePanel}'
+        $label[0].GetAttribute('Content') | Should -Be '{DynamicResource ui.language.label}'
+        (& $module { Get-Text -Id 'ui.language.label' }) | Should -Match '_\w'
+        # The codes of the segments are the languages the tool knows.
+        (@(& $module { Get-LanguageList } | ForEach-Object { $_.Code }) -join ',') | Should -Be 'en,fr,ar'
+    }
+    It 'does not turn the mark, the icons or the shapes of a status round' {
+        $rawText | Should -Match '<ControlTemplate x:Key="Mark" TargetType="ContentControl">\s*<Viewbox FlowDirection="LeftToRight">'
+        foreach ($key in @('Icon', 'StatusGlyph')) {
+            $style = @($rawElements | Where-Object { $_.LocalName -eq 'Style' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq $key })
+            $style | Should -HaveCount 1
+            @($style[0].SelectNodes('./*[local-name()="Setter"]') | Where-Object { $_.GetAttribute('Property') -eq 'FlowDirection' -and $_.GetAttribute('Value') -eq 'LeftToRight' }) | Should -HaveCount 1 -Because $key
+        }
+        # Every shape that is drawn from the data of a row or a message.
+        $shapes = @($rawElements | Where-Object { $_.LocalName -eq 'Path' -and $_.GetAttribute('Data') -eq '{Binding Shape}' })
+        $shapes.Count | Should -BeGreaterThan 2
+        foreach ($shape in $shapes) {
+            $style = [string]$shape.GetAttribute('Style')
+            ($shape.GetAttribute('FlowDirection') -eq 'LeftToRight' -or $style -eq '{StaticResource StatusGlyph}') | Should -BeTrue
+        }
+    }
+    It 'keeps a path, an ID, a number and a command left to right' {
+        foreach ($name in @('OutputFolderBox', 'TenantIdBox', 'SignInDaysBox', 'MaxSignInsBox', 'DnsServerBox', 'GraphInstallCommand', 'ExchangeInstallCommand', 'MessageDetailText')) {
+            $box = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq $name })
+            $box | Should -HaveCount 1
+            $box[0].GetAttribute('FlowDirection') | Should -Be 'LeftToRight' -Because $name
+        }
+        @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'OutputFolderText' })[0].GetAttribute('Style') | Should -Be '{StaticResource TextBox.Path}'
+        $rawText | Should -Match '<Style x:Key="TextBox.Path" TargetType="TextBox" BasedOn="\{StaticResource TextBox.Plain\}">\s*<Setter Property="FlowDirection" Value="LeftToRight"/>'
+    }
+    It 'changes the marks round a value for the pair that the window knows, and nothing else' {
+        $marked = [string][char]0x2066 + 'a@example.org' + [string][char]0x2069
+        $shown = & $module { param($t) ConvertTo-UiShownText -Text "x $t y" } $marked
+        $shown | Should -BeExactly ('x ' + [string][char]0x202A + 'a@example.org' + [string][char]0x202C + ' y')
+        (& $module { ConvertTo-UiShownText -Text 'Plain words.' }) | Should -BeExactly 'Plain words.'
+        (& $module { ConvertTo-UiShownText -Text '' }) | Should -BeExactly ''
+        (& $module { ConvertTo-UiShownText -Text $null }) | Should -BeExactly ''
+    }
+    It 'moves to the next segment with the arrow that points the way the window runs' {
+        (& $module { Get-UiArrowStep -Key 'Right' -RightToLeft $false }) | Should -Be 1
+        (& $module { Get-UiArrowStep -Key 'Left' -RightToLeft $false }) | Should -Be -1
+        (& $module { Get-UiArrowStep -Key 'Right' -RightToLeft $true }) | Should -Be -1
+        (& $module { Get-UiArrowStep -Key 'Left' -RightToLeft $true }) | Should -Be 1
+        (& $module { Get-UiArrowStep -Key 'Down' -RightToLeft $true }) | Should -Be 1
+        (& $module { Get-UiArrowStep -Key 'Up' -RightToLeft $true }) | Should -Be -1
+        (& $module { Get-UiArrowStep -Key 'Tab' -RightToLeft $false }) | Should -Be 0
+    }
+    It 'has no fixed width that cuts words short, and no status word that ends in dots' {
+        $rawText | Should -Not -Match 'MinWidth" Value="208"'
+        $rawText | Should -Not -Match '<ColumnDefinition Width="92"/>'
+        $tile = @($rawElements | Where-Object { $_.LocalName -eq 'Style' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq 'Tile' })[0]
+        $word = @($tile.SelectNodes('.//*[local-name()="TextBlock"]') | Where-Object { (Get-TestXamlName -Element $_) -eq 'Word' })[0]
+        $word.GetAttribute('TextWrapping') | Should -Be 'Wrap'
+        $word.HasAttribute('TextTrimming') | Should -BeFalse
+        # Only the name of the tenant in the header may be cut short.
+        (@($rawElements | Where-Object { $_.HasAttribute('TextTrimming') } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'HeaderContext'
+    }
+    It 'lets the page of the results scroll when the words above the list leave it too little room' {
+        (& $module { Get-UiResultFit -Now 'Wide' -Body 245 -Viewport 586 -Extent 586 }) | Should -Be 'Wide'
+        (& $module { Get-UiResultFit -Now 'Wide' -Body 40 -Viewport 586 -Extent 586 }) | Should -Be 'Long'
+        (& $module { Get-UiResultFit -Now 'Long' -Body 420 -Viewport 586 -Extent 1000 }) | Should -Be 'Long'
+        (& $module { Get-UiResultFit -Now 'Long' -Body 420 -Viewport 700 -Extent 800 }) | Should -Be 'Wide'
+        (& $module { Get-UiStartFit -TextWidth 300 }) | Should -Be 'Wide'
+        (& $module { Get-UiStartFit -TextWidth 90 }) | Should -Be 'Narrow'
+        (& $module { Get-UiStartFit -TextWidth 0 }) | Should -Be 'Wide'
+    }
+}
+
+Describe 'App window: the language changes at once, on every screen' {
+    BeforeAll {
+        $open = [string][char]0x27E6
+        $close = [string][char]0x27E7
+        $languageRun = $null
+        # WPF exists on Windows only. Asked again here, because what the top of the
+        # file found out is known only while the tests are being listed.
+        if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
+            $folder = Join-Path -Path $TestDrive -ChildPath 'language-window'
+            $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
+            $script = {
+                param($Manifest, $Helpers, $Snapshot, $Folder)
+                $ErrorActionPreference = 'Stop'
+                Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+                . $Helpers
+                Import-Module $Manifest -Force
+                $module = Get-Module -Name M365ChecklistReader
+                $pseudo = Get-TestPseudoTable -English (& $module { Get-StringTable -Language 'en' })
+                & $module {
+                    param($Pseudo, $Snapshot, $Folder)
+                    # The pseudo-language stands in for both other languages, for this window only.
+                    $script:StringTableCache['fr'] = $Pseudo
+                    $script:StringTableCache['ar'] = $Pseudo
+                    $open = [string][char]0x27E6
+                    $close = [string][char]0x27E7
+                    $out = [ordered]@{ LanguageBefore = [string]$script:Language }
+                    $pump = {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                    # The text of every named control that holds words, where it has no mark.
+                    $walk = {
+                        param($Control, [string[]]$Allowed)
+                        foreach ($name in @($Control.Keys | Sort-Object)) {
+                            $one = $Control[$name]
+                            $text = ''
+                            if ($one -is [System.Windows.Controls.TextBlock]) { $text = [string]$one.Text }
+                            elseif ($one -is [System.Windows.Controls.Expander]) { if ($one.Header -is [string]) { $text = [string]$one.Header } }
+                            elseif ($one -is [System.Windows.Controls.ContentControl] -and $one.Content -is [string]) { $text = [string]$one.Content }
+                            if ([string]::IsNullOrWhiteSpace($text) -or $Allowed -contains $name) { continue }
+                            # Only what is on a screen that is shown. Words on the other screens
+                            # come from the resources, which are checked one by one.
+                            $shown = $true
+                            $node = $one
+                            while ($null -ne $node) {
+                                if ($node -is [System.Windows.UIElement] -and [string]$node.Visibility -ne 'Visible') { $shown = $false; break }
+                                $node = [System.Windows.LogicalTreeHelper]::GetParent($node)
+                            }
+                            if (-not $shown) { continue }
+                            if (-not ($text.Contains($open) -and $text.Contains($close))) { "$name=$text" }
+                        }
+                    }
+                    $window = Initialize-UiWindow -MemoryFolder $Folder -Language 'en'
+                    try {
+                        $state = $script:UiState
+                        $control = $state.Control
+                        # A folder of the test, so that nothing here can write anywhere else.
+                        $control.OutputFolderBox.Text = (Join-Path -Path $Folder -ChildPath 'output')
+                        $out.PickerShown = [string]$control.LanguagePicker.Visibility
+                        $out.Segments = (@(Get-UiLanguageSegment | ForEach-Object { "$($_.Tag)=$([string]$_.Visibility):$([int]($_.IsChecked -eq $true))" }) -join ',')
+                        $out.EnglishName = [string]$control.LanguageEn.Content
+                        $out.OtherName = [string]$control.LanguageFr.Content
+                        $out.StartEnglish = [string]$window.Resources['ui.start.title']
+                        $out.FlowEnglish = [string]$window.FlowDirection
+
+                        # The start screen, with a problem next to a field and a message open.
+                        $control.TenantIdBox.Text = 'not a tenant!'
+                        Show-UiOptionProblem -Option (Get-UiRunOption)
+                        $out.ProblemEnglish = [string]$control.TenantIdError.Text
+                        $out.MessageEnglish = [string]$control.MessageTitle.Text
+                        $control.LanguageFr.IsChecked = $true
+                        $out.LanguageChosen = [string]$state.Language
+                        $out.InUse = [string]$script:Language
+                        $out.FlowOther = [string]$window.FlowDirection
+                        $out.StartOther = [string]$window.Resources['ui.start.title']
+                        $out.ProblemOther = [string]$control.TenantIdError.Text
+                        $out.MessageOther = [string]$control.MessageTitle.Text
+                        $out.AdviceOther = [string]$control.MessageAdvice.Text
+                        $out.VersionOther = [string]$control.VersionText.Text
+                        $out.ReadyOther = [string]$control.ReadyText.Text
+                        $out.Unfilled = (@($state.WordId | Where-Object { [string]$window.Resources[$_] -cne (Get-UiText -Id $_) }) -join ',')
+                        $out.WordCount = @($state.WordId).Count
+                        $out.UnmarkedStart = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        $settings = Join-Path -Path $Folder -ChildPath 'settings.json'
+                        $out.SettingsText = [System.IO.File]::ReadAllText($settings)
+                        $out.SettingsFirstByte = [int][System.IO.File]::ReadAllBytes($settings)[0]
+
+                        # The About sheet.
+                        Show-UiAbout
+                        $out.AboutOther = [string]$control.AboutOwner.Text
+                        $out.AboutRowOther = [string]@($control.AboutList.ItemsSource)[1].Label
+                        $out.UnmarkedAbout = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        Show-UiLanguage -Language 'en'
+                        $out.AboutEnglish = [string]$control.AboutOwner.Text
+                        $out.AboutRowEnglish = [string]@($control.AboutList.ItemsSource)[1].Label
+                        $out.AboutOpen = [string]$control.AboutPanel.Visibility
+                        Hide-UiAbout
+
+                        # Right to left.
+                        Show-UiLanguage -Language 'ar'
+                        $out.FlowRtl = [string]$window.FlowDirection
+                        $out.CheckedRtl = (@(Get-UiLanguageSegment | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ',')
+                        $out.BoxFlow = (@('OutputFolderBox', 'OutputFolderText', 'TenantIdBox', 'SignInDaysBox', 'MaxSignInsBox', 'DnsServerBox', 'GraphInstallCommand', 'ExchangeInstallCommand', 'MessageDetailText', 'ReadyShape', 'MessageShape') | ForEach-Object { [string]$control[$_].FlowDirection } | Sort-Object -Unique) -join ','
+                        $out.TitleFlowRtl = [string]$control.StartTitle.FlowDirection
+                        $control.TenantIdBox.Text = ''
+                        Hide-UiFieldProblem -Field TenantId
+                        Hide-UiMessage -KeepFocus
+
+                        # The running screen. A stand-in does the work: it signs in to nothing and reads nothing.
+                        $real = $script:UiWorkerScript
+                        $plan = @(Get-StepPlan)
+                        $list = (@($plan | Select-Object -First 3 | ForEach-Object { "'" + ([string]$_.Text).Replace("'", "''") + "'" }) -join ',')
+                        $script:UiWorkerScript = [scriptblock]::Create("param([string]`$ManifestPath, [hashtable]`$Parameter)`nforeach (`$s in @($list)) { Write-Information -MessageData `$s -Tags 'M365ChecklistReaderStep' }`nWrite-Information -MessageData ([string]`$Parameter.Language) -Tags 'TestLanguage'`nStart-Sleep -Seconds 60")
+                        Invoke-UiRun -Mode Read -Parameter @{ OutputPath = (Join-Path -Path $Folder -ChildPath 'output') }
+                        $deadline = (Get-Date).AddSeconds(30)
+                        while ($null -ne $state.Run -and [int]$state.Run.CurrentIndex -lt 2 -and (Get-Date) -lt $deadline) { & $pump }
+                        $out.RunIndex = [int]$state.Run.CurrentIndex
+                        $out.RunLanguage = (@($state.Run.PowerShell.Streams.Information | Where-Object { @($_.Tags) -contains 'TestLanguage' } | ForEach-Object { [string]$_.MessageData }) -join ',')
+                        $out.RunTitleRtl = [string]$control.RunTitle.Text
+                        $out.RunStepRtl = [string]$control.RunStepText.Text
+                        $out.UnmarkedRun = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        Show-UiLanguage -Language 'en'
+                        $out.RunTitleEnglish = [string]$control.RunTitle.Text
+                        $out.RunStepEnglish = [string]$control.RunStepText.Text
+                        $out.RunCountEnglish = [string]$control.RunStepCount.Text
+                        $out.RunRowEnglish = [string]@($control.RunStepList.ItemsSource)[0].Text
+                        $out.RunIndexAfter = [int]$state.Run.CurrentIndex
+                        Invoke-UiCancel
+                        $deadline = (Get-Date).AddSeconds(40)
+                        while ($null -ne $state.Run -and (Get-Date) -lt $deadline) { & $pump }
+                        $out.RunEnded = ($null -eq $state.Run)
+                        Hide-UiMessage -KeepFocus
+                        $script:UiWorkerScript = $real
+
+                        # The results screen, from the example snapshot. Looking writes nothing.
+                        Invoke-UiOpenSnapshot -Path $Snapshot
+                        $deadline = (Get-Date).AddSeconds(120)
+                        while ($state.Screen -ne 'Result' -and $control.MessagePanel.Visibility -ne 'Visible' -and (Get-Date) -lt $deadline) { & $pump }
+                        $out.Screen = [string]$state.Screen
+                        $control.TileFail.IsChecked = $true
+                        $control.ResultList.SelectedIndex = 2
+                        $out.ChosenId = [string]$control.ResultList.SelectedItem.Id
+                        $out.SummaryEnglish = [string]$control.ResultSummary.Text
+                        $out.DetailEnglish = [string]$control.DetailTitle.Text
+                        $out.RowsEnglish = [int]$control.ResultList.Items.Count
+                        Show-UiLanguage -Language 'fr'
+                        $out.ChosenIdOther = [string]$control.ResultList.SelectedItem.Id
+                        $out.TileOther = ($control.TileFail.IsChecked -eq $true)
+                        $out.RowsOther = [int]$control.ResultList.Items.Count
+                        $out.SummaryOther = [string]$control.ResultSummary.Text
+                        $out.DetailOther = [string]$control.DetailTitle.Text
+                        $out.FindingOther = [string]$control.DetailText.Text
+                        $out.TileWordOther = [string]$control.TileFail.DataContext.StatusLabel
+                        $out.HeadingOther = [string]$control.HeaderContext.Text
+                        $out.SavedOther = [string]$control.OutputPathText.Text
+                        $out.RowUnmarked = (@($control.ResultList.Items | ForEach-Object { $_.ListTitle; $_.StatusLabel; $_.AccessibleName; $_.GroupHeading } | Where-Object { -not ([string]$_).Contains($open) }) -join ' | ')
+                        $out.UnmarkedResult = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        Show-UiLanguage -Language 'en'
+                        $out.ChosenIdBack = [string]$control.ResultList.SelectedItem.Id
+                        $out.SummaryBack = [string]$control.ResultSummary.Text
+                        $out.DetailBack = [string]$control.DetailTitle.Text
+                        $out.Files = (@(Get-ChildItem -LiteralPath $Folder -Recurse -Force | ForEach-Object { $_.Name } | Sort-Object) -join ',')
+                    }
+                    finally {
+                        Close-UiSession
+                        $out.LanguageAfter = [string]$script:Language
+                        $script:StringTableCache.Remove('fr')
+                        $script:StringTableCache.Remove('ar')
+                    }
+                    [pscustomobject]$out
+                } $pseudo $Snapshot $Folder
+            }
+            $languageRun = @(Invoke-TestStaScript -Script $script.ToString() -ArgumentList @((Get-TestModuleManifest), (Join-Path -Path $PSScriptRoot -ChildPath 'TestHelpers.ps1'), $fixture, $folder))[0]
+        }
+    }
+    It 'shows the picker when there is more than one language, each in its own name' -Skip:$NoWpf {
+        $languageRun.PickerShown | Should -Be 'Visible'
+        $languageRun.Segments | Should -Be 'en=Visible:1,fr=Visible:0,ar=Visible:0'
+        $languageRun.EnglishName | Should -BeExactly 'English'
+        $languageRun.OtherName.Contains($open) | Should -BeTrue
+        $languageRun.FlowEnglish | Should -Be 'LeftToRight'
+    }
+    It 'puts the start screen into the chosen language, with its open message and the problem next to a field' -Skip:$NoWpf {
+        $languageRun.StartEnglish | Should -BeExactly 'Check a Microsoft 365 tenant against the 24-point checklist'
+        $languageRun.LanguageChosen | Should -Be 'fr'
+        $languageRun.InUse | Should -Be 'fr'
+        $languageRun.FlowOther | Should -Be 'LeftToRight'
+        $languageRun.StartOther.StartsWith($open) | Should -BeTrue
+        $languageRun.ProblemEnglish | Should -Match '^Type an ID such as'
+        $languageRun.ProblemOther.StartsWith($open) | Should -BeTrue
+        $languageRun.ProblemOther | Should -Match '00000000-0000-0000-0000-000000000000'
+        $languageRun.MessageEnglish | Should -BeExactly 'Check the settings'
+        $languageRun.MessageOther.StartsWith($open) | Should -BeTrue
+        $languageRun.AdviceOther.StartsWith($open) | Should -BeTrue
+        $languageRun.VersionOther.StartsWith($open) | Should -BeTrue
+        $languageRun.ReadyOther.StartsWith($open) | Should -BeTrue
+    }
+    It 'fills every text of the window file from the table' -Skip:$NoWpf {
+        $languageRun.WordCount | Should -BeGreaterThan 100
+        $languageRun.Unfilled | Should -BeNullOrEmpty
+    }
+    It 'leaves no text without a mark in the pseudo-language, apart from fixed names and values of the tenant' -Skip:$NoWpf {
+        $languageRun.UnmarkedStart | Should -BeNullOrEmpty
+        $languageRun.UnmarkedAbout | Should -BeNullOrEmpty
+        $languageRun.UnmarkedRun | Should -BeNullOrEmpty
+        $languageRun.UnmarkedResult | Should -BeNullOrEmpty
+        $languageRun.RowUnmarked | Should -BeNullOrEmpty
+    }
+    It 'keeps the choice in the settings file of the folder it was given, and writes nothing else' -Skip:$NoWpf {
+        $languageRun.SettingsFirstByte | Should -Be 123
+        $document = ConvertFrom-Json -InputObject $languageRun.SettingsText
+        $document.schemaVersion | Should -Be 1
+        $document.language | Should -BeExactly 'fr'
+        $languageRun.Files | Should -BeExactly 'settings.json'
+    }
+    It 'puts the About sheet into another language while it is open' -Skip:$NoWpf {
+        $languageRun.AboutOther.StartsWith($open) | Should -BeTrue
+        $languageRun.AboutRowOther.StartsWith($open) | Should -BeTrue
+        $languageRun.AboutEnglish | Should -BeExactly 'Made and owned by Nexa Core Security.'
+        $languageRun.AboutRowEnglish | Should -BeExactly 'Made by'
+        $languageRun.AboutOpen | Should -Be 'Visible'
+    }
+    It 'turns the window round for a language that runs right to left, and keeps paths, IDs and shapes as they are' -Skip:$NoWpf {
+        $languageRun.FlowRtl | Should -Be 'RightToLeft'
+        $languageRun.CheckedRtl | Should -Be 'ar'
+        $languageRun.BoxFlow | Should -Be 'LeftToRight'
+        $languageRun.TitleFlowRtl | Should -Be 'RightToLeft'
+    }
+    It 'puts a read that is going into another language, keeps its place, and gives the run the language of the window' -Skip:$NoWpf {
+        $languageRun.RunIndex | Should -Be 2
+        $languageRun.RunLanguage | Should -Be 'ar'
+        $languageRun.RunTitleRtl.StartsWith($open) | Should -BeTrue
+        $languageRun.RunStepRtl.StartsWith($open) | Should -BeTrue
+        $plan = @(& $module { Get-StepPlan })
+        $languageRun.RunTitleEnglish | Should -BeExactly 'Reading the tenant'
+        $languageRun.RunStepEnglish | Should -BeExactly ([string]$plan[2].Text)
+        $languageRun.RunRowEnglish | Should -BeExactly ([string]$plan[0].Text)
+        $languageRun.RunCountEnglish | Should -BeExactly "Step 3 of $($plan.Count)"
+        $languageRun.RunIndexAfter | Should -Be 2
+        $languageRun.RunEnded | Should -BeTrue
+    }
+    It 'puts open results into another language from their messages, and keeps the chosen tile and the chosen check' -Skip:$NoWpf {
+        $languageRun.Screen | Should -Be 'Result'
+        $languageRun.ChosenId | Should -Not -BeNullOrEmpty
+        $languageRun.ChosenIdOther | Should -BeExactly $languageRun.ChosenId
+        $languageRun.TileOther | Should -BeTrue
+        $languageRun.RowsOther | Should -Be $languageRun.RowsEnglish
+        $languageRun.SummaryOther.StartsWith($open) | Should -BeTrue
+        $languageRun.DetailOther.StartsWith($open) | Should -BeTrue
+        $languageRun.FindingOther.Contains($open) | Should -BeTrue
+        $languageRun.TileWordOther.StartsWith($open) | Should -BeTrue
+        $languageRun.HeadingOther.StartsWith($open) | Should -BeTrue
+        $languageRun.SavedOther.StartsWith($open) | Should -BeTrue
+        # And back again, word for word.
+        $languageRun.ChosenIdBack | Should -BeExactly $languageRun.ChosenId
+        $languageRun.SummaryBack | Should -BeExactly $languageRun.SummaryEnglish
+        $languageRun.DetailBack | Should -BeExactly $languageRun.DetailEnglish
+    }
+    It 'gives back the language that was in use when the window closes' -Skip:$NoWpf {
+        $languageRun.LanguageAfter | Should -BeExactly $languageRun.LanguageBefore
     }
 }

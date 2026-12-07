@@ -172,7 +172,7 @@ Describe 'No sentence is made in the code' {
         foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1')) {
             $ast = Get-TestSourceAst -Path $file.FullName
             foreach ($command in @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))) {
-                if (@('Get-Text', 'Get-Message') -notcontains $command.GetCommandName()) { continue }
+                if (@('Get-Text', 'Get-Message', 'Get-UiText') -notcontains $command.GetCommandName()) { continue }
                 $elements = $command.CommandElements
                 $id = $null
                 $count = 0
@@ -217,8 +217,14 @@ Describe 'No sentence is made in the code' {
         $files = @(Get-ChildItem -LiteralPath (Join-Path -Path $source -ChildPath 'Private\Report') -Filter '*.ps1') +
             @(Get-ChildItem -LiteralPath (Join-Path -Path $source -ChildPath 'Private\Evaluate') -Filter '*.ps1') +
             @(Get-Item -LiteralPath (Join-Path -Path $source -ChildPath 'Private\Common.ps1')) +
-            @(Get-Item -LiteralPath (Join-Path -Path $source -ChildPath 'Public\Test-M365Checklist.ps1'))
-        $files.Count | Should -BeGreaterThan 9
+            @(Get-Item -LiteralPath (Join-Path -Path $source -ChildPath 'Public\Test-M365Checklist.ps1')) +
+            @(Get-Item -LiteralPath (Join-Path -Path $source -ChildPath 'Private\Invoke-StepNote.ps1')) +
+            @(Get-ChildItem -LiteralPath (Join-Path -Path $source -ChildPath 'Ui') -File | Where-Object { $_.Extension -eq '.ps1' })
+        $files.Count | Should -BeGreaterThan 15
+        # The same for the window code: names that are the same in every language.
+        # The folder of the app, the name of the shell, an example of a path, and
+        # what is left of the install command when its values are taken out.
+        $data += @('M365 Checklist Reader', 'Windows PowerShell', 'C:\Users\you\Documents\M365 Checklist Reader', 'Install-Module   -Scope CurrentUser')
         $found = New-Object 'System.Collections.Generic.List[string]'
         foreach ($file in $files) {
             $ast = Get-TestSourceAst -Path $file.FullName
@@ -237,7 +243,9 @@ Describe 'No sentence is made in the code' {
                     if ($parent -is [System.Management.Automation.Language.ThrowStatementAst]) { $skip = $true }
                     if ($parent -is [System.Management.Automation.Language.BinaryExpressionAst] -and [string]$parent.Operator -match 'match|replace|like|split') { $skip = $true }
                     if ($parent -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $parent.Expression.Extent.Text -eq '[regex]') { $skip = $true }
-                    if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst] -and @('Get-ReportStyleSheet', 'Get-ReportColourPair') -contains $parent.Name) { $skip = $true }
+                    if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst] -and @('Get-ReportStyleSheet', 'Get-ReportColourPair', 'Get-UiPalettePair') -contains $parent.Name) { $skip = $true }
+                    # In the window code, a note for a developer who asks for verbose output.
+                    if ($file.Directory.Name -eq 'Ui' -and $parent -is [System.Management.Automation.Language.CommandAst] -and $parent.GetCommandName() -eq 'Write-Verbose') { $skip = $true }
                     $parent = $parent.Parent
                 }
                 if (-not $skip) { $found.Add("$($file.Name):$($node.Extent.StartLineNumber): $value") }

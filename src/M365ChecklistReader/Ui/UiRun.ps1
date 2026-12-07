@@ -41,6 +41,10 @@ function Invoke-UiRun {
         $state.Runspace = $runspace
     }
 
+    # The run words its results and its reports in the language of the window.
+    $Parameter = @{} + $Parameter
+    $Parameter['Language'] = [string]$state.Language
+
     $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'M365ChecklistReader.psd1'
     $shell = [powershell]::Create()
     $shell.Runspace = $runspace
@@ -51,25 +55,8 @@ function Invoke-UiRun {
 
     $control.RunElapsedText.Text = ''
     $control.RunNotice.Visibility = 'Collapsed'
-    $control.SignInCardText.Text = Get-UiSignInCardText -Plan $plan
     $control.CancelButton.IsEnabled = $true
-    $control.CancelButton.Content = '_Cancel'
-    $control.RunStepText.Text = 'Starting.'
-    if ($Mode -eq 'Read') {
-        $control.RunTitle.Text = 'Reading the tenant'
-        $control.RunHelp.Text = 'This takes a few minutes. Nothing in the tenant is changed.'
-        $control.CancelNote.Text = 'Cancel stops the read. If a sign-in window is open, you must close that window yourself.'
-    }
-    elseif ($Mode -eq 'View') {
-        $control.RunTitle.Text = 'Opening the saved snapshot'
-        $control.RunHelp.Text = 'This works offline. Nobody signs in, nothing is read from a tenant and nothing is written.'
-        $control.CancelNote.Text = 'Cancel stops the work. Nothing is saved.'
-    }
-    else {
-        $control.RunTitle.Text = 'Saving the report'
-        $control.RunHelp.Text = 'This works offline. Nobody signs in and nothing is read from a tenant.'
-        $control.CancelNote.Text = 'Cancel stops the work.'
-    }
+    $control.RunStepText.Text = Get-UiText -Id 'ui.run.starting'
 
     $state.CloseWhenStopped = $false
     $state.Run = @{
@@ -83,6 +70,8 @@ function Invoke-UiRun {
         InformationIndex = 0
         WarningIndex     = 0
         Plan             = $plan
+        # The language the read was started in. Its steps arrive in those words.
+        Language         = [string]$script:Language
         CurrentIndex     = -1
         # The code of the lasting notice, when the read has sent one.
         Notice           = ''
@@ -92,11 +81,44 @@ function Invoke-UiRun {
         CancelTime       = $null
         Started          = Get-Date
     }
+    Show-UiRunText
     Show-UiRunStep
     $state.Run.Handle = $shell.BeginInvoke()
     $state.Timer.Start()
     $control.RunPanel.ScrollToTop()
     Show-UiScreen -Name Run
+}
+
+function Show-UiRunText {
+    # The fixed words of the running screen, for the kind of run that is going.
+    # Called when a run starts, and again when the language changes.
+    param()
+
+    $state = $script:UiState
+    $run = $state.Run
+    if ($null -eq $run) {
+        return
+    }
+    $control = $state.Control
+    $mode = [string]$run.Mode
+    $control.RunTitle.Text = Get-UiText -Id "ui.run.title.$mode"
+    $control.RunHelp.Text = Get-UiText -Id "ui.run.help.$mode"
+    $control.CancelNote.Text = Get-UiText -Id "ui.run.cancelNote.$mode"
+    $control.SignInCardText.Text = Get-UiSignInCardText -Plan $run.Plan
+    if ($run.CancelRequested) {
+        $control.CancelButton.Content = Get-UiText -Id 'ui.run.stopping'
+        $control.RunStepText.Text = Get-UiText -Id 'ui.run.stoppingText'
+    }
+    else {
+        $control.CancelButton.Content = Get-UiText -Id 'ui.run.cancel'
+    }
+    if ([string]$run.Notice -ne '') {
+        $notice = Get-UiRunNotice -Code ([string]$run.Notice)
+        $control.RunNoticeTitle.Text = [string]$notice.Title
+        $control.RunNoticeText.Text = [string]$notice.Text
+        $control.RunNoticeMoreText.Text = [string]$notice.More
+        [System.Windows.Automation.AutomationProperties]::SetName($control.RunNoticeTitle, (Get-UiText -Id 'text.thenNote' -Value ([string]$notice.Title), ([string]$notice.Text)))
+    }
 }
 
 function Show-UiRunStep {
@@ -106,7 +128,8 @@ function Show-UiRunStep {
     $state = $script:UiState
     $run = $state.Run
     $control = $state.Control
-    $plan = @($run.Plan)
+    # The steps in the words of the language in use now.
+    $plan = @($run.Plan | ForEach-Object { [pscustomobject]@{ Key = [string]$_.Key; Text = (Get-UiStepText -Step $_); SignIn = [bool]$_.SignIn } })
     $current = [int]$run.CurrentIndex
     $animate = [bool][System.Windows.SystemParameters]::ClientAreaAnimation -and -not $run.CancelRequested
 
@@ -119,14 +142,14 @@ function Show-UiRunStep {
     $control.SignInCard.Visibility = $(if ($expectSignIn) { 'Visible' } else { 'Collapsed' })
 
     if ($current -ge 0 -and $current -lt $rows.Count) {
-        $control.RunStepCount.Text = "Step $($current + 1) of $($plan.Count)"
+        $control.RunStepCount.Text = Get-UiText -Id 'ui.step.count' -Value ($current + 1), $plan.Count
         $control.RunStepList.ScrollIntoView($rows[$current])
         if (-not $run.CancelRequested) {
             $control.RunStepText.Text = [string]$rows[$current].Text
         }
     }
     else {
-        $control.RunStepCount.Text = "$($plan.Count) steps"
+        $control.RunStepCount.Text = Get-UiText -Id 'ui.step.total' -Value $plan.Count -Count $plan.Count
     }
     [System.Windows.Automation.AutomationProperties]::SetHelpText($control.RunProgress, [string]$control.RunStepCount.Text)
     if ($Announce -and -not $run.CancelRequested) {
@@ -144,7 +167,7 @@ function Add-UiRunStep {
     $plan = @($run.Plan)
     $found = -1
     for ($index = [int]$run.CurrentIndex + 1; $index -lt $plan.Count; $index++) {
-        if ([string]$plan[$index].Text -eq $Text) {
+        if ((Get-UiStepText -Step $plan[$index] -Language ([string]$run.Language)) -eq $Text) {
             $found = $index
             break
         }
@@ -196,7 +219,7 @@ function Show-UiRunNotice {
     $control.RunNoticeMoreText.Text = [string]$notice.More
     $control.RunNoticeMore.IsExpanded = $false
     $control.RunNoticeMore.Visibility = $(if ([string]$notice.More -eq '') { 'Collapsed' } else { 'Visible' })
-    [System.Windows.Automation.AutomationProperties]::SetName($control.RunNoticeTitle, "$($notice.Title). $($notice.Text)")
+    [System.Windows.Automation.AutomationProperties]::SetName($control.RunNoticeTitle, (Get-UiText -Id 'text.thenNote' -Value ([string]$notice.Title), ([string]$notice.Text)))
     $control.RunNotice.Visibility = 'Visible'
     $control.RunPanel.ScrollToTop()
     Send-UiLiveNote -Element $control.RunNoticeTitle
@@ -250,12 +273,7 @@ function Invoke-UiRunTick {
             return
         }
         Show-UiScreen -Name Start
-        Show-UiMessage -Message ([pscustomobject]@{
-                Level  = 'Warning'
-                Title  = 'The read was cancelled, but it has not stopped yet'
-                Advice = 'Close any sign-in window that is still open. Nothing in the tenant was changed. If the app does not behave as expected, close it and open it again.'
-                Detail = ''
-            })
+        Show-UiMessage -Message (Get-UiNote -Level Warning -Title (Get-Message -Id 'ui.cancel.stuck.title') -Advice (Get-Message -Id 'ui.cancel.stuck.advice'))
     }
 }
 
@@ -298,11 +316,11 @@ function Complete-UiRun {
             $failure = $run.PowerShell.Streams.Error[0]
         }
         else {
-            $failure = 'The run ended without a result.'
+            $failure = Get-UiText -Id 'ui.run.noResult'
         }
     }
     if ($null -eq $failure -and $mode -eq 'View' -and $null -eq $document) {
-        $failure = 'The run ended without a result.'
+        $failure = Get-UiText -Id 'ui.run.noResult'
     }
     Close-UiRun
 
@@ -317,7 +335,7 @@ function Complete-UiRun {
             # screen, and the person can try again.
             Show-UiScreen -Name Result
             if ($cancelled) {
-                Show-UiMessage -Message ([pscustomobject]@{ Level = 'Info'; Title = 'Saving the report was cancelled'; Advice = 'Nothing more is being written. The results are still on screen.'; Detail = '' })
+                Show-UiMessage -Message (Get-UiNote -Level Info -Title (Get-Message -Id 'ui.cancel.save.title') -Advice (Get-Message -Id 'ui.cancel.save.advice'))
             }
             else {
                 Show-UiError -ErrorObject $failure -Context $mode
@@ -327,14 +345,11 @@ function Complete-UiRun {
         }
         Show-UiStart
         if ($cancelled) {
-            $advice = 'Nothing more is being read, and nothing in the tenant was changed. If a sign-in window is still open, close it.'
-            if ($mode -eq 'Read') { $advice = "$advice If you had signed in, this app has signed you out." }
-            Show-UiMessage -Message ([pscustomobject]@{
-                    Level  = 'Info'
-                    Title  = $(if ($mode -eq 'Read') { 'The read was cancelled' } else { 'Opening the snapshot was cancelled' })
-                    Advice = $advice
-                    Detail = ''
-                })
+            $advice = Get-Message -Id 'ui.cancel.advice'
+            if ($mode -eq 'Read') { $advice = Get-JoinedMessage -Message $advice, (Get-Message -Id 'ui.cancel.advice.signedOut') }
+            $title = Get-Message -Id 'ui.cancel.view.title'
+            if ($mode -eq 'Read') { $title = Get-Message -Id 'ui.cancel.read.title' }
+            Show-UiMessage -Message (Get-UiNote -Level Info -Title $title -Advice $advice)
         }
         else {
             Show-UiError -ErrorObject $failure -Context $mode
@@ -395,8 +410,7 @@ function Invoke-UiCancel {
     $run.CancelTime = Get-Date
     $control = $state.Control
     $control.CancelButton.IsEnabled = $false
-    $control.CancelButton.Content = 'Stopping...'
-    $control.RunStepText.Text = 'Stopping. If a sign-in window is open, close it now.'
+    Show-UiRunText
     Show-UiRunStep
     Send-UiLiveNote -Element $control.RunStepText
     [void]$run.PowerShell.BeginStop($null, $null)

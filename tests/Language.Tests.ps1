@@ -81,11 +81,13 @@ Describe 'The table of strings' {
     It 'uses every ID of the table, by name or through one of the reviewed families' {
         # A family is a set of IDs that the code builds from a fixed start and a
         # value from a fixed list, such as a status or the number of a month.
-        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'status.meaning.', 'summary.part.', 'attention.', 'report.section.', 'problem.reason.', 'notAvailable.', 'group.', 'check.', 'text.join', 'app.note.', 'app.noteShort.', 'b12.policy.', 'a6.method.', 'c.status.', 'c13.finding.', 'c14.finding.', 'c15.finding.', 'mail.kind.', 'c17.kind.', 'c18.part.', 'c18.link.')
+        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'status.meaning.', 'summary.part.', 'attention.', 'report.section.', 'problem.reason.', 'notAvailable.', 'group.', 'check.', 'text.join', 'app.note.', 'app.noteShort.', 'b12.policy.', 'a6.method.', 'c.status.', 'c13.finding.', 'c14.finding.', 'c15.finding.', 'mail.kind.', 'c17.kind.', 'c18.part.', 'c18.link.', 'step.', 'ui.run.title.', 'ui.run.help.', 'ui.run.cancelNote.', 'ui.step.state.', 'ui.notice.', 'ui.action.', 'ui.module.', 'ui.error.')
         $code = (@(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
+        $window = [System.IO.File]::ReadAllText((Join-Path -Path $source -ChildPath 'Ui\MainWindow.xaml'))
         foreach ($id in $english.Keys) {
             $inFamily = (@($families | Where-Object { $id.StartsWith($_) }).Count -gt 0)
-            ($inFamily -or $code.Contains("'$id'")) | Should -BeTrue -Because "$id is in the table"
+            # The window file names a text by its ID, as a resource.
+            ($inFamily -or $code.Contains("'$id'") -or $window.Contains("{DynamicResource $id}")) | Should -BeTrue -Because "$id is in the table"
         }
         foreach ($family in $families) { ($code.Contains("'$family") -or $code.Contains("""$family") -or $family -eq 'language.') | Should -BeTrue -Because $family }
     }

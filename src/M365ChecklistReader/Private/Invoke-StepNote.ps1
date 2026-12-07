@@ -1,30 +1,30 @@
 # The steps of a run, in order. This is the one list of step names. Invoke-StepNote
 # announces a step by its key, and Get-StepPlan returns the steps a run will take, so
-# that a caller can show "step 4 of 19". The names are fixed text. They hold nothing
-# that was read from a tenant.
+# that a caller can show "step 4 of 19". The words of a step come from the table of
+# strings, by its key. They hold nothing that was read from a tenant.
 $script:StepList = @(
-    @{ Key = 'GraphSignIn'; Part = 'Graph'; SignIn = $true; Text = 'Signing in to Microsoft Graph. A sign-in window may open.' }
+    @{ Key = 'GraphSignIn'; Part = 'Graph'; SignIn = $true }
     # Both sign-ins come first, so that a sign-in that does not finish is known
     # before the long read and not after it.
-    @{ Key = 'ExchangeSignIn'; Part = 'Exchange'; SignIn = $true; Text = 'Signing in to Exchange Online. A second sign-in window may open.' }
-    @{ Key = 'Organisation'; Part = 'Graph'; SignIn = $false; Text = 'Reading the organisation and its domains.' }
-    @{ Key = 'Users'; Part = 'Graph'; SignIn = $false; Text = 'Reading users.' }
-    @{ Key = 'ServicePrincipals'; Part = 'Graph'; SignIn = $false; Text = 'Reading service principals.' }
-    @{ Key = 'RoleAssignments'; Part = 'Graph'; SignIn = $false; Text = 'Reading admin role assignments.' }
-    @{ Key = 'PartnerSettings'; Part = 'Graph'; SignIn = $false; Text = 'Reading partner settings.' }
-    @{ Key = 'SignInPolicies'; Part = 'Graph'; SignIn = $false; Text = 'Reading sign-in policies.' }
-    @{ Key = 'SignInLogs'; Part = 'Graph'; SignIn = $false; Text = 'Reading the registration report and sign-in logs.' }
-    @{ Key = 'Applications'; Part = 'Graph'; SignIn = $false; Text = 'Reading applications and their permissions.' }
-    @{ Key = 'ExchangeSettings'; Part = 'Exchange'; SignIn = $false; Text = 'Reading Exchange Online organisation settings.' }
-    @{ Key = 'Mailboxes'; Part = 'Exchange'; SignIn = $false; Text = 'Reading mailboxes.' }
-    @{ Key = 'InboxRules'; Part = 'Exchange'; SignIn = $false; Text = 'Reading inbox rules.' }
-    @{ Key = 'MailboxAudit'; Part = 'Exchange'; SignIn = $false; Text = 'Reading mailbox audit settings.' }
-    @{ Key = 'MailProtection'; Part = 'Exchange'; SignIn = $false; Text = 'Reading mail protection settings.' }
-    @{ Key = 'Dns'; Part = 'Dns'; SignIn = $false; Text = 'Looking up DNS records.' }
-    @{ Key = 'SaveSnapshot'; Part = 'Live'; SignIn = $false; Text = 'Saving the snapshot.' }
-    @{ Key = 'LoadSnapshot'; Part = 'Saved'; SignIn = $false; Text = 'Loading the saved snapshot.' }
-    @{ Key = 'Evaluate'; Part = 'Always'; SignIn = $false; Text = 'Evaluating the 24 checks.' }
-    @{ Key = 'WriteReports'; Part = 'Always'; SignIn = $false; Text = 'Writing the results and the reports.' }
+    @{ Key = 'ExchangeSignIn'; Part = 'Exchange'; SignIn = $true }
+    @{ Key = 'Organisation'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'Users'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'ServicePrincipals'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'RoleAssignments'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'PartnerSettings'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'SignInPolicies'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'SignInLogs'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'Applications'; Part = 'Graph'; SignIn = $false }
+    @{ Key = 'ExchangeSettings'; Part = 'Exchange'; SignIn = $false }
+    @{ Key = 'Mailboxes'; Part = 'Exchange'; SignIn = $false }
+    @{ Key = 'InboxRules'; Part = 'Exchange'; SignIn = $false }
+    @{ Key = 'MailboxAudit'; Part = 'Exchange'; SignIn = $false }
+    @{ Key = 'MailProtection'; Part = 'Exchange'; SignIn = $false }
+    @{ Key = 'Dns'; Part = 'Dns'; SignIn = $false }
+    @{ Key = 'SaveSnapshot'; Part = 'Live'; SignIn = $false }
+    @{ Key = 'LoadSnapshot'; Part = 'Saved'; SignIn = $false }
+    @{ Key = 'Evaluate'; Part = 'Always'; SignIn = $false }
+    @{ Key = 'WriteReports'; Part = 'Always'; SignIn = $false }
 )
 
 function Get-StepPlan {
@@ -50,7 +50,7 @@ function Get-StepPlan {
         }
         [pscustomobject][ordered]@{
             Key    = [string]$step.Key
-            Text   = [string]$step.Text
+            Text   = (Get-Text -Id "step.$($step.Key)")
             SignIn = [bool]$step.SignIn
         }
     }
@@ -75,8 +75,9 @@ function Invoke-StepNote {
         if ($found.Count -ne 1) {
             throw "Unknown step '$Step'."
         }
-        Write-Verbose ([string]$found[0].Text)
-        Write-Information -MessageData ([string]$found[0].Text) -Tags $script:StepNoteTag
+        $words = Get-Text -Id "step.$($found[0].Key)"
+        Write-Verbose $words
+        Write-Information -MessageData $words -Tags $script:StepNoteTag
     }
     if (-not [string]::IsNullOrWhiteSpace($Problem)) {
         Write-Verbose $Problem

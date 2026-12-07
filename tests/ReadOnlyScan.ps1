@@ -188,8 +188,8 @@ function Get-ReadOnlyUiCommandRule {
         # Whether the chosen folder is empty, and the text of the window file and of
         # a results file that this tool wrote.
         # And the size and the text of the app's own small file, see below.
-        'Get-ChildItem' = @{ File = @('UiLogic.ps1', 'UiMemory.ps1'); Pattern = '^Get-ChildItem -LiteralPath \$Path -Force$' }
-        'Get-Content'   = @{ File = @('UiLogic.ps1', 'UiWindow.ps1', 'UiMemory.ps1'); Pattern = '^Get-Content -LiteralPath \$(file|path) -Raw -Encoding UTF8$' }
+        'Get-ChildItem' = @{ File = @('UiLogic.ps1', 'UiMemory.ps1', 'UiSettings.ps1'); Pattern = '^Get-ChildItem -LiteralPath \$Path -Force$' }
+        'Get-Content'   = @{ File = @('UiLogic.ps1', 'UiWindow.ps1', 'UiMemory.ps1', 'UiSettings.ps1'); Pattern = '^Get-Content -LiteralPath \$(file|path) -Raw -Encoding UTF8$' }
         # The one write of the app outside the output folder: a small file that
         # holds which tenant was read last, kept only when the person asks for it.
         # One file, UiMemory.ps1, makes the app's own folder and writes that file,
@@ -197,8 +197,31 @@ function Get-ReadOnlyUiCommandRule {
         # In the window code this rule takes the place of the core rule, so the
         # window code cannot make any other folder. The write itself is one .NET
         # call, held by Get-ReadOnlyUiStaticRule.
-        'New-Item'      = @{ File = @('UiMemory.ps1'); Pattern = '^New-Item -ItemType Directory -Path \$memoryFolder -ErrorAction Stop$' }
+        #
+        # UiSettings.ps1 writes one more small file into the same folder: the
+        # language the person chose for the window, and nothing else. It may make
+        # that folder in one exact form of its own, and no other folder.
+        'New-Item'      = @{
+            File    = @('UiMemory.ps1', 'UiSettings.ps1')
+            Pattern = @{
+                'UiMemory.ps1'   = '^New-Item -ItemType Directory -Path \$memoryFolder -ErrorAction Stop$'
+                'UiSettings.ps1' = '^New-Item -ItemType Directory -Path \$settingsFolder -ErrorAction Stop$'
+            }
+        }
     }
+}
+
+function Get-RuleForm {
+    # The one form a rule allows in a file. A rule that holds a table of forms
+    # has one form for each file, by the name of the file. A file that the table
+    # does not name gets a form that nothing matches.
+    param($Form, [string]$FileName)
+
+    if ($Form -is [hashtable]) {
+        if ($Form.ContainsKey($FileName)) { return [string]$Form[$FileName] }
+        return '^(?!)no form for this file$'
+    }
+    return [string]$Form
 }
 
 function Get-ReadOnlyUiPlainType {
@@ -216,8 +239,17 @@ function Get-ReadOnlyUiStaticRule {
         # The one write of the window code: the app's own small file, as UTF-8 with
         # no byte order mark, in one exact form, in UiMemory.ps1. In the window code
         # these rules take the place of the core rules for the same types.
-        'System.IO.File'                                          = @{ Member = @('WriteAllText'); File = @('UiMemory.ps1'); Text = '[System.IO.File]::WriteAllText($memoryFile, $content, $encoding)' }
-        'System.Text.UTF8Encoding'                                = @{ Member = @('new'); File = @('UiMemory.ps1'); Text = '[System.Text.UTF8Encoding]::new($false)' }
+        # The second write: the chosen language, in UiSettings.ps1, in one exact
+        # form of its own. Each of the two files may use only its own form.
+        'System.IO.File'                                          = @{
+            Member = @('WriteAllText')
+            File   = @('UiMemory.ps1', 'UiSettings.ps1')
+            Text   = @{
+                'UiMemory.ps1'   = '[System.IO.File]::WriteAllText($memoryFile, $content, $encoding)'
+                'UiSettings.ps1' = '[System.IO.File]::WriteAllText($settingsFile, $content, $encoding)'
+            }
+        }
+        'System.Text.UTF8Encoding'                                = @{ Member = @('new'); File = @('UiMemory.ps1', 'UiSettings.ps1'); Text = '[System.Text.UTF8Encoding]::new($false)' }
         # Loading the window from the module's own MainWindow.xaml, in one exact form.
         'System.Windows.Markup.XamlReader'                        = @{ Member = @('Parse'); File = @('UiWindow.ps1'); Text = '[System.Windows.Markup.XamlReader]::Parse($markup)' }
         'System.Windows.SystemParameters'                         = @{ Member = @('add_StaticPropertyChanged', 'remove_StaticPropertyChanged', 'ClientAreaAnimation', 'HighContrast', 'WorkArea') }
@@ -307,6 +339,9 @@ function Get-ReadOnlyUiPropertyName {
         'AboutReturnFocus', 'CancelRequested', 'CancelTime', 'ChosenParent', 'CloseWhenStopped', 'CurrentIndex', 'DefaultOutputPath'
         'DefaultRedirected', 'Document', 'Handle', 'HighContrast', 'LightBrush', 'Memory', 'Notice', 'NotRun'
         'Prerequisite', 'Result', 'ReturnFocus', 'Row', 'Run', 'Screen', 'ThemeHandler', 'Timer'
+        # The language of the window, the direction it runs in, and what the window
+        # keeps so that it can say the same things again in another language.
+        'Language', 'FlowDirection', 'Copied', 'Issue', 'MemoryNote', 'Message', 'Raw', 'SignedOut', 'StartLayout'
         'DnsServer', 'Html', 'MaxSignIns', 'OlderExchangeSignIn', 'OutputPath', 'SignInLogDays', 'SignOut'
         'SkipDns', 'SkipExchange', 'SnapshotPath', 'TenantId', 'InformationIndex', 'WarningIndex'
         # The three values of the remembered tenant, and the tick.
@@ -618,7 +653,8 @@ function Get-ReadOnlyViolation {
         if (@(Get-RuleFile $rule).Count -gt 0 -and @(Get-RuleFile $rule) -notcontains $FileName) {
             $violations.Add("${FileName}:${line}: calls '$name', which may only be called in: $(@(Get-RuleFile $rule) -join ', ').")
         }
-        if (-not [string]::IsNullOrEmpty($rule.Pattern) -and $command.Extent.Text -cnotmatch $rule.Pattern) {
+        $form = Get-RuleForm -Form $rule.Pattern -FileName $FileName
+        if (-not [string]::IsNullOrEmpty($form) -and $command.Extent.Text -cnotmatch $form) {
             $violations.Add("${FileName}:${line}: '$name' is not called in the one allowed form: $($command.Extent.Text)")
         }
         if (@('ForEach-Object', 'Where-Object') -contains $name) {
@@ -664,7 +700,8 @@ function Get-ReadOnlyViolation {
         if (@(Get-RuleFile $rule).Count -gt 0 -and @(Get-RuleFile $rule) -notcontains $FileName) {
             $violations.Add("${FileName}:${line}: uses [$typeName]::, which may only be used in: $(@(Get-RuleFile $rule) -join ', ').")
         }
-        if (-not [string]::IsNullOrEmpty($rule.Text) -and $parent.Extent.Text -cne $rule.Text) {
+        $form = Get-RuleForm -Form $rule.Text -FileName $FileName
+        if (-not [string]::IsNullOrEmpty($form) -and $parent.Extent.Text -cne $form) {
             $violations.Add("${FileName}:${line}: [$typeName]:: is not used in the one allowed form: $($parent.Extent.Text)")
         }
     }
