@@ -1,4 +1,5 @@
 # Group C. Mail. Checks 13 to 18.
+# The checks give messages, see Get-Message. The words are in the table of strings.
 
 function Get-DnsCheckInput {
     # Returns the DNS section when it can be evaluated, or a NotAvailable result.
@@ -10,58 +11,83 @@ function Get-DnsCheckInput {
     }
     $domains = @(Get-ItemList $section.data)
     if ($domains.Count -eq 0) {
-        $result = ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail 'No verified custom domain was found in this tenant, so there was nothing to look up. Domains ending in onmicrosoft.com are skipped.'
+        $result = ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail (Get-Message -Id 'c.noDomain')
         return [pscustomobject]@{ Domains = @(); Result = $result }
     }
     return [pscustomobject]@{ Domains = $domains; Result = $null }
 }
 
+function ConvertTo-ValueText {
+    # One value of a message in words, in the language in use.
+    param([AllowNull()]$Value)
+
+    return (ConvertTo-MessageText -Message (Get-Message -Id 'text.value' -Value $Value))
+}
+
+function Get-DomainResult {
+    # What was found for one domain: its status, and the message that says it.
+    # Text holds the same in words.
+    param([string]$Status, $Message)
+
+    return [pscustomobject]@{ Status = $Status; Message = $Message; Text = (ConvertTo-MessageText -Message $Message) }
+}
+
+function Get-DomainLine {
+    # The line of evidence for one domain: its status in square brackets, as the
+    # fixed value that results.json holds, then what was found.
+    param($Result)
+
+    return (Get-Message -Id 'c.domainLine' -Value (ConvertTo-LtrValue -Text ([string]$Result.Status)), $Result.Message)
+}
+
 function Get-DomainFinding {
     # The main sentence of a DNS check: what was found, and for which domains.
     # The check has the status of its worst domain, so the sentence is chosen by
-    # that status and names the domains that have it. {0} in a sentence stands for
-    # their names. How the check works is not said here. It is in the checklist
-    # data, and the reports show it under 'How it is checked'.
+    # that status and names the domains that have it. The sentences of a check
+    # are in the table of strings under -Prefix, one for each status, with {0}
+    # for the names. How the check works is not said here. It is in the
+    # checklist data, and the reports show it under 'How it is checked'.
     param(
         [object[]]$Domain,
         [object[]]$PerDomain,
         [Parameter(Mandatory = $true)][string]$Status,
-        [Parameter(Mandatory = $true)][hashtable]$Sentence
+        [Parameter(Mandatory = $true)][string]$Prefix
     )
 
     $names = @(
         for ($index = 0; $index -lt @($PerDomain).Count; $index++) {
-            if ([string]$PerDomain[$index].Status -eq $Status) { [string]$Domain[$index].domain }
+            if ([string]$PerDomain[$index].Status -eq $Status) { ConvertTo-LtrValue -Text ([string]$Domain[$index].domain) }
         }
     )
-    if (-not $Sentence.ContainsKey($Status)) {
-        return ''
+    if (-not (Get-StringTable -Language 'en').ContainsKey("$Prefix$Status")) {
+        return $null
     }
-    return ([string]$Sentence[$Status] -f ($names -join ', '))
+    return (Get-Message -Id "$Prefix$Status" -Value (ConvertTo-ListValue -Item $names -Join comma))
 }
 
 function Get-SpfDomainResult {
     param($Domain)
 
-    $name = [string]$Domain.domain
+    $name = ConvertTo-LtrValue -Text ([string]$Domain.domain)
     if (-not [string]::IsNullOrWhiteSpace([string]$Domain.spf.error)) {
-        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed. Run the read again, or try another DNS server." }
+        return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
     }
     $records = @(Get-ItemList $Domain.spf.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=spf1(\s|$)' })
     if ($records.Count -eq 0) {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: no SPF record." }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.none' -Value $name))
     }
     if ($records.Count -gt 1) {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: $($records.Count) SPF records. Receivers treat more than one as an error." }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.many' -Value $name, $records.Count))
     }
     $record = $records[0]
+    $shown = ConvertTo-LtrValue -Text $record
     if ($record -match '(?i)\s\+?all\s*$') {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: the record ends in +all, which allows any server. Record: $record" }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.plusAll' -Value $name, $shown))
     }
     # A receiver stops at the first "all" it meets. One that allows, anywhere in
     # the record, allows any server, whatever comes after it.
     if ($record -match '(?i)\s\+?all\s') {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: the record holds +all before its end, which allows any server. Record: $record" }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.plusAllInside' -Value $name, $shown))
     }
     # A range that covers a very large part of the internet allows nearly any
     # server, even when the record ends in -all.
@@ -74,16 +100,17 @@ function Get-SpfDomainResult {
         }
     )
     if ($wide.Count -gt 0) {
-        return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: the record allows a very large range of addresses ($($wide -join ', ')), so nearly any server may send for the domain. Record: $record" }
+        $ranges = ConvertTo-ListValue -Item @($wide | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wide' -Value $name, $ranges, $shown))
     }
     if ($record -match '(?i)\s[-~]all\s*$') {
-        return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: $record" }
+        return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c13.pass' -Value $name, $shown))
     }
     if ($record -match '(?i)\sredirect=\S+') {
         # The answer is in the record of the other domain, which was not read.
-        return [pscustomobject]@{ Status = 'Manual'; Text = "${name}: the record hands the decision to another domain (redirect), which the tool does not follow. Look at the SPF record of that domain. Record: $record" }
+        return (Get-DomainResult -Status 'Manual' -Message (Get-Message -Id 'c13.redirect' -Value $name, $shown))
     }
-    return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: the record does not end in -all or ~all, so it does not tell receivers to distrust other servers. Record: $record" }
+    return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.weak' -Value $name, $shown))
 }
 
 function Test-CheckC13 {
@@ -95,17 +122,10 @@ function Test-CheckC13 {
     }
     $perDomain = @($inputData.Domains | ForEach-Object { Get-SpfDomainResult $_ })
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
-    $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
+    $evidence = @($perDomain | ForEach-Object { Get-DomainLine -Result $_ })
 
-    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Sentence @{
-        Pass         = 'Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers.'
-        Fail         = 'SPF is missing, or allows any server, for: {0}.'
-        Warning      = 'The SPF record is weaker than it should be for: {0}.'
-        Manual       = 'The SPF record hands the decision to another domain, which the tool does not follow, for: {0}.'
-        NotAvailable = 'The SPF lookup failed for: {0}. The check is not complete.'
-    }
-    $confirm = 'The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
+    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Prefix 'c13.finding.'
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c13.confirm')
 }
 
 function Get-DkimDomainResult {
@@ -114,7 +134,8 @@ function Get-DkimDomainResult {
     # says whether signing is switched on, so keys alone never give a pass.
     param($Domain, $DkimConfig, [bool]$ConfigRead = $true)
 
-    $name = [string]$Domain.domain
+    $domainName = [string]$Domain.domain
+    $name = ConvertTo-LtrValue -Text $domainName
     $selectors = @(Get-ItemList $Domain.dkim)
     $published = @()
     $pointerOnly = @()
@@ -132,38 +153,38 @@ function Get-DkimDomainResult {
         }
     }
 
-    $config = @(Get-ItemList $DkimConfig | Where-Object { [string]$_.domain -eq $name }) | Select-Object -First 1
+    $config = @(Get-ItemList $DkimConfig | Where-Object { [string]$_.domain -eq $domainName }) | Select-Object -First 1
     if ($null -ne $config -and $config.enabled -eq $false) {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: DKIM signing is switched off in Exchange Online. Selectors with a key in DNS: $($published.Count)." }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c14.off' -Value $name, $published.Count))
     }
-    $signing = ''
     $signingOn = ($null -ne $config -and $config.enabled -eq $true)
-    if ($signingOn) {
-        $signing = ' Signing is switched on in Exchange Online.'
-    }
 
     if ($published.Count -ge 2) {
         if ($signingOn) {
-            return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: selector1 and selector2 each publish a key.$signing" }
+            return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c14.pass' -Value $name))
         }
         if (-not $ConfigRead) {
-            return [pscustomobject]@{ Status = 'Manual'; Text = "${name}: selector1 and selector2 each publish a key. Whether signing is switched on in Exchange Online was not read. Confirm it in the Microsoft Defender portal, under Email authentication settings, DKIM." }
+            return (Get-DomainResult -Status 'Manual' -Message (Get-Message -Id 'c14.manual' -Value $name))
         }
         if ($null -eq $config) {
-            return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: selector1 and selector2 each publish a key, but Exchange Online lists no DKIM signing configuration for this domain, so the tool cannot say that mail is signed with them." }
+            return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c14.noConfig' -Value $name))
         }
-        return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: selector1 and selector2 each publish a key, but the signing configuration in Exchange Online does not say whether signing is switched on." }
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c14.unknown' -Value $name))
     }
     if ($published.Count -eq 1) {
-        return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: only $($published[0]) publishes a key. Microsoft 365 uses two selectors so that keys can be changed.$signing" }
+        $id = 'c14.one'
+        if ($signingOn) { $id = 'c14.one.on' }
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id $id -Value $name, (ConvertTo-LtrValue -Text $published[0])))
     }
     if ($errors.Count -gt 0) {
-        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed for $($errors -join ', ')." }
+        $list = ConvertTo-ListValue -Item @($errors | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c14.lookupFailed' -Value $name, $list))
     }
     if ($pointerOnly.Count -gt 0) {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: a CNAME exists for $($pointerOnly -join ', '), but no key is published behind it. Signing may not be switched on." }
+        $list = ConvertTo-ListValue -Item @($pointerOnly | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c14.pointerOnly' -Value $name, $list))
     }
-    return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: no Microsoft 365 DKIM selector was found." }
+    return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c14.none' -Value $name))
 }
 
 function Test-CheckC14 {
@@ -181,38 +202,32 @@ function Test-CheckC14 {
     $configRead = Test-SectionOk $dkimSection
     $perDomain = @($inputData.Domains | ForEach-Object { Get-DkimDomainResult -Domain $_ -DkimConfig $dkimConfig -ConfigRead $configRead })
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
-    $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
+    $evidence = @($perDomain | ForEach-Object { Get-DomainLine -Result $_ })
     if (-not (Test-SectionOk $dkimSection)) {
-        $evidence += "The Exchange Online DKIM signing configuration was not read, so only DNS was checked. $(Get-SectionReasonText $dkimSection)"
+        $evidence += Get-Message -Id 'c14.configNotRead' -Value (Get-SectionProblem -Section $dkimSection).Message
     }
 
-    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Sentence @{
-        Pass         = 'Outgoing mail is signed for every domain that was checked: both Microsoft 365 selectors publish a key, and signing is switched on.'
-        Fail         = 'DKIM signing is not in place for: {0}.'
-        Warning      = 'DKIM signing is only partly in place, or cannot be confirmed, for: {0}.'
-        Manual       = 'The keys are published, but whether signing is switched on was not read, for: {0}.'
-        NotAvailable = 'The DKIM lookup failed for: {0}. The check is not complete.'
-    }
-    $confirm = 'A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
+    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Prefix 'c14.finding.'
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c14.confirm')
 }
 
 function Get-DmarcDomainResult {
     param($Domain)
 
-    $name = [string]$Domain.domain
+    $name = ConvertTo-LtrValue -Text ([string]$Domain.domain)
     if (-not [string]::IsNullOrWhiteSpace([string]$Domain.dmarc.error)) {
-        return [pscustomobject]@{ Status = 'NotAvailable'; Text = "${name}: the lookup failed. Run the read again, or try another DNS server." }
+        return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
     }
     $records = @(Get-ItemList $Domain.dmarc.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=DMARC1(\s*;|\s*$)' })
     if ($records.Count -eq 0) {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: no DMARC record." }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.none' -Value $name))
     }
     if ($records.Count -gt 1) {
-        return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: $($records.Count) DMARC records. Receivers ignore DMARC when there is more than one." }
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.many' -Value $name, $records.Count))
     }
 
     $record = $records[0]
+    $shown = ConvertTo-LtrValue -Text $record
     $tags = @{}
     foreach ($part in $record.Split(';')) {
         $pair = $part.Split('=', 2)
@@ -227,29 +242,32 @@ function Get-DmarcDomainResult {
         $parsedPercent = 0
         if ([int]::TryParse($tags['pct'], [ref]$parsedPercent)) { $percent = $parsedPercent }
     }
-    $reports = ''
-    if (-not $tags.ContainsKey('rua')) {
-        $reports = ' No report address (rua) is set, so no reports are collected.'
-    }
+    # Each sentence has a second form that says no report address is set.
+    $reports = $tags.ContainsKey('rua')
 
     switch ($policy) {
         'reject' {
             if ($percent -lt 100) {
-                return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: p=reject applies to $percent percent of mail only.$reports Record: $record" }
+                if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectPercent' -Value $name, $percent, $shown)) }
+                return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectPercent.noReports' -Value $name, $percent, $shown))
             }
             if ($subPolicy -eq 'none' -or $subPolicy -eq 'quarantine') {
-                return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: p=reject, but subdomains use sp=$subPolicy.$reports Record: $record" }
+                if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectSub' -Value $name, (ConvertTo-LtrValue -Text $subPolicy), $shown)) }
+                return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectSub.noReports' -Value $name, (ConvertTo-LtrValue -Text $subPolicy), $shown))
             }
-            return [pscustomobject]@{ Status = 'Pass'; Text = "${name}: p=reject.$reports Record: $record" }
+            if ($reports) { return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c15.reject' -Value $name, $shown)) }
+            return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c15.reject.noReports' -Value $name, $shown))
         }
         'quarantine' {
-            return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: p=quarantine. Failures are not rejected yet.$reports Record: $record" }
+            if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.quarantine' -Value $name, $shown)) }
+            return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.quarantine.noReports' -Value $name, $shown))
         }
         'none' {
-            return [pscustomobject]@{ Status = 'Warning'; Text = "${name}: p=none. This is the first step, which only collects reports.$reports Record: $record" }
+            if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.first' -Value $name, $shown)) }
+            return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.first.noReports' -Value $name, $shown))
         }
         default {
-            return [pscustomobject]@{ Status = 'Fail'; Text = "${name}: the record has no valid policy (p). Record: $record" }
+            return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.noPolicy' -Value $name, $shown))
         }
     }
 }
@@ -263,16 +281,10 @@ function Test-CheckC15 {
     }
     $perDomain = @($inputData.Domains | ForEach-Object { Get-DmarcDomainResult $_ })
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
-    $evidence = @($perDomain | ForEach-Object { "[$($_.Status)] $($_.Text)" })
+    $evidence = @($perDomain | ForEach-Object { Get-DomainLine -Result $_ })
 
-    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Sentence @{
-        Pass         = 'Every domain that was checked tells receivers to reject fake mail: the DMARC policy is reject for all mail.'
-        Fail         = 'There is no usable DMARC record for: {0}.'
-        Warning      = 'DMARC is published, but it does not yet tell receivers to reject all fake mail, for: {0}.'
-        NotAvailable = 'The DMARC lookup failed for: {0}. The check is not complete.'
-    }
-    $confirm = 'Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm
+    $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Prefix 'c15.finding.'
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c15.confirm')
 }
 
 function Get-MailboxLookup {
@@ -314,24 +326,47 @@ function Get-MailboxLookup {
 }
 
 function Get-MailboxLabel {
-    # A recipient of this tenant, as "Name (address)". -Kind adds what it is,
-    # as in "Name (mail contact, address)".
-    param($Mailbox, [string]$Address = '', [string]$Kind = '')
+    # A recipient of this tenant, as a value for a message: "Name (address)".
+    # -Kind adds what it is, as in "Name (mail contact, address)". It is one of
+    # contact, user, guest, group and m365Group, the ends of the 'mail.kind.'
+    # entries. -Unresolved says that the address could not be worked out, in
+    # place of an address.
+    param($Mailbox, [string]$Address = '', [string]$Kind = '', [switch]$Unresolved)
 
     $shown = ([string]$Address).Trim()
-    if ($shown -eq '') { $shown = ([string]$Mailbox.primarySmtpAddress).Trim() }
+    if ($shown -eq '' -and -not $Unresolved) { $shown = ([string]$Mailbox.primarySmtpAddress).Trim() }
     $name = ([string]$Mailbox.displayName).Trim()
     if ($name -eq '') { $name = ([string]$Mailbox.name).Trim() }
-    $inside = @(@($Kind, $shown) | Where-Object { $_ -ne '' }) -join ', '
+    $kindMessage = $null
+    if ($Kind -ne '') { $kindMessage = Get-Message -Id "mail.kind.$Kind" }
+    $shownValue = ConvertTo-LtrValue -Text $shown
+
+    if ($Unresolved) {
+        if ($name -eq '') {
+            if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.unresolved') }
+            return (Get-Message -Id 'mail.label.unresolvedKind' -Value $kindMessage)
+        }
+        if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.label.nameUnresolved' -Value $name) }
+        return (Get-Message -Id 'mail.label.nameKindUnresolved' -Value $name, $kindMessage)
+    }
     if ($name -eq '' -or $name -eq $shown) {
-        if ($Kind -eq '') { return $shown }
-        $name = $shown
-        $inside = $Kind
+        if ($null -eq $kindMessage) { return $shownValue }
+        return (Get-Message -Id 'mail.label.addressKind' -Value $shownValue, $kindMessage)
     }
-    if ($inside -eq '') {
-        return $name
+    if ($shown -eq '') {
+        if ($null -eq $kindMessage) { return $name }
+        return (Get-Message -Id 'mail.label.nameKind' -Value $name, $kindMessage)
     }
-    return "$name ($inside)"
+    if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.label.nameAddress' -Value $name, $shownValue) }
+    return (Get-Message -Id 'mail.label.nameKindAddress' -Value $name, $kindMessage, $shownValue)
+}
+
+function Get-TargetPlace {
+    # One forwarding target as the checks use it: where it leads, the value that
+    # names it in a message, and the same in words.
+    param([string]$Place, $Value, [bool]$Group = $false)
+
+    return [pscustomobject]@{ Place = $Place; Value = $Value; Text = (ConvertTo-ValueText -Value $Value); Group = $Group }
 }
 
 function Get-RecipientPlace {
@@ -342,30 +377,30 @@ function Get-RecipientPlace {
 
     $item = $Entry.Item
     if ($Entry.Kind -eq 'Mailbox') {
-        return [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $item); Group = $false }
+        return (Get-TargetPlace -Place 'Inside' -Value (Get-MailboxLabel $item))
     }
     $type = ([string]$item.recipientType).Trim().ToLowerInvariant()
     $details = ([string]$item.recipientTypeDetails).Trim().ToLowerInvariant()
     if ($type -eq 'mailcontact' -or $type -eq 'mailuser') {
-        $kind = 'mail contact'
-        if ($type -eq 'mailuser') { $kind = 'mail user' }
+        $kind = 'contact'
+        if ($type -eq 'mailuser') { $kind = 'user' }
         if ($details -eq 'guestmailuser') { $kind = 'guest' }
         $address = ([string]$item.externalEmailAddress).Trim() -replace '^(?i)smtp:', ''
         if ($address -eq '') { $address = ([string]$item.primarySmtpAddress).Trim() }
         if ($address -notmatch '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$') {
-            return [pscustomobject]@{ Place = 'Unplaced'; Text = (Get-MailboxLabel $item -Address 'address not resolved' -Kind $kind); Group = $false }
+            return (Get-TargetPlace -Place 'Unplaced' -Value (Get-MailboxLabel $item -Kind $kind -Unresolved))
         }
         $place = 'Outside'
         if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $place = 'Inside' }
-        return [pscustomobject]@{ Place = $place; Text = (Get-MailboxLabel $item -Address $address -Kind $kind); Group = $false }
+        return (Get-TargetPlace -Place $place -Value (Get-MailboxLabel $item -Address $address -Kind $kind))
     }
     if ($type -match 'group$' -or $details -eq 'groupmailbox' -or $details -eq 'roomlist') {
         $kind = 'group'
-        if ($details -eq 'groupmailbox') { $kind = 'Microsoft 365 group' }
-        return [pscustomobject]@{ Place = 'Inside'; Text = (Get-MailboxLabel $item -Kind $kind); Group = $true }
+        if ($details -eq 'groupmailbox') { $kind = 'm365Group' }
+        return (Get-TargetPlace -Place 'Inside' -Value (Get-MailboxLabel $item -Kind $kind) -Group $true)
     }
     # A kind of recipient that the tool does not know how to place.
-    return [pscustomobject]@{ Place = 'Unplaced'; Text = (Get-MailboxLabel $item -Address 'address not resolved'); Group = $false }
+    return (Get-TargetPlace -Place 'Unplaced' -Value (Get-MailboxLabel $item -Unresolved))
 }
 
 function Get-ForwardTarget {
@@ -407,11 +442,11 @@ function Get-ForwardTarget {
                     Get-RecipientPlace -Entry $entry -InternalDomain $InternalDomain
                     continue
                 }
-                $shown = $address
-                if ($label -ne '' -and $addresses.Count -eq 1) { $shown = "$label ($address)" }
+                $shown = ConvertTo-LtrValue -Text $address
+                if ($label -ne '' -and $addresses.Count -eq 1) { $shown = Get-Message -Id 'mail.label.nameAddress' -Value $label, (ConvertTo-LtrValue -Text $address) }
                 $place = 'Outside'
                 if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $place = 'Inside' }
-                [pscustomobject]@{ Place = $place; Text = $shown; Group = $false }
+                Get-TargetPlace -Place $place -Value $shown
             }
             return
         }
@@ -423,20 +458,20 @@ function Get-ForwardTarget {
         return (Get-RecipientPlace -Entry $entry -InternalDomain $InternalDomain)
     }
     if ($label -ne '') {
-        return [pscustomobject]@{ Place = 'Unplaced'; Text = "$label (address not resolved)" }
+        return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.label.nameUnresolved' -Value $label))
     }
     if ($isOldAddress -or $kind -ne '' -or $value -eq '') {
-        return [pscustomobject]@{ Place = 'Unplaced'; Text = 'a recipient the tool could not name' }
+        return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.unnamed'))
     }
     if ($value -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') {
-        return [pscustomobject]@{ Place = 'Unplaced'; Text = "a recipient the tool could not name (ID $(Get-ShortId $value))" }
+        return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.unnamed.id' -Value (ConvertTo-LtrValue -Text (Get-ShortId $value))))
     }
-    return [pscustomobject]@{ Place = 'Unplaced'; Text = "$value (address not resolved)" }
+    return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.label.nameUnresolved' -Value $value))
 }
 
-function Get-ForwardTargetText {
-    # Sorts forwarding targets into three lists of text: outside the business,
-    # inside it, and those the tool could not place.
+function Get-ForwardTargetList {
+    # Sorts forwarding targets into three lists of values for a message: outside
+    # the business, inside it, and those the tool could not place.
     param([string[]]$Target, [hashtable]$Lookup, [string[]]$InternalDomain)
 
     $external = @()
@@ -447,31 +482,29 @@ function Get-ForwardTargetText {
         foreach ($found in @(Get-ForwardTarget -Text ([string]$item) -Lookup $Lookup -InternalDomain $InternalDomain)) {
             if ($found.Group -eq $true) { $groups++ }
             switch ($found.Place) {
-                'Inside' { $internal += [string]$found.Text }
-                'Outside' { $external += [string]$found.Text }
-                default { $unplaced += [string]$found.Text }
+                'Inside' { $internal += , $found.Value }
+                'Outside' { $external += , $found.Value }
+                default { $unplaced += , $found.Value }
             }
         }
     }
     return [pscustomobject]@{ External = @($external); Internal = @($internal); Unplaced = @($unplaced); Groups = $groups }
 }
 
-function Get-AutoForwardingText {
+function Get-AutoForwardingMessage {
     # One sentence about the forwarding mode of an outbound spam policy. The three
     # modes are worded after Microsoft's description of AutoForwardingMode. The
     # tool promises nothing about what Microsoft does.
     param([string]$Name, [string]$Mode)
 
-    $start = "Outbound spam policy '$Name':"
+    $shown = ConvertTo-LtrValue -Text $Name
     switch (([string]$Mode).Trim().ToLowerInvariant()) {
-        'automatic' {
-            return "$start automatic forwarding to outside addresses is left to Microsoft (mode Automatic). Microsoft documents that this acts as Off, which blocks it, in most tenants, but that it can still act as On in a tenant that already used it before 2021. The tool cannot tell which applies here. Microsoft advises setting On or Off."
-        }
-        'on' { return "$start automatic forwarding to outside addresses is not blocked by this policy (mode On)." }
-        'off' { return "$start automatic forwarding to outside addresses is blocked by this policy (mode Off)." }
-        '' { return "$start the mode for automatic forwarding was not reported." }
+        'automatic' { return (Get-Message -Id 'c16.auto.automatic' -Value $shown) }
+        'on' { return (Get-Message -Id 'c16.auto.on' -Value $shown) }
+        'off' { return (Get-Message -Id 'c16.auto.off' -Value $shown) }
+        '' { return (Get-Message -Id 'c16.auto.notReported' -Value $shown) }
     }
-    return "$start the mode for automatic forwarding is '$Mode', which the tool does not know."
+    return (Get-Message -Id 'c16.auto.unknown' -Value $shown, (ConvertTo-LtrValue -Text $Mode))
 }
 
 function Test-CheckC16 {
@@ -492,9 +525,9 @@ function Test-CheckC16 {
         $internalDomains += @(Get-ItemList $domainSection.data | ForEach-Object { ([string]$_.id).ToLowerInvariant() })
     }
 
-    $externalLines = New-Object 'System.Collections.Generic.List[string]'
-    $internalLines = New-Object 'System.Collections.Generic.List[string]'
-    $unplacedLines = New-Object 'System.Collections.Generic.List[string]'
+    $externalLines = @()
+    $internalLines = @()
+    $unplacedLines = @()
     $mailboxes = @(Get-ItemList $mailboxSection.data)
     # Mail contacts, mail users and groups. A snapshot from before does not hold
     # them, and a read may fail to get them. Targets that are one of them then
@@ -511,11 +544,12 @@ function Test-CheckC16 {
         if (-not [string]::IsNullOrWhiteSpace([string]$mailbox.forwardingSmtpAddress)) { $targets += [string]$mailbox.forwardingSmtpAddress }
         if (-not [string]::IsNullOrWhiteSpace([string]$mailbox.forwardingAddress)) { $targets += [string]$mailbox.forwardingAddress }
         if ($targets.Count -eq 0) { continue }
-        $split = Get-ForwardTargetText -Target $targets -Lookup $lookup -InternalDomain $internalDomains
+        $split = Get-ForwardTargetList -Target $targets -Lookup $lookup -InternalDomain $internalDomains
         $groupTargets += [int]$split.Groups
-        if ($split.External.Count -gt 0) { $externalLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.External -join ', ').") }
-        if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.Unplaced -join ', ').") }
-        if ($split.Internal.Count -gt 0) { $internalLines.Add("Mailbox $($mailbox.primarySmtpAddress) forwards all mail to $($split.Internal -join ', ').") }
+        $from = ConvertTo-LtrValue -Text ([string]$mailbox.primarySmtpAddress)
+        if ($split.External.Count -gt 0) { $externalLines += Get-Message -Id 'c16.mailbox' -Value $from, (ConvertTo-ListValue -Item $split.External -Join comma) }
+        if ($split.Unplaced.Count -gt 0) { $unplacedLines += Get-Message -Id 'c16.mailbox' -Value $from, (ConvertTo-ListValue -Item $split.Unplaced -Join comma) }
+        if ($split.Internal.Count -gt 0) { $internalLines += Get-Message -Id 'c16.mailbox' -Value $from, (ConvertTo-ListValue -Item $split.Internal -Join comma) }
     }
 
     $ruleSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoInboxRules'
@@ -526,13 +560,15 @@ function Test-CheckC16 {
         foreach ($rule in @(Get-ItemList $ruleSection.data.rules)) {
             $targets = @(Get-ItemList $rule.forwardTo) + @(Get-ItemList $rule.forwardAsAttachmentTo) + @(Get-ItemList $rule.redirectTo)
             if ($targets.Count -eq 0) { continue }
-            $state = ''
-            if ($rule.enabled -eq $false) { $state = ' (rule is disabled)' }
-            $split = Get-ForwardTargetText -Target $targets -Lookup $lookup -InternalDomain $internalDomains
+            $id = 'c16.inboxRule'
+            if ($rule.enabled -eq $false) { $id = 'c16.inboxRule.disabled' }
+            $split = Get-ForwardTargetList -Target $targets -Lookup $lookup -InternalDomain $internalDomains
             $groupTargets += [int]$split.Groups
-            if ($split.External.Count -gt 0) { $externalLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.External -join ', ')$state.") }
-            if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.Unplaced -join ', ')$state.") }
-            if ($split.Internal.Count -gt 0) { $internalLines.Add("Inbox rule '$($rule.name)' on $($rule.mailbox) sends mail to $($split.Internal -join ', ')$state.") }
+            $ruleName = ConvertTo-LtrValue -Text ([string]$rule.name)
+            $on = ConvertTo-LtrValue -Text ([string]$rule.mailbox)
+            if ($split.External.Count -gt 0) { $externalLines += Get-Message -Id $id -Value $ruleName, $on, (ConvertTo-ListValue -Item $split.External -Join comma) }
+            if ($split.Unplaced.Count -gt 0) { $unplacedLines += Get-Message -Id $id -Value $ruleName, $on, (ConvertTo-ListValue -Item $split.Unplaced -Join comma) }
+            if ($split.Internal.Count -gt 0) { $internalLines += Get-Message -Id $id -Value $ruleName, $on, (ConvertTo-ListValue -Item $split.Internal -Join comma) }
         }
     }
 
@@ -540,88 +576,92 @@ function Test-CheckC16 {
     $transportRead = Test-SectionOk $transportSection
     if ($transportRead) {
         foreach ($rule in @(Get-ItemList $transportSection.data)) {
-            $state = ([string]$rule.state).Trim()
-            if ($state -ne '') { $state = " ($state)" }
-            $split = Get-ForwardTargetText -Target @(Get-ItemList $rule.targets) -Lookup $lookup -InternalDomain $internalDomains
+            # The state is Microsoft's own word for it, as Exchange Online gives it.
+            $state = ConvertTo-LtrValue -Text ([string]$rule.state).Trim()
+            $id = 'c16.transport.state'
+            if (([string]$rule.state).Trim() -eq '') { $id = 'c16.transport' }
+            $split = Get-ForwardTargetList -Target @(Get-ItemList $rule.targets) -Lookup $lookup -InternalDomain $internalDomains
             $groupTargets += [int]$split.Groups
-            if ($split.External.Count -gt 0) { $externalLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.External -join ', ').") }
-            if ($split.Unplaced.Count -gt 0) { $unplacedLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.Unplaced -join ', ').") }
-            if ($split.Internal.Count -gt 0) { $internalLines.Add("Transport rule '$($rule.name)'$state sends mail to $($split.Internal -join ', ').") }
+            $ruleName = ConvertTo-LtrValue -Text ([string]$rule.name)
+            if ($split.External.Count -gt 0) { $externalLines += Get-Message -Id $id -Value $ruleName, (ConvertTo-ListValue -Item $split.External -Join comma), $state }
+            if ($split.Unplaced.Count -gt 0) { $unplacedLines += Get-Message -Id $id -Value $ruleName, (ConvertTo-ListValue -Item $split.Unplaced -Join comma), $state }
+            if ($split.Internal.Count -gt 0) { $internalLines += Get-Message -Id $id -Value $ruleName, (ConvertTo-ListValue -Item $split.Internal -Join comma), $state }
         }
     }
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $evidence.Add("Mailboxes read: $($mailboxes.Count).")
-    $evidence.Add("Forwarding to an address outside the business: $($externalLines.Count).")
-    foreach ($line in $externalLines) { $evidence.Add($line) }
-    $evidence.Add("Forwarding to a recipient the tool could not place: $($unplacedLines.Count).")
-    foreach ($line in $unplacedLines) { $evidence.Add($line) }
+    $evidence = @()
+    $evidence += Get-Message -Id 'c16.read' -Value $mailboxes.Count
+    $evidence += Get-Message -Id 'c16.external' -Value $externalLines.Count
+    $evidence += $externalLines
+    $evidence += Get-Message -Id 'c16.unplaced' -Value $unplacedLines.Count
+    $evidence += $unplacedLines
     if ($unplacedLines.Count -gt 0) {
         if ($recipientsRead) {
-            $evidence.Add('A recipient is placed only when it is an address, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A recipient listed here matched none of them. It may have been deleted.')
+            $evidence += Get-Message -Id 'c16.placed.recipientsRead'
         }
         else {
-            $evidence.Add('A recipient is placed inside the business only when it is an address on a domain of this tenant, or one of the mailboxes that were read. Mail contacts, mail users and groups were not read, so a recipient that is one of them cannot be placed.')
+            $evidence += Get-Message -Id 'c16.placed.recipientsNotRead'
         }
         if (@($mailboxes | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.name) }).Count -eq 0) {
-            $evidence.Add('This snapshot holds no mailbox names, so a recipient given by name could not be matched to a mailbox. A new read keeps them.')
+            $evidence += Get-Message -Id 'c16.noNames'
         }
     }
-    $evidence.Add("Forwarding inside the business: $($internalLines.Count).")
-    foreach ($line in $internalLines) { $evidence.Add($line) }
+    $evidence += Get-Message -Id 'c16.internal' -Value $internalLines.Count
+    $evidence += $internalLines
     if ($groupTargets -gt 0) {
-        $evidence.Add('A group is counted as inside the business. The tool does not read the members of a group, so a member outside the business would not show here.')
+        $evidence += Get-Message -Id 'c16.groupNote'
     }
     if (-not $recipientsRead -and [string]$recipientSection.code -ne 'NotInSnapshot') {
-        $evidence.Add("Mail contacts, mail users and groups were not read. $(Get-SectionReasonText $recipientSection)")
+        $evidence += Get-Message -Id 'c16.recipientsNotRead' -Value (Get-SectionProblem -Section $recipientSection).Message
     }
     elseif ($recipientsRead -and $recipientSection.data.microsoft365GroupsRead -eq $false) {
-        $evidence.Add('Microsoft 365 groups could not be read, so a recipient that is one of them cannot be placed.')
+        $evidence += Get-Message -Id 'c16.groupsNotRead'
     }
     if (-not $rulesRead) {
-        $evidence.Add("Inbox rules were not read. $(Get-SectionReasonText $ruleSection)")
+        $evidence += Get-Message -Id 'c16.rulesNotRead' -Value (Get-SectionProblem -Section $ruleSection).Message
     }
     elseif ($ruleFailures -gt 0) {
-        $evidence.Add("Inbox rules could not be read for $ruleFailures mailboxes.")
+        $evidence += Get-Message -Id 'c16.ruleFailures' -Value $ruleFailures -Count $ruleFailures
     }
     if (-not $transportRead) {
-        $evidence.Add("Transport rules were not read. $(Get-SectionReasonText $transportSection)")
+        $evidence += Get-Message -Id 'c16.transportNotRead' -Value (Get-SectionProblem -Section $transportSection).Message
     }
     $outboundSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOutboundSpam'
     if (Test-SectionOk $outboundSection) {
         foreach ($policy in @(Get-ItemList $outboundSection.data)) {
-            $evidence.Add((Get-AutoForwardingText -Name ([string]$policy.name) -Mode ([string]$policy.autoForwardingMode)))
+            $evidence += Get-AutoForwardingMessage -Name ([string]$policy.name) -Mode ([string]$policy.autoForwardingMode)
         }
     }
 
-    $closing = 'Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.'
+    $closing = Get-Message -Id 'c16.closing'
     if ($externalLines.Count -gt 0) {
-        $detail = 'Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted.'
-        if ($unplacedLines.Count -gt 0) { $detail = "$detail Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads." }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
+        $detail = Get-Message -Id 'c16.warning.external'
+        if ($unplacedLines.Count -gt 0) { $detail = Get-Message -Id 'c16.warning.externalUnplaced' }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Detail $detail -ToConfirm $closing
     }
     if ($unplacedLines.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Mail is forwarded to a recipient that the tool could not place inside or outside the business. Find out where each one leads, and treat it as outside until that is known.' -ToConfirm $closing
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Detail (Get-Message -Id 'c16.warning.unplaced') -ToConfirm $closing
     }
     if ($internalLines.Count -gt 0) {
-        $detail = 'Mail is forwarded inside the business only. Confirm that each rule is wanted.'
-        if ($groupTargets -gt 0) { $detail = 'Mail is forwarded inside the business only, as far as the tool can see. Some of it goes to a group, and the tool does not read who is in a group. Confirm that each rule is wanted.' }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
+        $detail = Get-Message -Id 'c16.manual.internal'
+        if ($groupTargets -gt 0) { $detail = Get-Message -Id 'c16.manual.internalGroup' }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail $detail -ToConfirm $closing
     }
     if (-not $rulesRead -or $ruleFailures -gt 0) {
-        $detail = 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, so the check is not complete.'
-        if (-not $transportRead) { $detail = 'No mailbox forwarding was found, but inbox rules could not be read for every mailbox, and transport rules could not be read, so the check is not complete.' }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $closing
+        $detail = Get-Message -Id 'c16.notComplete.rules'
+        if (-not $transportRead) { $detail = Get-Message -Id 'c16.notComplete.rulesTransport' }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail $detail -ToConfirm $closing
     }
     if (-not $transportRead) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Detail 'No forwarding was found in the mailbox settings or inbox rules, but transport rules could not be read, so the check is not complete.' -ToConfirm $closing
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail (Get-Message -Id 'c16.notComplete.transport') -ToConfirm $closing
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Detail 'No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.' -ToConfirm $closing
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Detail (Get-Message -Id 'c16.pass') -ToConfirm $closing
 }
 
 function Get-SystemMailboxKind {
     # Names the kind of a mailbox that Microsoft 365 makes for itself, or returns
-    # nothing for a mailbox of the business. It goes by the type that Exchange
+    # nothing for a mailbox of the business. The name is the end of an entry of
+    # the table of strings under 'c17.kind.'. It goes by the type that Exchange
     # Online reports. The fixed start of the address of such a mailbox is used
     # only when the type does not say that the mailbox is a person's or a shared
     # one: anyone who can make a mailbox can give it such an address.
@@ -630,19 +670,19 @@ function Get-SystemMailboxKind {
     $type = ([string]$Mailbox.recipientTypeDetails).Trim().ToLowerInvariant()
     $address = ([string]$Mailbox.primarySmtpAddress).Trim().ToLowerInvariant()
     if ($type -eq 'usermailbox' -or $type -eq 'sharedmailbox') { return '' }
-    if ($type -eq 'discoverymailbox' -or $address.StartsWith('discoverysearchmailbox{')) { return 'discovery search mailbox' }
-    if ($type -eq 'arbitrationmailbox' -or $address.StartsWith('systemmailbox{')) { return 'system mailbox' }
-    if ($type -eq 'auditlogmailbox' -or $type -eq 'auxauditlogmailbox') { return 'audit log mailbox' }
-    if ($type -eq 'monitoringmailbox' -or $address.StartsWith('healthmailbox')) { return 'monitoring mailbox' }
-    if ($type -eq 'supervisoryreviewpolicymailbox') { return 'supervision mailbox' }
-    if ($address.StartsWith('federatedemail.') -or $address.StartsWith('migration.8f3e7716-2011-43e4-96b1-aba62d229136')) { return 'system mailbox' }
+    if ($type -eq 'discoverymailbox' -or $address.StartsWith('discoverysearchmailbox{')) { return 'discovery' }
+    if ($type -eq 'arbitrationmailbox' -or $address.StartsWith('systemmailbox{')) { return 'system' }
+    if ($type -eq 'auditlogmailbox' -or $type -eq 'auxauditlogmailbox') { return 'auditLog' }
+    if ($type -eq 'monitoringmailbox' -or $address.StartsWith('healthmailbox')) { return 'monitoring' }
+    if ($type -eq 'supervisoryreviewpolicymailbox') { return 'supervision' }
+    if ($address.StartsWith('federatedemail.') -or $address.StartsWith('migration.8f3e7716-2011-43e4-96b1-aba62d229136')) { return 'system' }
     return ''
 }
 
 function Test-CheckC17 {
     param($Snapshot, $Definition)
 
-    $licence = 'Which actions are recorded, and for how long, depend on the licence and settings.'
+    $licence = Get-Message -Id 'c17.licence'
     $orgSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOrganizationConfig'
     if (-not (Test-SectionOk $orgSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $orgSection -WhatId 'notAvailable.organisationConfig' -Licence $licence
@@ -651,16 +691,16 @@ function Test-CheckC17 {
     # A configuration that does not say whether auditing is off was not read.
     # It must not be taken as "auditing is on".
     if ($null -eq $orgSection.data -or -not ($orgSection.data.auditDisabled -is [bool])) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail 'The Exchange Online organisation configuration was read, but it did not say whether mailbox auditing is switched off for the organisation, so this check was not evaluated. Run the read again.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail (Get-Message -Id 'c17.notSaid')
     }
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $evidence = @()
     $auditDisabled = ($orgSection.data.auditDisabled -eq $true)
     if ($auditDisabled) {
-        $evidence.Add('Mailbox auditing is switched off for the organisation.')
+        $evidence += Get-Message -Id 'c17.orgOff'
     }
     else {
-        $evidence.Add('Mailbox auditing is on for the organisation.')
+        $evidence += Get-Message -Id 'c17.orgOn'
     }
 
     $notAudited = @()
@@ -672,19 +712,21 @@ function Test-CheckC17 {
         $own = @($mailboxes | Where-Object { (Get-SystemMailboxKind $_) -eq '' })
         $notAudited = @($own | Where-Object { $_.auditEnabled -eq $false })
         $systemNotAudited = @($system | Where-Object { $_.auditEnabled -eq $false })
-        $evidence.Add("Mailboxes read: $($mailboxes.Count). Mailboxes of the business, such as people's and shared ones: $($own.Count). Mailboxes that Microsoft 365 makes for itself: $($system.Count).")
-        $evidence.Add("Mailboxes of the business with auditing switched off on the mailbox: $($notAudited.Count) of $($own.Count).")
-        foreach ($line in @($notAudited | ForEach-Object { [string]$_.primarySmtpAddress })) { $evidence.Add($line) }
+        $evidence += Get-Message -Id 'c17.read' -Value $mailboxes.Count, $own.Count, $system.Count
+        $evidence += Get-Message -Id 'c17.off' -Value $notAudited.Count, $own.Count
+        foreach ($item in $notAudited) { $evidence += Get-Message -Id 'text.value' -Value (ConvertTo-LtrValue -Text ([string]$item.primarySmtpAddress)) }
         if ($notAudited.Count -gt 0 -and -not $auditDisabled) {
-            $evidence.Add('Microsoft documents that, while auditing is on for the organisation, it overrides this setting on user and shared mailboxes. Review each one all the same.')
+            $evidence += Get-Message -Id 'c17.override'
         }
         if ($system.Count -gt 0) {
-            $evidence.Add("Mailboxes that Microsoft 365 makes for itself with auditing switched off on the mailbox: $($systemNotAudited.Count) of $($system.Count). These do not count against this check.")
-            foreach ($item in $systemNotAudited) { $evidence.Add("$([string]$item.primarySmtpAddress) ($(Get-SystemMailboxKind $item))") }
+            $evidence += Get-Message -Id 'c17.systemOff' -Value $systemNotAudited.Count, $system.Count
+            foreach ($item in $systemNotAudited) {
+                $evidence += Get-Message -Id 'c17.systemItem' -Value (ConvertTo-LtrValue -Text ([string]$item.primarySmtpAddress)), (Get-Message -Id "c17.kind.$(Get-SystemMailboxKind $item)")
+            }
         }
     }
     else {
-        $evidence.Add("Mailboxes were not read. $(Get-SectionReasonText $mailboxSection)")
+        $evidence += Get-Message -Id 'c17.mailboxesNotRead' -Value (Get-SectionProblem -Section $mailboxSection).Message
     }
 
     $bypass = @()
@@ -692,121 +734,139 @@ function Test-CheckC17 {
     $bypassRead = Test-SectionOk $bypassSection
     if ($bypassRead) {
         $bypass = @(Get-ItemList $bypassSection.data)
-        $evidence.Add("Accounts whose mailbox access is not recorded (audit bypass): $($bypass.Count).")
-        foreach ($line in @($bypass | ForEach-Object { [string]$_ })) { $evidence.Add($line) }
+        $evidence += Get-Message -Id 'c17.bypass' -Value $bypass.Count
+        foreach ($item in $bypass) { $evidence += Get-Message -Id 'text.value' -Value (ConvertTo-LtrValue -Text ([string]$item)) }
     }
     else {
-        $evidence.Add("Audit bypass associations were not read. $(Get-SectionReasonText $bypassSection)")
+        $evidence += Get-Message -Id 'c17.bypassNotRead' -Value (Get-SectionProblem -Section $bypassSection).Message
     }
 
     if ($auditDisabled) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is switched off for the whole organisation. After an incident, there would be no record of what was opened. The logs must be on beforehand.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.fail')
     }
     if ($notAudited.Count -gt 0 -or $bypass.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but some mailboxes of the business have it switched off, or some accounts bypass it. Review each one.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.warning')
     }
     if (-not (Test-SectionOk $mailboxSection)) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, but the mailboxes could not be read, so the check is not complete.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.mailboxes')
     }
     if (-not $bypassRead) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, and no mailbox of the business that the tool read has it switched off. The accounts that bypass auditing could not be read, so the check is not complete.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.bypass')
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it.' -ToConfirm 'The tool does not check how long the records are kept.'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.pass') -ToConfirm (Get-Message -Id 'c17.pass.confirm')
 }
 
-function Get-AntiPhishPolicyText {
-    # One anti-phishing policy in words. A value that was not reported is left out.
-    # The policy's own "enabled" field is not shown as on or off: Microsoft
-    # documents it as reserved for its own use. Whether a custom policy is applied
-    # is kept in its rule, which the tool does not read, and Microsoft documents
-    # that the default policy cannot be switched off.
+function Get-SwitchName {
+    # The end of an entry for a setting that is on, off or not set.
+    param($Value)
+
+    if ($Value -eq $true) { return 'on' }
+    if ($Value -eq $false) { return 'off' }
+    return 'notSet'
+}
+
+function Get-AntiPhishPolicyMessage {
+    # One anti-phishing policy as a message. Each setting is an entry of its own,
+    # and the settings are joined as a list. A value that was not reported is
+    # left out. The policy's own "enabled" field is not shown as on or off:
+    # Microsoft documents it as reserved for its own use. Whether a custom policy
+    # is applied is kept in its rule, which the tool does not read, and Microsoft
+    # documents that the default policy cannot be switched off.
     param($Policy)
 
-    $name = "Anti-phishing policy '$($Policy.name)'"
-    if ($Policy.isDefault -eq $true) { $name = "$name (the default policy)" }
-    $parts = New-Object 'System.Collections.Generic.List[string]'
-    if ($null -ne $Policy.enableSpoofIntelligence) { $parts.Add("spoof intelligence $(ConvertTo-OnOffText $Policy.enableSpoofIntelligence)") }
-    if ($null -ne $Policy.enableMailboxIntelligence) { $parts.Add("mailbox intelligence $(ConvertTo-OnOffText $Policy.enableMailboxIntelligence)") }
+    $parts = @()
+    if ($null -ne $Policy.enableSpoofIntelligence) { $parts += Get-Message -Id "c18.part.spoof.$(Get-SwitchName $Policy.enableSpoofIntelligence)" }
+    if ($null -ne $Policy.enableMailboxIntelligence) { $parts += Get-Message -Id "c18.part.mailbox.$(Get-SwitchName $Policy.enableMailboxIntelligence)" }
     $level = ([string]$Policy.phishThresholdLevel).Trim()
-    $levelNames = @{ '1' = 'standard'; '2' = 'aggressive'; '3' = 'more aggressive'; '4' = 'most aggressive' }
-    if ($levelNames.ContainsKey($level)) {
-        $parts.Add("phishing threshold $level ($($levelNames[$level]))")
+    if (@('1', '2', '3', '4') -contains $level) {
+        $parts += Get-Message -Id "c18.part.threshold.$level"
     }
     elseif ($level -ne '') {
-        $parts.Add("phishing threshold $level")
+        $parts += Get-Message -Id 'c18.part.threshold.other' -Value (ConvertTo-LtrValue -Text $level)
     }
-    $text = "$name."
-    if ($parts.Count -gt 0) { $text = "${name}: $($parts.ToArray() -join ', ')." }
+    $name = ConvertTo-LtrValue -Text ([string]$Policy.name)
+    $isDefault = ($Policy.isDefault -eq $true)
+    if ($parts.Count -gt 0) {
+        $id = 'c18.policy.parts'
+        if ($isDefault) { $id = 'c18.policy.default.parts' }
+        $message = Get-Message -Id $id -Value $name, (ConvertTo-ListValue -Item $parts -Join comma)
+    }
+    else {
+        $id = 'c18.policy'
+        if ($isDefault) { $id = 'c18.policy.default' }
+        $message = Get-Message -Id $id -Value $name
+    }
     if ($Policy.enabled -eq $false) {
-        if ($Policy.isDefault -eq $true) {
-            $text = "$text Its own 'enabled' field reads off. Microsoft documents that field as reserved for its own use, and that the default policy cannot be switched off, so the tool does not count it as off."
-        }
-        else {
-            $text = "$text Its own 'enabled' field reads off. Microsoft documents that field as reserved for its own use. Whether the policy is applied is kept in its rule, which the tool does not read, so the tool cannot tell."
-        }
+        if ($isDefault) { return (Get-JoinedMessage -Message @($message, (Get-Message -Id 'c18.enabledOff.default'))) }
+        return (Get-JoinedMessage -Message @($message, (Get-Message -Id 'c18.enabledOff.custom')))
     }
-    return $text
+    return $message
 }
 
 function Test-CheckC18 {
     param($Snapshot, $Definition)
 
-    $licence = 'Safe Links and the stronger anti-phishing options need Microsoft Defender for Office 365. The basic anti-phishing policy is part of every Exchange Online licence.'
+    $licence = Get-Message -Id 'c18.licence'
     $phishSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoAntiPhish'
     $linkSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoSafeLinks'
     if (-not (Test-SectionOk $phishSection) -and -not (Test-SectionOk $linkSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $phishSection -WhatId 'notAvailable.antiPhish' -Licence $licence
     }
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $weak = New-Object 'System.Collections.Generic.List[string]'
+    $evidence = @()
+    $weak = @()
 
     if (Test-SectionOk $phishSection) {
         $policies = @(Get-ItemList $phishSection.data)
-        $evidence.Add("Anti-phishing policies: $($policies.Count).")
+        $evidence += Get-Message -Id 'c18.count' -Value $policies.Count
         foreach ($policy in $policies) {
-            $evidence.Add((Get-AntiPhishPolicyText -Policy $policy))
+            $evidence += Get-AntiPhishPolicyMessage -Policy $policy
         }
         if ($policies.Count -gt 0) {
-            $evidence.Add('Mailbox intelligence and the phishing threshold are used only with Microsoft Defender for Office 365.')
+            $evidence += Get-Message -Id 'c18.defenderNote'
         }
         $default = @($policies | Where-Object { $_.isDefault -eq $true }) | Select-Object -First 1
         if ($null -ne $default -and $default.enableSpoofIntelligence -eq $false) {
-            $weak.Add('Spoof intelligence is off in the default anti-phishing policy.')
+            $weak += Get-Message -Id 'c18.weak.spoof'
         }
     }
     else {
-        $evidence.Add("Anti-phishing policies were not read. $(Get-SectionReasonText $phishSection)")
+        $evidence += Get-Message -Id 'c18.phishNotRead' -Value (Get-SectionProblem -Section $phishSection).Message
     }
 
     if (Test-SectionOk $linkSection) {
         if ($linkSection.data.available -eq $true) {
             $linkPolicies = @(Get-ItemList $linkSection.data.policies)
-            $evidence.Add("Safe Links policies: $($linkPolicies.Count).")
+            $evidence += Get-Message -Id 'c18.links' -Value $linkPolicies.Count
             foreach ($policy in $linkPolicies) {
-                $through = 'opening the original address from the warning page is not reported'
-                if ($policy.allowClickThrough -eq $true) { $through = 'people may open the original address from the warning page' }
-                elseif ($policy.allowClickThrough -eq $false) { $through = 'people may not open the original address from the warning page' }
-                $evidence.Add("Safe Links policy '$($policy.name)': email $(ConvertTo-OnOffText $policy.enableSafeLinksForEmail), Teams $(ConvertTo-OnOffText $policy.enableSafeLinksForTeams), Office apps $(ConvertTo-OnOffText $policy.enableSafeLinksForOffice), $through.")
+                $through = 'notReported'
+                if ($policy.allowClickThrough -eq $true) { $through = 'yes' }
+                elseif ($policy.allowClickThrough -eq $false) { $through = 'no' }
+                $parts = @(
+                    Get-Message -Id "c18.link.email.$(Get-SwitchName $policy.enableSafeLinksForEmail)"
+                    Get-Message -Id "c18.link.teams.$(Get-SwitchName $policy.enableSafeLinksForTeams)"
+                    Get-Message -Id "c18.link.office.$(Get-SwitchName $policy.enableSafeLinksForOffice)"
+                    Get-Message -Id "c18.link.through.$through"
+                )
+                $evidence += Get-Message -Id 'c18.link' -Value (ConvertTo-LtrValue -Text ([string]$policy.name)), (ConvertTo-ListValue -Item $parts -Join comma)
             }
             $forEmail = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -eq $true })
             if ($forEmail.Count -eq 0) {
-                $weak.Add('No Safe Links policy covers email.')
+                $weak += Get-Message -Id 'c18.weak.links'
             }
         }
         else {
-            $evidence.Add('Safe Links commands are not available in this tenant. The licence may not include Microsoft Defender for Office 365.')
+            $evidence += Get-Message -Id 'c18.linksNotAvailable'
         }
     }
     else {
-        $evidence.Add("Safe Links policies were not read. $(Get-SectionReasonText $linkSection)")
+        $evidence += Get-Message -Id 'c18.linksNotRead' -Value (Get-SectionProblem -Section $linkSection).Message
     }
 
-    $closing = 'A person must review the settings against what the licence offers, and say if something needs a different one. No filter catches everything.'
     if ($weak.Count -gt 0) {
-        foreach ($line in $weak) { $evidence.Add($line) }
-        # Lead with what was found. Each line is a whole sentence.
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail ($weak.ToArray() -join ' ') -ToConfirm $closing
+        $evidence += $weak
+        # Lead with what was found. Each message is a whole sentence.
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Licence $licence -Detail $weak -ToConfirm (Get-Message -Id 'c18.closing')
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Licence $licence -Detail 'The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review.' -ToConfirm 'A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c18.manual.detail') -ToConfirm (Get-Message -Id 'c18.manual.confirm')
 }

@@ -1820,8 +1820,8 @@ Describe 'Checks 13, 14, 15 and 18 lead with what was found' {
     It 'names only the domains with the worst status' {
         $module = Get-Module -Name M365ChecklistReader
         $text = & $module {
-            Get-DomainFinding -Domain @([pscustomobject]@{ domain = 'a.example' }, [pscustomobject]@{ domain = 'b.example' }, [pscustomobject]@{ domain = 'c.example' }) -PerDomain @([pscustomobject]@{ Status = 'Fail' }, [pscustomobject]@{ Status = 'Pass' }, [pscustomobject]@{ Status = 'Fail' }) -Status 'Fail' -Sentence @{ Fail = 'Missing for: {0}.'; Pass = 'All good.' }
+            Get-DomainFinding -Domain @([pscustomobject]@{ domain = 'a.example' }, [pscustomobject]@{ domain = 'b.example' }, [pscustomobject]@{ domain = 'c.example' }) -PerDomain @([pscustomobject]@{ Status = 'Fail' }, [pscustomobject]@{ Status = 'Pass' }, [pscustomobject]@{ Status = 'Fail' }) -Status 'Fail' -Prefix 'c13.finding.'
         }
-        $text | Should -BeExactly 'Missing for: a.example, c.example.'
+        (& $module { param($Message) ConvertTo-MessageText -Message $Message } $text) | Should -BeExactly 'SPF is missing, or allows any server, for: a.example, c.example.'
     }
 }
