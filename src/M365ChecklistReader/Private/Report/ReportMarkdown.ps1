@@ -1,6 +1,22 @@
 # The Markdown report. It holds the same content as the HTML report, within what
 # Markdown can do. Text from the tenant is escaped before it is written.
 
+function Get-MarkdownRow {
+    # One row of a table. With -Rule, the line under the head of a table.
+    param([string[]]$Cell, [switch]$Rule)
+
+    if ($Rule) { return ('| ' + (@($Cell | ForEach-Object { '---' }) -join ' | ') + ' |') }
+    return ('| ' + ($Cell -join ' | ') + ' |')
+}
+
+function Get-MarkdownLabel {
+    # 'Label: value', with the label from the table of strings. The value is
+    # already escaped.
+    param([string]$Id, [string]$Value)
+
+    return (Get-Text -Id 'text.label' -Value (Get-Text -Id $Id), $Value)
+}
+
 function ConvertTo-MarkdownPermissionCell {
     # The permissions of one application in one table cell. A permission on the
     # tool's list of broad ones is in bold.
@@ -15,14 +31,14 @@ function ConvertTo-MarkdownPermissionCell {
                 if ($broad -contains [string]$name) { "**$(ConvertTo-MarkdownText $name)**" } else { ConvertTo-MarkdownText $name }
             }
         )
-        $text = "$(ConvertTo-MarkdownText ([string]$entry.Resource)): $($shown -join ', ')"
-        if ($Delegated) { $text = "$text. Consented by $(ConvertTo-MarkdownText (Get-ReportConsentText $entry))" }
+        $text = Get-Text -Id 'text.label' -Value (ConvertTo-MarkdownText ([string]$entry.Resource)), (Get-TextJoin -Item $shown -Id 'list.comma')
+        if ($Delegated) { $text = Get-Text -Id 'report.apps.delegated' -Value $text, (ConvertTo-MarkdownText (Get-ReportConsentText $entry)) }
         $text
     }
     if (@($parts).Count -eq 0) {
-        return 'None'
+        return (Get-Text -Id 'report.apps.none')
     }
-    return (@($parts) -join '; ')
+    return (Get-TextJoin -Item @($parts) -Id 'list.semicolon')
 }
 
 function Get-MarkdownApplicationTable {
@@ -34,30 +50,32 @@ function Get-MarkdownApplicationTable {
     $none = @($rows | Where-Object { $_.HasPermissions -ne $true })
 
     $lines.Add('')
-    $lines.Add('### Applications in this tenant')
+    $lines.Add('### ' + (Get-Text -Id 'report.apps.heading'))
     $lines.Add('')
-    $lines.Add('Checks 9, 10 and 11 all use this table. Applications with broad access across the tenant and no recent sign-in come first. A permission in bold is on the tool''s list of broad permissions. The short ID is the start of the application ID. It tells two applications with one name apart.')
+    $lines.Add((Get-Text -Id 'report.apps.intro'))
     $lines.Add('')
     $showSignIn = ($Model.SignInKnown -eq $true)
     if (-not $showSignIn -and $rows.Count -gt 0) {
-        $lines.Add('The last sign-in of each application is not shown, because the sign-in activity report could not be used. Check 10 says why.')
+        $lines.Add((Get-Text -Id 'report.apps.noSignIn' -Value (Get-Text -Id 'report.apps.check10')))
         $lines.Add('')
     }
     if ($withPermissions.Count -gt 0) {
-        $head = '| Application | Short ID | Publisher | Application permissions | Delegated permissions, and who consented |'
-        $rule = '| --- | --- | --- | --- | --- |'
-        if ($showSignIn) {
-            $head = "$head Last sign-in |"
-            $rule = "$rule --- |"
-        }
-        $lines.Add($head)
-        $lines.Add($rule)
+        $head = @(
+            Get-Text -Id 'report.apps.col.application'
+            Get-Text -Id 'report.apps.col.shortId'
+            Get-Text -Id 'report.apps.col.publisher'
+            Get-Text -Id 'report.apps.col.appPermissions'
+            Get-Text -Id 'report.apps.col.delegated'
+        )
+        if ($showSignIn) { $head += Get-Text -Id 'report.apps.col.lastSignIn' }
+        $lines.Add((Get-MarkdownRow -Cell $head))
+        $lines.Add((Get-MarkdownRow -Cell $head -Rule))
         foreach ($row in $withPermissions) {
             $name = [string]$row.Name
-            if ($name.Trim() -eq '') { $name = 'An application with no name' }
+            if ($name.Trim() -eq '') { $name = Get-Text -Id 'report.apps.noName' }
             $cell = ConvertTo-MarkdownText $name
             # The note is a sentence. Inside brackets it loses its last full stop.
-            if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell ($(ConvertTo-MarkdownText (([string]$row.Note).Trim().TrimEnd('.'))))" }
+            if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = Get-Text -Id 'text.withNote' -Value $cell, (ConvertTo-MarkdownText (([string]$row.Note).Trim().TrimEnd('.'))) }
             $line = "| $cell | $(ConvertTo-MarkdownText ([string]$row.ShortId)) | $(ConvertTo-MarkdownText ([string]$row.Publisher)) | $(ConvertTo-MarkdownPermissionCell -Group $row.ApplicationPermissions) | $(ConvertTo-MarkdownPermissionCell -Group $row.DelegatedPermissions -Delegated) |"
             if ($showSignIn) { $line = "$line $(ConvertTo-MarkdownText ([string]$row.SignInText)) |" }
             $lines.Add($line)
@@ -66,10 +84,10 @@ function Get-MarkdownApplicationTable {
     }
     if ($none.Count -gt 0) {
         $names = @($none | ForEach-Object { ConvertTo-MarkdownText (Get-AppLabel $_) })
-        $lines.Add("No permissions granted ($($none.Count)): $($names -join '; ')")
+        $lines.Add((Get-Text -Id 'text.label' -Value (Get-Text -Id 'report.apps.noPermissions' -Value $none.Count), (Get-TextJoin -Item $names -Id 'list.semicolon')))
     }
     if ($rows.Count -eq 0) {
-        $lines.Add('No applications were listed.')
+        $lines.Add((Get-Text -Id 'report.apps.empty'))
     }
     return $lines.ToArray()
 }
@@ -79,11 +97,11 @@ function Get-MarkdownCheckSection {
 
     $lines = New-Object 'System.Collections.Generic.List[string]'
     $lines.Add('')
-    $lines.Add("### $([int]$Item.Number). $(ConvertTo-MarkdownText $Item.Title)")
+    $lines.Add('### ' + (Get-Text -Id 'text.numbered' -Value ([int]$Item.Number), (ConvertTo-MarkdownText $Item.Title)))
     $lines.Add('')
-    $lines.Add("- Status: **$(ConvertTo-MarkdownText (Get-ResultField $Item 'StatusLabel'))**")
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.col.status' -Value "**$(ConvertTo-MarkdownText (Get-ResultField $Item 'StatusLabel'))**"))
     if (-not [string]::IsNullOrWhiteSpace([string]$Item.ToConfirm)) {
-        $lines.Add("- Still to confirm: $(ConvertTo-MarkdownText ([string]$Item.ToConfirm))")
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.toConfirm' -Value (ConvertTo-MarkdownText ([string]$Item.ToConfirm))))
     }
     $finding = Get-ResultField $Item 'Finding'
     if (-not [string]::IsNullOrWhiteSpace($finding)) {
@@ -92,12 +110,12 @@ function Get-MarkdownCheckSection {
     }
     if (@('Fail', 'Warning') -contains [string]$Item.Status -and -not [string]::IsNullOrWhiteSpace([string]$Item.NextStep)) {
         $lines.Add('')
-        $lines.Add("Next step: $(ConvertTo-MarkdownText ([string]$Item.NextStep))")
+        $lines.Add((Get-MarkdownLabel -Id 'report.check.nextStep' -Value (ConvertTo-MarkdownText ([string]$Item.NextStep))))
     }
     $evidence = @(Get-ReportEvidence -Item $Item -Model $Model)
     if ($evidence.Count -gt 0) {
         $lines.Add('')
-        $lines.Add('Evidence:')
+        $lines.Add((Get-Text -Id 'text.labelOnly' -Value (Get-Text -Id 'report.check.evidence')))
         $lines.Add('')
         foreach ($fact in @(Get-EvidenceTree -Evidence $evidence)) {
             $lines.Add("- $(ConvertTo-MarkdownText $fact.Text)")
@@ -109,15 +127,15 @@ function Get-MarkdownCheckSection {
     }
     if (Test-ReportUsesTable -Item $Item -Model $Model) {
         $lines.Add('')
-        $lines.Add('Each application is in the table "Applications in this tenant".')
+        $lines.Add((Get-Text -Id 'report.check.inTable'))
     }
     $lines.Add('')
-    $lines.Add("- How it is checked: $(ConvertTo-MarkdownText (Get-ReportMethodText $Item))")
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.method' -Value (ConvertTo-MarkdownText (Get-ReportMethodText $Item))))
     if (-not [string]::IsNullOrWhiteSpace($Item.CisReference)) {
-        $lines.Add("- Related CIS reference: $(ConvertTo-MarkdownText $Item.CisReference)")
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.cis' -Value (ConvertTo-MarkdownText $Item.CisReference)))
     }
     if (-not [string]::IsNullOrWhiteSpace($Item.Licence)) {
-        $lines.Add("- Licence: $(ConvertTo-MarkdownText $Item.Licence)")
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.licence' -Value (ConvertTo-MarkdownText $Item.Licence)))
     }
     return $lines.ToArray()
 }
@@ -127,18 +145,26 @@ function Get-MarkdownSignOffTable {
 
     $lines = New-Object 'System.Collections.Generic.List[string]'
     $lines.Add('')
-    $lines.Add('### Sign-off')
+    $lines.Add('### ' + (Get-Text -Id 'report.signoff.heading'))
     $lines.Add('')
-    $lines.Add('The tool reads nothing for these checks, because the backup is outside the tenant. A person confirms each one and writes down who, when and what they saw.')
+    $lines.Add((Get-Text -Id 'report.signoff.intro'))
     $lines.Add('')
-    $lines.Add('To sign this table on paper, print the HTML report, report.html. It prints the table with room to write in.')
+    $lines.Add((Get-Text -Id 'report.signoff.print'))
     $lines.Add('')
-    $lines.Add('| Check | Status | What to confirm | Confirmed by | Date | Note |')
-    $lines.Add('| --- | --- | --- | --- | --- | --- |')
+    $head = @(
+        Get-Text -Id 'report.col.check'
+        Get-Text -Id 'report.col.status'
+        Get-Text -Id 'report.col.whatToConfirm'
+        Get-Text -Id 'report.col.confirmedBy'
+        Get-Text -Id 'report.col.date'
+        Get-Text -Id 'report.col.note'
+    )
+    $lines.Add((Get-MarkdownRow -Cell $head))
+    $lines.Add((Get-MarkdownRow -Cell $head -Rule))
     foreach ($check in @(Get-ItemList $Item)) {
         $confirm = [string]$check.ToConfirm
         if ([string]::IsNullOrWhiteSpace($confirm)) { $confirm = [string]$check.Detail }
-        $lines.Add("| $([int]$check.Number). $(ConvertTo-MarkdownText $check.Title) | $(ConvertTo-MarkdownText (Get-ResultField $check 'StatusLabel')) | $(ConvertTo-MarkdownText $confirm) |  |  |  |")
+        $lines.Add("| $(Get-Text -Id 'text.numbered' -Value ([int]$check.Number), (ConvertTo-MarkdownText $check.Title)) | $(ConvertTo-MarkdownText (Get-ResultField $check 'StatusLabel')) | $(ConvertTo-MarkdownText $confirm) |  |  |  |")
     }
     return $lines.ToArray()
 }
@@ -148,64 +174,65 @@ function ConvertTo-MarkdownReport {
 
     $model = Get-ReportModel -Snapshot $Snapshot -Result $Result
     $lines = New-Object 'System.Collections.Generic.List[string]'
-    $lines.Add('# Microsoft 365 checklist report')
+    $lines.Add('# ' + (Get-Text -Id 'report.title'))
     $lines.Add('')
-    $lines.Add("$(ConvertTo-MarkdownText $model.TenantName). Read on $(ConvertTo-MarkdownText $model.ReadAt).")
+    $lines.Add((Get-Text -Id 'report.readOn' -Value (ConvertTo-MarkdownText $model.TenantName), (ConvertTo-MarkdownText $model.ReadAt)))
     $lines.Add('')
     # A few plain sentences for someone who reads no further.
-    $lines.Add('## In plain words')
+    $lines.Add('## ' + (Get-Text -Id 'report.plain.heading'))
     $lines.Add('')
     foreach ($line in $model.PlainWords) {
         $lines.Add((ConvertTo-MarkdownText $line))
         $lines.Add('')
     }
-    $lines.Add('**This report holds details of the tenant. Store it privately.**')
+    $lines.Add('**' + (Get-Text -Id 'report.privacy.store') + '**')
     $lines.Add('')
-    $lines.Add('A passing report does not mean that the tenant is secure. The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.')
+    $lines.Add((Get-Text -Id 'report.privacy.limits'))
     $lines.Add('')
-    $lines.Add('## About this read')
+    $lines.Add('## ' + (Get-Text -Id 'report.about.heading'))
     $lines.Add('')
-    $lines.Add("- Tenant: $(ConvertTo-MarkdownText $model.TenantName)")
-    $lines.Add("- Default domain: $(ConvertTo-MarkdownText $model.DefaultDomain)")
-    $lines.Add("- Tenant ID: $(ConvertTo-MarkdownText $model.TenantId)")
-    $lines.Add("- Data read on: $(ConvertTo-MarkdownText $model.ReadAt)")
-    $readBy = "- Read by: $(ConvertTo-MarkdownText $model.SignedInAs)"
-    if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = "$readBy. $(ConvertTo-MarkdownText ([string]$model.ReaderNote))" }
-    $lines.Add($readBy)
-    $lines.Add("- Tool: $(ConvertTo-MarkdownText $model.ToolLine)")
-    $lines.Add("- Options: $(@($model.Options | ForEach-Object { ConvertTo-MarkdownText $_ }) -join ' ')")
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.tenant' -Value (ConvertTo-MarkdownText $model.TenantName)))
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.domain' -Value (ConvertTo-MarkdownLtr $model.DefaultDomain)))
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.tenantId' -Value (ConvertTo-MarkdownLtr $model.TenantId)))
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.readOn' -Value (ConvertTo-MarkdownText $model.ReadAt)))
+    $readBy = ConvertTo-MarkdownLtr $model.SignedInAs
+    if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = Get-Text -Id 'text.thenNote' -Value $readBy, (ConvertTo-MarkdownText ([string]$model.ReaderNote)) }
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.readBy' -Value $readBy))
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.tool' -Value (ConvertTo-MarkdownText $model.ToolLine)))
+    $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.options' -Value (@($model.Options | ForEach-Object { ConvertTo-MarkdownText $_ }) -join ' ')))
     $notRead = @(Get-ItemList $model.MissedSummary.NotRead)
     $outOfDate = @(Get-ItemList $model.MissedSummary.OutOfDate)
     if ($notRead.Count -gt 0) {
-        $lines.Add("- Steps not read: $(@($notRead | ForEach-Object { ConvertTo-MarkdownText ([string]$_) }) -join '; ').")
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.notRead' -Value (Get-Text -Id 'text.fullStop' -Value (Get-TextJoin -Item @($notRead | ForEach-Object { ConvertTo-MarkdownText ([string]$_) }) -Id 'list.semicolon'))))
     }
     else {
-        $lines.Add('- Steps not read: None. Every step was read.')
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.notRead' -Value (Get-Text -Id 'report.about.notRead.none')))
     }
     if ($outOfDate.Count -gt 0) {
-        $lines.Add("- Out of date: $(@($outOfDate | ForEach-Object { ConvertTo-MarkdownText ([string]$_) }) -join '; ').")
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.about.outOfDate' -Value (Get-Text -Id 'text.fullStop' -Value (Get-TextJoin -Item @($outOfDate | ForEach-Object { ConvertTo-MarkdownText ([string]$_) }) -Id 'list.semicolon'))))
     }
     $lines.Add('')
-    $lines.Add('## Summary')
+    $lines.Add('## ' + (Get-Text -Id 'report.summary.heading'))
     $lines.Add('')
     $lines.Add((ConvertTo-MarkdownText $model.Sentence))
     $lines.Add('')
-    $lines.Add('| Status | Checks | Meaning |')
-    $lines.Add('| --- | --- | --- |')
+    $head = @((Get-Text -Id 'report.col.status'), (Get-Text -Id 'report.col.checks'), (Get-Text -Id 'report.col.meaning'))
+    $lines.Add((Get-MarkdownRow -Cell $head))
+    $lines.Add((Get-MarkdownRow -Cell $head -Rule))
     foreach ($status in $script:StatusOrder) {
-        $lines.Add("| $(Get-StatusLabel $status) | $([int]$model.Counts[$status]) | $($script:StatusMeaning[$status]) |")
+        $lines.Add("| $(Get-StatusLabel -Status $status) | $([int]$model.Counts[$status]) | $(Get-StatusMeaning -Status $status) |")
     }
 
     if ($model.FirstLook.Count -gt 0) {
         $lines.Add('')
-        $lines.Add('## What to look at first')
+        $lines.Add('## ' + (Get-Text -Id 'report.first.heading'))
         $lines.Add('')
         foreach ($item in $model.FirstLook) {
             $lines.Add("- **$(ConvertTo-MarkdownText (Get-AttentionHeadline -Item $item))** $(ConvertTo-MarkdownText (Get-ReportNextStep $item))")
         }
         if ($model.AlsoLook.Count -gt 0) {
             $lines.Add('')
-            $lines.Add('### Also needs attention')
+            $lines.Add('### ' + (Get-Text -Id 'report.also.heading'))
             $lines.Add('')
             foreach ($item in $model.AlsoLook) {
                 $lines.Add("- $(ConvertTo-MarkdownText (Get-AttentionHeadline -Item $item))")
@@ -214,33 +241,35 @@ function ConvertTo-MarkdownReport {
     }
     elseif ($model.ByHand.Count -gt 0) {
         $lines.Add('')
-        $lines.Add('## Still to do by hand')
+        $lines.Add('## ' + (Get-Text -Id 'report.byHand.heading'))
         $lines.Add('')
-        $lines.Add('The tool cannot prove these. A person confirms each one. The detail of each check says what to confirm.')
+        $lines.Add((Get-Text -Id 'report.byHand.intro'))
         $lines.Add('')
         foreach ($item in $model.ByHand) {
-            $lines.Add("- $([int]$item.Number). $(ConvertTo-MarkdownText $item.Title)")
+            $lines.Add('- ' + (Get-Text -Id 'text.numbered' -Value ([int]$item.Number), (ConvertTo-MarkdownText $item.Title)))
         }
     }
 
     if ($model.Missed.Count -gt 0) {
         $lines.Add('')
-        $lines.Add('## Parts of the read that were missed')
+        $lines.Add('## ' + (Get-Text -Id 'report.missed.heading'))
         $lines.Add('')
-        $lines.Add('The report is not complete. These parts were not read, so the checks named here are missing or say less than they could.')
+        $lines.Add((Get-Text -Id 'report.missed.intro'))
         $lines.Add('')
         foreach ($part in $model.Missed) {
             $text = "**$(ConvertTo-MarkdownText ([string]$part.What))** $(ConvertTo-MarkdownText ([string]$part.Text))"
             if (-not [string]::IsNullOrWhiteSpace([string]$part.Remedy)) { $text = "$text **$(ConvertTo-MarkdownText ([string]$part.Remedy))**" }
-            $lines.Add("- $text This affects $(Get-CheckListText -Number $part.Checks).")
+            $numbers = @($part.Checks | ForEach-Object { [int]$_ } | Sort-Object -Unique)
+            $lines.Add("- $text $(Get-Text -Id 'report.missed.affects' -Value (Get-TextList -Item $numbers) -Count $numbers.Count)")
         }
     }
 
     $lines.Add('')
-    $lines.Add('## All 24 checks')
+    $lines.Add('## ' + (Get-Text -Id 'report.all.heading'))
     $lines.Add('')
-    $lines.Add('| Check | Status | Title |')
-    $lines.Add('| --- | --- | --- |')
+    $head = @((Get-Text -Id 'report.col.check'), (Get-Text -Id 'report.col.status'), (Get-Text -Id 'report.col.title'))
+    $lines.Add((Get-MarkdownRow -Cell $head))
+    $lines.Add((Get-MarkdownRow -Cell $head -Rule))
     foreach ($item in $model.Results) {
         $lines.Add("| $([int]$item.Number) | $(ConvertTo-MarkdownText (Get-ResultField $item 'StatusLabel')) | $(ConvertTo-MarkdownText $item.Title) |")
     }
@@ -255,7 +284,7 @@ function ConvertTo-MarkdownReport {
             }
             $currentGroup = $item.Group
             $lines.Add('')
-            $lines.Add("## $($item.Group). $(ConvertTo-MarkdownText $item.GroupTitle)")
+            $lines.Add('## ' + (Get-Text -Id 'text.numbered' -Value ([string]$item.Group), (ConvertTo-MarkdownText $item.GroupTitle)))
         }
         if ([string]$item.Automation -eq 'Manual') {
             $manual += $item
@@ -271,9 +300,9 @@ function ConvertTo-MarkdownReport {
     }
 
     $lines.Add('')
-    $lines.Add('## About the CIS references')
+    $lines.Add('## ' + (Get-Text -Id 'report.cis.heading'))
     $lines.Add('')
-    $lines.Add('CIS numbers refer to the CIS Microsoft 365 Foundations Benchmark. They are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation. Numbers can change between versions of the benchmark.')
+    $lines.Add((Get-Text -Id 'report.cis.text'))
     $lines.Add('')
     # Whose tool made the report. The same line ends the HTML report.
     $lines.Add('---')

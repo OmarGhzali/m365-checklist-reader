@@ -43,7 +43,7 @@ function Get-ReportStyleSheet {
     $css.Add('article.check{scroll-margin-top:1rem}')
     $css.Add('section.plain p{margin:.5rem 0;font-size:1.0625rem}')
     $css.Add('section.plain p:first-of-type{font-weight:600}')
-    $css.Add("section.notice{border-left:4px solid $primary}")
+    $css.Add("section.notice{border-inline-start:4px solid $primary}")
     $css.Add('dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:0}')
     $css.Add("dl.facts dt{color:$muted}")
     $css.Add('dl.facts dd{margin:0;overflow-wrap:anywhere}')
@@ -54,12 +54,12 @@ function Get-ReportStyleSheet {
     $css.Add('ul.first{margin:.5rem 0 0;padding:0;list-style:none}')
     $css.Add("ul.first li{padding:.6rem 0;border-top:1px solid $rule}")
     $css.Add('ul.first li:first-child{border-top:0}')
-    $css.Add('ul.first span.tag{margin-right:.5rem}')
+    $css.Add('ul.first span.tag{margin-inline-end:.5rem}')
     $css.Add('ul.first p{margin:.2rem 0 0}')
     $css.Add('h3.also{margin:1.25rem 0 0}')
-    $css.Add("caption{caption-side:top;text-align:left;padding:.5rem .75rem;font-size:.875rem;color:$muted}")
-    $css.Add('ul.evidence ul{margin:.15rem 0 .3rem;padding-left:1.25rem}')
-    $css.Add('span.tag{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .55rem .15rem .5rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}')
+    $css.Add("caption{caption-side:top;text-align:start;padding:.5rem .75rem;font-size:.875rem;color:$muted}")
+    $css.Add('ul.evidence ul{margin:.15rem 0 .3rem;padding-inline-start:1.25rem}')
+    $css.Add('span.tag{display:inline-flex;align-items:center;gap:.35rem;padding-block:.1rem .15rem;padding-inline:.5rem .55rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}')
     $css.Add('span.tag svg{flex:none;fill:currentColor}')
     foreach ($status in $script:StatusOrder) {
         $css.Add("span.s-$status{color:$($p["Brush.Status.$status"]);background:$($p["Brush.Tint.$status"])}")
@@ -68,17 +68,17 @@ function Get-ReportStyleSheet {
     # A table sits in a rounded frame. Inside it there are hairlines only.
     $css.Add("div.wide{overflow-x:auto;margin:.75rem 0;border:1px solid $rule;border-radius:8px;background:$raised}")
     $css.Add('table{border-collapse:collapse;width:100%}')
-    $css.Add("th,td{border:0;border-top:1px solid $rule;padding:.5rem .75rem;text-align:left;vertical-align:top}")
-    $css.Add("th+th,th+td,td+td{border-left:1px solid $rule}")
+    $css.Add("th,td{border:0;border-top:1px solid $rule;padding:.5rem .75rem;text-align:start;vertical-align:top}")
+    $css.Add("th+th,th+td,td+td{border-inline-start:1px solid $rule}")
     $css.Add('thead th{border-top:0;font-size:.875rem}')
     $css.Add("thead th{background:$paper;font-weight:600}")
     $css.Add('tbody th{font-weight:600}')
     $css.Add('tbody th span.tag{margin-top:.3rem}')
-    $css.Add('td.num,th.num{text-align:right;white-space:nowrap}')
+    $css.Add('td.num,th.num{text-align:end;white-space:nowrap}')
     $css.Add('td.status{white-space:nowrap}')
     $css.Add('div.status-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem .75rem;margin:.25rem 0 .5rem}')
     $css.Add('div.status-line p{flex:1 1 22rem;margin:0}')
-    $css.Add('ul.evidence{margin:.25rem 0 0;padding-left:1.25rem}')
+    $css.Add('ul.evidence{margin:.25rem 0 0;padding-inline-start:1.25rem}')
     $css.Add('ul.evidence li{overflow-wrap:anywhere;margin:.15rem 0}')
     $css.Add("ul.meta{color:$muted;font-size:.875rem;margin:.9rem 0 0;padding:.75rem 0 0;border-top:1px solid $rule;list-style:none}")
     $css.Add('p.back{font-size:.875rem;margin:.75rem 0 0}')
@@ -180,13 +180,30 @@ function ConvertTo-HtmlPermissionCell {
         )
         $lead = ConvertTo-HtmlText ([string]$entry.Resource)
         $after = ''
-        if ($Delegated) { $after = "<br /><span class=""small"">Consented by $(ConvertTo-HtmlText (Get-ReportConsentText $entry))</span>" }
-        "<p><span class=""label"">${lead}:</span> $($shown -join ', ')$after</p>"
+        if ($Delegated) { $after = "<br /><span class=""small"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.consentedBy' -Value (Get-ReportConsentText $entry)))</span>" }
+        "<p><span class=""label"">$(Get-Text -Id 'text.labelOnly' -Value $lead)</span> $(Get-TextJoin -Item $shown -Id 'list.comma')$after</p>"
     }
     if (@($parts).Count -eq 0) {
-        return 'None'
+        return (ConvertTo-HtmlText (Get-Text -Id 'report.apps.none'))
     }
     return (@($parts) -join '')
+}
+
+function ConvertTo-HtmlBrokenList {
+    # Short entries one under another, with the mark of the language between
+    # them and a full stop after the last: 'a;<br />b.'
+    param([string[]]$Item)
+
+    $parts = @($Item | ForEach-Object { ConvertTo-HtmlText ([string]$_) })
+    $marks = @(for ($index = 0; $index -lt $parts.Count; $index++) { [string][char](0xE000 + $index) })
+    $html = ConvertTo-HtmlText (Get-Text -Id 'text.fullStop' -Value (Get-TextJoin -Item $marks -Id 'list.semicolon'))
+    for ($index = 0; $index -lt $parts.Count; $index++) {
+        $piece = [string]$parts[$index]
+        if ($index -gt 0) { $piece = '<br />' + $piece }
+        $html = $html.Replace($marks[$index], $piece)
+    }
+    # A space that the language puts after its mark has no use before a line break.
+    return ($html -replace '\s+<br />', '<br />')
 }
 
 function Get-HtmlApplicationTable {
@@ -199,8 +216,8 @@ function Get-HtmlApplicationTable {
     $none = @($rows | Where-Object { $_.HasPermissions -ne $true })
 
     $html.Add('<section class="card" id="applications" aria-labelledby="applications-title">')
-    $html.Add('<h3 id="applications-title">Applications in this tenant</h3>')
-    $html.Add('<p>Checks 9, 10 and 11 all use this table. Applications with broad access across the tenant and no recent sign-in come first. A permission in bold is on the tool''s list of broad permissions. The short ID is the start of the application ID. It tells two applications with one name apart.</p>')
+    $html.Add("<h3 id=""applications-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.heading'))</h3>")
+    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.intro'))</p>")
     # With no last sign-in known for any application, the column is left out and
     # the reason is said once.
     $showSignIn = ($Model.SignInKnown -eq $true)
@@ -208,33 +225,34 @@ function Get-HtmlApplicationTable {
     $lastHead = ''
     if ($showSignIn) {
         $columns = 6
-        $lastHead = '<th scope="col">Last sign-in</th>'
+        $lastHead = "<th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.col.lastSignIn'))</th>"
     }
     elseif ($rows.Count -gt 0) {
-        $html.Add('<p>The last sign-in of each application is not shown, because the sign-in activity report could not be used. <a href="#check-10">Check 10</a> says why.</p>')
+        $link = "<a href=""#check-10"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.check10'))</a>"
+        $html.Add("<p>$(ConvertTo-HtmlPart -Id 'report.apps.noSignIn' -Part $link)</p>")
     }
     $html.Add('<div class="wide">')
     $html.Add('<table class="apps">')
-    $html.Add("<thead><tr><th scope=""col"">Application</th><th scope=""col"">Short ID</th><th scope=""col"">Publisher</th><th scope=""col"">Application permissions</th><th scope=""col"">Delegated permissions, and who consented</th>$lastHead</tr></thead>")
+    $html.Add("<thead><tr><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.col.application'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.col.shortId'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.col.publisher'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.col.appPermissions'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.col.delegated'))</th>$lastHead</tr></thead>")
     $html.Add('<tbody>')
     foreach ($row in $withPermissions) {
         $name = [string]$row.Name
-        if ($name.Trim() -eq '') { $name = 'An application with no name' }
+        if ($name.Trim() -eq '') { $name = Get-Text -Id 'report.apps.noName' }
         $cell = ConvertTo-HtmlText $name
         if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell<br /><span class=""small"">$(ConvertTo-HtmlText ([string]$row.Note))</span>" }
-        $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlText ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")
+        $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlLtr ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")
     }
     if ($none.Count -gt 0) {
         $names = @($none | ForEach-Object { ConvertTo-HtmlText (Get-AppLabel $_) })
-        $html.Add("<tr><td colspan=""$columns""><span class=""label"">No permissions granted ($($none.Count)):</span> $($names -join '; ')</td></tr>")
+        $html.Add("<tr><td colspan=""$columns""><span class=""label"">$(ConvertTo-HtmlText (Get-Text -Id 'text.labelOnly' -Value (Get-Text -Id 'report.apps.noPermissions' -Value $none.Count)))</span> $(Get-TextJoin -Item $names -Id 'list.semicolon')</td></tr>")
     }
     if ($rows.Count -eq 0) {
-        $html.Add("<tr><td colspan=""$columns"">No applications were listed.</td></tr>")
+        $html.Add("<tr><td colspan=""$columns"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.empty'))</td></tr>")
     }
     $html.Add('</tbody>')
     $html.Add('</table>')
     $html.Add('</div>')
-    $html.Add('<p class="back"><a href="#summary">Back to summary</a></p>')
+    $html.Add("<p class=""back""><a href=""#summary"">$(ConvertTo-HtmlText (Get-Text -Id 'report.back'))</a></p>")
     $html.Add('</section>')
     return $html.ToArray()
 }
@@ -249,12 +267,12 @@ function Get-HtmlCheckSection {
     # An article, not a section with a name: 18 named sections would be 18 landmarks
     # for a screen reader to step through. The heading is how a check is found.
     $html.Add("<article class=""check"" id=""$anchor"">")
-    $html.Add("<h3 id=""$anchor-title"">$([int]$Item.Number). $(ConvertTo-HtmlText $Item.Title)</h3>")
+    $html.Add("<h3 id=""$anchor-title"">$(Get-Text -Id 'text.numbered' -Value ([int]$Item.Number), (ConvertTo-HtmlText $Item.Title))</h3>")
     $html.Add('<div class="status-line">')
     $html.Add((Get-ReportStatusTag -Status ([string]$Item.Status) -Label (Get-ResultField $Item 'StatusLabel')))
     $confirm = [string]$Item.ToConfirm
     if (-not [string]::IsNullOrWhiteSpace($confirm)) {
-        $html.Add("<p><span class=""label"">Still to confirm:</span> $(ConvertTo-HtmlText $confirm)</p>")
+        $html.Add("<p><span class=""label"">$(ConvertTo-HtmlText (Get-Text -Id 'text.labelOnly' -Value (Get-Text -Id 'report.check.toConfirm')))</span> $(ConvertTo-HtmlText $confirm)</p>")
     }
     $html.Add('</div>')
     $finding = Get-ResultField $Item 'Finding'
@@ -262,11 +280,11 @@ function Get-HtmlCheckSection {
         $html.Add("<p>$(ConvertTo-HtmlText $finding)</p>")
     }
     if (@('Fail', 'Warning') -contains [string]$Item.Status -and -not [string]::IsNullOrWhiteSpace([string]$Item.NextStep)) {
-        $html.Add("<p><span class=""label"">Next step:</span> $(ConvertTo-HtmlText ([string]$Item.NextStep))</p>")
+        $html.Add("<p><span class=""label"">$(ConvertTo-HtmlText (Get-Text -Id 'text.labelOnly' -Value (Get-Text -Id 'report.check.nextStep')))</span> $(ConvertTo-HtmlText ([string]$Item.NextStep))</p>")
     }
     $evidence = @(Get-ReportEvidence -Item $Item -Model $Model)
     if ($evidence.Count -gt 0) {
-        $html.Add('<h4>Evidence</h4>')
+        $html.Add("<h4>$(ConvertTo-HtmlText (Get-Text -Id 'report.check.evidence'))</h4>")
         $html.Add('<ul class="evidence">')
         foreach ($fact in @(Get-EvidenceTree -Evidence $evidence)) {
             # The lines that belong to a count are a list of their own under it.
@@ -281,18 +299,19 @@ function Get-HtmlCheckSection {
         $html.Add('</ul>')
     }
     if (Test-ReportUsesTable -Item $Item -Model $Model) {
-        $html.Add('<p>Each application is in the <a href="#applications">application table</a>.</p>')
+        $link = "<a href=""#applications"">$(ConvertTo-HtmlText (Get-Text -Id 'report.check.inTable.linkText'))</a>"
+        $html.Add("<p>$(ConvertTo-HtmlPart -Id 'report.check.inTable.link' -Part $link)</p>")
     }
     $html.Add('<ul class="meta">')
-    $html.Add("<li>How it is checked: $(ConvertTo-HtmlText (Get-ReportMethodText $Item))</li>")
+    $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.method')), (ConvertTo-HtmlText (Get-ReportMethodText $Item)))</li>")
     if (-not [string]::IsNullOrWhiteSpace($Item.CisReference)) {
-        $html.Add("<li>Related CIS reference: $(ConvertTo-HtmlText $Item.CisReference)</li>")
+        $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.cis')), (ConvertTo-HtmlText $Item.CisReference))</li>")
     }
     if (-not [string]::IsNullOrWhiteSpace($Item.Licence)) {
-        $html.Add("<li>Licence: $(ConvertTo-HtmlText $Item.Licence)</li>")
+        $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.licence')), (ConvertTo-HtmlText $Item.Licence))</li>")
     }
     $html.Add('</ul>')
-    $html.Add('<p class="back"><a href="#summary">Back to summary</a></p>')
+    $html.Add("<p class=""back""><a href=""#summary"">$(ConvertTo-HtmlText (Get-Text -Id 'report.back'))</a></p>")
     $html.Add('</article>')
     return $html.ToArray()
 }
@@ -313,21 +332,21 @@ function Get-HtmlSignOffTable {
 
     $html = New-Object 'System.Collections.Generic.List[string]'
     $html.Add('<section class="card signoff" aria-labelledby="signoff-title">')
-    $html.Add('<h3 id="signoff-title">Sign-off</h3>')
-    $html.Add('<p>The tool reads nothing for these checks, because the backup is outside the tenant. A person confirms each one and writes down who, when and what they saw.</p>')
+    $html.Add("<h3 id=""signoff-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.signoff.heading'))</h3>")
+    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.signoff.intro'))</p>")
     $html.Add('<div class="wide">')
     $html.Add('<table class="signoff">')
-    $html.Add('<thead><tr><th scope="col">Check</th><th scope="col">What to confirm</th><th scope="col">Confirmed by</th><th scope="col">Date</th><th scope="col">Note</th></tr></thead>')
+    $html.Add("<thead><tr><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.check'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.whatToConfirm'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.confirmedBy'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.date'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.note'))</th></tr></thead>")
     $html.Add('<tbody>')
     foreach ($check in @(Get-ItemList $Item)) {
         $confirm = [string]$check.ToConfirm
         if ([string]::IsNullOrWhiteSpace($confirm)) { $confirm = [string]$check.Detail }
-        $html.Add("<tr id=""$(Get-ReportCheckAnchor $check)""><th scope=""row"">$([int]$check.Number). $(ConvertTo-HtmlText $check.Title)<br />$(Get-ReportStatusTag -Status ([string]$check.Status) -Label (Get-ResultField $check 'StatusLabel'))</th><td>$(ConvertTo-HtmlText $confirm)</td><td class=""fill""></td><td class=""fill""></td><td class=""fill""></td></tr>")
+        $html.Add("<tr id=""$(Get-ReportCheckAnchor $check)""><th scope=""row"">$(Get-Text -Id 'text.numbered' -Value ([int]$check.Number), (ConvertTo-HtmlText $check.Title))<br />$(Get-ReportStatusTag -Status ([string]$check.Status) -Label (Get-ResultField $check 'StatusLabel'))</th><td>$(ConvertTo-HtmlText $confirm)</td><td class=""fill""></td><td class=""fill""></td><td class=""fill""></td></tr>")
     }
     $html.Add('</tbody>')
     $html.Add('</table>')
     $html.Add('</div>')
-    $html.Add('<p class="back"><a href="#summary">Back to summary</a></p>')
+    $html.Add("<p class=""back""><a href=""#summary"">$(ConvertTo-HtmlText (Get-Text -Id 'report.back'))</a></p>")
     $html.Add('</section>')
     return $html.ToArray()
 }
@@ -338,7 +357,9 @@ function ConvertTo-HtmlReport {
     $model = Get-ReportModel -Snapshot $Snapshot -Result $Result
     $html = New-Object 'System.Collections.Generic.List[string]'
     $html.Add('<!DOCTYPE html>')
-    $html.Add('<html lang="en-GB">')
+    # The language of the page and the way its text runs.
+    $language = Get-LanguageInfo
+    $html.Add("<html lang=""$($language.Tag)"" dir=""$($language.Direction)"">")
     $html.Add('<head>')
     $html.Add('<meta charset="utf-8" />')
     # A second line of defence behind the escaping. The browser is told to load
@@ -348,7 +369,7 @@ function ConvertTo-HtmlReport {
     $html.Add('<meta http-equiv="Content-Security-Policy" content="default-src ''none''; style-src ''unsafe-inline''; base-uri ''none''; form-action ''none''" />')
     $html.Add('<meta name="viewport" content="width=device-width, initial-scale=1" />')
     $html.Add('<meta name="robots" content="noindex" />')
-    $html.Add("<title>Microsoft 365 checklist report: $(ConvertTo-HtmlText $model.TenantName)</title>")
+    $html.Add("<title>$(ConvertTo-HtmlText (Get-Text -Id 'report.title.tenant' -Value $model.TenantName))</title>")
     $html.Add('<style>')
     $html.Add((Get-ReportStyleSheet))
     $html.Add('</style>')
@@ -358,48 +379,48 @@ function ConvertTo-HtmlReport {
 
     # Run facts, then the privacy line, so that both are on the first printed page.
     $html.Add('<header class="top">')
-    $html.Add('<h1>Microsoft 365 checklist report</h1>')
-    $html.Add("<p>$(ConvertTo-HtmlText $model.TenantName). Read on $(ConvertTo-HtmlText $model.ReadAt).</p>")
+    $html.Add("<h1>$(ConvertTo-HtmlText (Get-Text -Id 'report.title'))</h1>")
+    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.readOn' -Value $model.TenantName, $model.ReadAt))</p>")
     $html.Add('</header>')
     # A few plain sentences for someone who reads no further.
     $html.Add('<section class="card plain" aria-labelledby="plain-title">')
-    $html.Add('<h2 id="plain-title">In plain words</h2>')
+    $html.Add("<h2 id=""plain-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.plain.heading'))</h2>")
     foreach ($line in $model.PlainWords) {
         $html.Add("<p>$(ConvertTo-HtmlText $line)</p>")
     }
     $html.Add('</section>')
-    $html.Add('<section class="card notice" aria-label="Privacy and limits">')
-    $html.Add('<p><span class="label">This report holds details of the tenant. Store it privately.</span></p>')
-    $html.Add('<p>A passing report does not mean that the tenant is secure. The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.</p>')
+    $html.Add("<section class=""card notice"" aria-label=""$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.label'))"">")
+    $html.Add("<p><span class=""label"">$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.store'))</span></p>")
+    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.limits'))</p>")
     $html.Add('</section>')
     $html.Add('<section class="card" aria-labelledby="facts-title">')
-    $html.Add('<h2 id="facts-title">About this read</h2>')
+    $html.Add("<h2 id=""facts-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.about.heading'))</h2>")
     $html.Add('<dl class="facts">')
-    $html.Add("<dt>Tenant</dt><dd>$(ConvertTo-HtmlText $model.TenantName)</dd>")
-    $html.Add("<dt>Default domain</dt><dd>$(ConvertTo-HtmlText $model.DefaultDomain)</dd>")
-    $html.Add("<dt>Tenant ID</dt><dd>$(ConvertTo-HtmlText $model.TenantId)</dd>")
-    $html.Add("<dt>Data read on</dt><dd>$(ConvertTo-HtmlText $model.ReadAt)</dd>")
-    $readBy = ConvertTo-HtmlText $model.SignedInAs
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.tenant'))</dt><dd>$(ConvertTo-HtmlText $model.TenantName)</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.domain'))</dt><dd>$(ConvertTo-HtmlLtr $model.DefaultDomain)</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.tenantId'))</dt><dd>$(ConvertTo-HtmlLtr $model.TenantId)</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.readOn'))</dt><dd>$(ConvertTo-HtmlText $model.ReadAt)</dd>")
+    $readBy = ConvertTo-HtmlLtr $model.SignedInAs
     if (-not [string]::IsNullOrWhiteSpace([string]$model.ReaderNote)) { $readBy = "$readBy<br />$(ConvertTo-HtmlText ([string]$model.ReaderNote))" }
-    $html.Add("<dt>Read by</dt><dd>$readBy</dd>")
-    $html.Add("<dt>Tool</dt><dd>$(ConvertTo-HtmlText $model.ToolLine)</dd>")
-    $html.Add("<dt>Options</dt><dd>$(@($model.Options | ForEach-Object { ConvertTo-HtmlText $_ }) -join '<br />')</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.readBy'))</dt><dd>$readBy</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.tool'))</dt><dd>$(ConvertTo-HtmlText $model.ToolLine)</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.options'))</dt><dd>$(@($model.Options | ForEach-Object { ConvertTo-HtmlText $_ }) -join '<br />')</dd>")
     $notRead = @(Get-ItemList $model.MissedSummary.NotRead)
     $outOfDate = @(Get-ItemList $model.MissedSummary.OutOfDate)
-    $missedShort = 'None. Every step was read.'
+    $missedShort = ConvertTo-HtmlText (Get-Text -Id 'report.about.notRead.none')
     if ($notRead.Count -gt 0) {
-        $missedShort = (@($notRead | ForEach-Object { ConvertTo-HtmlText ([string]$_) }) -join ';<br />') + '.'
+        $missedShort = ConvertTo-HtmlBrokenList -Item $notRead
     }
-    $html.Add("<dt>Steps not read</dt><dd>$missedShort</dd>")
+    $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.notRead'))</dt><dd>$missedShort</dd>")
     if ($outOfDate.Count -gt 0) {
-        $html.Add("<dt>Out of date</dt><dd>$((@($outOfDate | ForEach-Object { ConvertTo-HtmlText ([string]$_) }) -join ';<br />') + '.')</dd>")
+        $html.Add("<dt>$(ConvertTo-HtmlText (Get-Text -Id 'report.about.outOfDate'))</dt><dd>$(ConvertTo-HtmlBrokenList -Item $outOfDate)</dd>")
     }
     $html.Add('</dl>')
     $html.Add('</section>')
 
     # The headline, and what to look at first.
     $html.Add('<section class="card" id="summary" aria-labelledby="summary-title">')
-    $html.Add('<h2 id="summary-title">Summary</h2>')
+    $html.Add("<h2 id=""summary-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.summary.heading'))</h2>")
     $html.Add("<p class=""headline"">$(ConvertTo-HtmlText $model.Sentence)</p>")
     $html.Add('<ul class="counts">')
     foreach ($status in $script:StatusOrder) {
@@ -410,14 +431,14 @@ function ConvertTo-HtmlReport {
 
     if ($model.FirstLook.Count -gt 0) {
         $html.Add('<section class="card" aria-labelledby="first-title">')
-        $html.Add('<h2 id="first-title">What to look at first</h2>')
+        $html.Add("<h2 id=""first-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.first.heading'))</h2>")
         $html.Add('<ul class="first">')
         foreach ($item in $model.FirstLook) {
             $html.Add((Get-HtmlAttentionItem -Item $item -NextStep))
         }
         $html.Add('</ul>')
         if ($model.AlsoLook.Count -gt 0) {
-            $html.Add('<h3 class="also">Also needs attention</h3>')
+            $html.Add("<h3 class=""also"">$(ConvertTo-HtmlText (Get-Text -Id 'report.also.heading'))</h3>")
             $html.Add('<ul class="first">')
             foreach ($item in $model.AlsoLook) {
                 $html.Add((Get-HtmlAttentionItem -Item $item))
@@ -430,11 +451,11 @@ function ConvertTo-HtmlReport {
         # Nothing failed or needs a look. So that 'No check failed' is not the only
         # headline, the checks a person must still make are listed here.
         $html.Add('<section class="card" aria-labelledby="hand-title">')
-        $html.Add('<h2 id="hand-title">Still to do by hand</h2>')
-        $html.Add('<p>The tool cannot prove these. A person confirms each one. The detail of each check says what to confirm.</p>')
+        $html.Add("<h2 id=""hand-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.byHand.heading'))</h2>")
+        $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.byHand.intro'))</p>")
         $html.Add('<ul class="first">')
         foreach ($item in $model.ByHand) {
-            $html.Add("<li><a href=""#$(Get-ReportCheckAnchor $item)"">$([int]$item.Number). $(ConvertTo-HtmlText $item.Title)</a></li>")
+            $html.Add("<li><a href=""#$(Get-ReportCheckAnchor $item)"">$(Get-Text -Id 'text.numbered' -Value ([int]$item.Number), (ConvertTo-HtmlText $item.Title))</a></li>")
         }
         $html.Add('</ul>')
         $html.Add('</section>')
@@ -442,29 +463,26 @@ function ConvertTo-HtmlReport {
 
     if ($model.Missed.Count -gt 0) {
         $html.Add('<section class="card notice" aria-labelledby="missed-title">')
-        $html.Add('<h2 id="missed-title">Parts of the read that were missed</h2>')
-        $html.Add('<p>The report is not complete. These parts were not read, so the checks named here are missing or say less than they could.</p>')
+        $html.Add("<h2 id=""missed-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.missed.heading'))</h2>")
+        $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.missed.intro'))</p>")
         $html.Add('<ul>')
         foreach ($part in $model.Missed) {
             $links = @($part.Checks | ForEach-Object { "<a href=""#check-$([int]$_)"">$([int]$_)</a>" })
-            $noun = 'checks'
-            if ($links.Count -eq 1) { $noun = 'check' }
+
             $text = "<span class=""label"">$(ConvertTo-HtmlText ([string]$part.What))</span> $(ConvertTo-HtmlText ([string]$part.Text))"
             if (-not [string]::IsNullOrWhiteSpace([string]$part.Remedy)) { $text = "$text <span class=""label"">$(ConvertTo-HtmlText ([string]$part.Remedy))</span>" }
-            $linkText = [string]$links[0]
-            if ($links.Count -gt 1) { $linkText = (@($links | Select-Object -First ($links.Count - 1)) -join ', ') + ' and ' + $links[$links.Count - 1] }
-            $html.Add("<li>$text This affects $noun $linkText.</li>")
+            $html.Add("<li>$text $(ConvertTo-HtmlPart -Id 'report.missed.affects' -Part $links -Count $links.Count -AsList)</li>")
         }
         $html.Add('</ul>')
         $html.Add('</section>')
     }
 
     $html.Add('<section class="card" aria-labelledby="all-title">')
-    $html.Add('<h2 id="all-title">All 24 checks</h2>')
+    $html.Add("<h2 id=""all-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.all.heading'))</h2>")
     $html.Add('<div class="wide">')
     $html.Add('<table>')
-    $html.Add('<caption>Each check with its status. The title of a check leads to its detail.</caption>')
-    $html.Add('<thead><tr><th scope="col" class="num">Check</th><th scope="col">Status</th><th scope="col">Title</th></tr></thead>')
+    $html.Add("<caption>$(ConvertTo-HtmlText (Get-Text -Id 'report.all.caption'))</caption>")
+    $html.Add("<thead><tr><th scope=""col"" class=""num"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.check'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.status'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.title'))</th></tr></thead>")
     $html.Add('<tbody>')
     foreach ($item in $model.Results) {
         $html.Add("<tr><th scope=""row"" class=""num"">$([int]$item.Number)</th><td class=""status"">$(Get-ReportStatusTag -Status ([string]$item.Status) -Label (Get-ResultField $item 'StatusLabel'))</td><td><a href=""#$(Get-ReportCheckAnchor $item)"">$(ConvertTo-HtmlText $item.Title)</a></td></tr>")
@@ -472,13 +490,13 @@ function ConvertTo-HtmlReport {
     $html.Add('</tbody>')
     $html.Add('</table>')
     $html.Add('</div>')
-    $html.Add('<h3>What each status means</h3>')
+    $html.Add("<h3>$(ConvertTo-HtmlText (Get-Text -Id 'report.meaning.heading'))</h3>")
     $html.Add('<div class="wide">')
     $html.Add('<table>')
-    $html.Add('<thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>')
+    $html.Add("<thead><tr><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.status'))</th><th scope=""col"">$(ConvertTo-HtmlText (Get-Text -Id 'report.col.meaning'))</th></tr></thead>")
     $html.Add('<tbody>')
     foreach ($status in $script:StatusOrder) {
-        $html.Add("<tr><td class=""status"">$(Get-ReportStatusTag -Status $status)</td><td>$(ConvertTo-HtmlText $script:StatusMeaning[$status])</td></tr>")
+        $html.Add("<tr><td class=""status"">$(Get-ReportStatusTag -Status $status)</td><td>$(ConvertTo-HtmlText (Get-StatusMeaning -Status $status))</td></tr>")
     }
     $html.Add('</tbody>')
     $html.Add('</table>')
@@ -495,7 +513,7 @@ function ConvertTo-HtmlReport {
                 $manual = @()
             }
             $currentGroup = $item.Group
-            $html.Add("<h2>$(ConvertTo-HtmlText $item.Group). $(ConvertTo-HtmlText $item.GroupTitle)</h2>")
+            $html.Add("<h2>$(Get-Text -Id 'text.numbered' -Value (ConvertTo-HtmlText $item.Group), (ConvertTo-HtmlText $item.GroupTitle))</h2>")
         }
         if ([string]$item.Automation -eq 'Manual') {
             $manual += $item
@@ -510,8 +528,8 @@ function ConvertTo-HtmlReport {
         foreach ($line in @(Get-HtmlSignOffTable -Item $manual)) { $html.Add($line) }
     }
 
-    $html.Add('<h2>About the CIS references</h2>')
-    $html.Add('<p>CIS numbers refer to the CIS Microsoft 365 Foundations Benchmark. They are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation. Numbers can change between versions of the benchmark.</p>')
+    $html.Add("<h2>$(ConvertTo-HtmlText (Get-Text -Id 'report.cis.heading'))</h2>")
+    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.cis.text'))</p>")
     $html.Add('</main>')
     $html.Add((Get-ReportFooterHtml))
     $html.Add('</body>')

@@ -316,7 +316,7 @@ Describe 'The HTML report is one safe, well-formed file' {
             $allowed | Should -Contain $element.LocalName
             foreach ($attribute in $element.Attributes) {
                 $attribute.LocalName | Should -Not -Match '^(?i)on'
-                $attribute.LocalName | Should -BeIn @('lang', 'charset', 'name', 'http-equiv', 'content', 'class', 'id', 'href', 'scope', 'colspan', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'viewBox', 'width', 'height', 'd', 'fill-rule')
+                $attribute.LocalName | Should -BeIn @('lang', 'dir', 'charset', 'name', 'http-equiv', 'content', 'class', 'id', 'href', 'scope', 'colspan', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'viewBox', 'width', 'height', 'd', 'fill-rule')
                 if ($attribute.LocalName -ne 'content') { $attribute.Value | Should -Not -Match '(?i)https?:|javascript:|data:|//' }
             }
         }

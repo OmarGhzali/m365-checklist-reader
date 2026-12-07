@@ -7,8 +7,8 @@ BeforeAll {
 }
 
 Describe 'The English output is unchanged' {
-    # The stored copies were made at commit 2d99b85. A deliberate change to the
-    # English wording means making them again, and saying so in the changelog.
+    # The stored copies were first made at commit 2d99b85. A deliberate change to
+    # the English output means making them again, and saying so in the changelog.
     It 'gives the same <File> for the <Name> fixture, byte for byte' -ForEach @(
         @{ Name = 'good-tenant'; File = 'report.md' }
         @{ Name = 'good-tenant'; File = 'report.html' }
@@ -73,7 +73,7 @@ Describe 'The table of strings' {
         $ids = New-Object 'System.Collections.Generic.List[string]'
         foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1')) {
             $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
-            foreach ($match in [regex]::Matches($text, "Get-Text -Id '([^']+)'")) { $ids.Add($match.Groups[1].Value) }
+            foreach ($match in [regex]::Matches($text, "-Id '([a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)+)'")) { $ids.Add($match.Groups[1].Value) }
         }
         $ids.Count | Should -BeGreaterThan 3
         foreach ($id in $ids) { $english.ContainsKey($id) | Should -BeTrue -Because $id }
@@ -81,7 +81,7 @@ Describe 'The table of strings' {
     It 'uses every ID of the table, by name or through one of the reviewed families' {
         # A family is a set of IDs that the code builds from a fixed start and a
         # value from a fixed list, such as a status or the number of a month.
-        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'summary.part.', 'attention.')
+        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'status.meaning.', 'summary.part.', 'attention.', 'report.section.')
         $code = (@(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
         foreach ($id in $english.Keys) {
             $inFamily = (@($families | Where-Object { $id.StartsWith($_) }).Count -gt 0)

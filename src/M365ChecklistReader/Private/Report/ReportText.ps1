@@ -2,13 +2,15 @@
 # name, is escaped before it is written.
 
 $script:StatusOrder = @('Fail', 'Warning', 'Error', 'NotAvailable', 'Manual', 'Pass')
-$script:StatusMeaning = [ordered]@{
-    Pass         = 'The part the tool can measure meets the check. Read the detail for what a person must still confirm.'
-    Fail         = 'The tool found a setting that does not meet the check.'
-    Warning      = 'The tool found something that needs a person to look at it.'
-    Manual       = 'The tool cannot prove this. A person must check it. Any facts the tool could read are listed.'
-    NotAvailable = 'The data could not be read, for example because of a missing permission or licence, or a skipped step.'
-    Error        = 'The check could not be evaluated because of a fault in the tool. Tell the person who ran the tool.'
+
+function Get-StatusMeaning {
+    # What a status means, in one or two sentences, for the table in the reports.
+    param([string]$Status)
+
+    if ($script:StatusOrder -contains $Status) {
+        return (Get-Text -Id "status.meaning.$Status")
+    }
+    return ''
 }
 
 function ConvertTo-MarkdownText {
@@ -31,11 +33,32 @@ function ConvertTo-MarkdownText {
     if ([string]::IsNullOrEmpty($Text)) {
         return ''
     }
-    $clean = ConvertTo-SafeText -Text $Text
+    $clean = ConvertTo-SafeText -Text $Text -KeepIsolate
     $clean = [regex]::Replace($clean, '(?i)(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*):(?=//)', '$1[:]')
     $clean = [regex]::Replace($clean, '(?i)(?<![^\s(*_~])(mailto|xmpp):(?=\S)', '$1[:]')
     $clean = [regex]::Replace($clean, '(?i)(?<![a-z0-9])www\.(?=\S)', 'www[.]')
     return [regex]::Replace($clean, '([\\`*_{}\[\]<>|#~])', '\$1')
+}
+
+function ConvertTo-MarkdownLtr {
+    # For a value from the tenant that runs left to right whatever the language:
+    # an address, a domain name or an ID. Cleaned of every mark first, then, in
+    # a language that runs the other way, put between the two marks that keep
+    # its direction.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    $clean = ConvertTo-SafeText -Text $Text
+    if ($clean -eq '') { return '' }
+    return (ConvertTo-MarkdownText (Get-Text -Id 'text.value' -Value (ConvertTo-LtrValue -Text $clean)))
+}
+
+function ConvertTo-HtmlLtr {
+    # The same for the HTML report.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    $clean = ConvertTo-SafeText -Text $Text
+    if ($clean -eq '') { return '' }
+    return (ConvertTo-HtmlText (Get-Text -Id 'text.value' -Value (ConvertTo-LtrValue -Text $clean)))
 }
 
 function ConvertTo-HtmlText {
@@ -44,7 +67,36 @@ function ConvertTo-HtmlText {
     if ([string]::IsNullOrEmpty($Text)) {
         return ''
     }
-    return [System.Net.WebUtility]::HtmlEncode((ConvertTo-SafeText -Text $Text))
+    # A value that the tool marked as running left to right, in a language that
+    # runs the other way, gets an element that keeps it so.
+    return (ConvertTo-HtmlIsolate -Html ([System.Net.WebUtility]::HtmlEncode((ConvertTo-SafeText -Text $Text -KeepIsolate))))
+}
+
+function ConvertTo-HtmlPart {
+    # A sentence of the table with pieces of HTML in its numbered places, such as
+    # a link. The sentence is escaped. The pieces are written as they are, so
+    # they must be made of fixed text and numbers only.
+    param(
+        [Parameter(Mandatory = $true)][string]$Id,
+        [string[]]$Part = @(),
+        [AllowNull()][object]$Count = $null,
+        [switch]$AsList
+    )
+
+    # Each piece is held in the sentence by one character of the private use
+    # area, which no cleaning or escaping changes.
+    $marks = @(for ($index = 0; $index -lt $Part.Count; $index++) { [string][char](0xE000 + $index) })
+    if ($AsList) {
+        $text = Get-Text -Id $Id -Value (Get-TextList -Item $marks) -Count $Count
+    }
+    else {
+        $text = Get-Text -Id $Id -Value $marks -Count $Count
+    }
+    $html = ConvertTo-HtmlText $text
+    for ($index = 0; $index -lt $Part.Count; $index++) {
+        $html = $html.Replace($marks[$index], [string]$Part[$index])
+    }
+    return $html
 }
 
 function Get-ReportMethodText {
@@ -52,14 +104,14 @@ function Get-ReportMethodText {
     param($Item)
 
     if ([string]$Item.Automation -eq 'Manual') {
-        return 'By a person. The tool reads nothing for this check, because the backup is outside the tenant.'
+        return (Get-Text -Id 'report.method.manual')
     }
-    $text = "$($Item.Automation). $($Item.DataSource)"
+    $text = Get-Text -Id 'report.method' -Value ([string]$Item.Automation), ([string]$Item.DataSource)
     # Some checks say more about how they work. That comes from the checklist
     # data, by the ID of the check, so that the finding itself can say what was found.
     $definition = @((Get-ChecklistData).Checks | Where-Object { [string]$_.Id -eq [string]$Item.Id }) | Select-Object -First 1
     if ($null -ne $definition -and -not [string]::IsNullOrWhiteSpace([string]$definition.Method)) {
-        $text = "$text $($definition.Method)"
+        $text = Get-Text -Id 'report.method.more' -Value ([string]$Item.Automation), ([string]$Item.DataSource), ([string]$definition.Method)
     }
     return $text
 }

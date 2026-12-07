@@ -57,9 +57,17 @@ function ConvertTo-SafeText {
     #
     # Nothing else is changed, so that a reviewer sees the name of the thing under
     # review as it is. An application called 'Password: reset portal' keeps its name.
+    #
+    # -KeepIsolate is for a whole sentence that the tool has put together in a
+    # language that runs right to left. There the tool puts the marks U+2066 and
+    # U+2069 round a value that must stay left to right, after cleaning the value.
+    # They are kept only when they come in simple pairs, one opening and one
+    # closing in turn. In any other shape, and in every other language, they are
+    # taken out like the rest.
     param(
         [AllowNull()][AllowEmptyString()][string]$Text,
-        [int]$MaxLength = 0
+        [int]$MaxLength = 0,
+        [switch]$KeepIsolate
     )
 
     if ([string]::IsNullOrEmpty($Text)) {
@@ -68,9 +76,18 @@ function ConvertTo-SafeText {
     $clean = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?', '[removed]'
     $clean = $clean -replace '(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}', '[removed]'
     $clean = $clean -replace '[\r\n\t\x0B\x0C\x85\u2028\u2029]+', ' '
+    $keep = $false
+    if ($KeepIsolate -and [string](Get-LanguageInfo).Direction -eq 'rtl') {
+        $keep = (($clean -replace '[^\u2066\u2069]', '') -match '^(\u2066\u2069)+$')
+    }
     # The soft hyphen is named, because Windows PowerShell does not count it as a
     # format character.
-    $clean = $clean -replace '[\p{Cf}\p{Cc}\u00AD]', ''
+    if ($keep) {
+        $clean = $clean -replace '(?![\u2066\u2069])[\p{Cf}\p{Cc}\u00AD]', ''
+    }
+    else {
+        $clean = $clean -replace '[\p{Cf}\p{Cc}\u00AD]', ''
+    }
     if ($MaxLength -gt 0 -and $clean.Length -gt $MaxLength) {
         $clean = $clean.Substring(0, $MaxLength) + '...'
     }

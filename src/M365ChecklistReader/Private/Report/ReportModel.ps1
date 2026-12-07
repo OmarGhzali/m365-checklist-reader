@@ -1,20 +1,21 @@
 # What both reports say, worked out once. The HTML and the Markdown writers lay out
 # the same model, so that the two reports hold the same content.
 
-# A plain name for each section of the snapshot, for the note about what was not read.
-$script:SectionPlainNames = @{
-    roleAssignments                = 'admin role assignments'
-    partnerAccess                  = 'partner settings'
-    securityDefaults               = 'security defaults'
-    conditionalAccess              = 'Conditional Access policies'
-    authenticationMethodsPolicy    = 'the authentication methods policy'
-    userRegistrationDetails        = 'the report of registered sign-in methods'
-    signIns                        = 'sign-in logs'
-    applications                   = 'app registrations'
-    servicePrincipals              = 'applications and their permissions'
-    servicePrincipalSignInActivity = 'application sign-in activity'
-    authorizationPolicy            = 'the user consent settings'
-    dns                            = 'DNS records'
+# The sections of the snapshot that have a plain name in the table of strings,
+# for the note about what was not read.
+$script:SectionPlainNames = @(
+    'roleAssignments', 'partnerAccess', 'securityDefaults', 'conditionalAccess', 'authenticationMethodsPolicy',
+    'userRegistrationDetails', 'signIns', 'applications', 'servicePrincipals', 'servicePrincipalSignInActivity',
+    'authorizationPolicy', 'dns'
+)
+
+function Get-SectionPlainName {
+    # The plain name of a section of the snapshot, such as 'sign-in logs'.
+    param([string]$Name)
+
+    if ($Name -like 'exo*') { return (Get-Text -Id 'report.section.exchange') }
+    if ($script:SectionPlainNames -contains $Name) { return (Get-Text -Id "report.section.$Name") }
+    return $Name
 }
 
 function Get-ResultField {
@@ -39,20 +40,9 @@ function Get-ReportDateText {
 
     $date = ConvertTo-UtcDate $Value
     if ($null -eq $date) {
-        return 'not recorded'
+        return (Get-Text -Id 'text.notRecorded')
     }
-    return (Get-DateText -Date $date) + $date.ToString(', HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) + ' UTC'
-}
-
-function Get-CheckListText {
-    # 'check 10', 'checks 6 and 7' or 'checks 6, 7 and 8'.
-    param([int[]]$Number)
-
-    $all = @($Number | Sort-Object -Unique)
-    if ($all.Count -eq 0) { return '' }
-    if ($all.Count -eq 1) { return "check $($all[0])" }
-    $head = @($all | Select-Object -First ($all.Count - 1)) -join ', '
-    return "checks $head and $($all[$all.Count - 1])"
+    return (Get-Text -Id 'text.dateTime' -Value (Get-DateText -Date $date), $date.ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))
 }
 
 function Get-ReportMissedPart {
@@ -71,9 +61,7 @@ function Get-ReportMissedPart {
         $section = Get-SnapshotSection -Snapshot $Snapshot -Name $name
         if (Test-SectionOk $section) { continue }
         $problem = Get-SectionProblem -Section $section
-        $what = [string]$script:SectionPlainNames[$name]
-        if ($name -like 'exo*') { $what = 'Exchange Online settings' }
-        if ([string]::IsNullOrWhiteSpace($what)) { $what = $name }
+        $what = Get-SectionPlainName -Name $name
         $key = "$($problem.Code)|$($problem.Text)"
         if (-not $groups.Contains($key)) {
             $groups[$key] = @{ What = @(); Checks = @(); Text = [string]$problem.Text; Remedy = [string]$problem.Remedy }
@@ -84,12 +72,11 @@ function Get-ReportMissedPart {
 
     foreach ($key in $groups.Keys) {
         $group = $groups[$key]
-        $whatText = [string]$group.What[0]
-        if ($group.What.Count -gt 1) {
-            $whatText = (@($group.What | Select-Object -First ($group.What.Count - 1)) -join ', ') + ' and ' + $group.What[$group.What.Count - 1]
-        }
+        $whatText = Get-TextList -Item $group.What
         [pscustomobject]@{
-            What   = "Not read: $whatText."
+            Kind   = 'NotRead'
+            Short  = $whatText
+            What   = (Get-Text -Id 'report.missed.notRead' -Value $whatText)
             Text   = [string]$group.Text
             Remedy = [string]$group.Remedy
             Checks = @($group.Checks | Sort-Object -Unique)
@@ -99,16 +86,20 @@ function Get-ReportMissedPart {
     $roles = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
     if ((Test-SectionOk $roles) -and $roles.data.eligibleRead -ne $true) {
         [pscustomobject]@{
-            What   = 'Not read: eligible (just in time) role assignments.'
-            Text   = 'They need Microsoft Entra ID P2. The lists show active assignments only.'
+            Kind   = 'NotRead'
+            Short  = (Get-Text -Id 'report.section.eligible')
+            What   = (Get-Text -Id 'report.missed.notRead' -Value (Get-Text -Id 'report.section.eligible'))
+            Text   = (Get-Text -Id 'report.missed.eligible')
             Remedy = ''
             Checks = @(1, 2)
         }
     }
     foreach ($item in @(Get-ItemList $Result | Where-Object { [string]$_.ReasonCode -eq 'StaleData' })) {
         [pscustomobject]@{
-            What   = 'Out of date: application sign-in activity.'
-            Text   = 'The report that Microsoft keeps is out of date or empty, so it cannot show which applications are unused. This is usual without Microsoft Entra ID P1 or P2.'
+            Kind   = 'OutOfDate'
+            Short  = (Get-SectionPlainName -Name 'servicePrincipalSignInActivity')
+            What   = (Get-Text -Id 'report.missed.outOfDate' -Value (Get-SectionPlainName -Name 'servicePrincipalSignInActivity'))
+            Text   = (Get-Text -Id 'report.missed.stale')
             Remedy = ''
             Checks = @([int]$item.Number)
         }
@@ -117,17 +108,16 @@ function Get-ReportMissedPart {
 
 function Get-ReportMissedSummary {
     # The short form of what was missed, for 'About this read'. The label is said
-    # once by the report, so the 'Not read:' and 'Out of date:' at the start of
-    # each entry are taken off here.
+    # once by the report, so each entry is given without its 'Not read:' or
+    # 'Out of date:'.
     param($Missed)
 
     $notRead = @()
     $outOfDate = @()
     foreach ($part in @(Get-ItemList $Missed)) {
-        $what = ([string]$part.What).Trim()
-        if ($what -match '^Out of date:\s*(.+?)\.?$') { $outOfDate += $Matches[1] }
-        elseif ($what -match '^Not read:\s*(.+?)\.?$') { $notRead += $Matches[1] }
-        elseif ($what -ne '') { $notRead += $what.TrimEnd('.') }
+        $short = ([string]$part.Short).Trim()
+        if ($short -eq '') { continue }
+        if ([string]$part.Kind -eq 'OutOfDate') { $outOfDate += $short } else { $notRead += $short }
     }
     return [pscustomobject]@{
         NotRead   = @($notRead)
@@ -142,19 +132,20 @@ function Get-ReportOptionText {
     $options = $null
     if ($null -ne $Snapshot) { $options = $Snapshot.options }
     if ($null -eq $options) {
-        return @('not recorded')
+        return @(Get-Text -Id 'text.notRecorded')
     }
     $lines = @()
     if ($null -ne $options.signInLogDays) {
-        $lines += "Sign-in logs: the last $([int]$options.signInLogDays) days, up to $([int]$options.maxSignIns) entries."
+        $days = [int]$options.signInLogDays
+        $lines += Get-Text -Id 'report.option.signInLogs' -Value $days, ([int]$options.maxSignIns) -Count $days
     }
-    if ($options.skipExchange -eq $true) { $lines += 'Exchange Online: skipped by choice.' } else { $lines += 'Exchange Online: included.' }
+    if ($options.skipExchange -eq $true) { $lines += Get-Text -Id 'report.option.exchange.skipped' } else { $lines += Get-Text -Id 'report.option.exchange.included' }
     if ($options.olderExchangeSignIn -eq $true -and $options.skipExchange -ne $true) {
-        if ($options.olderExchangeSignInAvailable -eq $true) { $lines += 'Exchange Online sign-in: the older sign-in window was asked for.' }
-        else { $lines += 'Exchange Online sign-in: the older sign-in window was asked for, but the installed module has no switch for it, so its usual sign-in was used.' }
+        if ($options.olderExchangeSignInAvailable -eq $true) { $lines += Get-Text -Id 'report.option.exchangeSignIn.older' }
+        else { $lines += Get-Text -Id 'report.option.exchangeSignIn.olderMissing' }
     }
-    if ($options.skipDns -eq $true) { $lines += 'DNS lookups: skipped by choice.' } else { $lines += 'DNS lookups: included.' }
-    if (-not [string]::IsNullOrWhiteSpace([string]$options.dnsServer)) { $lines += "DNS server asked: $($options.dnsServer)." }
+    if ($options.skipDns -eq $true) { $lines += Get-Text -Id 'report.option.dns.skipped' } else { $lines += Get-Text -Id 'report.option.dns.included' }
+    if (-not [string]::IsNullOrWhiteSpace([string]$options.dnsServer)) { $lines += Get-Text -Id 'report.option.dnsServer' -Value (ConvertTo-LtrValue -Text ([string]$options.dnsServer)) }
     return $lines
 }
 
@@ -167,11 +158,11 @@ function Get-ReportModel {
         $counts[$status] = @($all | Where-Object { $_.Status -eq $status }).Count
     }
     $tenantName = [string]$Snapshot.tenant.displayName
-    if ([string]::IsNullOrWhiteSpace($tenantName)) { $tenantName = 'Unknown tenant' }
+    if ([string]::IsNullOrWhiteSpace($tenantName)) { $tenantName = Get-Text -Id 'report.unknownTenant' }
     $signedInAs = [string]$Snapshot.signedInAs
-    if ([string]::IsNullOrWhiteSpace($signedInAs)) { $signedInAs = 'not recorded' }
+    if ([string]::IsNullOrWhiteSpace($signedInAs)) { $signedInAs = Get-Text -Id 'text.notRecorded' }
     $toolVersion = [string]$Snapshot.tool.version
-    if ([string]::IsNullOrWhiteSpace($toolVersion)) { $toolVersion = 'not recorded' }
+    if ([string]::IsNullOrWhiteSpace($toolVersion)) { $toolVersion = Get-Text -Id 'text.notRecorded' }
 
     # What to look at first: the checks that failed, met a fault or need a look,
     # in the fixed order of the checklist data. The first five lead. The rest
@@ -196,7 +187,7 @@ function Get-ReportModel {
 
     $readerNote = ''
     if (Test-ReaderHoldsGlobalAdmin -Snapshot $Snapshot) {
-        $readerNote = 'This account holds the Global Administrator role. The read needs only read access. The Global Reader role is enough.'
+        $readerNote = Get-Text -Id 'report.readerNote'
     }
     $missed = @(Get-ReportMissedPart -Snapshot $Snapshot -Result $all)
 
@@ -271,7 +262,7 @@ function Get-ReportFooterText {
     # makes no claim on the report itself, which belongs to whoever ran the read.
     param()
 
-    return "Made with $($script:ProductName) by Nexa Core Security. Not made or endorsed by Microsoft. The 24-point checklist is by Nexa Core Security."
+    return (Get-Text -Id 'report.footer' -Value $script:ProductName)
 }
 
 # How many checks 'What to look at first' leads with.
@@ -385,7 +376,7 @@ function Get-ReportToolLine {
         [datetime]$Now = [datetime]::UtcNow
     )
 
-    return ('{0}. Read with version {1}. Evaluated with version {2} on {3}.' -f $script:ProductName, $ReadVersion, $script:ToolVersion, (Get-DateText -Date $Now))
+    return (Get-Text -Id 'report.toolLine' -Value $script:ProductName, $ReadVersion, $script:ToolVersion, (Get-DateText -Date $Now))
 }
 
 function Get-EvidenceTree {

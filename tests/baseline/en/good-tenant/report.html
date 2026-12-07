@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en-GB" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Microsoft 365 checklist report: Example Trading Ltd</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F6F7F5;color:#16202A;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif;font-size:1rem;line-height:1.5}
+main{max-width:64rem;margin:0 auto;padding:2rem 1.5rem 1.5rem}
+h1,h2,p.headline,ul.counts strong{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,Arial,sans-serif}
+h1{font-size:2rem;line-height:1.15;margin:0 0 .25rem;font-weight:600}
+h2{font-size:1.375rem;line-height:1.25;margin:2.5rem 0 .75rem;font-weight:600}
+section.card h2{font-size:1.25rem;margin-top:0}
+h3{font-size:1.0625rem;line-height:1.35;margin:0 0 .5rem;font-weight:600}
+h4{font-size:.875rem;line-height:1.35;margin:1rem 0 .25rem;font-weight:600;color:#5C6B78}
+p{margin:.4rem 0}
+a{color:#6E1624;text-decoration:underline;text-underline-offset:2px}
+a:hover{color:#8E1F2F}
+a:focus-visible{outline:2px solid #0B6E8A;outline-offset:2px;border-radius:4px}
+article:target,section:target,tr:target{outline:2px solid #0B6E8A;outline-offset:2px}
+header.top p{color:#5C6B78;margin:0 0 1.25rem}
+section.card,article.check{background:#FFFFFF;border:1px solid #C9D0D6;border-radius:12px;padding:1.25rem 1.5rem;margin:1rem 0}
+article.check{scroll-margin-top:1rem}
+section.plain p{margin:.5rem 0;font-size:1.0625rem}
+section.plain p:first-of-type{font-weight:600}
+section.notice{border-inline-start:4px solid #8E1F2F}
+dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:0}
+dl.facts dt{color:#5C6B78}
+dl.facts dd{margin:0;overflow-wrap:anywhere}
+p.headline{font-size:1.25rem;line-height:1.3;font-weight:600;margin:0 0 1rem}
+ul.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin:0;padding:0;list-style:none}
+ul.counts li{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;border:1px solid #C9D0D6;border-radius:8px;padding:.5rem .75rem .65rem;background:#F6F7F5}
+ul.counts strong{font-size:1.75rem;line-height:1.1;font-weight:600}
+ul.first{margin:.5rem 0 0;padding:0;list-style:none}
+ul.first li{padding:.6rem 0;border-top:1px solid #C9D0D6}
+ul.first li:first-child{border-top:0}
+ul.first span.tag{margin-inline-end:.5rem}
+ul.first p{margin:.2rem 0 0}
+h3.also{margin:1.25rem 0 0}
+caption{caption-side:top;text-align:start;padding:.5rem .75rem;font-size:.875rem;color:#5C6B78}
+ul.evidence ul{margin:.15rem 0 .3rem;padding-inline-start:1.25rem}
+span.tag{display:inline-flex;align-items:center;gap:.35rem;padding-block:.1rem .15rem;padding-inline:.5rem .55rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}
+span.tag svg{flex:none;fill:currentColor}
+span.s-Fail{color:#96470F;background:#F6EEE9}
+span.s-Warning{color:#8A5A00;background:#F4F0E8}
+span.s-Error{color:#6E1624;background:#F2EAEB}
+span.s-NotAvailable{color:#5C6B78;background:#F0F2F3}
+span.s-Manual{color:#0B6E8A;background:#E9F2F4}
+span.s-Pass{color:#1D5FA3;background:#EBF1F7}
+span.label{font-weight:600}
+div.wide{overflow-x:auto;margin:.75rem 0;border:1px solid #C9D0D6;border-radius:8px;background:#FFFFFF}
+table{border-collapse:collapse;width:100%}
+th,td{border:0;border-top:1px solid #C9D0D6;padding:.5rem .75rem;text-align:start;vertical-align:top}
+th+th,th+td,td+td{border-inline-start:1px solid #C9D0D6}
+thead th{border-top:0;font-size:.875rem}
+thead th{background:#F6F7F5;font-weight:600}
+tbody th{font-weight:600}
+tbody th span.tag{margin-top:.3rem}
+td.num,th.num{text-align:end;white-space:nowrap}
+td.status{white-space:nowrap}
+div.status-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem .75rem;margin:.25rem 0 .5rem}
+div.status-line p{flex:1 1 22rem;margin:0}
+ul.evidence{margin:.25rem 0 0;padding-inline-start:1.25rem}
+ul.evidence li{overflow-wrap:anywhere;margin:.15rem 0}
+ul.meta{color:#5C6B78;font-size:.875rem;margin:.9rem 0 0;padding:.75rem 0 0;border-top:1px solid #C9D0D6;list-style:none}
+p.back{font-size:.875rem;margin:.75rem 0 0}
+p.small,span.small{color:#5C6B78;font-size:.875rem}
+table.apps{table-layout:fixed;min-width:52rem}
+table.apps thead th:nth-child(1){width:17%}
+table.apps thead th:nth-child(2){width:10%}
+table.apps thead th:nth-child(3){width:12%}
+table.apps thead th:nth-child(4){width:24%}
+table.apps thead th:nth-child(6){width:11%}
+table.apps th,table.apps td{font-size:.875rem;overflow-wrap:anywhere}
+table.apps th span.small{font-weight:400;font-size:inherit}
+table.apps td p{margin:0 0 .3rem}
+table.signoff td.fill{min-width:7rem;height:3.5rem}
+footer.foot{max-width:64rem;margin:0 auto;padding:.5rem 1.5rem 3rem;display:flex;align-items:center;gap:.6rem;color:#5C6B78;font-size:.875rem}
+footer.foot svg{flex:none}
+footer.foot p{margin:0}
+path.mark-n{fill:#16202A}
+path.mark-core{fill:#8E1F2F}
+@page{margin:15mm}
+@media print{
+body{background:#fff;color:#000;font-size:10pt}
+main{max-width:none;padding:0}
+section.card,article.check,ul.counts li,div.wide,table,th{background:#fff;border-color:#000}
+ul.meta,ul.first li{border-color:#000}
+span.tag{background:#fff;color:#000}
+a{color:#000;text-decoration:none}
+p.back{display:none}
+header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,caption,footer.foot{color:#000}
+path.mark-n,path.mark-core{fill:#000}
+footer.foot{max-width:none;padding:1rem 0 0}
+h2,h3,h4,div.status-line{break-after:avoid;page-break-after:avoid}
+tr,li,dl.facts,section.notice,div.status-line,footer.foot{break-inside:avoid;page-break-inside:avoid}
+thead{display:table-header-group}
+div.wide{overflow:visible}
+th,td{border-color:#000;overflow-wrap:anywhere;word-break:break-word}
+table{font-size:9pt}
+table.apps{min-width:0}
+table.apps th,table.apps td{font-size:8pt;padding:.25rem .35rem}
+table.signoff td.fill{height:1.6cm}
+section.signoff{break-before:page;page-break-before:always}
+article:target,section:target,tr:target{outline:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+<h1>Microsoft 365 checklist report</h1>
+<p>Example Trading Ltd. Read on 30 November 2026, 09:00 UTC.</p>
+</header>
+<section class="card plain" aria-labelledby="plain-title">
+<h2 id="plain-title">In plain words</h2>
+<p>No check failed. 13 still need a person to check.</p>
+<p>13 checks are for a person to confirm. They are listed under &quot;Still to do by hand&quot;.</p>
+</section>
+<section class="card notice" aria-label="Privacy and limits">
+<p><span class="label">This report holds details of the tenant. Store it privately.</span></p>
+<p>A passing report does not mean that the tenant is secure. The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.</p>
+</section>
+<section class="card" aria-labelledby="facts-title">
+<h2 id="facts-title">About this read</h2>
+<dl class="facts">
+<dt>Tenant</dt><dd>Example Trading Ltd</dd>
+<dt>Default domain</dt><dd>example.com</dd>
+<dt>Tenant ID</dt><dd>00000000-0000-0000-0000-00000000aaaa</dd>
+<dt>Data read on</dt><dd>30 November 2026, 09:00 UTC</dd>
+<dt>Read by</dt><dd>not recorded</dd>
+<dt>Tool</dt><dd>Microsoft 365 Checklist Reader. Read with version 0.1.0. Evaluated with version 0.2.0 on DATE.</dd>
+<dt>Options</dt><dd>Sign-in logs: the last 30 days, up to 5000 entries.<br />Exchange Online: included.<br />DNS lookups: included.</dd>
+<dt>Steps not read</dt><dd>None. Every step was read.</dd>
+</dl>
+</section>
+<section class="card" id="summary" aria-labelledby="summary-title">
+<h2 id="summary-title">Summary</h2>
+<p class="headline">No check failed. 13 still need a person to check.</p>
+<ul class="counts">
+<li><strong>0</strong> <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></li>
+<li><strong>0</strong> <span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></li>
+<li><strong>0</strong> <span class="tag s-Error"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z" fill-rule="evenodd" /></svg>Error</span></li>
+<li><strong>0</strong> <span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z" /></svg>Not available</span></li>
+<li><strong>13</strong> <span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></li>
+<li><strong>11</strong> <span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></li>
+</ul>
+</section>
+<section class="card" aria-labelledby="hand-title">
+<h2 id="hand-title">Still to do by hand</h2>
+<p>The tool cannot prove these. A person confirms each one. The detail of each check says what to confirm.</p>
+<ul class="first">
+<li><a href="#check-2">2. Every other admin role is listed and cut to need.</a></li>
+<li><a href="#check-3">3. Standing access held by an IT provider or reseller is listed, and removed where unjustified.</a></li>
+<li><a href="#check-4">4. An emergency account is created and handed to the business.</a></li>
+<li><a href="#check-8">8. Sign-in logs are read for the period the licence covers.</a></li>
+<li><a href="#check-9">9. Every registered application is listed with its permissions.</a></li>
+<li><a href="#check-11">11. Permissions are cut to what each app uses.</a></li>
+<li><a href="#check-18">18. Anti-phishing and link protection are reviewed.</a></li>
+<li><a href="#check-19">19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.</a></li>
+<li><a href="#check-20">20. The storage account is in the business&#39;s name, and its country is written in the scope.</a></li>
+<li><a href="#check-21">21. The time that copies are kept is set, and the key that writes them cannot read or delete them.</a></li>
+<li><a href="#check-22">22. SharePoint and OneDrive are covered the same way.</a></li>
+<li><a href="#check-23">23. A daily signal and any failures are sent to an address outside Microsoft 365.</a></li>
+<li><a href="#check-24">24. One mailbox is restored with the business, and the date is recorded.</a></li>
+</ul>
+</section>
+<section class="card" aria-labelledby="all-title">
+<h2 id="all-title">All 24 checks</h2>
+<div class="wide">
+<table>
+<caption>Each check with its status. The title of a check leads to its detail.</caption>
+<thead><tr><th scope="col" class="num">Check</th><th scope="col">Status</th><th scope="col">Title</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="num">1</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass: the part the tool can measure</span></td><td><a href="#check-1">Everyone with full admin rights is listed, and cut to the people who should hold them.</a></td></tr>
+<tr><th scope="row" class="num">2</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-2">Every other admin role is listed and cut to need.</a></td></tr>
+<tr><th scope="row" class="num">3</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-3">Standing access held by an IT provider or reseller is listed, and removed where unjustified.</a></td></tr>
+<tr><th scope="row" class="num">4</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-4">An emergency account is created and handed to the business.</a></td></tr>
+<tr><th scope="row" class="num">5</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-5">Multi-factor sign-in is required for everyone.</a></td></tr>
+<tr><th scope="row" class="num">6</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-6">Text-message codes are off, and an authenticator app or passkey is on.</a></td></tr>
+<tr><th scope="row" class="num">7</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-7">Older sign-in methods that skip multi-factor are blocked.</a></td></tr>
+<tr><th scope="row" class="num">8</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-8">Sign-in logs are read for the period the licence covers.</a></td></tr>
+<tr><th scope="row" class="num">9</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-9">Every registered application is listed with its permissions.</a></td></tr>
+<tr><th scope="row" class="num">10</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass: the part the tool can measure</span></td><td><a href="#check-10">Unused applications are removed.</a></td></tr>
+<tr><th scope="row" class="num">11</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-11">Permissions are cut to what each app uses.</a></td></tr>
+<tr><th scope="row" class="num">12</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-12">User consent to new apps is restricted.</a></td></tr>
+<tr><th scope="row" class="num">13</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-13">The domain lists which servers may send its mail (SPF).</a></td></tr>
+<tr><th scope="row" class="num">14</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-14">Outgoing mail is signed (DKIM).</a></td></tr>
+<tr><th scope="row" class="num">15</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-15">Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</a></td></tr>
+<tr><th scope="row" class="num">16</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass: the part the tool can measure</span></td><td><a href="#check-16">Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</a></td></tr>
+<tr><th scope="row" class="num">17</th><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td><a href="#check-17">A record is kept of who opens each mailbox.</a></td></tr>
+<tr><th scope="row" class="num">18</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-18">Anti-phishing and link protection are reviewed.</a></td></tr>
+<tr><th scope="row" class="num">19</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-19">Every mailbox is copied every 15 minutes to locked storage outside Microsoft.</a></td></tr>
+<tr><th scope="row" class="num">20</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-20">The storage account is in the business&#39;s name, and its country is written in the scope.</a></td></tr>
+<tr><th scope="row" class="num">21</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-21">The time that copies are kept is set, and the key that writes them cannot read or delete them.</a></td></tr>
+<tr><th scope="row" class="num">22</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-22">SharePoint and OneDrive are covered the same way.</a></td></tr>
+<tr><th scope="row" class="num">23</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-23">A daily signal and any failures are sent to an address outside Microsoft 365.</a></td></tr>
+<tr><th scope="row" class="num">24</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-24">One mailbox is restored with the business, and the date is recorded.</a></td></tr>
+</tbody>
+</table>
+</div>
+<h3>What each status means</h3>
+<div class="wide">
+<table>
+<thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td>The tool found a setting that does not meet the check.</td></tr>
+<tr><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td>The tool found something that needs a person to look at it.</td></tr>
+<tr><td class="status"><span class="tag s-Error"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z" fill-rule="evenodd" /></svg>Error</span></td><td>The check could not be evaluated because of a fault in the tool. Tell the person who ran the tool.</td></tr>
+<tr><td class="status"><span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z" /></svg>Not available</span></td><td>The data could not be read, for example because of a missing permission or licence, or a skipped step.</td></tr>
+<tr><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td>The tool cannot prove this. A person must check it. Any facts the tool could read are listed.</td></tr>
+<tr><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td>The part the tool can measure meets the check. Read the detail for what a person must still confirm.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<h2>A. Accounts and sign-in</h2>
+<article class="check" id="check-1">
+<h3 id="check-1-title">1. Everyone with full admin rights is listed, and cut to the people who should hold them.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass: the part the tool can measure</span>
+<p><span class="label">Still to confirm:</span> The tool cannot tell whether each person should hold the role. Review the list with the business.</p>
+</div>
+<p>The number of users is within the range 2 to 4.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Users holding Global Administrator: 2.<ul><li>Ada Example (ada@example.com) [active]</li><li>Emergency Access (emergency@contoso.onmicrosoft.com) [active]</li></ul></li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: directory role assignments and eligible assignments.</li>
+<li>Related CIS reference: CIS 1.1.3</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-2">
+<h3 id="check-2-title">2. Every other admin role is listed and cut to need.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> The tool cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.</p>
+</div>
+<p>The tool lists the roles.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Other admin roles held by people, groups or applications of this tenant: 1. Assignments: 1.<ul><li>Exchange Administrator: Ben Example (ben@example.com) [active]</li></ul></li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: directory role assignments and eligible assignments.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-3">
+<h3 id="check-3-title">3. Standing access held by an IT provider or reseller is listed, and removed where unjustified.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.</p>
+</div>
+<p>No sign of provider access was found in the data the tool can read. This does not show that there is none.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Cross-tenant partners marked as a service provider: 0.</li>
+<li>Role assignments held by a principal that is not in this tenant: 0.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: cross-tenant access policy partners, and role assignments held by principals outside the tenant.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-4">
+<h3 id="check-4-title">4. An emergency account is created and handed to the business.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> The tool cannot prove that an emergency account exists, is stored safely or has been handed to the business. Confirm this by hand. CIS recommends two such accounts.</p>
+</div>
+<p>These accounts look like emergency accounts, because they are cloud-only Global Administrators excluded from the policies that require multi-factor sign-in. This is an inference, not proof. An excluded account needs strong sign-in protection of its own.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Cloud-only users with an active Global Administrator assignment: 2.<ul><li>Ada Example (ada@example.com) [active]</li><li>Emergency Access (emergency@contoso.onmicrosoft.com) [active]</li></ul></li>
+<li>Of these, signing in on the tenant&#39;s onmicrosoft.com domain: 1.</li>
+<li>Possible emergency accounts: 1.<ul><li>Possible emergency account: Emergency Access (emergency@contoso.onmicrosoft.com) [active]</li></ul></li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: Global Administrator assignments and Conditional Access exclusions. Inferred only.</li>
+<li>Related CIS reference: CIS 1.1.2</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-5">
+<h3 id="check-5-title">5. Multi-factor sign-in is required for everyone.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> Any account left out is a gap. Review each exclusion, and confirm that it is recorded and protected in another way. The tool does not read the older per-user multi-factor settings. Look at those by hand.</p>
+</div>
+<p>An enabled policy requires multi-factor sign-in for all users and all apps.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Security defaults are off.</li>
+<li>Conditional Access policies read: 2.</li>
+<li>Enabled policy for all users and all apps: &#39;Require MFA for all users&#39;, excludes 1 user.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. Microsoft Graph: security defaults and Conditional Access policies.</li>
+<li>Related CIS reference: CIS 5.2.2</li>
+<li>Licence: Conditional Access needs Microsoft Entra ID P1. Without it, security defaults are the option that is available.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-6">
+<h3 id="check-6-title">6. Text-message codes are off, and an authenticator app or passkey is on.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+</div>
+<p>Text-message codes are off, and an authenticator app or passkey is on. Authenticator codes and prompts can still be shared or approved by mistake. Passkeys resist fake sign-in pages.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Text-message codes (SMS): disabled.</li>
+<li>Voice calls: disabled.</li>
+<li>Microsoft Authenticator app: enabled.</li>
+<li>Passkeys (FIDO2 security keys): enabled.</li>
+<li>Move from the older method settings: complete. Only this policy decides which methods are allowed.</li>
+<li>Users with a mobile phone registered as a sign-in method: 0 of 3.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. Microsoft Graph: authentication methods policy and the user registration report.</li>
+<li>Related CIS reference: CIS 5.2.3</li>
+<li>Licence: The registration report needs Microsoft Entra ID P1. The policy itself can be read without it.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-7">
+<h3 id="check-7-title">7. Older sign-in methods that skip multi-factor are blocked.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> Review any excluded account, such as one used by an office scanner.</p>
+</div>
+<p>An enabled Conditional Access policy blocks older sign-in methods for all users and all apps.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Security defaults are off.</li>
+<li>Enabled blocking policy: &#39;Block legacy authentication&#39;, client types exchangeActiveSync, other, no exclusions.</li>
+<li>Interactive sign-ins with an older method in the logs read: 0, of which successful: 0. Sign-ins that are not interactive are not read.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. Microsoft Graph: security defaults, Conditional Access policies and sign-in logs.</li>
+<li>Related CIS reference: CIS 5.2.2.3</li>
+<li>Licence: Conditional Access and sign-in logs need Microsoft Entra ID P1. Without it, security defaults block older sign-in methods.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-8">
+<h3 id="check-8-title">8. Sign-in logs are read for the period the licence covers.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.</p>
+</div>
+<p>The tool gives a summary of interactive sign-ins only.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Period requested: 2026-10-31T09:00:00Z to 2026-11-30T09:00:00Z.</li>
+<li>Interactive sign-ins read: 3. Failed: 1.</li>
+<li>Countries seen: GB (3).</li>
+<li>Sign-ins with an older method: 0.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: interactive sign-in logs. Summary only.</li>
+<li>Licence: Reading sign-in logs through Microsoft Graph needs Microsoft Entra ID P1 or P2. How far back the logs go depends on the licence.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<h2>B. Applications</h2>
+<article class="check" id="check-9">
+<h3 id="check-9-title">9. Every registered application is listed with its permissions.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.</p>
+</div>
+<p>The tool lists the applications and what they can reach.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>App registrations created in this tenant: 1.</li>
+<li>Applications listed: 1. Of these, Microsoft&#39;s own: 0. Other Microsoft applications, with no delegated permissions, are not listed: 212.</li>
+<li>Applications with application permissions: 0.</li>
+<li>Applications with delegated permissions for all users: 1. With delegated permissions for single users: 0.</li>
+</ul>
+<p>Each application is in the <a href="#applications">application table</a>.</p>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: app registrations, service principals, application permissions and delegated permission grants.</li>
+<li>Related CIS reference: CIS 5.1.5 (related section, not an exact match)</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<section class="card" id="applications" aria-labelledby="applications-title">
+<h3 id="applications-title">Applications in this tenant</h3>
+<p>Checks 9, 10 and 11 all use this table. Applications with broad access across the tenant and no recent sign-in come first. A permission in bold is on the tool&#39;s list of broad permissions. The short ID is the start of the application ID. It tells two applications with one name apart.</p>
+<div class="wide">
+<table class="apps">
+<thead><tr><th scope="col">Application</th><th scope="col">Short ID</th><th scope="col">Publisher</th><th scope="col">Application permissions</th><th scope="col">Delegated permissions, and who consented</th><th scope="col">Last sign-in</th></tr></thead>
+<tbody>
+<tr><th scope="row">Invoice Sync</th><td>cccccccc</td><td>This tenant</td><td>None</td><td><p><span class="label">Microsoft Graph:</span> User.Read, openid, profile<br /><span class="small">Consented by an administrator, for all users</span></p></td><td>25 November 2026</td></tr>
+</tbody>
+</table>
+</div>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</section>
+<article class="check" id="check-10">
+<h3 id="check-10-title">10. Unused applications are removed.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass: the part the tool can measure</span>
+<p><span class="label">Still to confirm:</span> A recent sign-in does not show that the application is still wanted. Confirm that each one is.</p>
+</div>
+<p>Every enabled application not owned by Microsoft has signed in during the last 90 days, or was created during that time.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Enabled applications not owned by Microsoft: 1.</li>
+<li>With no sign-in in the last 90 days: 0.</li>
+<li>The date is the newest of every kind of sign-in the report gives: for a person or as the application itself, and as the client or as the resource.</li>
+</ul>
+<p>Each application is in the <a href="#applications">application table</a>.</p>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: service principal sign-in activity (beta endpoint) and app registration credential dates.</li>
+<li>Related CIS reference: CIS 5.1.5 (related section, not an exact match)</li>
+<li>Licence: Application sign-in activity needs Microsoft Entra ID P1 or P2. It is read from a beta Microsoft Graph endpoint, which can change.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-11">
+<h3 id="check-11-title">11. Permissions are cut to what each app uses.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.</p>
+</div>
+<p>No permission on the tool&#39;s list of broad permissions was found. The list is not complete.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Applications with a broad tenant-wide permission: 0. Of these, Microsoft&#39;s own: 0.</li>
+<li>Applications with a broad permission that single users gave for themselves: 0.</li>
+</ul>
+<p>Each application is in the <a href="#applications">application table</a>.</p>
+<ul class="meta">
+<li>How it is checked: Partly automated. Microsoft Graph: application permissions and delegated permission grants.</li>
+<li>Related CIS reference: CIS 5.1.5 (related section, not an exact match)</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-12">
+<h3 id="check-12-title">12. User consent to new apps is restricted.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> Restricting new consent does not remove access already given. See checks 9 to 11.</p>
+</div>
+<p>Users cannot give an application access on their own. Requests go to an administrator.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>User consent policies assigned: none.</li>
+<li>Users can ask an administrator to approve an application: yes. The admin consent request workflow is on.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. Microsoft Graph: authorization policy and admin consent request policy.</li>
+<li>Related CIS reference: CIS 5.1.5 (related section, not an exact match)</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<h2>C. Mail</h2>
+<article class="check" id="check-13">
+<h3 id="check-13-title">13. The domain lists which servers may send its mail (SPF).</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.</p>
+</div>
+<p>Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>[Pass] example.com: v=spf1 include:spf.protection.outlook.com -all</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-14">
+<h3 id="check-14-title">14. Outgoing mail is signed (DKIM).</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.</p>
+</div>
+<p>Outgoing mail is signed for every domain that was checked: both Microsoft 365 selectors publish a key, and signing is switched on.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>[Pass] example.com: selector1 and selector2 each publish a key. Signing is switched on in Exchange Online.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-15">
+<h3 id="check-15-title">15. Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.</p>
+</div>
+<p>Every domain that was checked tells receivers to reject fake mail: the DMARC policy is reject for all mail.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>[Pass] example.com: p=reject. Record: v=DMARC1; p=reject; rua=mailto:dmarc@example.com</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-16">
+<h3 id="check-16-title">16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass: the part the tool can measure</span>
+<p><span class="label">Still to confirm:</span> Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.</p>
+</div>
+<p>No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Mailboxes read: 4.</li>
+<li>Forwarding to an address outside the business: 0.</li>
+<li>Forwarding to a recipient the tool could not place: 0.</li>
+<li>Forwarding inside the business: 0.</li>
+<li>Outbound spam policy &#39;Default&#39;: automatic forwarding to outside addresses is blocked by this policy (mode Off).</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Exchange Online: mailbox forwarding settings, inbox rules, transport rules and outbound spam policy.</li>
+<li>Related CIS reference: CIS 6.2.1</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-17">
+<h3 id="check-17-title">17. A record is kept of who opens each mailbox.</h3>
+<div class="status-line">
+<span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span>
+<p><span class="label">Still to confirm:</span> The tool does not check how long the records are kept.</p>
+</div>
+<p>Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Mailbox auditing is on for the organisation.</li>
+<li>Mailboxes read: 4. Mailboxes of the business, such as people&#39;s and shared ones: 3. Mailboxes that Microsoft 365 makes for itself: 1.</li>
+<li>Mailboxes of the business with auditing switched off on the mailbox: 0 of 3.</li>
+<li>Mailboxes that Microsoft 365 makes for itself with auditing switched off on the mailbox: 1 of 1. These do not count against this check.<ul><li>DiscoverySearchMailbox{BBBBBBBB-1111-2222-3333-444444444444}@contoso.onmicrosoft.com (discovery search mailbox)</li></ul></li>
+<li>Accounts whose mailbox access is not recorded (audit bypass): 0.</li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Automated. Exchange Online: organisation configuration, mailbox audit settings and audit bypass associations.</li>
+<li>Related CIS reference: CIS 6.1</li>
+<li>Licence: Which actions are recorded, and for how long, depend on the licence and settings.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<article class="check" id="check-18">
+<h3 id="check-18-title">18. Anti-phishing and link protection are reviewed.</h3>
+<div class="status-line">
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<p><span class="label">Still to confirm:</span> A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.</p>
+</div>
+<p>The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review.</p>
+<h4>Evidence</h4>
+<ul class="evidence">
+<li>Anti-phishing policies: 1.<ul><li>Anti-phishing policy &#39;Office365 AntiPhish Default&#39; (the default policy): spoof intelligence on, mailbox intelligence on, phishing threshold 1 (standard).</li></ul></li>
+<li>Mailbox intelligence and the phishing threshold are used only with Microsoft Defender for Office 365.</li>
+<li>Safe Links policies: 1.<ul><li>Safe Links policy &#39;Built-In Protection Policy&#39;: email on, Teams on, Office apps on, people may not open the original address from the warning page.</li></ul></li>
+</ul>
+<ul class="meta">
+<li>How it is checked: Partly automated. Exchange Online: anti-phishing policies, Safe Links policies and rules. The tool lists the settings. It tests two of them: whether spoof intelligence is on in the default anti-phishing policy, and whether a Safe Links policy covers email.</li>
+<li>Related CIS reference: CIS 2.1</li>
+<li>Licence: Safe Links and the stronger anti-phishing options need Microsoft Defender for Office 365. The basic anti-phishing policy is part of every Exchange Online licence.</li>
+</ul>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</article>
+<h2>D. Backup and recovery</h2>
+<section class="card signoff" aria-labelledby="signoff-title">
+<h3 id="signoff-title">Sign-off</h3>
+<p>The tool reads nothing for these checks, because the backup is outside the tenant. A person confirms each one and writes down who, when and what they saw.</p>
+<div class="wide">
+<table class="signoff">
+<thead><tr><th scope="col">Check</th><th scope="col">What to confirm</th><th scope="col">Confirmed by</th><th scope="col">Date</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr id="check-19"><th scope="row">19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-20"><th scope="row">20. The storage account is in the business&#39;s name, and its country is written in the scope.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-21"><th scope="row">21. The time that copies are kept is set, and the key that writes them cannot read or delete them.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-22"><th scope="row">22. SharePoint and OneDrive are covered the same way.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-23"><th scope="row">23. A daily signal and any failures are sent to an address outside Microsoft 365.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-24"><th scope="row">24. One mailbox is restored with the business, and the date is recorded.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+</tbody>
+</table>
+</div>
+<p class="back"><a href="#summary">Back to summary</a></p>
+</section>
+<h2>About the CIS references</h2>
+<p>CIS numbers refer to the CIS Microsoft 365 Foundations Benchmark. They are related references, not a full mapping. A related number does not mean that a check meets the whole recommendation. Numbers can change between versions of the benchmark.</p>
+</main>
+<footer class="foot"><svg viewBox="0 0 256 256" width="20" height="20" aria-hidden="true" focusable="false"><path class="mark-n" d="M40,40 L84,40 L84,216 L40,216 Z M172,40 L216,40 L216,216 L172,216 Z M40,40 L88,40 L122.91,88 L74.91,88 Z M216,216 L168,216 L133.09,168 L181.09,168 Z" /><path class="mark-core" d="M100,100 L156,100 L156,156 L100,156 Z" /></svg><p>Made with Microsoft 365 Checklist Reader by Nexa Core Security. Not made or endorsed by Microsoft. The 24-point checklist is by Nexa Core Security.</p></footer>
+</body>
+</html>

@@ -13,6 +13,8 @@ report.html
 
 # The made-up test data is the only snapshot data that belongs in the repository.
 !tests/fixtures/*.json
+# The stored English output is made from that data.
+!tests/baseline/**
 
 # Test output
 testResults.xml

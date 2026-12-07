@@ -181,6 +181,20 @@ function Get-TextList {
     return (Get-Text -Id 'list.start' -Value $items[0], $text -Language $Language)
 }
 
+function Get-TextJoin {
+    # Joins items one after another with the entry named: 'a; b; c' with
+    # 'list.semicolon'. For rows of names and values, where 'and' has no place.
+    param([object[]]$Item, [string]$Id = 'list.comma', [string]$Language = $script:Language)
+
+    $items = @(Get-ItemList $Item | ForEach-Object { ConvertTo-TextValue -Value $_ -Language $Language })
+    if ($items.Count -eq 0) { return '' }
+    $text = [string]$items[0]
+    for ($index = 1; $index -lt $items.Count; $index++) {
+        $text = Get-Text -Id $Id -Value $text, $items[$index] -Language $Language
+    }
+    return $text
+}
+
 function Get-TextDate {
     # A date in words, such as 6 December 2026, with the month in the language.
     # The digits are the Western ones in every language.
@@ -214,7 +228,9 @@ function ConvertTo-TextValue {
     if ($Value.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') {
         $text = [string]$Value.Text
         if ($text -ne '' -and [string](Get-LanguageInfo -Language $Language).Direction -eq 'rtl') {
-            return ($script:LtrStart + $text + $script:LtrEnd)
+            # The value is cleaned first, so that the only marks in a sentence
+            # are the pair put round it here.
+            return ($script:LtrStart + (ConvertTo-SafeText -Text $text) + $script:LtrEnd)
         }
         return $text
     }
