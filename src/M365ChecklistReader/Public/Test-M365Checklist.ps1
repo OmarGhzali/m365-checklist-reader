@@ -31,13 +31,13 @@ function Test-M365Checklist {
                 $command = Get-Command -Name ('Test-Check' + $definition.Id) -CommandType Function -ErrorAction Stop
                 $output = @(& $command -Snapshot $Snapshot -Definition $definition)
                 if ($output.Count -ne 1) {
-                    throw "The check returned $($output.Count) results. One was expected."
+                    throw (Get-Text -Id 'error.results' -Value $output.Count)
                 }
                 $output[0]
             }
         }
         catch {
-            ConvertTo-CheckResult -Definition $definition -Status 'Error' -Detail "The check could not be evaluated, because of a fault in the tool. Tell the person who ran the tool. $($_.Exception.Message)"
+            ConvertTo-CheckResult -Definition $definition -Status 'Error' -Detail (Get-Message -Id 'error.detail' -Value ([string]$_.Exception.Message))
         }
     }
     return @($results)

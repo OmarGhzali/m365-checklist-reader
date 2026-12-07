@@ -132,7 +132,7 @@ function Get-MarkdownCheckSection {
     $lines.Add('')
     $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.method' -Value (ConvertTo-MarkdownText (Get-ReportMethodText $Item))))
     if (-not [string]::IsNullOrWhiteSpace($Item.CisReference)) {
-        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.cis' -Value (ConvertTo-MarkdownText $Item.CisReference)))
+        $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.cis' -Value (ConvertTo-MarkdownText (Get-ReportCisText -Reference ([string]$Item.CisReference)))))
     }
     if (-not [string]::IsNullOrWhiteSpace($Item.Licence)) {
         $lines.Add('- ' + (Get-MarkdownLabel -Id 'report.check.licence' -Value (ConvertTo-MarkdownText $Item.Licence)))

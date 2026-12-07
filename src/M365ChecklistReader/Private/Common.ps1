@@ -14,11 +14,63 @@ function Get-ItemList {
 }
 
 function Get-ChecklistData {
-    if ($null -eq $script:ChecklistData) {
+    # The checklist: what Data\Checklist.psd1 holds, with the words of each check
+    # put beside it from the table of strings, in the language in use. It is
+    # worked out once for each language, and again if the table is replaced.
+    param([string]$Language = $script:Language)
+
+    if ($null -eq $script:ChecklistFile) {
         $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Data\Checklist.psd1'
-        $script:ChecklistData = Import-PowerShellDataFile -Path $path
+        $script:ChecklistFile = Import-PowerShellDataFile -Path $path
+        $script:ChecklistData = @{}
     }
-    return $script:ChecklistData
+    $code = [string](Get-LanguageInfo -Language $Language).Code
+    $table = Get-StringTable -Language $code
+    $known = $script:ChecklistData[$code]
+    if ($null -ne $known -and $known.Table -eq $table) {
+        return $known.Data
+    }
+    $english = Get-StringTable -Language 'en'
+    $groups = @{}
+    foreach ($group in $script:ChecklistFile.Groups) {
+        $groups[[string]$group] = Get-Text -Id "group.$group" -Language $code
+    }
+    $checks = foreach ($entry in $script:ChecklistFile.Checks) {
+        $check = @{}
+        foreach ($key in $entry.Keys) { $check[$key] = $entry[$key] }
+        $id = [string]$entry.Id
+        $check['Title'] = Get-Text -Id "check.$id.title" -Language $code
+        $check['DataSource'] = Get-Text -Id "check.$id.source" -Language $code
+        $check['Headline'] = @{}
+        $check['NextStep'] = @{}
+        foreach ($status in @('Fail', 'Warning')) {
+            if ($english.ContainsKey("check.$id.headline.$status")) { $check['Headline'][$status] = Get-Text -Id "check.$id.headline.$status" -Language $code }
+            if ($english.ContainsKey("check.$id.next.$status")) { $check['NextStep'][$status] = Get-Text -Id "check.$id.next.$status" -Language $code }
+        }
+        if ($english.ContainsKey("check.$id.method")) { $check['Method'] = Get-Text -Id "check.$id.method" -Language $code }
+        if ($english.ContainsKey("check.$id.confirm")) { $check['ManualInstruction'] = Get-Text -Id "check.$id.confirm" -Language $code }
+        $check
+    }
+    $data = @{
+        Groups        = $groups
+        SectionChecks = $script:ChecklistFile.SectionChecks
+        Checks        = @($checks)
+    }
+    $script:ChecklistData[$code] = @{ Table = $table; Data = $data }
+    return $data
+}
+
+function Get-AutomationLabel {
+    # The words for how far a check is automated. The value itself is fixed and
+    # is the same in every language.
+    param([string]$Automation)
+
+    switch ($Automation) {
+        'Automated' { return (Get-Text -Id 'automation.Automated') }
+        'Partly automated' { return (Get-Text -Id 'automation.PartlyAutomated') }
+        'Manual' { return (Get-Text -Id 'automation.Manual') }
+    }
+    return $Automation
 }
 
 function Get-SnapshotSection {
@@ -32,7 +84,7 @@ function Get-SnapshotSection {
     if ($null -eq $section) {
         return [pscustomobject]@{
             status = 'Unavailable'
-            reason = "The snapshot has no '$Name' section."
+            reason = (Get-Text -Id 'problem.reason.noSection' -Value $Name -Language 'en')
             data   = $null
             code   = 'NotInSnapshot'
         }
@@ -118,19 +170,60 @@ function ConvertTo-SafeMessage {
     return $clean
 }
 
+function ConvertTo-CleanMessage {
+    # A message with every text in it cleaned as ConvertTo-SafeText cleans, so
+    # that results.json holds no value that a report would not show. A plain
+    # text becomes a message that holds it.
+    param([AllowNull()]$Message)
+
+    foreach ($item in @(Get-ItemList $Message)) {
+        if ($item -is [string]) {
+            if (-not [string]::IsNullOrWhiteSpace($item)) { Get-Message -Id 'text.value' -Value (ConvertTo-SafeText -Text $item) }
+            continue
+        }
+        if (-not (Test-IsMessage -Value $item)) { continue }
+        $values = @(foreach ($value in @($item.values)) { , (ConvertTo-CleanValue -Value $value) })
+        $clean = [ordered]@{ id = [string]$item.id; values = $values }
+        if ($null -ne $item.PSObject.Properties['count']) { $clean['count'] = $item.count }
+        [pscustomobject]$clean
+    }
+}
+
+function ConvertTo-CleanValue {
+    # One value of a message, cleaned.
+    param([AllowNull()]$Value)
+
+    if ($null -eq $Value) { return '' }
+    if ($Value -is [string]) { return (ConvertTo-SafeText -Text $Value) }
+    if ($Value -is [ValueType]) { return $Value }
+    if (Test-IsMessage -Value $Value) { return @(ConvertTo-CleanMessage -Message $Value)[0] }
+    if ($null -ne $Value.PSObject.Properties['ltr']) { return [pscustomobject][ordered]@{ ltr = (ConvertTo-SafeText -Text ([string]$Value.ltr)) } }
+    if ($null -ne $Value.PSObject.Properties['date']) { return [pscustomobject][ordered]@{ date = (ConvertTo-SafeText -Text ([string]$Value.date)) } }
+    if ($null -ne $Value.PSObject.Properties['list']) {
+        $items = @(foreach ($entry in @(Get-ItemList $Value.list)) { , (ConvertTo-CleanValue -Value $entry) })
+        return [pscustomobject][ordered]@{ list = $items; join = [string]$Value.join }
+    }
+    return (ConvertTo-SafeText -Text ([string]$Value))
+}
+
 function ConvertTo-CheckResult {
     # Builds the one result object that every check returns.
     # -Detail is what the tool found. -ToConfirm is what a person must still confirm.
-    # The Detail field of the result holds both, as it always has. Finding and
-    # ToConfirm hold the two parts on their own. Fields are added here, never renamed,
-    # so that an older reader of results.json still works.
+    # Each is a message or a list of messages, see Get-Message. A line of
+    # -Evidence is one message. The result holds the words of each in the
+    # language in use, and under Messages the messages themselves, so that the
+    # same result can be put into words in another language.
+    # The Detail field of the result holds finding and what is to confirm, as it
+    # always has. Finding and ToConfirm hold the two parts on their own. Fields
+    # are added here, never renamed, so that an older reader of results.json
+    # still works.
     param(
         [Parameter(Mandatory = $true)]$Definition,
         [Parameter(Mandatory = $true)][string]$Status,
-        [string[]]$Evidence = @(),
-        [string]$Detail = '',
-        [string]$Licence = '',
-        [string]$ToConfirm = '',
+        [AllowNull()][object[]]$Evidence = @(),
+        [AllowNull()]$Detail = $null,
+        [AllowNull()]$Licence = $null,
+        [AllowNull()]$ToConfirm = $null,
         [string]$ReasonCode = '',
         $Data = $null
     )
@@ -140,26 +233,34 @@ function ConvertTo-CheckResult {
         throw "Unknown status '$Status' for check $($Definition.Id)."
     }
 
-    $facts = @(
-        foreach ($line in @($Evidence)) {
-            if (-not [string]::IsNullOrWhiteSpace($line)) {
-                # A line is never cut short. A cut line can end in the middle of a name.
-                ConvertTo-SafeText -Text $line
-            }
-        }
-    )
+    # A line is never cut short. A cut line can end in the middle of a name.
+    $facts = New-Object 'System.Collections.Generic.List[string]'
+    $factMessages = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($line in @(ConvertTo-CleanMessage -Message $Evidence)) {
+        $text = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $line) -KeepIsolate
+        if ([string]::IsNullOrWhiteSpace($text)) { continue }
+        $facts.Add($text)
+        $factMessages.Add($line)
+    }
     $groupTitle = (Get-ChecklistData).Groups[$Definition.Group]
-    $finding = ConvertTo-SafeText -Text $Detail
-    $confirm = ConvertTo-SafeText -Text $ToConfirm
+    $findingMessages = @(ConvertTo-CleanMessage -Message $Detail)
+    $confirmMessages = @(ConvertTo-CleanMessage -Message $ToConfirm)
+    $licenceMessages = @(ConvertTo-CleanMessage -Message $Licence)
+    $finding = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $findingMessages) -KeepIsolate
+    $confirm = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $confirmMessages) -KeepIsolate
 
     # A pass on a partly automated check covers only what the tool can measure. Say so.
     $label = Get-StatusLabel -Status $Status
     if ($Status -eq 'Pass' -and [string]$Definition.Automation -eq 'Partly automated') {
         $label = Get-Text -Id 'status.label.PassPartly'
     }
+    $labelId = "status.label.$Status"
+    if ($Status -eq 'Pass' -and [string]$Definition.Automation -eq 'Partly automated') { $labelId = 'status.label.PassPartly' }
     $nextStep = ''
+    $nextMessage = $null
     if ($null -ne $Definition.NextStep -and $Definition.NextStep.ContainsKey($Status)) {
         $nextStep = [string]$Definition.NextStep[$Status]
+        $nextMessage = Get-Message -Id "check.$($Definition.Id).next.$Status"
     }
 
     return [pscustomobject][ordered]@{
@@ -169,10 +270,10 @@ function ConvertTo-CheckResult {
         GroupTitle   = [string]$groupTitle
         Title        = [string]$Definition.Title
         Status       = $Status
-        Evidence     = $facts
+        Evidence     = $facts.ToArray()
         Detail       = ("$finding $confirm").Trim()
         CisReference = [string]$Definition.CisReference
-        Licence      = (ConvertTo-SafeText -Text $Licence)
+        Licence      = (ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $licenceMessages) -KeepIsolate)
         Automation   = [string]$Definition.Automation
         DataSource   = [string]$Definition.DataSource
         StatusLabel  = $label
@@ -181,14 +282,25 @@ function ConvertTo-CheckResult {
         NextStep     = $nextStep
         ReasonCode   = $ReasonCode
         Data         = $Data
+        Messages     = [pscustomobject][ordered]@{
+            Title       = (Get-Message -Id "check.$($Definition.Id).title")
+            GroupTitle  = (Get-Message -Id "group.$($Definition.Group)")
+            StatusLabel = (Get-Message -Id $labelId)
+            DataSource  = (Get-Message -Id "check.$($Definition.Id).source")
+            NextStep    = $nextMessage
+            Finding     = $findingMessages
+            ToConfirm   = $confirmMessages
+            Evidence    = $factMessages.ToArray()
+            Licence     = $licenceMessages
+        }
     }
-}
-function Get-SectionProblem {
+}function Get-SectionProblem {
     # Says in plain words why a section was not read, and what to do about it.
     # The text the service sent stays in the snapshot. It is never returned here,
     # so it cannot reach a result, a report or the app window.
     # Snapshots written before the 'code' field existed are read by their wording.
-    param($Section)
+    # Messages holds the same as messages, for a result.
+    param($Section, [string]$Language = $script:Language)
 
     $reason = ''
     $code = ''
@@ -208,41 +320,71 @@ function Get-SectionProblem {
     # Older snapshots put the service's text after 'Service message:' or 'Message:'.
     # What is left may still be the words of a service, so it is cleaned as a message.
     $plain = ConvertTo-SafeMessage -Text ([regex]::Replace($reason, '(?s)\s*\b(Service message|Message):.*$', '')).Trim()
-    $remedy = ''
+    $text = Get-ReasonMessage -Reason $plain
+    $remedy = $null
     switch ($code) {
         'SignInCancelled' {
             # The tool cannot know why. Microsoft's sign-in window reports the same
             # thing when the person closes it and when it closes by itself.
-            $plain = 'The sign-in to Exchange Online did not finish. Microsoft''s sign-in window reported it as cancelled. That also happens when the window closes by itself, which has been seen with a passkey.'
-            $remedy = 'Run the read again. If it happens again, choose another sign-in method at the Exchange Online sign-in, if the account has one. Or try the older sign-in window: tick "Use the older sign-in window for Exchange Online" under Options in the app, or pass -OlderExchangeSignIn. That is something to try. It is not known to help.'
+            $text = Get-Message -Id 'problem.SignInCancelled.text'
+            $remedy = Get-Message -Id 'problem.SignInCancelled.remedy'
         }
-        'Skipped' { $remedy = 'Run the read again without skipping this step.' }
+        'Skipped' { $remedy = Get-Message -Id 'problem.Skipped.remedy' }
         'ExchangeOtherTenant' {
-            $plain = 'The Exchange Online session was for another tenant than the Microsoft Graph session, so nothing was read from it.'
-            $remedy = 'Close the app, or the PowerShell window the read ran in, so that the other session ends. On the command line, Disconnect-ExchangeOnline does the same. Then start again, run the read again and make the second sign-in with an account of the tenant that is being read.'
+            $text = Get-Message -Id 'problem.ExchangeOtherTenant.text'
+            $remedy = Get-Message -Id 'problem.ExchangeOtherTenant.remedy'
         }
         'ExchangeTenantUnknown' {
-            $plain = 'The tool could not tell which tenant the Exchange Online session was for, so nothing was read from it.'
-            $remedy = 'Update the ExchangeOnlineManagement module. Then close the app, or the PowerShell window the read ran in, start again and run the read again.'
+            $text = Get-Message -Id 'problem.ExchangeTenantUnknown.text'
+            $remedy = Get-Message -Id 'problem.ExchangeTenantUnknown.remedy'
         }
-        'Permission' {
-            $remedy = 'Ask an administrator of the tenant to give the account that makes the read the Global Reader role, and to approve the read permissions the tool asks for at sign-in. Then run the read again.'
-        }
-        'MissingCommand' {
-            $remedy = 'Check that the Microsoft modules the tool needs are installed and up to date. Then close the app, or the PowerShell window the read ran in, start again and run the read again.'
-        }
-        'NotRecorded' { $plain = 'No reason was recorded.' }
-        'Failed' { $remedy = 'Run the read again. If it fails again, the snapshot file holds the message from the service.' }
+        'Permission' { $remedy = Get-Message -Id 'problem.Permission.remedy' }
+        'MissingCommand' { $remedy = Get-Message -Id 'problem.MissingCommand.remedy' }
+        'NotRecorded' { $text = Get-Message -Id 'problem.NotRecorded.text' }
+        'Failed' { $remedy = Get-Message -Id 'problem.Failed.remedy' }
     }
-    if ([string]::IsNullOrWhiteSpace($plain)) { $plain = 'The read failed.' }
+    if ($null -eq $text) { $text = Get-Message -Id 'problem.reason.failed' }
+    $plainText = ConvertTo-MessageText -Message $text -Language $Language
+    $remedyText = ConvertTo-MessageText -Message $remedy -Language $Language
     return [pscustomobject]@{
-        Code   = $code
-        Text   = $plain
-        Remedy = $remedy
-        Full   = ("$plain $remedy").Trim()
+        Code          = $code
+        Text          = $plainText
+        Remedy        = $remedyText
+        Full          = ("$plainText $remedyText").Trim()
+        TextMessage   = $text
+        RemedyMessage = $remedy
+        # Both, as the sentences of a finding.
+        Messages      = @(Get-ItemList @($text, $remedy))
     }
 }
 
+# The reasons that the tool itself writes into a snapshot when a part is not
+# read. A snapshot is data and keeps them in English. Each has an entry in the
+# table of strings under 'problem.reason.', so that a report in another language
+# can say the same thing.
+$script:KnownReasons = @('failed', 'missingCommand', 'signInCancelled', 'signInNotFinished', 'licence', 'permission', 'exchangeSkipped', 'dnsSkipped')
+
+function Get-ReasonMessage {
+    # The message for a reason read from a snapshot. A reason in words the tool
+    # does not know, as an older version or a failure of the tool's own may have
+    # written, is kept as it is. Nothing, for an empty reason.
+    param([string]$Reason)
+
+    $text = ([string]$Reason).Trim()
+    if ($text -eq '') { return $null }
+    foreach ($name in $script:KnownReasons) {
+        if ($text -ceq (Get-Text -Id "problem.reason.$name" -Language 'en')) { return (Get-Message -Id "problem.reason.$name") }
+    }
+    if ($text -cmatch '^The snapshot has no ''([A-Za-z0-9]+)'' section\.$') {
+        return (Get-Message -Id 'problem.reason.noSection' -Value (ConvertTo-LtrValue -Text $Matches[1]))
+    }
+    $lead = (Get-Text -Id 'problem.reason.exchangeNotReached' -Value '' -Language 'en').Trim()
+    if ($text.Length -gt ($lead.Length + 1) -and $text.Substring(0, $lead.Length + 1) -ceq "$lead ") {
+        $rest = Get-ReasonMessage -Reason $text.Substring($lead.Length + 1)
+        if ($null -ne $rest) { return (Get-Message -Id 'problem.reason.exchangeNotReached' -Value $rest) }
+    }
+    return (Get-Message -Id 'text.value' -Value $text)
+}
 function Get-SectionReasonText {
     # The plain reason for a section that was not read, with what to do about it.
     param($Section)
@@ -254,12 +396,13 @@ function Get-NotAvailableResult {
     param(
         [Parameter(Mandatory = $true)]$Definition,
         $Section,
-        [string]$What = 'The data for this check',
-        [string]$Licence = ''
+        # The ID of the whole sentence that says what could not be read.
+        [string]$WhatId = 'notAvailable.data',
+        [AllowNull()]$Licence = $null
     )
 
     $problem = Get-SectionProblem -Section $Section
-    $detail = "$What could not be read, so this check was not evaluated. $($problem.Full)"
+    $detail = @(Get-Message -Id $WhatId) + @($problem.Messages)
     return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail $detail -Licence $Licence -ReasonCode ([string]$problem.Code)
 }
 function ConvertTo-UtcDate {

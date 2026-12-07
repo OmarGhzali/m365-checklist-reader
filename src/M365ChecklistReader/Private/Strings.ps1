@@ -18,20 +18,25 @@ $script:PluralCategories = @('zero', 'one', 'two', 'few', 'many', 'other')
 function Get-LanguageList {
     # The languages the tool knows. Tag is for the lang attribute of a report.
     # Direction says which way the text runs.
-    return @(
-        [pscustomobject]@{ Code = 'en'; Tag = 'en-GB'; Direction = 'ltr' }
-        [pscustomobject]@{ Code = 'fr'; Tag = 'fr'; Direction = 'ltr' }
-        [pscustomobject]@{ Code = 'ar'; Tag = 'ar'; Direction = 'rtl' }
-    )
+    return @($script:Languages)
 }
+
+# Made once. Get-Text asks for the language of every sentence it gives.
+$script:Languages = @(
+    [pscustomobject]@{ Code = 'en'; Tag = 'en-GB'; Direction = 'ltr' }
+    [pscustomobject]@{ Code = 'fr'; Tag = 'fr'; Direction = 'ltr' }
+    [pscustomobject]@{ Code = 'ar'; Tag = 'ar'; Direction = 'rtl' }
+)
+$script:LanguageByCode = @{}
+foreach ($entry in $script:Languages) { $script:LanguageByCode[[string]$entry.Code] = $entry }
 
 function Get-LanguageInfo {
     # The entry of one language. A code that is not known gives English.
     param([string]$Language = $script:Language)
 
-    $found = @(Get-LanguageList | Where-Object { $_.Code -eq $Language }) | Select-Object -First 1
+    $found = $script:LanguageByCode[[string]$Language]
     if ($null -eq $found) {
-        $found = @(Get-LanguageList)[0]
+        $found = $script:Languages[0]
     }
     return $found
 }
@@ -244,4 +249,119 @@ function ConvertTo-HtmlIsolate {
 
     if ([string]::IsNullOrEmpty($Html)) { return '' }
     return $Html.Replace($script:LtrStart, '<bdi dir="ltr">').Replace($script:LtrEnd, '</bdi>')
+}
+
+# A message is the ID of an entry of the table with the values for its numbered
+# places. The checks give messages, not finished sentences, so that a result can
+# be put into words in any language, then or later. A message is a plain object
+# with the fields that results.json holds: id, values and, where the wording
+# depends on a number, count.
+#
+# A value is a number, a text, another message, or one of these:
+#   { ltr }         a text that must stay left to right, see ConvertTo-LtrValue
+#   { list, join }  items to join in the way of the language
+#   { date }        a day, written in words in the language
+
+function Get-Message {
+    # Makes a message. A value that is null takes its place as an empty text,
+    # so that the places after it keep their numbers.
+    param(
+        [Parameter(Mandatory = $true)][string]$Id,
+        [AllowNull()][object[]]$Value = @(),
+        [AllowNull()][object]$Count = $null
+    )
+
+    $values = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($item in @($Value)) {
+        if ($null -eq $item) { $values.Add('') }
+        elseif ($item.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') { $values.Add([pscustomobject][ordered]@{ ltr = [string]$item.Text }) }
+        elseif ($item -is [datetime]) { $values.Add([pscustomobject][ordered]@{ date = $item.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture) }) }
+        elseif ($item -is [bool]) { $values.Add([string]$item) }
+        else { $values.Add($item) }
+    }
+    $message = [ordered]@{ id = $Id; values = $values.ToArray() }
+    if ($null -ne $Count) { $message['count'] = [int]$Count }
+    return [pscustomobject]$message
+}
+
+function ConvertTo-ListValue {
+    # A value that is a list of items. -Join says how they are joined: 'and'
+    # gives 'a, b and c', 'comma' gives 'a, b, c', 'semicolon' gives 'a; b; c'.
+    param([AllowNull()][object[]]$Item, [ValidateSet('and', 'comma', 'semicolon')][string]$Join = 'and')
+
+    $items = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($entry in @(Get-ItemList $Item)) {
+        if ($entry.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') { $items.Add([pscustomobject][ordered]@{ ltr = [string]$entry.Text }) }
+        else { $items.Add($entry) }
+    }
+    return [pscustomobject][ordered]@{ list = $items.ToArray(); join = $Join }
+}
+
+function Test-IsMessage {
+    # True for a message, as made here or as read back from results.json.
+    param([AllowNull()]$Value)
+
+    return ($null -ne $Value -and $Value -isnot [string] -and $Value -isnot [ValueType] -and $null -ne $Value.PSObject.Properties['id'] -and $null -ne $Value.PSObject.Properties['values'])
+}
+
+function ConvertTo-MessageValue {
+    # One value of a message on its way into a sentence.
+    param([AllowNull()]$Value, [string]$Language = $script:Language)
+
+    if ($null -eq $Value) { return '' }
+    if ($Value -is [string]) { return $Value }
+    if ($Value -is [ValueType]) { return [string]$Value }
+    if (Test-IsMessage -Value $Value) { return (ConvertTo-MessageText -Message $Value -Language $Language) }
+    if ($null -ne $Value.PSObject.Properties['ltr']) { return (ConvertTo-LtrValue -Text ([string]$Value.ltr)) }
+    if ($null -ne $Value.PSObject.Properties['date']) {
+        $date = ConvertTo-UtcDate $Value.date
+        if ($null -eq $date) { return '' }
+        return (Get-TextDate -Date $date -Language $Language)
+    }
+    if ($null -ne $Value.PSObject.Properties['list']) {
+        $items = @(Get-ItemList $Value.list | ForEach-Object { ConvertTo-MessageValue -Value $_ -Language $Language })
+        switch ([string]$Value.join) {
+            'comma' { return (Get-TextJoin -Item $items -Id 'list.comma' -Language $Language) }
+            'semicolon' { return (Get-TextJoin -Item $items -Id 'list.semicolon' -Language $Language) }
+        }
+        return (Get-TextList -Item $items -Language $Language)
+    }
+    return [string]$Value
+}
+
+function ConvertTo-MessageText {
+    # The words of a message in a language. A plain text is given back as it is.
+    # Several messages are several sentences, with a space between them.
+    param([AllowNull()]$Message, [string]$Language = $script:Language)
+
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($item in @(Get-ItemList $Message)) {
+        $text = ''
+        if (Test-IsMessage -Value $item) {
+            $values = @(foreach ($value in @($item.values)) { , (ConvertTo-MessageValue -Value $value -Language $Language) })
+            $count = $null
+            if ($null -ne $item.PSObject.Properties['count']) { $count = $item.count }
+            $text = Get-Text -Id ([string]$item.id) -Value $values -Count $count -Language $Language
+        }
+        else {
+            $text = [string]$item
+        }
+        if (-not [string]::IsNullOrWhiteSpace($text)) { $parts.Add($text.Trim()) }
+    }
+    return ($parts.ToArray() -join ' ')
+}
+
+function Get-MessageId {
+    # Every ID that a message and the messages inside it use. For tests.
+    param([AllowNull()]$Message)
+
+    foreach ($item in @(Get-ItemList $Message)) {
+        if (Test-IsMessage -Value $item) {
+            [string]$item.id
+            foreach ($value in @(Get-ItemList $item.values)) { Get-MessageId -Message $value }
+        }
+        elseif ($item -isnot [string] -and $item -isnot [ValueType] -and $null -ne $item.PSObject.Properties['list']) {
+            foreach ($value in @(Get-ItemList $item.list)) { Get-MessageId -Message $value }
+        }
+    }
 }

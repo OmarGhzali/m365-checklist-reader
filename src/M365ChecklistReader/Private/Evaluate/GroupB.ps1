@@ -7,7 +7,7 @@ function Test-CheckB9 {
     $appSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'applications'
     $spSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'servicePrincipals'
     if (-not (Test-SectionOk $appSection) -and -not (Test-SectionOk $spSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $spSection -What 'Applications and their permissions'
+        return Get-NotAvailableResult -Definition $Definition -Section $spSection -WhatId 'notAvailable.applications'
     }
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
@@ -54,11 +54,11 @@ function Test-CheckB10 {
     $licence = 'Application sign-in activity needs Microsoft Entra ID P1 or P2. It is read from a beta Microsoft Graph endpoint, which can change.'
     $spSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'servicePrincipals'
     if (-not (Test-SectionOk $spSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $spSection -What 'Service principals' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $spSection -WhatId 'notAvailable.servicePrincipals' -Licence $licence
     }
     $signIn = Get-AppSignInData -Snapshot $Snapshot
     if (-not $signIn.Read) {
-        return Get-NotAvailableResult -Definition $Definition -Section $signIn.Section -What 'Application sign-in activity' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $signIn.Section -WhatId 'notAvailable.appSignIns' -Licence $licence
     }
     if ($null -eq $signIn.Reference) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail 'The snapshot has no collection date, so the age of the last sign-in could not be worked out.'
@@ -126,7 +126,7 @@ function Test-CheckB11 {
 
     $spSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'servicePrincipals'
     if (-not (Test-SectionOk $spSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $spSection -What 'Applications and their permissions'
+        return Get-NotAvailableResult -Definition $Definition -Section $spSection -WhatId 'notAvailable.applications'
     }
 
     $allRows = @(Get-ApplicationRow -Snapshot $Snapshot)
@@ -187,7 +187,7 @@ function Test-CheckB12 {
 
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'authorizationPolicy'
     if (-not (Test-SectionOk $section)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $section -What 'The authorization policy'
+        return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.authorizationPolicy'
     }
 
     # The check passes when no consent policy is assigned to users. An empty list

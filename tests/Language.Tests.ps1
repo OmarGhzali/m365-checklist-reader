@@ -81,7 +81,7 @@ Describe 'The table of strings' {
     It 'uses every ID of the table, by name or through one of the reviewed families' {
         # A family is a set of IDs that the code builds from a fixed start and a
         # value from a fixed list, such as a status or the number of a month.
-        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'status.meaning.', 'summary.part.', 'attention.', 'report.section.')
+        $families = @('language.', 'list.', 'date.month.', 'status.label.', 'status.meaning.', 'summary.part.', 'attention.', 'report.section.', 'problem.reason.', 'notAvailable.', 'group.', 'check.')
         $code = (@(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
         foreach ($id in $english.Keys) {
             $inFamily = (@($families | Where-Object { $id.StartsWith($_) }).Count -gt 0)

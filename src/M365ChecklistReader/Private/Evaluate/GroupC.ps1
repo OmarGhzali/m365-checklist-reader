@@ -6,7 +6,7 @@ function Get-DnsCheckInput {
 
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'dns'
     if (-not (Test-SectionOk $section)) {
-        return [pscustomobject]@{ Domains = @(); Result = (Get-NotAvailableResult -Definition $Definition -Section $section -What 'DNS records') }
+        return [pscustomobject]@{ Domains = @(); Result = (Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.dns') }
     }
     $domains = @(Get-ItemList $section.data)
     if ($domains.Count -eq 0) {
@@ -479,7 +479,7 @@ function Test-CheckC16 {
 
     $mailboxSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoMailboxes'
     if (-not (Test-SectionOk $mailboxSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $mailboxSection -What 'Exchange Online mailboxes'
+        return Get-NotAvailableResult -Definition $Definition -Section $mailboxSection -WhatId 'notAvailable.mailboxes'
     }
 
     $internalDomains = @()
@@ -645,7 +645,7 @@ function Test-CheckC17 {
     $licence = 'Which actions are recorded, and for how long, depend on the licence and settings.'
     $orgSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoOrganizationConfig'
     if (-not (Test-SectionOk $orgSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $orgSection -What 'The Exchange Online organisation configuration' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $orgSection -WhatId 'notAvailable.organisationConfig' -Licence $licence
     }
 
     # A configuration that does not say whether auditing is off was not read.
@@ -755,7 +755,7 @@ function Test-CheckC18 {
     $phishSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoAntiPhish'
     $linkSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoSafeLinks'
     if (-not (Test-SectionOk $phishSection) -and -not (Test-SectionOk $linkSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $phishSection -What 'Anti-phishing and Safe Links policies' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $phishSection -WhatId 'notAvailable.antiPhish' -Licence $licence
     }
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'

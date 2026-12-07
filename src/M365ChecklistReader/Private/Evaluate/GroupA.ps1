@@ -377,7 +377,7 @@ function Test-CheckA1 {
 
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
     if (-not (Test-SectionOk $section)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $section -What 'Admin role assignments'
+        return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.roleAssignments'
     }
 
     $rows = @(Get-ItemList $section.data.assignments | Where-Object { Test-IsGlobalAdminRow $_ })
@@ -446,7 +446,7 @@ function Test-CheckA2 {
 
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
     if (-not (Test-SectionOk $section)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $section -What 'Admin role assignments'
+        return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.roleAssignments'
     }
 
     # A role held by one of Microsoft's own services is set up by Microsoft. It is not
@@ -500,7 +500,7 @@ function Test-CheckA3 {
     $partnerSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'partnerAccess'
     $roleSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
     if (-not (Test-SectionOk $partnerSection) -and -not (Test-SectionOk $roleSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $partnerSection -What 'Partner settings and role assignments'
+        return Get-NotAvailableResult -Definition $Definition -Section $partnerSection -WhatId 'notAvailable.partner'
     }
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
@@ -538,7 +538,7 @@ function Test-CheckA4 {
 
     $roleSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
     if (-not (Test-SectionOk $roleSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $roleSection -What 'Admin role assignments'
+        return Get-NotAvailableResult -Definition $Definition -Section $roleSection -WhatId 'notAvailable.roleAssignments'
     }
 
     $closing = 'The tool cannot prove that an emergency account exists, is stored safely or has been handed to the business. Confirm this by hand. CIS recommends two such accounts.'
@@ -600,7 +600,7 @@ function Test-CheckA5 {
     $defaultsSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'securityDefaults'
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $defaultsSection) -and -not (Test-SectionOk $caSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $caSection -What 'Security defaults and Conditional Access policies' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.securityDefaults' -Licence $licence
     }
 
     $note = 'The tool does not read the older per-user multi-factor settings. Look at those by hand.'
@@ -618,7 +618,7 @@ function Test-CheckA5 {
     }
 
     if (-not (Test-SectionOk $caSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $caSection -What 'Conditional Access policies' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.conditionalAccess' -Licence $licence
     }
 
     $summaries = @(Get-ItemList $caSection.data.policies | ForEach-Object { Get-CaPolicySummary $_ })
@@ -653,7 +653,7 @@ function Test-CheckA6 {
     $licence = 'The registration report needs Microsoft Entra ID P1. The policy itself can be read without it.'
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'authenticationMethodsPolicy'
     if (-not (Test-SectionOk $section)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $section -What 'The authentication methods policy' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.authMethods' -Licence $licence
     }
     $methods = @(Get-ItemList $section.data.methods)
     if ($methods.Count -eq 0) {
@@ -733,7 +733,7 @@ function Test-CheckA7 {
     $defaultsSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'securityDefaults'
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $defaultsSection) -and -not (Test-SectionOk $caSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $caSection -What 'Security defaults and Conditional Access policies' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.securityDefaults' -Licence $licence
     }
 
     $evidence = New-Object 'System.Collections.Generic.List[string]'
@@ -762,7 +762,7 @@ function Test-CheckA7 {
         $detail = 'Security defaults block older sign-in methods.'
     }
     elseif (-not (Test-SectionOk $caSection)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $caSection -What 'Conditional Access policies' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.conditionalAccess' -Licence $licence
     }
     else {
         if (Test-SectionOk $defaultsSection) { $evidence.Add('Security defaults are off.') }
@@ -813,7 +813,7 @@ function Test-CheckA8 {
     $licence = 'Reading sign-in logs through Microsoft Graph needs Microsoft Entra ID P1 or P2. How far back the logs go depends on the licence.'
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'signIns'
     if (-not (Test-SectionOk $section)) {
-        return Get-NotAvailableResult -Definition $Definition -Section $section -What 'Sign-in logs' -Licence $licence
+        return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.signIns' -Licence $licence
     }
 
     $items = @(Get-ItemList $section.data.items)

@@ -305,7 +305,7 @@ function Get-HtmlCheckSection {
     $html.Add('<ul class="meta">')
     $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.method')), (ConvertTo-HtmlText (Get-ReportMethodText $Item)))</li>")
     if (-not [string]::IsNullOrWhiteSpace($Item.CisReference)) {
-        $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.cis')), (ConvertTo-HtmlText $Item.CisReference))</li>")
+        $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.cis')), (ConvertTo-HtmlText (Get-ReportCisText -Reference ([string]$Item.CisReference))))</li>")
     }
     if (-not [string]::IsNullOrWhiteSpace($Item.Licence)) {
         $html.Add("<li>$(Get-Text -Id 'text.label' -Value (ConvertTo-HtmlText (Get-Text -Id 'report.check.licence')), (ConvertTo-HtmlText $Item.Licence))</li>")

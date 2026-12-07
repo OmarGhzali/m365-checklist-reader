@@ -137,18 +137,18 @@ function Invoke-M365ChecklistReader {
     # tool removes no file, so it stops and says what to do. -Force does not change
     # this, because -Force replaces files and this file would not be replaced.
     if (-not $Html -and (Test-Path -LiteralPath $htmlFile)) {
-        throw (Get-ToolFailure -Code FileExists -Message "The folder already holds '$htmlFile' from an earlier run, and this run would not write a new one. Choose another output folder, or pass -Html and -Force to replace it.")
+        throw (Get-ToolFailure -Code FileExists -Message (Get-Text -Id 'failure.htmlFromEarlier' -Value (ConvertTo-LtrValue -Text $htmlFile)))
     }
     if (-not [string]::IsNullOrWhiteSpace($SnapshotPath) -and (Test-Path -LiteralPath $snapshotFile)) {
         # Evaluating a snapshot again in its own folder is fine: it is the same file.
         if ((Resolve-Path -LiteralPath $SnapshotPath).ProviderPath -ne $snapshotFile) {
-            throw (Get-ToolFailure -Code FileExists -Message "The folder already holds '$snapshotFile' from an earlier run, and it is not the snapshot that is being evaluated. Choose another output folder.")
+            throw (Get-ToolFailure -Code FileExists -Message (Get-Text -Id 'failure.snapshotFromEarlier' -Value (ConvertTo-LtrValue -Text $snapshotFile)))
         }
     }
     if (-not $Force) {
         foreach ($file in $planned) {
             if (Test-Path -LiteralPath $file) {
-                throw (Get-ToolFailure -Code FileExists -Message "The file '$file' already exists. Choose another output folder, or pass -Force to replace it.")
+                throw (Get-ToolFailure -Code FileExists -Message (Get-Text -Id 'failure.fileExists' -Value (ConvertTo-LtrValue -Text $file)))
             }
         }
     }

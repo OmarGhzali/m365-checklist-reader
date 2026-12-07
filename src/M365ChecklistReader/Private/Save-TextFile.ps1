@@ -10,10 +10,10 @@ function Save-TextFile {
     )
 
     if ((Test-Path -LiteralPath $Path) -and -not $Force) {
-        throw (Get-ToolFailure -Code FileExists -Message "The file '$Path' already exists. Choose another output folder, or pass -Force to replace it.")
+        throw (Get-ToolFailure -Code FileExists -Message (Get-Text -Id 'failure.fileExists' -Value (ConvertTo-LtrValue -Text $Path)))
     }
     if ($Path -notmatch '^([A-Za-z]:[\\/]|\\\\|/)') {
-        throw (Get-ToolFailure -Code NotFullPath -Message "The file '$Path' cannot be written, because that is not a full path.")
+        throw (Get-ToolFailure -Code NotFullPath -Message (Get-Text -Id 'failure.notFullPath' -Value (ConvertTo-LtrValue -Text $Path)))
     }
     $content = $Text + [System.Environment]::NewLine
     $encoding = [System.Text.UTF8Encoding]::new($false)
@@ -25,24 +25,24 @@ function Get-SnapshotFromFile {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw (Get-ToolFailure -Code SnapshotNotFound -Message "The snapshot file '$Path' was not found.")
+        throw (Get-ToolFailure -Code SnapshotNotFound -Message (Get-Text -Id 'failure.snapshotNotFound' -Value (ConvertTo-LtrValue -Text $Path)))
     }
     $text = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
     try {
         $snapshot = ConvertFrom-Json -InputObject $text
     }
     catch {
-        throw (Get-ToolFailure -Code SnapshotNotJson -Message "The snapshot file '$Path' is not valid JSON.")
+        throw (Get-ToolFailure -Code SnapshotNotJson -Message (Get-Text -Id 'failure.snapshotNotJson' -Value (ConvertTo-LtrValue -Text $Path)))
     }
     if ($null -ne $snapshot -and $null -eq $snapshot.sections -and $null -ne $snapshot.results) {
         # results.json sits beside snapshot.json and is easy to pick by mistake.
-        throw (Get-ToolFailure -Code SnapshotIsResults -Message "The file '$Path' holds the results of a read, not its snapshot. Open the file named snapshot.json from the same folder.")
+        throw (Get-ToolFailure -Code SnapshotIsResults -Message (Get-Text -Id 'failure.snapshotIsResults' -Value (ConvertTo-LtrValue -Text $Path)))
     }
     if ($null -eq $snapshot -or $null -eq $snapshot.sections) {
-        throw (Get-ToolFailure -Code SnapshotNotSnapshot -Message "The file '$Path' is not a snapshot from this tool. It has no sections.")
+        throw (Get-ToolFailure -Code SnapshotNotSnapshot -Message (Get-Text -Id 'failure.snapshotNotSnapshot' -Value (ConvertTo-LtrValue -Text $Path)))
     }
     if ([string]$snapshot.schemaVersion -ne [string]$script:SnapshotSchemaVersion) {
-        throw (Get-ToolFailure -Code SnapshotSchema -Message "The snapshot uses schema version '$($snapshot.schemaVersion)'. This version of the tool reads version $($script:SnapshotSchemaVersion).")
+        throw (Get-ToolFailure -Code SnapshotSchema -Message (Get-Text -Id 'failure.snapshotSchema' -Value ([string]$snapshot.schemaVersion), ([string]$script:SnapshotSchemaVersion)))
     }
     return $snapshot
 }

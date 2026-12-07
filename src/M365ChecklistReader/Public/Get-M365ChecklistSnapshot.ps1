@@ -54,7 +54,7 @@ function Get-M365ChecklistSnapshot {
     )
 
     if (-not $SkipDns -and -not [string]::IsNullOrWhiteSpace($DnsServer) -and -not (Test-DnsServerName -Name $DnsServer)) {
-        throw (Get-ToolFailure -Code DnsServerNotValid -Message 'The DNS server must be an IP address or a host name.')
+        throw (Get-ToolFailure -Code DnsServerNotValid -Message (Get-Text -Id 'failure.dnsServer'))
     }
 
     Invoke-StepNote -Step GraphSignIn
@@ -85,7 +85,7 @@ function Get-M365ChecklistSnapshot {
             if ($exchangeCode -ne '') {
                 # The Exchange Online session is not known to be for this tenant, so
                 # nothing is read through it. The wording is fixed, in Get-SectionProblem.
-                $exchangeReason = (Get-SectionProblem -Section ([pscustomobject]@{ reason = ''; code = $exchangeCode })).Text
+                $exchangeReason = (Get-SectionProblem -Section ([pscustomobject]@{ reason = ''; code = $exchangeCode }) -Language 'en').Text
                 Invoke-StepNote -Problem 'The Exchange Online session is not for the tenant that is being read, so the mail checks will not be read.' -Notice $exchangeCode
             }
         }

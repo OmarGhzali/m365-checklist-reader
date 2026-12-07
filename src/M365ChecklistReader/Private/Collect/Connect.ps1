@@ -43,7 +43,7 @@ function Get-ModuleVersionProblem {
     if ([int]$Version.Major -ge $MinimumMajor) {
         return ''
     }
-    return "The $ModuleName module is version $Version. This tool needs version $MinimumMajor or later. To update it, open PowerShell and type: Update-Module $ModuleName"
+    return (Get-Text -Id 'failure.moduleVersion' -Value (ConvertTo-LtrValue -Text $ModuleName), ([string]$Version), ([string]$MinimumMajor))
 }
 
 function Test-GraphSessionOpen {
@@ -79,7 +79,7 @@ function Connect-GraphReadOnly {
     $script:SessionOpened.GraphStarted = $false
     $script:SessionOpened.ExchangeStarted = $false
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
-        throw (Get-ToolFailure -Code ModuleMissing -Message 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.')
+        throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.graphModuleMissing'))
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'Microsoft.Graph.Authentication' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue)) -MinimumMajor 2
     if ($versionProblem -ne '') {
@@ -94,7 +94,7 @@ function Connect-GraphReadOnly {
         $wanted = $TenantId.Trim().TrimStart('{').TrimEnd('}')
         if ($wanted -match '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$') {
             if (([string]$context.TenantId).Trim() -ne $wanted) {
-                throw (Get-ToolFailure -Code OtherTenant -Message "The current Microsoft Graph session is for tenant $($context.TenantId), not $TenantId. Disconnect it first.")
+                throw (Get-ToolFailure -Code OtherTenant -Message (Get-Text -Id 'failure.otherTenant' -Value (ConvertTo-LtrValue -Text ([string]$context.TenantId)), (ConvertTo-LtrValue -Text $TenantId)))
             }
         }
         else {
@@ -196,7 +196,7 @@ function Connect-ExchangeReadOnly {
     param([switch]$OlderSignIn)
 
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
-        throw (Get-ToolFailure -Code ModuleMissing -Message 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.')
+        throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.exchangeModuleMissing'))
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) -MinimumMajor 3
     if ($versionProblem -ne '') {

@@ -99,6 +99,17 @@ function ConvertTo-HtmlPart {
     return $html
 }
 
+function Get-ReportCisText {
+    # A CIS reference as the reports show it. The number is data and stays as it
+    # is. The words that some references carry after it come from the table.
+    param([string]$Reference)
+
+    if ($Reference -cmatch '^(CIS [0-9.]+) \(related section, not an exact match\)$') {
+        return (Get-Text -Id 'report.cis.related' -Value (ConvertTo-LtrValue -Text $Matches[1]))
+    }
+    return $Reference
+}
+
 function Get-ReportMethodText {
     # How a check is checked, in one line. A manual check reads nothing.
     param($Item)
@@ -106,12 +117,13 @@ function Get-ReportMethodText {
     if ([string]$Item.Automation -eq 'Manual') {
         return (Get-Text -Id 'report.method.manual')
     }
-    $text = Get-Text -Id 'report.method' -Value ([string]$Item.Automation), ([string]$Item.DataSource)
+    $automation = Get-AutomationLabel -Automation ([string]$Item.Automation)
+    $text = Get-Text -Id 'report.method' -Value $automation, ([string]$Item.DataSource)
     # Some checks say more about how they work. That comes from the checklist
     # data, by the ID of the check, so that the finding itself can say what was found.
     $definition = @((Get-ChecklistData).Checks | Where-Object { [string]$_.Id -eq [string]$Item.Id }) | Select-Object -First 1
     if ($null -ne $definition -and -not [string]::IsNullOrWhiteSpace([string]$definition.Method)) {
-        $text = Get-Text -Id 'report.method.more' -Value ([string]$Item.Automation), ([string]$Item.DataSource), ([string]$definition.Method)
+        $text = Get-Text -Id 'report.method.more' -Value $automation, ([string]$Item.DataSource), ([string]$definition.Method)
     }
     return $text
 }

@@ -504,10 +504,10 @@ Describe 'What the reports say near the top' {
         $first | Should -Not -Match 'Multi-factor sign-in is required for everyone\.'
     }
     It 'has wording and a place in the order for every check that can fail or warn' {
-        $data = Import-PowerShellDataFile -Path (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Checklist.psd1')
+        $data = & (Get-Module -Name M365ChecklistReader) { Get-ChecklistData }
         (@($data.Checks | ForEach-Object { [int]$_.Priority } | Sort-Object) -join ',') | Should -Be ((1..24) -join ',')
         foreach ($check in $data.Checks) {
-            if ($null -eq $check.NextStep) { continue }
+            if ($check.NextStep.Count -eq 0) { $check.Headline.Count | Should -Be 0; continue }
             foreach ($status in @($check.NextStep.Keys)) {
                 $check.Headline[$status] | Should -Not -BeNullOrEmpty
                 # Read after 'Check 5 failed:', so it starts in lower case, or with a name, and ends a sentence.
