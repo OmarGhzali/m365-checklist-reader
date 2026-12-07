@@ -1,0 +1,111 @@
+# Translation glossary
+
+This page is for whoever writes or reviews a language file in `src/M365ChecklistReader/Data/Strings`. It says which words are fixed, which follow Microsoft, and which are ours. The French and Arabic forms of the terms are in [translation-glossary.json](translation-glossary.json), because this page, like every page here, is written in plain ASCII.
+
+No French or Arabic language file exists yet. Until one does, `-Language fr` and `-Language ar` give English. The app window is not yet read from the table.
+
+## How a language file works
+
+- One file for each language: `en.json`, `fr.json`, `ar.json`. JSON, UTF-8. The file is data and is never run.
+- An entry is one whole sentence with numbered places: `{0}`, `{1}`. Keep every place. The order may change. A place may be used twice.
+- A literal brace is written twice: `{{` and `}}`.
+- Where the wording depends on a number, the entry holds one sentence for each plural form of the language: `one` and `other` in English and French, and `zero`, `one`, `two`, `few`, `many` and `other` in Arabic. French uses `one` for 0 and 1. Every form of an entry has the same places. `other` must be there.
+- An ID that a language file does not have is shown in English. The tests in `tests/Language.Tests.ps1` and `tests/Translation.Tests.ps1` hold the table and the code together.
+- The IDs, the status values (`Pass`, `Fail`, `Warning`, `Manual`, `NotAvailable`, `Error`), the field names of `results.json` and the automation values (`Automated`, `Partly automated`, `Manual`) are data. They stay in English in the files. Only the words shown for them are translated.
+
+## Rules for every sentence
+
+1. Translate the whole sentence. Do not keep the English order of words if the language has its own.
+2. Do not add a claim. The English never says that a tenant is safe or that it meets a standard, and no translation may.
+3. A value in a numbered place is put in by the tool. Do not put words around a place that only fit one gender or number, unless the entry has plural forms.
+4. Digits are the Western ones, 0 to 9, in every language. Dates are written by the tool from `date.long` and the twelve `date.month` entries.
+5. Lists are joined by the tool from the `list.` entries: `list.two`, `list.start`, `list.middle` and `list.end` for 'a, b and c', `list.comma` and `list.semicolon` for rows of names. Arabic uses its own comma and semicolon there.
+6. Some lines of evidence are a label, a colon, a number and a full stop, such as `Forwarding inside the business: 3.` The reports put the lines that follow under such a line. Keep that shape: the label, then a colon and a space, then the number in its place, then a full stop. French may put its space before the colon. A line such as `Holders: 1 of 3.` keeps one word between the two numbers.
+7. What is wrong with a check, `check.<ID>.headline.<status>`, is read after `Check 5 failed:`. It starts in lower case where the language has cases, and ends with a full stop.
+8. Short names of what was not read, `report.section.`, are put into a list after `Not read:`. Write each as a noun phrase that can stand in a list.
+
+## Text that runs left to right inside Arabic
+
+The tool marks these values itself, so a translator does nothing for them: addresses, domain names, IDs, names of permissions, DNS records, and names of roles and of commands. Names of people and names that a person gave to a policy or a rule are left as they are. In Markdown they are put between the Unicode marks U+2066 and U+2069. In HTML they are put in `<bdi dir="ltr">`.
+
+A Microsoft name that stands in the sentence itself, such as `Disconnect-ExchangeOnline` or `-OlderExchangeSignIn`, is typed by the translator. In Arabic, put U+2066 before it and U+2069 after it in the language file.
+
+## Terms that are never translated
+
+They are written as in English, in Latin letters, in every language.
+
+| Term | Why |
+| --- | --- |
+| Microsoft 365, Microsoft Entra ID, Microsoft Entra ID P1, P2, Exchange Online, SharePoint, OneDrive, Microsoft Graph, Microsoft Teams | Product names |
+| Microsoft 365 Checklist Reader | The name of this tool |
+| Nexa Core Security | Our name in English text. See the house terms for French and Arabic. |
+| SPF, DKIM, DMARC, DNS, TXT, CIS, UTC, JSON, HTML, ID | Standards and short forms |
+| CIS Microsoft 365 Foundations Benchmark | The title of a document |
+| Names of permissions, such as `Mail.ReadWrite` and `Directory.ReadWrite.All` | Microsoft shows them in English everywhere |
+| Names of commands, modules and switches, such as `Update-Module`, `ExchangeOnlineManagement`, `-Force`, `-Html`, `-SkipExchange` | They are typed as they are |
+| Names of files, such as `snapshot.json`, `results.json`, `report.md`, `report.html` | They are typed as they are |
+| Values of DNS records, such as `-all`, `~all`, `p=none`, `p=reject`, `selector1`, `selector2`, `_dmarc` | They are typed as they are |
+| IDs of Microsoft's consent policies, such as `microsoft-user-default-low` | They are read from the tenant |
+
+## Terms that follow Microsoft's own wording
+
+Use the word that Microsoft uses in its own admin centres and on Microsoft Learn in that language, so that a reader finds the same word on the screen. Where the tool reads a name from the tenant, such as the name of a role, it shows what Microsoft Graph gave, which is English. Where the name stands in a sentence of the table, use Microsoft's translated name.
+
+The forms in the JSON file were written from memory of Microsoft's pages and have not been checked against a live admin centre. Each has `"checked": false`. Check each one in the Microsoft Entra admin centre and the Exchange admin centre set to that language, then set it to `true`.
+
+| English | Where Microsoft shows it |
+| --- | --- |
+| tenant | Everywhere |
+| Global Administrator, Global Reader | Roles in Microsoft Entra ID |
+| admin role, role assignment, eligible assignment, active assignment | Roles in Microsoft Entra ID, Privileged Identity Management |
+| Conditional Access, Conditional Access policy | Microsoft Entra admin centre |
+| security defaults | Microsoft Entra admin centre, Properties |
+| multi-factor authentication. The English of the tool says 'multi-factor sign-in' | Microsoft Entra admin centre |
+| authentication methods policy | Microsoft Entra admin centre |
+| authenticator app, passkey, text message, voice call | Authentication methods |
+| sign-in logs | Microsoft Entra admin centre |
+| guest | Users in Microsoft Entra ID |
+| app registration, enterprise application, service principal | Microsoft Entra admin centre |
+| application permission, delegated permission, admin consent, user consent, admin consent request | Enterprise applications, Consent and permissions |
+| verified publisher | Enterprise applications |
+| cross-tenant access settings | External Identities |
+| mailbox, shared mailbox, inbox rule, forwarding, mail contact, mail user | Exchange admin centre |
+| transport rule. Microsoft now says 'mail flow rule' | Exchange admin centre |
+| accepted domain | Exchange admin centre |
+| outbound spam policy, anti-phishing policy, spoof intelligence, Safe Links | Microsoft Defender portal |
+| mailbox auditing, audit bypass | Microsoft Purview and Exchange Online |
+| licence | Microsoft 365 admin centre |
+| Microsoft Entra admin centre, Exchange admin centre | Names of the portals |
+
+## House terms
+
+These are ours. They follow the wording of the Nexa Core Security website in each language, so that the tool and the site read as one voice.
+
+| English | Note |
+| --- | --- |
+| Nexa Core Security | The site has a form of the name for French and for Arabic. In the footer of a report, use the form of the language. |
+| check | One of the 24. Not 'test' and not 'control' in the sense of a rule. |
+| checklist | The 24 checks as a whole |
+| read (the read, to read a tenant) | The tool reads and changes nothing. Choose a word that cannot mean 'scan' or 'audit'. |
+| snapshot | The saved data of one read |
+| evidence | The facts under a check |
+| finding | What the tool found for a check |
+| still to confirm, to confirm by hand | What a person must check |
+| needs a look | The words for a warning. Plain, not alarming. |
+| backup, restore test, storage, scope | As on the site |
+| emergency account | Microsoft says 'emergency access account' or 'break-glass account'. The checklist says 'emergency account'. |
+| the business | The client organisation. Not 'the company' where the site says otherwise. |
+| sign-off | The table a person signs |
+
+## Tone
+
+- Plain, short sentences. One fact in each.
+- French: address the reader as 'vous'. A non-breaking space is not needed before a colon in these files. Use a plain space. Use the straight apostrophe or the typographic one, but the same one throughout a file.
+- Arabic: Modern Standard Arabic, addressed to more than one reader, as the site does. No vowel marks. Latin letters for product names.
+- Say what was found and what to do. Do not say how serious it feels.
+
+## Before a language file is merged
+
+1. Run `tools/Invoke-LocalCheck.ps1`. The tests check that every place of every entry is kept and that plural forms are complete.
+2. Make both reports from `tests/fixtures/poor-tenant.json` with `-Language` set, and read them from top to bottom.
+3. For Arabic, open `report.html` in a browser and check that addresses, domain names and permission names read left to right.

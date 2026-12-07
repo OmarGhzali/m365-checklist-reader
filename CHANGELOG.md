@@ -14,6 +14,7 @@ Microsoft 365 Checklist Reader reads a Microsoft 365 tenant and reports it again
 - **A check does not pass on data that was not read.** When part of what a check rests on is missing, the result is Not available, Manual check or Warning, and the evidence says which part.
 - **Reports.** A snapshot of what was read, the results as JSON, a Markdown report and one HTML file with no scripts and nothing loaded from outside. The report starts with a few plain sentences, then what to look at first in a fixed order of importance, each with a next step.
 - **Saved snapshots.** A snapshot can be opened again later, offline. The app shows it without writing anything, and saves a report only when asked.
+- **Ready for other languages.** Every sentence of the reports comes from one table of strings, `Data/Strings/en.json`. `results.json` holds, beside each sentence, the ID of its message and the values put into it, and names its language. `-Language` takes `en`, `fr` or `ar`. English is the only language written so far, so French and Arabic give English. The app window is not yet read from the table. See the [translation glossary](docs/translation-glossary.md).
 - **Read-only, held by a test.** A scan of the source fails when the code uses a command, a type or a method that is not on its lists.
 - **Nothing kept between runs,** unless you ask the app to remember the tenant. No update check and no usage data.
 

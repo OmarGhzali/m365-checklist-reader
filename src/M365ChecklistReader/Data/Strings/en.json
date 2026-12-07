@@ -730,5 +730,11 @@
   "c18.linksNotRead": "Safe Links policies were not read. {0}",
   "c18.closing": "A person must review the settings against what the licence offers, and say if something needs a different one. No filter catches everything.",
   "c18.manual.detail": "The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review.",
-  "c18.manual.confirm": "A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything."
+  "c18.manual.confirm": "A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.",
+  "c.status.Pass": "Pass",
+  "c.status.Fail": "Fail",
+  "c.status.Warning": "Warning",
+  "c.status.Manual": "Manual",
+  "c.status.NotAvailable": "NotAvailable",
+  "c.status.Error": "Error"
 }

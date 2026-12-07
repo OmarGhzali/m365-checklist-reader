@@ -386,11 +386,6 @@ function Get-ReasonMessage {
     }
     return (Get-Message -Id 'text.value' -Value $text)
 }
-function Get-SectionReasonText {
-    # The plain reason for a section that was not read, with what to do about it.
-    param($Section)
-    return (Get-SectionProblem -Section $Section).Full
-}
 
 function Get-NotAvailableResult {
     # Result for a check whose data could not be read.
@@ -531,19 +526,6 @@ function ConvertTo-OnOffText {
     if ($Value -eq $true) { return (Get-Text -Id 'value.on') }
     if ($Value -eq $false) { return (Get-Text -Id 'value.off') }
     return (Get-Text -Id 'value.notSet')
-}
-
-function Get-CountText {
-    # A count with its noun: '1 user', '2 users'. The two forms are given whole,
-    # so that neither is built by adding a letter.
-    param(
-        [Parameter(Mandatory = $true)][int]$Count,
-        [Parameter(Mandatory = $true)][string]$One,
-        [Parameter(Mandatory = $true)][string]$Many
-    )
-
-    if ($Count -eq 1) { return "1 $One" }
-    return "$Count $Many"
 }
 
 function Get-DateText {

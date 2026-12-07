@@ -11,6 +11,8 @@ $script:SnapshotSchemaVersion = 1
 # How deep results.json is written. A message can hold a list of messages that
 # hold values, so the results are deeper than they look.
 $script:ResultJsonDepth = 30
+# The words for a permission that has no name any more, each with its message.
+$script:UnnamedPermission = @{}
 # Tag on the information stream messages that say which step has started.
 $script:StepNoteTag = 'M365ChecklistReaderStep'
 # Tag on the messages that say part of the current step could not be read.

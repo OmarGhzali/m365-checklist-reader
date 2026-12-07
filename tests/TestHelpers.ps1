@@ -137,3 +137,87 @@ function Get-TestBaselineText {
         'app.txt'     = (($lines.ToArray() -join "`n") + "`n")
     }
 }
+
+function ConvertTo-TestPseudoText {
+    # One sentence of the pseudo-language: every letter replaced by its full-width
+    # form, about 40 percent more letters added, and a mark at each end. The
+    # numbered places and the doubled braces stay as they are.
+    param([AllowEmptyString()][string]$Text)
+
+    $builder = New-Object System.Text.StringBuilder
+    $letters = 0
+    foreach ($part in [regex]::Split($Text, '(\{\{|\}\}|\{\d+\})')) {
+        if ($part -match '^(\{\{|\}\}|\{\d+\})$') {
+            [void]$builder.Append($part)
+            continue
+        }
+        foreach ($character in $part.ToCharArray()) {
+            $code = [int]$character
+            if (($code -ge 0x41 -and $code -le 0x5A) -or ($code -ge 0x61 -and $code -le 0x7A)) {
+                [void]$builder.Append([char]($code + 0xFEE0))
+                $letters++
+            }
+            else {
+                [void]$builder.Append($character)
+            }
+        }
+    }
+    $pad = ''
+    if ($letters -gt 0) { $pad = ' ' + ([string][char]0xFF58) * [int][Math]::Ceiling($letters * 0.4) }
+    return ([string][char]0x27E6 + $builder.ToString() + $pad + [string][char]0x27E7)
+}
+
+function Get-TestPseudoTable {
+    # The English table of strings in the pseudo-language. It is a test device
+    # only: a test puts it in the place of a language for one run and takes it
+    # out again. It is not a language that anyone can choose.
+    param([Parameter(Mandatory = $true)][hashtable]$English)
+
+    $table = @{}
+    foreach ($id in $English.Keys) {
+        $entry = $English[$id]
+        if ($entry -is [hashtable]) {
+            $forms = @{}
+            foreach ($form in $entry.Keys) { $forms[$form] = ConvertTo-TestPseudoText -Text ([string]$entry[$form]) }
+            $table[$id] = $forms
+        }
+        else {
+            $table[$id] = ConvertTo-TestPseudoText -Text ([string]$entry)
+        }
+    }
+    return $table
+}
+
+function Get-TestTenantWord {
+    # Every word in the values of a fixture, apart from the reasons that the tool
+    # itself wrote into it. A report may show these words in any language.
+    param($InputObject, [int]$Depth = 0)
+
+    if ($null -eq $InputObject -or $Depth -gt 30) { return }
+    if ($InputObject -is [string]) {
+        foreach ($match in [regex]::Matches($InputObject, '[A-Za-z]{2,}')) { $match.Value }
+        return
+    }
+    if ($InputObject -is [ValueType]) { return }
+    if ($InputObject -is [System.Collections.IEnumerable]) {
+        foreach ($item in $InputObject) { Get-TestTenantWord -InputObject $item -Depth ($Depth + 1) }
+        return
+    }
+    foreach ($property in $InputObject.PSObject.Properties) {
+        if (@('reason', 'serviceMessage', 'eligibleReason') -contains $property.Name) { continue }
+        Get-TestTenantWord -InputObject $property.Value -Depth ($Depth + 1)
+    }
+}
+
+function Get-TestPlainWord {
+    # The words in plain letters that a report holds, outside its markup.
+    param([string]$Text, [switch]$Html)
+
+    $body = $Text
+    if ($Html) {
+        $body = [regex]::Replace($body, '(?s)<style>.*?</style>', ' ')
+        $body = [regex]::Replace($body, '<[^>]+>', ' ')
+        $body = [System.Net.WebUtility]::HtmlDecode($body)
+    }
+    return @([regex]::Matches($body, '[A-Za-z]{2,}') | ForEach-Object { $_.Value } | Sort-Object -Unique -CaseSensitive)
+}

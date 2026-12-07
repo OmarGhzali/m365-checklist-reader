@@ -888,7 +888,11 @@ Describe 'Writing rules' {
         $root = Get-TestRepositoryRoot
         $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' -and $_.Extension -in @('.ps1', '.psm1', '.psd1', '.md', '.yml', '.json', '.xaml', '.cmd') })
         $files.Count | Should -BeGreaterThan 10
+        # French and Arabic words are held in two places only: a language file of
+        # the table, and the list of terms beside the glossary. Both are data.
+        $otherLetters = '[\\/](src[\\/]M365ChecklistReader[\\/]Data[\\/]Strings[\\/](fr|ar)\.json|docs[\\/]translation-glossary\.json)$'
         foreach ($file in $files) {
+            if ($file.FullName -match $otherLetters) { continue }
             $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
             $bad = [regex]::Match($text, '[^\x00-\x7F]')
             if ($bad.Success) {

@@ -33,11 +33,11 @@ function Get-DomainResult {
 }
 
 function Get-DomainLine {
-    # The line of evidence for one domain: its status in square brackets, as the
-    # fixed value that results.json holds, then what was found.
+    # The line of evidence for one domain: its status in square brackets, then
+    # what was found.
     param($Result)
 
-    return (Get-Message -Id 'c.domainLine' -Value (ConvertTo-LtrValue -Text ([string]$Result.Status)), $Result.Message)
+    return (Get-Message -Id 'c.domainLine' -Value (Get-Message -Id ('c.status.' + [string]$Result.Status)), $Result.Message)
 }
 
 function Get-DomainFinding {

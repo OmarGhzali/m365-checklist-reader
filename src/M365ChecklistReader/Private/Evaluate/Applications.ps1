@@ -119,7 +119,12 @@ function Get-PermissionName {
     param([string]$Permission)
 
     if (Test-IsIdText $Permission) {
-        return (Get-Text -Id 'app.permission.unnamed' -Value (ConvertTo-LtrValue -Text (Get-ShortId $Permission.Trim())))
+        # The message is kept beside its words, so that a line of evidence can
+        # hold the message and not the words.
+        $message = Get-Message -Id 'app.permission.unnamed' -Value (ConvertTo-LtrValue -Text (Get-ShortId $Permission.Trim()))
+        $text = ConvertTo-MessageText -Message $message
+        $script:UnnamedPermission[$text] = $message
+        return $text
     }
     return ([string]$Permission).Trim()
 }
@@ -411,7 +416,11 @@ function ConvertTo-PermissionList {
 
     # A permission that has no name any more is given in words, which run
     # with the language.
-    return (ConvertTo-ListValue -Item @($Name | ForEach-Object { if ($_ -match '\s') { $_ } else { ConvertTo-LtrValue -Text $_ } }) -Join comma)
+    return (ConvertTo-ListValue -Item @($Name | ForEach-Object {
+                if ($script:UnnamedPermission.ContainsKey($_)) { $script:UnnamedPermission[$_] }
+                elseif ($_ -match '\s') { $_ }
+                else { ConvertTo-LtrValue -Text $_ }
+            }) -Join comma)
 }
 
 function Get-AppLineMessage {

@@ -39,6 +39,7 @@ $document.results | Format-Table Number, Status, Title
 | `-DnsServer` | A DNS server to ask, in place of the one this computer uses. An IP address or a host name. Anything else is refused before sign-in. |
 | `-Html` | Also write `report.html`. |
 | `-Force` | Replace output files that already exist. A file that this run would not write, such as an older `report.html` when `-Html` is not given, is never replaced or removed: the run stops and asks for another folder. |
+| `-Language` | The language of the reports and of the words in `results.json`: `en`, `fr` or `ar`. Default `en`. French and Arabic have no file of strings yet, so both give English for now. The snapshot is the same in every language, so a saved snapshot can be evaluated again in another one. |
 | `-PassThru` | Return the results as objects. |
 | `-SignOut` | When the read ends, sign out of the Microsoft Graph and Exchange Online sessions that this run opened. A session that was open before is left alone. The app always does this. |
 
@@ -47,8 +48,8 @@ Other commands:
 | Command | Purpose |
 | --- | --- |
 | `Get-M365ChecklistSnapshot` | Read a tenant and return the snapshot object. |
-| `Test-M365Checklist -Snapshot <object>` | Evaluate a snapshot. Offline. |
-| `ConvertTo-M365ChecklistReport` | Turn results into Markdown or HTML text. |
+| `Test-M365Checklist -Snapshot <object>` | Evaluate a snapshot. Offline. Takes `-Language`. |
+| `ConvertTo-M365ChecklistReport` | Turn results into Markdown or HTML text. Takes `-Language`. |
 | `Get-M365ChecklistDefinition` | List the 24 checks. |
 | `Get-M365ChecklistPermission` | List the Microsoft Graph scopes and why each is needed. |
 | `Show-M365ChecklistReader` | Open the app window. Windows only. |
@@ -83,7 +84,7 @@ Install-Module ExchangeOnlineManagement -Scope CurrentUser
 | File | Content |
 | --- | --- |
 | `snapshot.json` | The raw data that was read. Not written when `-SnapshotPath` is used. |
-| `results.json` | One result for each of the 24 checks. |
+| `results.json` | One result for each of the 24 checks. `language` names the language of its words. Each result has `Messages`: for every sentence, the ID of the message and the values put into it, so that the same result can be worded in another language. Statuses, IDs and field names are the same in every language. A file from an older version has neither, and still opens. |
 | `report.md` | A readable report. |
 | `report.html` | The same report as one HTML file, with no scripts and nothing loaded from outside the file. Written with `-Html`. |
 

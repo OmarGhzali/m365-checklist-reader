@@ -391,7 +391,8 @@ function Get-EvidenceTree {
     param([string[]]$Evidence)
 
     $lines = @(Get-ItemList $Evidence | ForEach-Object { [string]$_ })
-    $countPattern = '^[^:]{3,}: (?<count>\d+)( of \d+)?\.(\s|$)'
+    # 'of' in '1 of 3' is one word in whatever language the line is in.
+    $countPattern = '^[^:]{3,}: (?<count>\d+)( \S+ \d+)?\.(\s|$)'
     $index = 0
     while ($index -lt $lines.Count) {
         $line = $lines[$index]

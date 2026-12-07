@@ -1732,9 +1732,6 @@ Describe 'Wording: counts, dates and next steps for a part that was not read' {
         $module = Get-Module -Name M365ChecklistReader
     }
     It 'says "1 user" and "2 users"' {
-        (& $module { Get-CountText -Count 1 -One 'user' -Many 'users' }) | Should -BeExactly '1 user'
-        (& $module { Get-CountText -Count 2 -One 'user' -Many 'users' }) | Should -BeExactly '2 users'
-        (& $module { Get-CountText -Count 0 -One 'user' -Many 'users' }) | Should -BeExactly '0 users'
         $one = & $module { Get-ExclusionText -Summary ([pscustomobject]@{ ExcludedUsers = 1; ExcludedGroups = 1; ExcludedRoles = 1; ExcludedApps = 1; ExcludesGuests = $false }) }
         $one | Should -BeExactly 'excludes 1 user, 1 group, 1 admin role, 1 application'
         $many = & $module { Get-ExclusionText -Summary ([pscustomobject]@{ ExcludedUsers = 2; ExcludedGroups = 3; ExcludedRoles = 0; ExcludedApps = 0; ExcludesGuests = $true }) }
