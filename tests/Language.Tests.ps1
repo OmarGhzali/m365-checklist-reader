@@ -65,7 +65,7 @@ Describe 'The table of strings' {
         $loader | Should -Match 'Data\\Strings\\\$code\.json'
     }
     It 'falls back to English for a language with no file yet, and fails for an ID that English lacks' {
-        (& $module { Get-Text -Id 'date.month.3' -Language 'fr' }) | Should -BeExactly 'March'
+        (& $module { Get-Text -Id 'date.month.3' -Language 'ar' }) | Should -BeExactly 'March'
         (& $module { Get-Text -Id 'date.month.3' -Language 'xx' }) | Should -BeExactly 'March'
         { & $module { Get-Text -Id 'no.such.text' } } | Should -Throw
     }

@@ -383,7 +383,11 @@ Describe 'The pseudo-language' {
         (@(& $module { Get-LanguageList } | ForEach-Object { $_.Code }) -join ',') | Should -Be 'en,fr,ar'
     }
     It 'is not left in the place of French or Arabic after these tests' {
-        (& $module { (Get-StringTable -Language 'fr').Count + (Get-StringTable -Language 'ar').Count }) | Should -Be 0
+        # A language with a file has its own words again. One with no file yet has none.
+        foreach ($code in @('fr', 'ar')) {
+            $name = [string](& $module { param($c) (Get-StringTable -Language $c)['language.name'] } $code)
+            $name.StartsWith($open) | Should -BeFalse -Because $code
+        }
     }
     It 'is not named anywhere in the module' {
         $wanted = @('.ps1', '.psm1', '.psd1', '.json', '.xaml')
