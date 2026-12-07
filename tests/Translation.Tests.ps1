@@ -46,14 +46,43 @@ Describe 'A language on the command line' {
     It 'gives English for a language that has no file yet, and says so in the results' {
         $english = Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles
         $english.language | Should -BeExactly 'en'
-        foreach ($code in @($codes | Where-Object { $_ -ne 'en' })) {
-            if (Test-Path -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath "Data\Strings\$code.json")) { continue }
-            $other = Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -Language $code
-            $other.language | Should -BeExactly 'en'
-            (ConvertTo-Json -InputObject $other.results -Depth 30) | Should -BeExactly (ConvertTo-Json -InputObject $english.results -Depth 30)
-            $snapshot = Get-TestSnapshot -Name 'good-tenant'
-            $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $english.results -Format Html -Language $code
-            $html | Should -Match '<html lang="en-GB" dir="ltr">'
+        # A language that the tool knows and that has no file is made for this test
+        # only, under a code that is never offered and that no command takes. So
+        # the test does not depend on which of the real languages has been written.
+        $code = Get-TestNoFileLanguageCode
+        $codes | Should -Not -Contain $code
+        (Test-Path -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath "Data\Strings\$code.json")) | Should -BeFalse
+        $snapshot = Get-TestSnapshot -Name 'good-tenant'
+        & $module { param($c) $script:LanguageByCode[$c] = [pscustomobject]@{ Code = $c; Tag = $c; Direction = 'rtl' } } $code
+        try {
+            (& $module { param($c) [string](Get-LanguageInfo -Language $c).Code } $code) | Should -BeExactly $code
+            (& $module { param($c) Get-LanguageInUse -Language $c } $code) | Should -BeExactly 'en'
+            # What each command does with the language it is given: it asks which
+            # language is in use, and works in that one.
+            $run = & $module {
+                param($c, $s)
+                $before = $script:Language
+                $script:Language = Get-LanguageInUse -Language $c
+                try {
+                    $results = @(Test-M365Checklist -Snapshot $s)
+                    [pscustomobject]@{
+                        Language = [string](Get-ResultDocument -Snapshot $s -Result $results).language
+                        Results  = $results
+                        Html     = (ConvertTo-M365ChecklistReport -Snapshot $s -Result $results -Format Html)
+                    }
+                }
+                finally { $script:Language = $before }
+            } $code $snapshot
+            $run.Language | Should -BeExactly 'en'
+            (ConvertTo-Json -InputObject $run.Results -Depth 30) | Should -BeExactly (ConvertTo-Json -InputObject $english.results -Depth 30)
+            $run.Html | Should -Match '<html lang="en-GB" dir="ltr">'
+        }
+        finally {
+            & $module { param($c) $script:LanguageByCode.Remove($c); $script:StringTableCache.Remove($c) } $code
+        }
+        foreach ($name in @('Invoke-M365ChecklistReader', 'Test-M365Checklist', 'ConvertTo-M365ChecklistReport')) {
+            $text = [System.IO.File]::ReadAllText((Join-Path -Path (Get-TestSourceFolder) -ChildPath "Public\$name.ps1"))
+            $text | Should -Match '\$script:Language = Get-LanguageInUse -Language \$Language' -Because $name
         }
     }
     It 'leaves the language of the session as it was, also after a failure' {

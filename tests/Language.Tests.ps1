@@ -65,7 +65,21 @@ Describe 'The table of strings' {
         $loader | Should -Match 'Data\\Strings\\\$code\.json'
     }
     It 'falls back to English for a language with no file yet, and fails for an ID that English lacks' {
-        (& $module { Get-Text -Id 'date.month.3' -Language 'ar' }) | Should -BeExactly 'March'
+        # A language that the tool knows and that has no file is made for this test
+        # only, under a code that is never offered, so that the test does not
+        # depend on which of the real languages has been written.
+        $code = Get-TestNoFileLanguageCode
+        (Test-Path -LiteralPath (Join-Path -Path $source -ChildPath "Data\Strings\$code.json")) | Should -BeFalse
+        & $module { param($c) $script:LanguageByCode[$c] = [pscustomobject]@{ Code = $c; Tag = $c; Direction = 'ltr' } } $code
+        try {
+            (& $module { param($c) [string](Get-LanguageInfo -Language $c).Code } $code) | Should -BeExactly $code
+            (& $module { param($c) (Get-StringTable -Language $c).Count } $code) | Should -Be 0
+            (& $module { param($c) Get-Text -Id 'date.month.3' -Language $c } $code) | Should -BeExactly 'March'
+        }
+        finally {
+            & $module { param($c) $script:LanguageByCode.Remove($c); $script:StringTableCache.Remove($c) } $code
+        }
+        (@(& $module { Get-LanguageList } | ForEach-Object { [string]$_.Code }) -contains $code) | Should -BeFalse
         (& $module { Get-Text -Id 'date.month.3' -Language 'xx' }) | Should -BeExactly 'March'
         { & $module { Get-Text -Id 'no.such.text' } } | Should -Throw
     }

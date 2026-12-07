@@ -12,6 +12,14 @@ function Get-TestSourceFolder {
 function Get-TestModuleManifest {
     return (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'M365ChecklistReader.psd1')
 }
+
+function Get-TestNoFileLanguageCode {
+    # The code of a language for the tests that need one with no file of strings.
+    # It is in the private use part of the language codes, so no real language
+    # will ever take it, and the tool never offers it.
+    return 'qz'
+}
+
 function Get-TestSnapshot {
     # Loads a fixture snapshot from disk. Each call returns a fresh copy that a test may change.
     param([ValidateSet('good-tenant', 'poor-tenant')][string]$Name = 'good-tenant')
