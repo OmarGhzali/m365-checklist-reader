@@ -1422,8 +1422,8 @@ Describe 'App window: the window file' {
         foreach ($tile in @($elements | Where-Object { (Get-TestXamlName -Element $_) -like 'Tile*' -and $_.LocalName -eq 'RadioButton' })) {
             $tile.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
         }
-        # Seven tiles, and the three segments of the language picker.
-        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 10
+        # Seven tiles, and the three segments of each of the two language pickers.
+        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 13
     }
     It 'uses each access key once on the <_>' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
         $screenName = $_
@@ -3590,6 +3590,25 @@ Describe 'App window: direction, and room for longer words' {
         # The codes of the segments are the languages the tool knows.
         (@(& $module { Get-LanguageList } | ForEach-Object { $_.Code }) -join ',') | Should -Be 'en,fr,ar'
     }
+    It 'has a second language picker in the About sheet, which opens from every screen' {
+        $picker = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutLanguagePicker' })
+        $picker | Should -HaveCount 1
+        $picker[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
+        $about = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutPanel' })[0]
+        @($about.SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'AboutLanguagePicker' }) | Should -HaveCount 1
+        $segments = @($picker[0].SelectNodes('.//*[local-name()="RadioButton"]'))
+        (@($segments | ForEach-Object { "$(Get-TestXamlName -Element $_)=$($_.GetAttribute('Tag'))" }) -join ',') | Should -BeExactly 'AboutLanguageEn=en,AboutLanguageFr=fr,AboutLanguageAr=ar'
+        # A group of its own. In the group of the start screen, a choice here would
+        # untick the segment there, and the two pickers would never agree.
+        foreach ($segment in $segments) { $segment.GetAttribute('GroupName') | Should -BeExactly 'AboutLanguage' }
+        $label = @($picker[0].SelectNodes('.//*[local-name()="Label"]'))
+        $label | Should -HaveCount 1
+        $label[0].GetAttribute('Target') | Should -Be '{Binding ElementName=AboutLanguagePanel}'
+        # No key on this label: the key of the language belongs to the start screen.
+        $label[0].GetAttribute('Content') | Should -Be '{DynamicResource ui.language.name}'
+        (& $module { Get-Text -Id 'ui.language.name' }) | Should -Not -Match '_'
+        $rawText | Should -Match 'x:Name="AboutLanguageNote"[^>]*Text="\{DynamicResource ui\.about\.language\.note\}"'
+    }
     It 'does not turn the mark, the icons or the shapes of a status round' {
         $rawText | Should -Match '<ControlTemplate x:Key="Mark" TargetType="ContentControl">\s*<Viewbox FlowDirection="LeftToRight">'
         foreach ($key in @('Icon', 'StatusGlyph')) {
@@ -3752,7 +3771,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.ReadyOther = [string]$control.ReadyText.Text
                         $out.Unfilled = (@($state.WordId | Where-Object { [string]$window.Resources[$_] -cne (Get-UiText -Id $_) }) -join ',')
                         $out.WordCount = @($state.WordId).Count
-                        $out.UnmarkedStart = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        $out.UnmarkedStart = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
                         $settings = Join-Path -Path $Folder -ChildPath 'settings.json'
                         $out.SettingsText = [System.IO.File]::ReadAllText($settings)
                         $out.SettingsFirstByte = [int][System.IO.File]::ReadAllBytes($settings)[0]
@@ -3761,7 +3780,19 @@ Describe 'App window: the language changes at once, on every screen' {
                         Show-UiAbout
                         $out.AboutOther = [string]$control.AboutOwner.Text
                         $out.AboutRowOther = [string]@($control.AboutList.ItemsSource)[1].Label
-                        $out.UnmarkedAbout = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        $out.UnmarkedAbout = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
+                        # The picker of the sheet shows the language in use, and a choice
+                        # there changes the window and the picker of the start screen.
+                        $out.AboutPickerShown = [string]$control.AboutLanguagePicker.Visibility
+                        $out.AboutSegments = (@(Get-UiLanguageSegment -About | ForEach-Object { "$($_.Tag)=$([string]$_.Visibility):$([int]($_.IsChecked -eq $true))" }) -join ',')
+                        $control.AboutLanguageAr.IsChecked = $true
+                        $out.AboutChosen = [string]$state.Language
+                        $out.AboutFlow = [string]$window.FlowDirection
+                        $out.AboutBoth = ((@(Get-UiLanguageSegment | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ',') + '/' + (@(Get-UiLanguageSegment -About | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ','))
+                        $out.AboutKept = [System.IO.File]::ReadAllText($settings)
+                        $out.AboutOpenAfterChoice = [string]$control.AboutPanel.Visibility
+                        $control.AboutLanguageFr.IsChecked = $true
+                        $out.AboutBack = ((@(Get-UiLanguageSegment | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ',') + '/' + (@(Get-UiLanguageSegment -About | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { [string]$_.Tag }) -join ','))
                         Show-UiLanguage -Language 'en'
                         $out.AboutEnglish = [string]$control.AboutOwner.Text
                         $out.AboutRowEnglish = [string]@($control.AboutList.ItemsSource)[1].Label
@@ -3790,7 +3821,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.RunLanguage = (@($state.Run.PowerShell.Streams.Information | Where-Object { @($_.Tags) -contains 'TestLanguage' } | ForEach-Object { [string]$_.MessageData }) -join ',')
                         $out.RunTitleRtl = [string]$control.RunTitle.Text
                         $out.RunStepRtl = [string]$control.RunStepText.Text
-                        $out.UnmarkedRun = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        $out.UnmarkedRun = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
                         Show-UiLanguage -Language 'en'
                         $out.RunTitleEnglish = [string]$control.RunTitle.Text
                         $out.RunStepEnglish = [string]$control.RunStepText.Text
@@ -3826,7 +3857,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.HeadingOther = [string]$control.HeaderContext.Text
                         $out.SavedOther = [string]$control.OutputPathText.Text
                         $out.RowUnmarked = (@($control.ResultList.Items | ForEach-Object { $_.ListTitle; $_.StatusLabel; $_.AccessibleName; $_.GroupHeading } | Where-Object { -not ([string]$_).Contains($open) }) -join ' | ')
-                        $out.UnmarkedResult = (@(& $walk $control @('AboutTitle', 'LanguageEn')) -join ' | ')
+                        $out.UnmarkedResult = (@(& $walk $control @('AboutTitle', 'LanguageEn', 'AboutLanguageEn')) -join ' | ')
                         Show-UiLanguage -Language 'en'
                         $out.ChosenIdBack = [string]$control.ResultList.SelectedItem.Id
                         $out.SummaryBack = [string]$control.ResultSummary.Text
@@ -3891,6 +3922,16 @@ Describe 'App window: the language changes at once, on every screen' {
         $languageRun.AboutEnglish | Should -BeExactly 'Made and owned by Nexa Core Security.'
         $languageRun.AboutRowEnglish | Should -BeExactly 'Made by'
         $languageRun.AboutOpen | Should -Be 'Visible'
+    }
+    It 'changes the language from the About sheet, keeps the two pickers the same, and keeps the choice' -Skip:$NoWpf {
+        $languageRun.AboutPickerShown | Should -Be 'Visible'
+        $languageRun.AboutSegments | Should -Be 'en=Visible:0,fr=Visible:1,ar=Visible:0'
+        $languageRun.AboutChosen | Should -BeExactly 'ar'
+        $languageRun.AboutFlow | Should -Be 'RightToLeft'
+        $languageRun.AboutBoth | Should -BeExactly 'ar/ar'
+        (ConvertFrom-Json -InputObject $languageRun.AboutKept).language | Should -BeExactly 'ar'
+        $languageRun.AboutOpenAfterChoice | Should -Be 'Visible'
+        $languageRun.AboutBack | Should -BeExactly 'fr/fr'
     }
     It 'turns the window round for a language that runs right to left, and keeps paths, IDs and shapes as they are' -Skip:$NoWpf {
         $languageRun.FlowRtl | Should -Be 'RightToLeft'

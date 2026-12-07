@@ -1962,6 +1962,25 @@
                             </ItemsControl>
                         </Border>
                         <TextBlock x:Name="AboutNote" Style="{StaticResource Text.Muted}" Margin="0,14,0,0"/>
+                        <!-- The language again. The picker of the start screen cannot be reached from
+                             the other screens, and this sheet opens from all of them. The segments are
+                             a group of their own, so that the two pickers do not untick each other. The
+                             label has no key: the sheet is small, and the key belongs to the start screen. -->
+                        <StackPanel x:Name="AboutLanguagePicker" Margin="0,14,0,0" Visibility="Collapsed">
+                            <WrapPanel>
+                                <Label x:Name="AboutLanguageLabel" Style="{StaticResource FieldLabel}" Padding="0,0,10,0" VerticalAlignment="Center" Target="{Binding ElementName=AboutLanguagePanel}"
+                                       Content="{DynamicResource ui.language.name}" Foreground="{DynamicResource Brush.InkMuted}"/>
+                                <Border CornerRadius="{StaticResource Radius.Control}" Padding="2" BorderThickness="1"
+                                        Background="{DynamicResource Brush.Selected}" BorderBrush="{DynamicResource Brush.Rule}">
+                                    <WrapPanel x:Name="AboutLanguagePanel" Focusable="True" KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.language.name}">
+                                        <RadioButton x:Name="AboutLanguageEn" Style="{StaticResource Segment}" GroupName="AboutLanguage" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Tag="en"/>
+                                        <RadioButton x:Name="AboutLanguageFr" Style="{StaticResource Segment}" GroupName="AboutLanguage" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Tag="fr"/>
+                                        <RadioButton x:Name="AboutLanguageAr" Style="{StaticResource Segment}" GroupName="AboutLanguage" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Tag="ar"/>
+                                    </WrapPanel>
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock x:Name="AboutLanguageNote" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" Text="{DynamicResource ui.about.language.note}"/>
+                        </StackPanel>
                         <Button x:Name="AboutCloseButton" Style="{StaticResource Button.Primary}" HorizontalAlignment="Right" Margin="0,16,0,0" Content="{DynamicResource ui.about.close}"
                                 AutomationProperties.Name="{DynamicResource ui.about.close.name}"/>
                     </StackPanel>

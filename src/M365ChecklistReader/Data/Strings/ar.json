@@ -1009,6 +1009,7 @@
   "ui.about.value.copyright": "2026 Nexa Core Security",
   "ui.about.value.licence": "ترخيص MIT. النص الكامل في الملف LICENSE.",
   "ui.about.note": "هذا التطبيق يقرأ فقط. لا يتحقق من وجود تحديثات ولا يرسل بيانات استخدام. لم تُعده Microsoft ولا تزكيه ولا تدعمه.",
+  "ui.about.language.note": "تتغير النافذة فورا. التقرير المكتوب من قبل والقراءة الجارية يبقيان بلغتهما.",
   "ui.about.close": "إغلاق",
   "ui.about.close.name": "إغلاق «عن التطبيق»",
   "ui.about.close.full": "عن {0}. من إعداد Nexa Core Security وملكها. إغلاق",

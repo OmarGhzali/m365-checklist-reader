@@ -131,9 +131,22 @@ function Add-UiHandler {
     $control.CancelButton.Add_Click({ try { Invoke-UiCancelRequest } catch { Show-UiError -ErrorObject $_ } })
 
     # The language picker. Choosing a language puts the whole window into it at once.
-    foreach ($segment in @(Get-UiLanguageSegment)) {
+    # There are two: one on the start screen and one in the About sheet.
+    foreach ($segment in @(@(Get-UiLanguageSegment) + @(Get-UiLanguageSegment -About))) {
         $segment.Add_Checked({ try { Invoke-UiLanguageChoice -Language ([string]$args[0].Tag) } catch { Show-UiError -ErrorObject $_ } })
     }
+    $control.AboutLanguagePanel.Add_PreviewKeyDown({
+            try {
+                $step = Get-UiArrowStep -Key ([string]$args[1].Key) -RightToLeft ([string]$script:UiState.Window.FlowDirection -eq 'RightToLeft')
+                if ($step -ne 0) {
+                    Select-UiSegment -Segment @(Get-UiLanguageSegment -About) -Step $step
+                    $args[1].Handled = $true
+                }
+            }
+            catch { Show-UiError -ErrorObject $_ }
+        })
+    $control.AboutLanguagePanel.Add_GotKeyboardFocus({ try { Show-UiFocusedSegment -Panel $script:UiState.Control.AboutLanguagePanel -Segment @(Get-UiLanguageSegment -About) } catch { Show-UiError -ErrorObject $_ } })
+    $control.AboutLanguagePanel.Add_GotFocus({ try { Show-UiFocusedSegment -Panel $script:UiState.Control.AboutLanguagePanel -Segment @(Get-UiLanguageSegment -About) } catch { Show-UiError -ErrorObject $_ } })
     $control.LanguagePanel.Add_PreviewKeyDown({
             try {
                 $step = Get-UiArrowStep -Key ([string]$args[1].Key) -RightToLeft ([string]$script:UiState.Window.FlowDirection -eq 'RightToLeft')
@@ -1323,10 +1336,14 @@ function Close-UiSession {
 }
 
 function Get-UiLanguageSegment {
-    # The segments of the language picker, in the order they are shown.
-    param()
+    # The segments of a language picker, in the order they are shown: those of
+    # the start screen, or with -About those of the About sheet.
+    param([switch]$About)
 
     $control = $script:UiState.Control
+    if ($About) {
+        return @($control.AboutLanguageEn, $control.AboutLanguageFr, $control.AboutLanguageAr)
+    }
     return @($control.LanguageEn, $control.LanguageFr, $control.LanguageAr)
 }
 
@@ -1374,9 +1391,9 @@ function Show-UiLanguage {
     $rightToLeft = ([string](Get-LanguageInfo -Language $code).Direction -eq 'rtl')
     $state.Window.FlowDirection = $(if ($rightToLeft) { 'RightToLeft' } else { 'LeftToRight' })
 
-    # The picker names each language in its own words. It is shown when there is
+    # Each picker names each language in its own words. It is shown when there is
     # more than one language to choose from.
-    foreach ($segment in @(Get-UiLanguageSegment)) {
+    foreach ($segment in @(@(Get-UiLanguageSegment) + @(Get-UiLanguageSegment -About))) {
         $entry = @($choice | Where-Object { [string]$_.Code -ceq [string]$segment.Tag }) | Select-Object -First 1
         if ($null -eq $entry) {
             $segment.Visibility = 'Collapsed'
@@ -1390,6 +1407,7 @@ function Show-UiLanguage {
         $segment.IsTabStop = ($segment.IsChecked -eq $true)
     }
     $control.LanguagePicker.Visibility = $(if ($choice.Count -gt 1) { 'Visible' } else { 'Collapsed' })
+    $control.AboutLanguagePicker.Visibility = $control.LanguagePicker.Visibility
 
     Show-UiWord
 }

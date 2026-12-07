@@ -1009,6 +1009,7 @@
   "ui.about.value.copyright": "(c) 2026 Nexa Core Security",
   "ui.about.value.licence": "Licence MIT. Le texte complet est dans le fichier LICENSE.",
   "ui.about.note": "Cette application ne fait que lire. Elle ne recherche pas de mises à jour et n'envoie aucune donnée d'utilisation. Elle n'est ni conçue, ni approuvée, ni prise en charge par Microsoft.",
+  "ui.about.language.note": "La fenêtre change aussitôt. Un rapport déjà écrit et une lecture déjà en cours gardent leur langue.",
   "ui.about.close": "Fermer",
   "ui.about.close.name": "Fermer À propos",
   "ui.about.close.full": "À propos de {0}. Conçu et détenu par Nexa Core Security. Fermer",

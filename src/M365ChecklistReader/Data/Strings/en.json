@@ -1009,6 +1009,7 @@
   "ui.about.value.copyright": "(c) 2026 Nexa Core Security",
   "ui.about.value.licence": "MIT licence. The full text is in the LICENSE file.",
   "ui.about.note": "This app only reads. It makes no update check and sends no usage data. It is not made, endorsed or supported by Microsoft.",
+  "ui.about.language.note": "The window changes at once. A report already written, and a read already going, keep their language.",
   "ui.about.close": "Close",
   "ui.about.close.name": "Close About",
   "ui.about.close.full": "About {0}. Made and owned by Nexa Core Security. Close",
