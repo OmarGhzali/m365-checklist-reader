@@ -48,47 +48,64 @@ function Test-ReaderHoldsGlobalAdmin {
     return ($held.Count -gt 0)
 }
 
-function Get-PrincipalText {
-    # One line that describes who holds a role assignment.
+function Get-PrincipalMessage {
+    # One line that describes who holds a role assignment: the name, the address
+    # where there is one, and in square brackets the facts about the assignment
+    # and the holder. Each fact is an entry of its own in the table of strings.
     param($Row)
 
     $name = [string]$Row.principalDisplayName
     if ([string]::IsNullOrWhiteSpace($name)) {
-        $name = [string]$Row.principalId
-    }
-    $text = $name
-    if (-not [string]::IsNullOrWhiteSpace([string]$Row.principalUpn)) {
-        $text = "$name ($($Row.principalUpn))"
+        $name = ConvertTo-LtrValue -Text ([string]$Row.principalId)
     }
     $flags = @()
-    if ($Row.assignmentType -eq 'Eligible') { $flags += 'eligible' } else { $flags += 'active' }
+    if ($Row.assignmentType -eq 'Eligible') { $flags += Get-Message -Id 'role.tag.eligible' } else { $flags += Get-Message -Id 'role.tag.active' }
     switch ([string]$Row.principalType) {
         'user' { }
-        'servicePrincipal' { $flags += 'application' }
-        'group' { $flags += 'group with no members' }
-        default { $flags += 'not identified in this tenant' }
+        'servicePrincipal' { $flags += Get-Message -Id 'role.tag.application' }
+        'group' { $flags += Get-Message -Id 'role.tag.emptyGroup' }
+        default { $flags += Get-Message -Id 'role.tag.notIdentified' }
     }
-    if ($Row.userType -eq 'Guest') { $flags += 'guest' }
-    if ($Row.accountEnabled -eq $false) { $flags += 'sign-in blocked' }
-    if ($Row.onPremisesSyncEnabled -eq $true) { $flags += 'synced from on-premises' }
-    if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += "through group $($Row.viaGroup)" }
-    return "$text [$($flags -join ', ')]"
+    if ($Row.userType -eq 'Guest') { $flags += Get-Message -Id 'role.tag.guest' }
+    if ($Row.accountEnabled -eq $false) { $flags += Get-Message -Id 'role.tag.blocked' }
+    if ($Row.onPremisesSyncEnabled -eq $true) { $flags += Get-Message -Id 'role.tag.synced' }
+    if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += Get-Message -Id 'role.tag.viaGroup' -Value ([string]$Row.viaGroup) }
+    $tags = ConvertTo-ListValue -Item $flags -Join comma
+    if (-not [string]::IsNullOrWhiteSpace([string]$Row.principalUpn)) {
+        return (Get-Message -Id 'role.holder.address' -Value $name, (ConvertTo-LtrValue -Text ([string]$Row.principalUpn)), $tags)
+    }
+    return (Get-Message -Id 'role.holder' -Value $name, $tags)
 }
 
-function Get-RoleNameText {
-    # The name of the role in a role assignment. Microsoft Graph does not name every
-    # role. An older snapshot then holds the ID of the role in place of the name.
+function Get-PrincipalText {
+    # The same in words, in the language in use.
+    param($Row)
+
+    return (ConvertTo-MessageText -Message (Get-PrincipalMessage -Row $Row))
+}
+
+function Get-RoleNameMessage {
+    # The name of the role in a role assignment, as a value for a message.
+    # Microsoft Graph does not name every role. An older snapshot then holds the
+    # ID of the role in place of the name.
     param($Row)
 
     $name = [string]$Row.roleName
     if ([string]::IsNullOrWhiteSpace($name) -or (Test-IsIdText $name)) {
         $id = [string]$Row.roleDefinitionId
         if ([string]::IsNullOrWhiteSpace($id)) { $id = $name }
-        return "A role that Microsoft Graph gives no name for (ID $(Get-ShortId $id))"
+        return (Get-Message -Id 'role.noName' -Value (ConvertTo-LtrValue -Text (Get-ShortId $id)))
     }
-    return $name
+    # The name is Microsoft's own, as Microsoft Graph gives it.
+    return (ConvertTo-LtrValue -Text $name)
 }
 
+function Get-RoleNameText {
+    # The same in words. Role assignments are put in groups by it.
+    param($Row)
+
+    return (ConvertTo-MessageText -Message (Get-Message -Id 'text.value' -Value (Get-RoleNameMessage -Row $Row)))
+}
 function Get-ServicePrincipalIndex {
     # The applications in the snapshot, by object ID.
     param($Snapshot)
@@ -148,16 +165,16 @@ function Get-EligibleProblem {
 
 function Get-EligibleLicenceNote {
     # The licence is named only when the licence was the reason, or when no
-    # reason was kept.
+    # reason was kept. Nothing otherwise.
     param($RoleData)
     if ($RoleData.eligibleRead -eq $true) {
-        return ''
+        return $null
     }
     $code = [string](Get-EligibleProblem $RoleData).Code
     if ($code -eq 'Licence' -or $code -eq 'NotRecorded') {
-        return 'Eligible (just in time) role assignments need Microsoft Entra ID P2. They were not read, so the list shows active assignments only.'
+        return (Get-Message -Id 'role.eligible.licence')
     }
-    return ''
+    return $null
 }
 
 function Get-EligibleEvidenceLine {
@@ -166,11 +183,10 @@ function Get-EligibleEvidenceLine {
 
     $problem = Get-EligibleProblem $RoleData
     if ([string]$problem.Code -eq 'Licence' -or [string]$problem.Code -eq 'NotRecorded') {
-        return 'Eligible assignments were not read.'
+        return (Get-Message -Id 'role.eligible.notRead')
     }
-    return "Eligible (just in time) role assignments were not read, so the list shows active assignments only. $($problem.Full)"
+    return (Get-Message -Id 'role.eligible.notRead.reason' -Value $problem.Message)
 }
-
 function Test-IsStrongStrength {
     # True when an authentication strength asks for multi-factor sign-in in every
     # combination it allows. One that Microsoft ships does. A custom one is read
@@ -300,24 +316,21 @@ function Get-PolicyGapLine {
     $name = [string]$Summary.Name
     $exclusion = Get-PolicyExclusion -Policy $Summary.Policy -GroupMember $GroupMember
     if ($exclusion.Count -gt $script:PolicyExclusionMaximum) {
-        "Accounts left out of '$name', by name or through a group: $($exclusion.Count). The tool accepts up to $($script:PolicyExclusionMaximum), which is the number of emergency accounts that CIS recommends."
+        Get-Message -Id 'a.gap.excluded' -Value $name, $exclusion.Count, $script:PolicyExclusionMaximum
     }
-    if ($exclusion.UnreadGroups -eq 1) {
-        "The members of 1 excluded group were not read, so the tool cannot say how many accounts '$name' leaves out."
-    }
-    elseif ($exclusion.UnreadGroups -gt 1) {
-        "The members of $($exclusion.UnreadGroups) excluded groups were not read, so the tool cannot say how many accounts '$name' leaves out."
+    if ($exclusion.UnreadGroups -ge 1) {
+        Get-Message -Id 'a.gap.unreadGroups' -Value $name, $exclusion.UnreadGroups -Count $exclusion.UnreadGroups
     }
     if (@(Get-ItemList $Summary.UnknownConditions).Count -gt 0) {
-        "'$name' carries a condition that the tool does not know ($(@(Get-ItemList $Summary.UnknownConditions) -join ', ')), so it may apply in fewer cases than it seems."
+        $conditions = ConvertTo-ListValue -Item @(Get-ItemList $Summary.UnknownConditions | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
+        Get-Message -Id 'a.gap.unknownCondition' -Value $name, $conditions
     }
     if ($Summary.WeakStrength -eq $true) {
         $strength = ([string]$Summary.StrengthName).Trim()
-        if ($strength -eq '') { $strength = 'with no name' }
-        "'$name' uses the authentication strength '$strength', which the tool cannot count as multi-factor. It allows a single step that is not multi-factor by itself, or the methods it allows were not read."
+        if ($strength -eq '') { Get-Message -Id 'a.gap.weakStrength.noName' -Value $name }
+        else { Get-Message -Id 'a.gap.weakStrength' -Value $name, $strength }
     }
 }
-
 function Test-CoversModernClient {
     # True when a policy applies to browsers and to modern desktop and mobile apps.
     param($Summary)
@@ -329,21 +342,29 @@ function Test-CoversModernClient {
     return (($types -contains 'browser') -and ($types -contains 'mobileAppsAndDesktopClients'))
 }
 
-function Get-ExclusionText {
+function Get-ExclusionMessage {
+    # What a policy leaves out, to read on inside the line about the policy:
+    # 'excludes 1 user, 2 groups'. Each kind is an entry with its plural forms.
     param($Summary)
 
     $parts = @()
-    if ($Summary.ExcludedUsers -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedUsers) -One 'user' -Many 'users') }
-    if ($Summary.ExcludedGroups -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedGroups) -One 'group' -Many 'groups') }
-    if ($Summary.ExcludedRoles -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedRoles) -One 'admin role' -Many 'admin roles') }
-    if ($Summary.ExcludedApps -gt 0) { $parts += (Get-CountText -Count ([int]$Summary.ExcludedApps) -One 'application' -Many 'applications') }
-    if ($Summary.ExcludesGuests) { $parts += 'guests or external users' }
+    if ($Summary.ExcludedUsers -gt 0) { $parts += Get-Message -Id 'a.excluded.users' -Value ([int]$Summary.ExcludedUsers) -Count ([int]$Summary.ExcludedUsers) }
+    if ($Summary.ExcludedGroups -gt 0) { $parts += Get-Message -Id 'a.excluded.groups' -Value ([int]$Summary.ExcludedGroups) -Count ([int]$Summary.ExcludedGroups) }
+    if ($Summary.ExcludedRoles -gt 0) { $parts += Get-Message -Id 'a.excluded.roles' -Value ([int]$Summary.ExcludedRoles) -Count ([int]$Summary.ExcludedRoles) }
+    if ($Summary.ExcludedApps -gt 0) { $parts += Get-Message -Id 'a.excluded.apps' -Value ([int]$Summary.ExcludedApps) -Count ([int]$Summary.ExcludedApps) }
+    if ($Summary.ExcludesGuests) { $parts += Get-Message -Id 'a.excluded.guests' }
     if ($parts.Count -eq 0) {
-        return 'no exclusions'
+        return (Get-Message -Id 'a.excludes.none')
     }
-    return 'excludes ' + ($parts -join ', ')
+    return (Get-Message -Id 'a.excludes' -Value (ConvertTo-ListValue -Item $parts -Join comma))
 }
 
+function Get-ExclusionText {
+    # The same in words, in the language in use.
+    param($Summary)
+
+    return (ConvertTo-MessageText -Message (Get-ExclusionMessage -Summary $Summary))
+}
 function Test-UserExcludedFromPolicy {
     param($Policy, [string]$UserId, $GroupMember)
 
@@ -391,56 +412,56 @@ function Test-CheckA1 {
     $blocked = @($userRows | Where-Object { $_.accountEnabled -eq $false })
     $usable = $count - $blocked.Count
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $evidence = @()
     if ($blocked.Count -gt 0) {
-        $evidence.Add("Users holding Global Administrator: $count. Of these, able to sign in: $usable. Sign-in blocked: $($blocked.Count).")
+        $evidence += Get-Message -Id 'a1.count.blocked' -Value $count, $usable, $blocked.Count
     }
     else {
-        $evidence.Add("Users holding Global Administrator: $count.")
+        $evidence += Get-Message -Id 'a1.count' -Value $count
     }
-    foreach ($row in $userRows) { $evidence.Add((Get-PrincipalText $row)) }
+    foreach ($row in $userRows) { $evidence += Get-PrincipalMessage -Row $row }
     if ($otherRows.Count -gt 0) {
-        $evidence.Add("Other principals holding Global Administrator: $($otherRows.Count).")
-        foreach ($row in $otherRows) { $evidence.Add((Get-PrincipalText $row)) }
+        $evidence += Get-Message -Id 'a1.others' -Value $otherRows.Count
+        foreach ($row in $otherRows) { $evidence += Get-PrincipalMessage -Row $row }
     }
     if ($section.data.eligibleRead -ne $true) {
-        $evidence.Add((Get-EligibleEvidenceLine $section.data))
+        $evidence += Get-EligibleEvidenceLine $section.data
     }
     if (Test-ReaderHoldsGlobalAdmin -Snapshot $Snapshot) {
-        $evidence.Add("The account that made this read, $(([string]$Snapshot.signedInAs).Trim()), is one of these Global Administrators. The read needs only read access. The Global Reader role is enough.")
+        $evidence += Get-Message -Id 'a1.reader' -Value (ConvertTo-LtrValue -Text ([string]$Snapshot.signedInAs).Trim())
     }
 
-    $range = "$($script:GlobalAdminMinimum) to $($script:GlobalAdminMaximum)"
-    $confirm = ''
+    # Every finding names the range the tool uses, from the lower to the upper number.
+    $range = @($script:GlobalAdminMinimum, $script:GlobalAdminMaximum)
+    $confirm = $null
     if ($count -lt $script:GlobalAdminMinimum) {
         $status = 'Fail'
-        $detail = "Fewer than $($script:GlobalAdminMinimum) users hold Global Administrator. Losing one account could lock the business out. The tool uses the range $range, as in the related CIS recommendation."
+        $detail = Get-Message -Id 'a1.fail.few' -Value $range
     }
     elseif ($usable -lt $script:GlobalAdminMinimum) {
         $status = 'Fail'
-        $detail = "Fewer than $($script:GlobalAdminMinimum) of the users who hold Global Administrator can sign in. Losing one account could lock the business out. An account that is blocked from signing in does not count. The tool uses the range $range, as in the related CIS recommendation."
+        $detail = Get-Message -Id 'a1.fail.fewUsable' -Value $range
     }
     elseif ($count -gt $script:GlobalAdminMaximum) {
         $status = 'Fail'
-        $detail = "More than $($script:GlobalAdminMaximum) users hold Global Administrator. Each extra one is another way in. The tool uses the range $range, as in the related CIS recommendation."
+        $detail = Get-Message -Id 'a1.fail.many' -Value $range
     }
     elseif ($otherRows.Count -gt 0 -or $guests.Count -gt 0) {
         $status = 'Warning'
-        $detail = "The number of users is within the range $range. A guest, an application or a principal the tool could not identify also holds the role. Review each one."
+        $detail = Get-Message -Id 'a1.warning.others' -Value $range
     }
     elseif ($blocked.Count -gt 0) {
         $status = 'Warning'
-        $detail = "The number of users is within the range $range, but an account that is blocked from signing in still holds the role. Remove the role from an account that is no longer used."
+        $detail = Get-Message -Id 'a1.warning.blocked' -Value $range
     }
     else {
         $status = 'Pass'
-        $detail = "The number of users is within the range $range."
-        $confirm = 'The tool cannot tell whether each person should hold the role. Review the list with the business.'
+        $detail = Get-Message -Id 'a1.pass' -Value $range
+        $confirm = Get-Message -Id 'a1.pass.confirm'
     }
 
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence (Get-EligibleLicenceNote $section.data)
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm -Licence (Get-EligibleLicenceNote $section.data)
 }
-
 function Test-CheckA2 {
     param($Snapshot, $Definition)
 
@@ -457,44 +478,43 @@ function Test-CheckA2 {
     $serviceRows = @($allRows | Where-Object { Test-IsMicrosoftServiceRow -Row $_ -Index $index })
     $rows = @($allRows | Where-Object { -not (Test-IsMicrosoftServiceRow -Row $_ -Index $index) })
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $evidence = @()
     $roleGroups = @($rows | Group-Object -Property { Get-RoleNameText $_ } | Sort-Object -Property Name)
-    $evidence.Add("Other admin roles held by people, groups or applications of this tenant: $($roleGroups.Count). Assignments: $($rows.Count).")
+    $evidence += Get-Message -Id 'a2.count' -Value $roleGroups.Count, $rows.Count
     foreach ($group in $roleGroups) {
-        $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { Get-PrincipalText $_ })
-        $evidence.Add("$($group.Name): $($holders -join '; ')")
+        $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { Get-PrincipalMessage -Row $_ })
+        $evidence += Get-Message -Id 'a2.role' -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
     }
     if ($serviceRows.Count -gt 0) {
-        $evidence.Add("Roles held by Microsoft's own services: $($serviceRows.Count). Microsoft sets these up so that its services work. They are not counted above.")
+        $evidence += Get-Message -Id 'a2.services' -Value $serviceRows.Count
         foreach ($group in @($serviceRows | Group-Object -Property { Get-RoleNameText $_ } | Sort-Object -Property Name)) {
-            $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { $name = [string]$_.principalDisplayName; if ($name.Trim() -eq '') { $name = 'a Microsoft service with no name' }; $name })
-            $evidence.Add("$($group.Name): $($holders -join '; ') [Microsoft service]")
+            $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { $name = [string]$_.principalDisplayName; if ($name.Trim() -eq '') { Get-Message -Id 'a2.serviceNoName' } else { $name } })
+            $evidence += Get-Message -Id 'a2.serviceRole' -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
         }
     }
     if ($section.data.eligibleRead -ne $true) {
-        $evidence.Add((Get-EligibleEvidenceLine $section.data))
+        $evidence += Get-EligibleEvidenceLine $section.data
     }
 
     $flagged = @($rows | Where-Object { $_.userType -eq 'Guest' -or $_.principalType -eq 'unknown' })
     if ($flagged.Count -gt 0) {
         $status = 'Warning'
-        $detail = 'A guest, or a principal the tool could not identify, holds an admin role. Review these first.'
-        $confirm = 'The tool cannot tell whether a role is still needed. A person must confirm each one.'
+        $detail = Get-Message -Id 'a2.warning.detail'
+        $confirm = Get-Message -Id 'a2.warning.confirm'
     }
     elseif ($rows.Count -eq 0) {
         $status = 'Manual'
-        $detail = 'The tool found no admin role other than Global Administrator held by a person, a group or an application of this tenant.'
-        $confirm = 'Confirm that this is what the business expects.'
+        $detail = Get-Message -Id 'a2.none.detail'
+        $confirm = Get-Message -Id 'a2.none.confirm'
     }
     else {
         $status = 'Manual'
-        $detail = 'The tool lists the roles.'
-        $confirm = 'The tool cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.'
+        $detail = Get-Message -Id 'a2.manual.detail'
+        $confirm = Get-Message -Id 'a2.manual.confirm'
     }
 
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence (Get-EligibleLicenceNote $section.data)
-}
-function Test-CheckA3 {
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm -Licence (Get-EligibleLicenceNote $section.data)
+}function Test-CheckA3 {
     param($Snapshot, $Definition)
 
     $partnerSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'partnerAccess'
@@ -503,36 +523,35 @@ function Test-CheckA3 {
         return Get-NotAvailableResult -Definition $Definition -Section $partnerSection -WhatId 'notAvailable.partner'
     }
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $evidence = @()
     $found = 0
 
     if (Test-SectionOk $partnerSection) {
         $providers = @(Get-ItemList $partnerSection.data.serviceProviders)
-        $evidence.Add("Cross-tenant partners marked as a service provider: $($providers.Count).")
-        foreach ($provider in $providers) { $evidence.Add("Service provider tenant: $($provider.tenantId)") }
+        $evidence += Get-Message -Id 'a3.providers' -Value $providers.Count
+        foreach ($provider in $providers) { $evidence += Get-Message -Id 'a3.provider' -Value (ConvertTo-LtrValue -Text ([string]$provider.tenantId)) }
         $found += $providers.Count
     }
     else {
-        $evidence.Add("Cross-tenant partner settings were not read. $(Get-SectionReasonText $partnerSection)")
+        $evidence += Get-Message -Id 'a3.partnerNotRead' -Value (Get-SectionProblem -Section $partnerSection).Message
     }
 
     if (Test-SectionOk $roleSection) {
         $unknown = @(Get-ItemList $roleSection.data.assignments | Where-Object { $_.principalType -eq 'unknown' })
-        $evidence.Add("Role assignments held by a principal that is not in this tenant: $($unknown.Count).")
-        foreach ($row in $unknown) { $evidence.Add("$(Get-RoleNameText $row): held by a principal with the ID $($row.principalId).") }
+        $evidence += Get-Message -Id 'a3.unknown' -Value $unknown.Count
+        foreach ($row in $unknown) { $evidence += Get-Message -Id 'a3.unknownRow' -Value (Get-RoleNameMessage -Row $row), (ConvertTo-LtrValue -Text ([string]$row.principalId)) }
         $found += $unknown.Count
     }
     else {
-        $evidence.Add("Role assignments were not read. $(Get-SectionReasonText $roleSection)")
+        $evidence += Get-Message -Id 'a3.rolesNotRead' -Value (Get-SectionProblem -Section $roleSection).Message
     }
 
-    $instruction = 'The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.'
+    $instruction = Get-Message -Id 'a3.instruction'
     if ($found -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'Signs of provider access were found. Confirm that each one is justified.' -ToConfirm $instruction
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Detail (Get-Message -Id 'a3.warning') -ToConfirm $instruction
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'No sign of provider access was found in the data the tool can read. This does not show that there is none.' -ToConfirm $instruction
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'a3.manual') -ToConfirm $instruction
 }
-
 function Test-CheckA4 {
     param($Snapshot, $Definition)
 
@@ -541,25 +560,24 @@ function Test-CheckA4 {
         return Get-NotAvailableResult -Definition $Definition -Section $roleSection -WhatId 'notAvailable.roleAssignments'
     }
 
-    $closing = 'The tool cannot prove that an emergency account exists, is stored safely or has been handed to the business. Confirm this by hand. CIS recommends two such accounts.'
+    $closing = Get-Message -Id 'a4.closing'
     $rows = @(Get-ItemList $roleSection.data.assignments | Where-Object { (Test-IsGlobalAdminRow $_) -and $_.principalType -eq 'user' -and $_.assignmentType -ne 'Eligible' })
     $cloudOnly = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.onPremisesSyncEnabled -ne $true -and $_.userType -ne 'Guest' -and $_.accountEnabled -ne $false }))
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $evidence.Add("Cloud-only users with an active Global Administrator assignment: $($cloudOnly.Count).")
+    $evidence = @()
+    $evidence += Get-Message -Id 'a4.cloudOnly' -Value $cloudOnly.Count
     # The accounts that were counted, as plain facts. Nothing is judged from a name.
-    foreach ($row in $cloudOnly) { $evidence.Add((Get-PrincipalText $row)) }
+    foreach ($row in $cloudOnly) { $evidence += Get-PrincipalMessage -Row $row }
     if ($cloudOnly.Count -gt 0) {
         $onInitialDomain = @($cloudOnly | Where-Object { [string]$_.principalUpn -match '(?i)@[^@\s]+\.onmicrosoft\.com$' })
-        $evidence.Add("Of these, signing in on the tenant's onmicrosoft.com domain: $($onInitialDomain.Count).")
+        $evidence += Get-Message -Id 'a4.onInitialDomain' -Value $onInitialDomain.Count
     }
 
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $caSection)) {
-        $evidence.Add("Conditional Access policies were not read. $(Get-SectionReasonText $caSection)")
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'The tool could not look for an account that is excluded from Conditional Access.' -ToConfirm $closing
+        $evidence += Get-Message -Id 'a4.caNotRead' -Value (Get-SectionProblem -Section $caSection).Message
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'a4.caNotRead.detail') -ToConfirm $closing
     }
-
     $mfaPolicies = @(
         foreach ($policy in @(Get-ItemList $caSection.data.policies)) {
             $summary = Get-CaPolicySummary $policy
@@ -567,10 +585,9 @@ function Test-CheckA4 {
         }
     )
     if ($mfaPolicies.Count -eq 0) {
-        $evidence.Add('No enabled Conditional Access policy requires multi-factor sign-in for all users, so there is no exclusion to look for.')
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'The tool infers an emergency account from Conditional Access exclusions. That is not possible in this tenant.' -ToConfirm $closing
+        $evidence += Get-Message -Id 'a4.noPolicy'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'a4.noPolicy.detail') -ToConfirm $closing
     }
-
     $candidates = @(
         foreach ($row in $cloudOnly) {
             $excludedFromAll = $true
@@ -584,39 +601,37 @@ function Test-CheckA4 {
     )
 
     if ($candidates.Count -gt 0) {
-        $evidence.Add("Possible emergency accounts: $($candidates.Count).")
-        foreach ($row in $candidates) { $evidence.Add("Possible emergency account: $(Get-PrincipalText $row)") }
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail 'These accounts look like emergency accounts, because they are cloud-only Global Administrators excluded from the policies that require multi-factor sign-in. This is an inference, not proof. An excluded account needs strong sign-in protection of its own.' -ToConfirm $closing
+        $evidence += Get-Message -Id 'a4.candidates' -Value $candidates.Count
+        foreach ($row in $candidates) { $evidence += Get-Message -Id 'a4.candidate' -Value (Get-PrincipalMessage -Row $row) }
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'a4.candidates.detail') -ToConfirm $closing
     }
 
-    $evidence.Add('No cloud-only Global Administrator is excluded from every policy that requires multi-factor sign-in.')
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Detail 'The tool found no account that looks like an emergency account. One may exist in another form, for example protected by a passkey and not excluded from any policy.' -ToConfirm $closing
+    $evidence += Get-Message -Id 'a4.none'
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Detail (Get-Message -Id 'a4.none.detail') -ToConfirm $closing
 }
-
 function Test-CheckA5 {
     param($Snapshot, $Definition)
 
-    $licence = 'Conditional Access needs Microsoft Entra ID P1. Without it, security defaults are the option that is available.'
+    $licence = Get-Message -Id 'a5.licence'
     $defaultsSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'securityDefaults'
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $defaultsSection) -and -not (Test-SectionOk $caSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.securityDefaults' -Licence $licence
     }
 
-    $note = 'The tool does not read the older per-user multi-factor settings. Look at those by hand.'
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $note = Get-Message -Id 'a5.note'
+    $evidence = @()
 
     if (Test-SectionOk $defaultsSection) {
         if ($defaultsSection.data.isEnabled -eq $true) {
-            $evidence.Add('Security defaults are on.')
-            return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'Security defaults make every user register for multi-factor sign-in. Administrators are asked at every sign-in. Other users are asked when Microsoft judges that it is needed.' -ToConfirm $note
+            $evidence += Get-Message -Id 'a.defaults.on'
+            return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.defaults.detail') -ToConfirm $note
         }
-        $evidence.Add('Security defaults are off.')
+        $evidence += Get-Message -Id 'a.defaults.off'
     }
     else {
-        $evidence.Add("Security defaults were not read. $(Get-SectionReasonText $defaultsSection)")
+        $evidence += Get-Message -Id 'a5.defaultsNotRead' -Value (Get-SectionProblem -Section $defaultsSection).Message
     }
-
     if (-not (Test-SectionOk $caSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.conditionalAccess' -Licence $licence
     }
@@ -630,34 +645,33 @@ function Test-CheckA5 {
     $reportOnly = @($full | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
     $partial = @($mfa | Where-Object { $_.State -eq 'enabled' -and -not ($_.AllUsers -and $_.AllApps) })
 
-    $evidence.Add("Conditional Access policies read: $($summaries.Count).")
-    foreach ($summary in $enabledFull) { $evidence.Add("Enabled policy for all users and all apps: '$($summary.Name)', $(Get-ExclusionText $summary).") }
-    foreach ($summary in $reportOnly) { $evidence.Add("Report-only policy, not enforced: '$($summary.Name)'.") }
-    if ($partial.Count -gt 0) { $evidence.Add("Enabled policies that require multi-factor sign-in for some users or apps only: $($partial.Count).") }
+    $evidence += Get-Message -Id 'a5.policiesRead' -Value $summaries.Count
+    foreach ($summary in $enabledFull) { $evidence += Get-Message -Id 'a5.enabledFull' -Value ([string]$summary.Name), (Get-ExclusionMessage -Summary $summary) }
+    foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a5.reportOnly' -Value ([string]$summary.Name) }
+    if ($partial.Count -gt 0) { $evidence += Get-Message -Id 'a5.partial' -Value $partial.Count }
     foreach ($summary in $enabledFull) {
-        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence.Add($line) }
+        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
     }
 
     if ($strict.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence.ToArray() -Licence $licence -Detail 'An enabled policy requires multi-factor sign-in for all users and all apps.' -ToConfirm "Any account left out is a gap. Review each exclusion, and confirm that it is recorded and protected in another way. $note"
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.pass.detail') -ToConfirm @((Get-Message -Id 'a5.pass.confirm'), $note)
     }
     if ($enabledFull.Count -gt 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence.ToArray() -Licence $licence -Detail "A policy requires multi-factor sign-in for all users and all apps, but it has gaps. It may exclude admin roles, applications, guests or more than $($script:PolicyExclusionMaximum) accounts, apply only in some places or on some devices, carry a condition the tool does not know, or accept another control or a single step in place of multi-factor sign-in. Review the policy." -ToConfirm $note
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.warning.detail' -Value $script:PolicyExclusionMaximum) -ToConfirm $note
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence.ToArray() -Licence $licence -Detail "Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything." -ToConfirm $note
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.fail.detail') -ToConfirm $note
 }
-
 function Test-CheckA6 {
     param($Snapshot, $Definition)
 
-    $licence = 'The registration report needs Microsoft Entra ID P1. The policy itself can be read without it.'
+    $licence = Get-Message -Id 'a6.licence'
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'authenticationMethodsPolicy'
     if (-not (Test-SectionOk $section)) {
         return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.authMethods' -Licence $licence
     }
     $methods = @(Get-ItemList $section.data.methods)
     if ($methods.Count -eq 0) {
-        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail 'The authentication methods policy was read, but it listed no methods. The check was not evaluated.'
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail (Get-Message -Id 'a6.noMethods')
     }
 
     $state = @{}
@@ -668,25 +682,24 @@ function Test-CheckA6 {
     $passkeyOn = ($state['Fido2'] -eq 'enabled')
     $migration = [string]$section.data.policyMigrationState
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $plainNames = [ordered]@{
-        Sms                    = 'Text-message codes (SMS)'
-        Voice                  = 'Voice calls'
-        MicrosoftAuthenticator = 'Microsoft Authenticator app'
-        Fido2                  = 'Passkeys (FIDO2 security keys)'
-    }
-    foreach ($name in $plainNames.Keys) {
-        $value = $state[$name]
-        if ([string]::IsNullOrWhiteSpace($value)) { $value = 'not listed' }
-        $evidence.Add("$($plainNames[$name]): $value.")
+    $evidence = @()
+    # One line for each of the four methods the check rests on. The table of
+    # strings has a whole line for each method in each state that Microsoft
+    # Graph gives, and one for a state that the tool does not know.
+    foreach ($name in @('Sms', 'Voice', 'MicrosoftAuthenticator', 'Fido2')) {
+        $value = [string]$state[$name]
+        if ([string]::IsNullOrWhiteSpace($value)) { $evidence += Get-Message -Id "a6.method.$name.notListed" }
+        elseif ($value -ceq 'enabled') { $evidence += Get-Message -Id "a6.method.$name.enabled" }
+        elseif ($value -ceq 'disabled') { $evidence += Get-Message -Id "a6.method.$name.disabled" }
+        else { $evidence += Get-Message -Id "a6.method.$name.other" -Value (ConvertTo-LtrValue -Text $value) }
     }
     # Microsoft is moving the method settings from two older places into this policy.
     switch ($migration) {
-        'preMigration' { $evidence.Add('Move from the older method settings: not started. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there.') }
-        'migrationInProgress' { $evidence.Add('Move from the older method settings: in progress. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there.') }
-        'migrationComplete' { $evidence.Add('Move from the older method settings: complete. Only this policy decides which methods are allowed.') }
+        'preMigration' { $evidence += Get-Message -Id 'a6.move.notStarted' }
+        'migrationInProgress' { $evidence += Get-Message -Id 'a6.move.inProgress' }
+        'migrationComplete' { $evidence += Get-Message -Id 'a6.move.complete' }
         '' { }
-        default { $evidence.Add('Move from the older method settings: the tool does not know the state that was read, so treat the move as not complete.') }
+        default { $evidence += Get-Message -Id 'a6.move.unknown' }
     }
 
     $registration = Get-SnapshotSection -Snapshot $Snapshot -Name 'userRegistrationDetails'
@@ -694,78 +707,78 @@ function Test-CheckA6 {
         # A newer snapshot holds two counts. An older one holds a line for each user.
         $details = @(Get-ItemList $registration.data)
         if ($details.Count -eq 1 -and $null -ne $details[0].userCount) {
-            $evidence.Add("Users with a mobile phone registered as a sign-in method: $([int]$details[0].mobilePhoneCount) of $([int]$details[0].userCount).")
+            $evidence += Get-Message -Id 'a6.phones' -Value ([int]$details[0].mobilePhoneCount), ([int]$details[0].userCount)
         }
         else {
             $withPhone = @($details | Where-Object { @(Get-ItemList $_.methodsRegistered) -contains 'mobilePhone' })
-            $evidence.Add("Users with a mobile phone registered as a sign-in method: $($withPhone.Count) of $($details.Count).")
+            $evidence += Get-Message -Id 'a6.phones' -Value $withPhone.Count, $details.Count
         }
     }
     else {
-        $evidence.Add("The registration report was not read. $(Get-SectionReasonText $registration)")
+        $evidence += Get-Message -Id 'a6.registrationNotRead' -Value (Get-SectionProblem -Section $registration).Message
     }
 
     $migrationOpen = (-not [string]::IsNullOrWhiteSpace($migration) -and $migration -ne 'migrationComplete')
     if ($smsOn) {
         $status = 'Fail'
-        $detail = 'Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, so that nobody is locked out, then switch text messages off.'
+        $detail = Get-Message -Id 'a6.fail.sms'
     }
     elseif (-not $authenticatorOn -and -not $passkeyOn) {
         $status = 'Fail'
-        $detail = 'Neither the authenticator app nor passkeys are enabled in the authentication methods policy.'
+        $detail = Get-Message -Id 'a6.fail.none'
     }
     elseif ($voiceOn -or $migrationOpen) {
         $status = 'Warning'
-        $detail = 'Text-message codes are off and a stronger method is on. Voice calls are still enabled, or the move from the older method settings is not complete, so a weaker method may still be allowed elsewhere. Review both.'
+        $detail = Get-Message -Id 'a6.warning'
     }
     else {
         $status = 'Pass'
-        $detail = 'Text-message codes are off, and an authenticator app or passkey is on. Authenticator codes and prompts can still be shared or approved by mistake. Passkeys resist fake sign-in pages.'
+        $detail = Get-Message -Id 'a6.pass'
     }
 
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -Licence $licence
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -Licence $licence
 }
-
 function Test-CheckA7 {
     param($Snapshot, $Definition)
 
-    $licence = 'Conditional Access and sign-in logs need Microsoft Entra ID P1. Without it, security defaults block older sign-in methods.'
+    $licence = Get-Message -Id 'a7.licence'
     $defaultsSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'securityDefaults'
     $caSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'conditionalAccess'
     if (-not (Test-SectionOk $defaultsSection) -and -not (Test-SectionOk $caSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.securityDefaults' -Licence $licence
     }
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
+    $evidence = @()
     # What the sign-in logs add. It goes last, after the setting that the status rests on.
     $successfulLegacy = 0
-    $logLine = ''
+    $logLine = $null
     $signInSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'signIns'
     if (Test-SectionOk $signInSection) {
         $legacy = @(Get-LegacySignIn $signInSection.data)
         $successfulLegacy = @($legacy | Where-Object { [string]$_.errorCode -eq '0' }).Count
-        $logLine = "Interactive sign-ins with an older method in the logs read: $($legacy.Count), of which successful: $successfulLegacy. Sign-ins that are not interactive are not read."
         if ($signInSection.data.truncated -eq $true) {
-            $logLine = "$logLine The read stopped at the item limit, so the period is not complete, and an older sign-in may be missing."
+            $logLine = Get-Message -Id 'a7.log.truncated' -Value $legacy.Count, $successfulLegacy
+        }
+        else {
+            $logLine = Get-Message -Id 'a7.log' -Value $legacy.Count, $successfulLegacy
         }
     }
     else {
-        $logLine = "Sign-in logs were not read, so the tool could not look for sign-ins with an older method. $(Get-SectionReasonText $signInSection)"
+        $logLine = Get-Message -Id 'a7.logNotRead' -Value (Get-SectionProblem -Section $signInSection).Message
     }
 
     $status = $null
-    $detail = ''
-    $confirm = ''
+    $detail = $null
+    $confirm = $null
     if ((Test-SectionOk $defaultsSection) -and $defaultsSection.data.isEnabled -eq $true) {
-        $evidence.Add('Security defaults are on.')
+        $evidence += Get-Message -Id 'a.defaults.on'
         $status = 'Pass'
-        $detail = 'Security defaults block older sign-in methods.'
-    }
-    elseif (-not (Test-SectionOk $caSection)) {
+        $detail = Get-Message -Id 'a7.defaults.detail'
+    }    elseif (-not (Test-SectionOk $caSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.conditionalAccess' -Licence $licence
     }
     else {
-        if (Test-SectionOk $defaultsSection) { $evidence.Add('Security defaults are off.') }
+        if (Test-SectionOk $defaultsSection) { $evidence += Get-Message -Id 'a.defaults.off' }
         $summaries = @(Get-ItemList $caSection.data.policies | ForEach-Object { Get-CaPolicySummary $_ })
         $blocking = @($summaries | Where-Object {
                 $_.Blocks -and $_.AllUsers -and $_.AllApps -and (($_.ClientAppTypes -contains 'exchangeActiveSync') -or ($_.ClientAppTypes -contains 'other'))
@@ -776,41 +789,43 @@ function Test-CheckA7 {
         $members = $caSection.data.excludedGroupMembers
         $loose = @($enabled | Where-Object { $_.Scoped -or $_.ExcludedRoles -gt 0 -or $_.ExcludedApps -gt 0 -or $_.ExcludesGuests -or @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -gt 0 })
 
-        foreach ($summary in $enabled) { $evidence.Add("Enabled blocking policy: '$($summary.Name)', client types $($summary.ClientAppTypes -join ', '), $(Get-ExclusionText $summary).") }
-        foreach ($summary in $reportOnly) { $evidence.Add("Report-only blocking policy, not enforced: '$($summary.Name)'.") }
         foreach ($summary in $enabled) {
-            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence.Add($line) }
+            $types = ConvertTo-ListValue -Item @($summary.ClientAppTypes | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
+            $evidence += Get-Message -Id 'a7.enabled' -Value ([string]$summary.Name), $types, (Get-ExclusionMessage -Summary $summary)
+        }
+        foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a7.reportOnly' -Value ([string]$summary.Name) }
+        foreach ($summary in $enabled) {
+            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
         }
 
         if ($covered.Count -ge 2) {
             if ($loose.Count -gt 0) {
                 $status = 'Warning'
-                $detail = 'A policy blocks older sign-in methods for all users, but it has exclusions or conditions that leave a gap. Review the policy.'
+                $detail = Get-Message -Id 'a7.warning.detail'
             }
             else {
                 $status = 'Pass'
-                $detail = 'An enabled Conditional Access policy blocks older sign-in methods for all users and all apps.'
-                $confirm = 'Review any excluded account, such as one used by an office scanner.'
+                $detail = Get-Message -Id 'a7.pass.detail'
+                $confirm = Get-Message -Id 'a7.pass.confirm'
             }
         }
         else {
             $status = 'Fail'
-            $detail = 'Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.'
+            $detail = Get-Message -Id 'a7.fail.detail'
         }
     }
 
-    $evidence.Add($logLine)
+    $evidence += $logLine
     if ($status -eq 'Pass' -and $successfulLegacy -gt 0) {
         $status = 'Warning'
-        $detail = "$detail The logs still show successful sign-ins with an older method. Find out which account and device made them."
+        $detail = @($detail, (Get-Message -Id 'a7.stillSuccessful'))
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence $licence
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm -Licence $licence
 }
-
 function Test-CheckA8 {
     param($Snapshot, $Definition)
 
-    $licence = 'Reading sign-in logs through Microsoft Graph needs Microsoft Entra ID P1 or P2. How far back the logs go depends on the licence.'
+    $licence = Get-Message -Id 'a8.licence'
     $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'signIns'
     if (-not (Test-SectionOk $section)) {
         return Get-NotAvailableResult -Definition $Definition -Section $section -WhatId 'notAvailable.signIns' -Licence $licence
@@ -821,19 +836,17 @@ function Test-CheckA8 {
     $countries = @($items | ForEach-Object { [string]$_.country } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Group-Object | Sort-Object -Property Count -Descending)
     $legacy = @(Get-LegacySignIn $section.data)
 
-    $evidence = New-Object 'System.Collections.Generic.List[string]'
-    $evidence.Add("Period requested: $(ConvertTo-IsoText $section.data.from) to $(ConvertTo-IsoText $section.data.to).")
-    $evidence.Add("Interactive sign-ins read: $($items.Count). Failed: $($failed.Count).")
+    $evidence = @()
+    $evidence += Get-Message -Id 'a8.period' -Value (ConvertTo-LtrValue -Text ([string](ConvertTo-IsoText $section.data.from))), (ConvertTo-LtrValue -Text ([string](ConvertTo-IsoText $section.data.to)))
+    $evidence += Get-Message -Id 'a8.read' -Value $items.Count, $failed.Count
     if ($section.data.truncated -eq $true) {
-        $evidence.Add('The read stopped at the item limit, so the period is not complete.')
+        $evidence += Get-Message -Id 'a8.truncated'
     }
     if ($countries.Count -gt 0) {
-        $countryText = @($countries | Select-Object -First 15 | ForEach-Object { "$($_.Name) ($($_.Count))" }) -join ', '
-        $evidence.Add("Countries seen: $countryText.")
+        $seen = @($countries | Select-Object -First 15 | ForEach-Object { Get-Message -Id 'a8.country' -Value ([string]$_.Name), ([int]$_.Count) })
+        $evidence += Get-Message -Id 'a8.countries' -Value (ConvertTo-ListValue -Item $seen -Join comma)
     }
-    $evidence.Add("Sign-ins with an older method: $($legacy.Count).")
+    $evidence += Get-Message -Id 'a8.legacy' -Value $legacy.Count
 
-    $detail = 'The tool gives a summary of interactive sign-ins only.'
-    $confirm = 'A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.'
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence.ToArray() -Detail $detail -ToConfirm $confirm -Licence $licence
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'a8.detail') -ToConfirm (Get-Message -Id 'a8.confirm') -Licence $licence
 }
