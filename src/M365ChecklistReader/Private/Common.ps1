@@ -234,13 +234,13 @@ function ConvertTo-CheckResult {
     }
 
     # A line is never cut short. A cut line can end in the middle of a name.
-    $facts = New-Object 'System.Collections.Generic.List[string]'
-    $factMessages = New-Object 'System.Collections.Generic.List[object]'
+    $facts = @()
+    $factMessages = @()
     foreach ($line in @(ConvertTo-CleanMessage -Message $Evidence)) {
         $text = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $line) -KeepIsolate
         if ([string]::IsNullOrWhiteSpace($text)) { continue }
-        $facts.Add($text)
-        $factMessages.Add($line)
+        $facts += $text
+        $factMessages += $line
     }
     $groupTitle = (Get-ChecklistData).Groups[$Definition.Group]
     $findingMessages = @(ConvertTo-CleanMessage -Message $Detail)
@@ -270,7 +270,7 @@ function ConvertTo-CheckResult {
         GroupTitle   = [string]$groupTitle
         Title        = [string]$Definition.Title
         Status       = $Status
-        Evidence     = $facts.ToArray()
+        Evidence     = $facts
         Detail       = ("$finding $confirm").Trim()
         CisReference = [string]$Definition.CisReference
         Licence      = (ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $licenceMessages) -KeepIsolate)
@@ -290,7 +290,7 @@ function ConvertTo-CheckResult {
             NextStep    = $nextMessage
             Finding     = $findingMessages
             ToConfirm   = $confirmMessages
-            Evidence    = $factMessages.ToArray()
+            Evidence    = $factMessages
             Licence     = $licenceMessages
         }
     }

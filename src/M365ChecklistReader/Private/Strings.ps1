@@ -86,6 +86,9 @@ function Get-StringTable {
     # languages are read, from the module's own Data\Strings folder.
     param([string]$Language = $script:Language)
 
+    # The usual case first: a known code whose table is already read.
+    $ready = $script:StringTableCache[$Language]
+    if ($null -ne $ready) { return $ready }
     $code = [string](Get-LanguageInfo -Language $Language).Code
     if ($script:StringTableCache.ContainsKey($code)) {
         return $script:StringTableCache[$code]
@@ -157,14 +160,24 @@ function Get-Text {
         [string]$Language = $script:Language
     )
 
-    $entry = Get-TextEntry -Id $Id -Language $Language
+    $entry = (Get-StringTable -Language $Language)[$Id]
+    if ($null -eq $entry) { $entry = Get-TextEntry -Id $Id -Language $Language }
     if ($entry -is [hashtable]) {
         $category = 'other'
         if ($null -ne $Count) { $category = Get-PluralCategory -Count ([int]$Count) -Language $Language }
         if (-not $entry.ContainsKey($category)) { $category = 'other' }
         $entry = $entry[$category]
     }
-    $values = @(Get-ItemList $Value | ForEach-Object { ConvertTo-TextValue -Value $_ -Language $Language })
+    # A value that is null is left out, as it always was. Get-Message keeps the
+    # place of one.
+    $values = @(
+        foreach ($item in $Value) {
+            if ($null -eq $item) { continue }
+            if ($item -is [string]) { $item }
+            elseif ($item -is [ValueType]) { [string]$item }
+            else { ConvertTo-TextValue -Value $item -Language $Language }
+        }
+    )
     # Always formatted, so that a brace is written the same way in every entry.
     return ([string]$entry -f $values)
 }
@@ -271,15 +284,18 @@ function Get-Message {
         [AllowNull()][object]$Count = $null
     )
 
-    $values = New-Object 'System.Collections.Generic.List[object]'
-    foreach ($item in @($Value)) {
-        if ($null -eq $item) { $values.Add('') }
-        elseif ($item.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') { $values.Add([pscustomobject][ordered]@{ ltr = [string]$item.Text }) }
-        elseif ($item -is [datetime]) { $values.Add([pscustomobject][ordered]@{ date = $item.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture) }) }
-        elseif ($item -is [bool]) { $values.Add([string]$item) }
-        else { $values.Add($item) }
-    }
-    $message = [ordered]@{ id = $Id; values = $values.ToArray() }
+    $values = @(
+        foreach ($item in $Value) {
+            if ($null -eq $item) { '' }
+            elseif ($item -is [string] -or $item -is [int]) { $item }
+            elseif ($item -is [datetime]) { [pscustomobject][ordered]@{ date = $item.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture) } }
+            elseif ($item -is [bool]) { [string]$item }
+            elseif ($item -is [ValueType]) { $item }
+            elseif ($item.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') { [pscustomobject][ordered]@{ ltr = [string]$item.Text } }
+            else { , $item }
+        }
+    )
+    $message = [ordered]@{ id = $Id; values = $values }
     if ($null -ne $Count) { $message['count'] = [int]$Count }
     return [pscustomobject]$message
 }
@@ -334,8 +350,9 @@ function ConvertTo-MessageText {
     # Several messages are several sentences, with a space between them.
     param([AllowNull()]$Message, [string]$Language = $script:Language)
 
-    $parts = New-Object 'System.Collections.Generic.List[string]'
-    foreach ($item in @(Get-ItemList $Message)) {
+    $parts = @()
+    foreach ($item in $Message) {
+        if ($null -eq $item) { continue }
         $text = ''
         if (Test-IsMessage -Value $item) {
             $values = @(foreach ($value in @($item.values)) { , (ConvertTo-MessageValue -Value $value -Language $Language) })
@@ -346,9 +363,9 @@ function ConvertTo-MessageText {
         else {
             $text = [string]$item
         }
-        if (-not [string]::IsNullOrWhiteSpace($text)) { $parts.Add($text.Trim()) }
+        if (-not [string]::IsNullOrWhiteSpace($text)) { $parts += $text.Trim() }
     }
-    return ($parts.ToArray() -join ' ')
+    return ($parts -join ' ')
 }
 
 function Get-MessageId {
