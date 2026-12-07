@@ -8,66 +8,80 @@
 <title>Microsoft 365 checklist report: Example Supplies Ltd</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#F6F7F5;color:#16202A;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif;font-size:1rem;line-height:1.5}
-main{max-width:64rem;margin:0 auto;padding:2rem 1.5rem 1.5rem}
+body{margin:0;background:#F5F5F7;color:#1D1D1F;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif;font-size:1rem;line-height:1.5}
+main{max-width:60rem;margin:0 auto;padding:2.5rem 1.5rem 1.5rem}
 h1,h2,p.headline,ul.counts strong{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,Arial,sans-serif}
 h1{font-size:2rem;line-height:1.15;margin:0 0 .25rem;font-weight:600}
 h2{font-size:1.375rem;line-height:1.25;margin:2.5rem 0 .75rem;font-weight:600}
 section.card h2{font-size:1.25rem;margin-top:0}
 h3{font-size:1.0625rem;line-height:1.35;margin:0 0 .5rem;font-weight:600}
-h4{font-size:.875rem;line-height:1.35;margin:1rem 0 .25rem;font-weight:600;color:#5C6B78}
+h4{font-size:.875rem;line-height:1.35;margin:1rem 0 .25rem;font-weight:600;color:#636368}
 p{margin:.4rem 0}
-a{color:#6E1624;text-decoration:underline;text-underline-offset:2px}
-a:hover{color:#8E1F2F}
-a:focus-visible{outline:2px solid #0B6E8A;outline-offset:2px;border-radius:4px}
-article:target,section:target,tr:target{outline:2px solid #0B6E8A;outline-offset:2px}
-header.top p{color:#5C6B78;margin:0 0 1.25rem}
-section.card,article.check{background:#FFFFFF;border:1px solid #C9D0D6;border-radius:12px;padding:1.25rem 1.5rem;margin:1rem 0}
+a{color:#A3202F;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:#861A26}
+ul.first a,td a{color:#1D1D1F;text-decoration-color:#808085}
+ul.first a:hover,td a:hover{color:#A3202F;text-decoration-color:#A3202F}
+a:focus-visible{outline:3px solid #A3202F;outline-offset:2px;border-radius:6px}
+article:target,section:target,tr:target{outline:2px solid #A3202F;outline-offset:2px}
+header.top p{color:#636368;margin:0 0 1.25rem}
+section.card,article.check{background:#FFFFFF;border:1px solid #E3E3E8;border-radius:10px;padding:1.25rem 1.5rem;margin:1rem 0}
 article.check{scroll-margin-top:1rem}
 section.plain p{margin:.5rem 0;font-size:1.0625rem}
 section.plain p:first-of-type{font-weight:600}
-section.notice{border-inline-start:4px solid #8E1F2F}
-dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:0}
-dl.facts dt{color:#5C6B78}
-dl.facts dd{margin:0;overflow-wrap:anywhere}
+svg.glyph{vertical-align:-.15em;margin-inline-end:.5rem}
+svg.g-info{fill:#636368}
+svg.g-warning{fill:#C26A00}
+dl.facts{display:grid;grid-template-columns:max-content 1fr;margin:0}
+dl.facts dt,dl.facts dd{margin:0;padding:.45rem 0;border-top:1px solid #E3E3E8}
+dl.facts dt{color:#636368;padding-inline-end:1.5rem}
+dl.facts dd{overflow-wrap:anywhere}
+dl.facts dt:first-of-type,dl.facts dt:first-of-type+dd{border-top:0;padding-top:0}
 p.headline{font-size:1.25rem;line-height:1.3;font-weight:600;margin:0 0 1rem}
-ul.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin:0;padding:0;list-style:none}
-ul.counts li{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;border:1px solid #C9D0D6;border-radius:8px;padding:.5rem .75rem .65rem;background:#F6F7F5}
+ul.counts{display:flex;flex-wrap:wrap;gap:1rem 2.75rem;margin:0;padding:0;list-style:none}
+ul.counts li{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem}
 ul.counts strong{font-size:1.75rem;line-height:1.1;font-weight:600}
 ul.first{margin:.5rem 0 0;padding:0;list-style:none}
-ul.first li{padding:.6rem 0;border-top:1px solid #C9D0D6}
+ul.first li{padding:.6rem 0;border-top:1px solid #E3E3E8}
 ul.first li:first-child{border-top:0}
-ul.first span.tag{margin-inline-end:.5rem}
+ul.first span.tag{margin-inline-end:.6rem}
 ul.first p{margin:.2rem 0 0}
 h3.also{margin:1.25rem 0 0}
-caption{caption-side:top;text-align:start;padding:.5rem .75rem;font-size:.875rem;color:#5C6B78}
+caption{caption-side:top;text-align:start;padding:0 0 .5rem;font-size:.875rem;color:#636368}
 ul.evidence ul{margin:.15rem 0 .3rem;padding-inline-start:1.25rem}
-span.tag{display:inline-flex;align-items:center;gap:.35rem;padding-block:.1rem .15rem;padding-inline:.5rem .55rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}
-span.tag svg{flex:none;fill:currentColor}
-span.s-Fail{color:#96470F;background:#F6EEE9}
-span.s-Warning{color:#8A5A00;background:#F4F0E8}
-span.s-Error{color:#6E1624;background:#F2EAEB}
-span.s-NotAvailable{color:#5C6B78;background:#F0F2F3}
-span.s-Manual{color:#0B6E8A;background:#E9F2F4}
-span.s-Pass{color:#1D5FA3;background:#EBF1F7}
+span.tag{display:inline-block;font-weight:600;white-space:nowrap}
+span.tag svg{vertical-align:-.15em;margin-inline-end:.4rem}
+span.s-Fail{color:#C4271F}
+span.s-Fail svg{fill:#E0342B}
+span.s-Warning{color:#8F4E00}
+span.s-Warning svg{fill:#C26A00}
+span.s-Error{color:#3A3A3C}
+span.s-Error svg{fill:#3A3A3C}
+span.s-NotAvailable{color:#5E5E63}
+span.s-NotAvailable svg{fill:#7C7C82}
+span.s-Manual{color:#0A5BC4}
+span.s-Manual svg{fill:#0A72E0}
+span.s-Pass{color:#176F30}
+span.s-Pass svg{fill:#248F42}
 span.label{font-weight:600}
-div.wide{overflow-x:auto;margin:.75rem 0;border:1px solid #C9D0D6;border-radius:8px;background:#FFFFFF}
+div.wide{overflow-x:auto;margin:.75rem 0}
 table{border-collapse:collapse;width:100%}
-th,td{border:0;border-top:1px solid #C9D0D6;padding:.5rem .75rem;text-align:start;vertical-align:top}
-th+th,th+td,td+td{border-inline-start:1px solid #C9D0D6}
-thead th{border-top:0;font-size:.875rem}
-thead th{background:#F6F7F5;font-weight:600}
+th,td{border:0;border-top:1px solid #E3E3E8;padding:.55rem .75rem;text-align:start;vertical-align:top}
+th:first-child,td:first-child{padding-inline-start:0}
+th:last-child,td:last-child{padding-inline-end:0}
+thead th{border-top:0;font-size:.875rem;font-weight:600;color:#636368}
 tbody th{font-weight:600}
 tbody th span.tag{margin-top:.3rem}
 td.num,th.num{text-align:end;white-space:nowrap}
 td.status{white-space:nowrap}
+table.signoff{border-bottom:1px solid #E3E3E8}
+table.signoff th+th,table.signoff th+td,table.signoff td+td{border-inline-start:1px solid #E3E3E8}
 div.status-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem .75rem;margin:.25rem 0 .5rem}
 div.status-line p{flex:1 1 22rem;margin:0}
 ul.evidence{margin:.25rem 0 0;padding-inline-start:1.25rem}
 ul.evidence li{overflow-wrap:anywhere;margin:.15rem 0}
-ul.meta{color:#5C6B78;font-size:.875rem;margin:.9rem 0 0;padding:.75rem 0 0;border-top:1px solid #C9D0D6;list-style:none}
+ul.meta{color:#636368;font-size:.875rem;margin:.9rem 0 0;padding:.75rem 0 0;border-top:1px solid #E3E3E8;list-style:none}
 p.back{font-size:.875rem;margin:.75rem 0 0}
-p.small,span.small{color:#5C6B78;font-size:.875rem}
+p.small,span.small{color:#636368;font-size:.875rem}
 table.apps{table-layout:fixed;min-width:52rem}
 table.apps thead th:nth-child(1){width:17%}
 table.apps thead th:nth-child(2){width:10%}
@@ -78,7 +92,7 @@ table.apps th,table.apps td{font-size:.875rem;overflow-wrap:anywhere}
 table.apps th span.small{font-weight:400;font-size:inherit}
 table.apps td p{margin:0 0 .3rem}
 table.signoff td.fill{min-width:7rem;height:3.5rem}
-footer.foot{max-width:64rem;margin:0 auto;padding:.5rem 1.5rem 3rem;display:flex;align-items:center;gap:.6rem;color:#5C6B78;font-size:.875rem}
+footer.foot{max-width:60rem;margin:0 auto;padding:.5rem 1.5rem 3rem;display:flex;align-items:center;gap:.6rem;color:#636368;font-size:.875rem}
 footer.foot svg{flex:none}
 footer.foot p{margin:0}
 path.mark-n{fill:#16202A}
@@ -87,20 +101,23 @@ path.mark-core{fill:#8E1F2F}
 @media print{
 body{background:#fff;color:#000;font-size:10pt}
 main{max-width:none;padding:0}
-section.card,article.check,ul.counts li,div.wide,table,th{background:#fff;border-color:#000}
-ul.meta,ul.first li{border-color:#000}
+section.card,article.check,div.wide,table,th{background:#fff;border-color:#000}
+ul.meta,ul.first li,dl.facts dt,dl.facts dd{border-color:#000}
 span.tag{background:#fff;color:#000}
+span.tag svg,svg.glyph{fill:#000}
 a{color:#000;text-decoration:none}
 p.back{display:none}
-header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,caption,footer.foot{color:#000}
+header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,caption,thead th,footer.foot{color:#000}
 path.mark-n,path.mark-core{fill:#000}
 footer.foot{max-width:none;padding:1rem 0 0}
 h2,h3,h4,div.status-line{break-after:avoid;page-break-after:avoid}
 tr,li,dl.facts,section.notice,div.status-line,footer.foot{break-inside:avoid;page-break-inside:avoid}
 thead{display:table-header-group}
 div.wide{overflow:visible}
+table{border:1px solid #000;font-size:9pt}
 th,td{border-color:#000;overflow-wrap:anywhere;word-break:break-word}
-table{font-size:9pt}
+th+th,th+td,td+td{border-inline-start:1px solid #000}
+th:first-child,td:first-child,th:last-child,td:last-child{padding-inline:.5rem}
 table.apps{min-width:0}
 table.apps th,table.apps td{font-size:8pt;padding:.25rem .35rem}
 table.signoff td.fill{height:1.6cm}
@@ -124,7 +141,7 @@ article:target,section:target,tr:target{outline:none}
 <p>Parts of the read were missed, so this report is not complete.</p>
 </section>
 <section class="card notice" aria-label="Privacy and limits">
-<p><span class="label">This report holds details of the tenant. Store it privately.</span></p>
+<p><svg class="glyph g-info" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M7.2,6.9 L8.8,6.9 L8.8,12 L7.2,12 Z M7.2,4 L8.8,4 L8.8,5.6 L7.2,5.6 Z" fill-rule="evenodd" /></svg><span class="label">This report holds details of the tenant. Store it privately.</span></p>
 <p>A passing report does not mean that the tenant is secure. The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.</p>
 </section>
 <section class="card" aria-labelledby="facts-title">
@@ -144,39 +161,39 @@ article:target,section:target,tr:target{outline:none}
 <h2 id="summary-title">Summary</h2>
 <p class="headline">9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.</p>
 <ul class="counts">
-<li><strong>9</strong> <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></li>
-<li><strong>6</strong> <span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></li>
-<li><strong>0</strong> <span class="tag s-Error"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z" fill-rule="evenodd" /></svg>Error</span></li>
-<li><strong>1</strong> <span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z" /></svg>Not available</span></li>
-<li><strong>8</strong> <span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></li>
-<li><strong>0</strong> <span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></li>
+<li><strong>9</strong> <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></li>
+<li><strong>6</strong> <span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></li>
+<li><strong>0</strong> <span class="tag s-Error"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.1,1 L10.9,1 L15,5.1 L15,10.9 L10.9,15 L5.1,15 L1,10.9 L1,5.1 Z M7.2,4.2 L8.8,4.2 L8.8,9.2 L7.2,9.2 Z M7.2,10.5 L8.8,10.5 L8.8,12.1 L7.2,12.1 Z" fill-rule="evenodd" /></svg>Error</span></li>
+<li><strong>1</strong> <span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M4.4,7.15 L11.6,7.15 L11.6,8.85 L4.4,8.85 Z" fill-rule="evenodd" /></svg>Not available</span></li>
+<li><strong>8</strong> <span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></li>
+<li><strong>0</strong> <span class="tag s-Pass"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z" fill-rule="evenodd" /></svg>Pass</span></li>
 </ul>
 </section>
 <section class="card" aria-labelledby="first-title">
 <h2 id="first-title">What to look at first</h2>
 <ul class="first">
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.</p></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4.</p></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Block older sign-in methods, after checking what still uses them.</p></li>
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-16">Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.</a><p>Confirm with the owner of each mailbox that the forwarding is wanted.</p></li>
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-2">Check 2 needs a look: a guest or an unidentified holder has an admin role.</a><p>Review the guest or unidentified holder of an admin role first.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Block older sign-in methods, after checking what still uses them.</p></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-16">Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.</a><p>Confirm with the owner of each mailbox that the forwarding is wanted.</p></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-2">Check 2 needs a look: a guest or an unidentified holder has an admin role.</a><p>Review the guest or unidentified holder of an admin role first.</p></li>
 </ul>
 <h3 class="also">Also needs attention</h3>
 <ul class="first">
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-3">Check 3 needs a look: there are signs that an IT provider or reseller has standing access.</a></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-6">Check 6 failed: text-message codes are still on, or no authenticator app or passkey is on.</a></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-12">Check 12 failed: users can approve new applications on their own.</a></li>
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-11">Check 11 needs a look: some applications hold broad permissions.</a></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-17">Check 17 failed: mailbox auditing is switched off for the organisation.</a></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-15">Check 15 failed: a domain has no usable DMARC record.</a></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-13">Check 13 failed: a domain has no usable SPF record.</a></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span><a href="#check-14">Check 14 failed: outgoing mail is not signed (DKIM) for a domain.</a></li>
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-18">Check 18 needs a look: an anti-phishing or link protection setting needs attention.</a></li>
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-10">Check 10 needs a look: some applications have had no sign-in for a long time.</a></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-3">Check 3 needs a look: there are signs that an IT provider or reseller has standing access.</a></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-6">Check 6 failed: text-message codes are still on, or no authenticator app or passkey is on.</a></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-12">Check 12 failed: users can approve new applications on their own.</a></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-11">Check 11 needs a look: some applications hold broad permissions.</a></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-17">Check 17 failed: mailbox auditing is switched off for the organisation.</a></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-15">Check 15 failed: a domain has no usable DMARC record.</a></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-13">Check 13 failed: a domain has no usable SPF record.</a></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-14">Check 14 failed: outgoing mail is not signed (DKIM) for a domain.</a></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-18">Check 18 needs a look: an anti-phishing or link protection setting needs attention.</a></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-10">Check 10 needs a look: some applications have had no sign-in for a long time.</a></li>
 </ul>
 </section>
 <section class="card notice" aria-labelledby="missed-title">
-<h2 id="missed-title">Parts of the read that were missed</h2>
+<h2 id="missed-title"><svg class="glyph g-warning" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Parts of the read that were missed</h2>
 <p>The report is not complete. These parts were not read, so the checks named here are missing or say less than they could.</p>
 <ul>
 <li><span class="label">Not read: the report of registered sign-in methods and sign-in logs.</span> The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed. This affects checks <a href="#check-6">6</a>, <a href="#check-7">7</a> and <a href="#check-8">8</a>.</li>
@@ -190,30 +207,30 @@ article:target,section:target,tr:target{outline:none}
 <caption>Each check with its status. The title of a check leads to its detail.</caption>
 <thead><tr><th scope="col" class="num">Check</th><th scope="col">Status</th><th scope="col">Title</th></tr></thead>
 <tbody>
-<tr><th scope="row" class="num">1</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-1">Everyone with full admin rights is listed, and cut to the people who should hold them.</a></td></tr>
-<tr><th scope="row" class="num">2</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-2">Every other admin role is listed and cut to need.</a></td></tr>
-<tr><th scope="row" class="num">3</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-3">Standing access held by an IT provider or reseller is listed, and removed where unjustified.</a></td></tr>
-<tr><th scope="row" class="num">4</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-4">An emergency account is created and handed to the business.</a></td></tr>
-<tr><th scope="row" class="num">5</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-5">Multi-factor sign-in is required for everyone.</a></td></tr>
-<tr><th scope="row" class="num">6</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-6">Text-message codes are off, and an authenticator app or passkey is on.</a></td></tr>
-<tr><th scope="row" class="num">7</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-7">Older sign-in methods that skip multi-factor are blocked.</a></td></tr>
-<tr><th scope="row" class="num">8</th><td class="status"><span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z" /></svg>Not available</span></td><td><a href="#check-8">Sign-in logs are read for the period the licence covers.</a></td></tr>
-<tr><th scope="row" class="num">9</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-9">Every registered application is listed with its permissions.</a></td></tr>
-<tr><th scope="row" class="num">10</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-10">Unused applications are removed.</a></td></tr>
-<tr><th scope="row" class="num">11</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-11">Permissions are cut to what each app uses.</a></td></tr>
-<tr><th scope="row" class="num">12</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-12">User consent to new apps is restricted.</a></td></tr>
-<tr><th scope="row" class="num">13</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-13">The domain lists which servers may send its mail (SPF).</a></td></tr>
-<tr><th scope="row" class="num">14</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-14">Outgoing mail is signed (DKIM).</a></td></tr>
-<tr><th scope="row" class="num">15</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-15">Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</a></td></tr>
-<tr><th scope="row" class="num">16</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-16">Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</a></td></tr>
-<tr><th scope="row" class="num">17</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td><a href="#check-17">A record is kept of who opens each mailbox.</a></td></tr>
-<tr><th scope="row" class="num">18</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-18">Anti-phishing and link protection are reviewed.</a></td></tr>
-<tr><th scope="row" class="num">19</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-19">Every mailbox is copied every 15 minutes to locked storage outside Microsoft.</a></td></tr>
-<tr><th scope="row" class="num">20</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-20">The storage account is in the business&#39;s name, and its country is written in the scope.</a></td></tr>
-<tr><th scope="row" class="num">21</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-21">The time that copies are kept is set, and the key that writes them cannot read or delete them.</a></td></tr>
-<tr><th scope="row" class="num">22</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-22">SharePoint and OneDrive are covered the same way.</a></td></tr>
-<tr><th scope="row" class="num">23</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-23">A daily signal and any failures are sent to an address outside Microsoft 365.</a></td></tr>
-<tr><th scope="row" class="num">24</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-24">One mailbox is restored with the business, and the date is recorded.</a></td></tr>
+<tr><th scope="row" class="num">1</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-1">Everyone with full admin rights is listed, and cut to the people who should hold them.</a></td></tr>
+<tr><th scope="row" class="num">2</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-2">Every other admin role is listed and cut to need.</a></td></tr>
+<tr><th scope="row" class="num">3</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-3">Standing access held by an IT provider or reseller is listed, and removed where unjustified.</a></td></tr>
+<tr><th scope="row" class="num">4</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-4">An emergency account is created and handed to the business.</a></td></tr>
+<tr><th scope="row" class="num">5</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-5">Multi-factor sign-in is required for everyone.</a></td></tr>
+<tr><th scope="row" class="num">6</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-6">Text-message codes are off, and an authenticator app or passkey is on.</a></td></tr>
+<tr><th scope="row" class="num">7</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-7">Older sign-in methods that skip multi-factor are blocked.</a></td></tr>
+<tr><th scope="row" class="num">8</th><td class="status"><span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M4.4,7.15 L11.6,7.15 L11.6,8.85 L4.4,8.85 Z" fill-rule="evenodd" /></svg>Not available</span></td><td><a href="#check-8">Sign-in logs are read for the period the licence covers.</a></td></tr>
+<tr><th scope="row" class="num">9</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-9">Every registered application is listed with its permissions.</a></td></tr>
+<tr><th scope="row" class="num">10</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-10">Unused applications are removed.</a></td></tr>
+<tr><th scope="row" class="num">11</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-11">Permissions are cut to what each app uses.</a></td></tr>
+<tr><th scope="row" class="num">12</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-12">User consent to new apps is restricted.</a></td></tr>
+<tr><th scope="row" class="num">13</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-13">The domain lists which servers may send its mail (SPF).</a></td></tr>
+<tr><th scope="row" class="num">14</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-14">Outgoing mail is signed (DKIM).</a></td></tr>
+<tr><th scope="row" class="num">15</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-15">Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</a></td></tr>
+<tr><th scope="row" class="num">16</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-16">Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</a></td></tr>
+<tr><th scope="row" class="num">17</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-17">A record is kept of who opens each mailbox.</a></td></tr>
+<tr><th scope="row" class="num">18</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-18">Anti-phishing and link protection are reviewed.</a></td></tr>
+<tr><th scope="row" class="num">19</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-19">Every mailbox is copied every 15 minutes to locked storage outside Microsoft.</a></td></tr>
+<tr><th scope="row" class="num">20</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-20">The storage account is in the business&#39;s name, and its country is written in the scope.</a></td></tr>
+<tr><th scope="row" class="num">21</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-21">The time that copies are kept is set, and the key that writes them cannot read or delete them.</a></td></tr>
+<tr><th scope="row" class="num">22</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-22">SharePoint and OneDrive are covered the same way.</a></td></tr>
+<tr><th scope="row" class="num">23</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-23">A daily signal and any failures are sent to an address outside Microsoft 365.</a></td></tr>
+<tr><th scope="row" class="num">24</th><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td><a href="#check-24">One mailbox is restored with the business, and the date is recorded.</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -222,12 +239,12 @@ article:target,section:target,tr:target{outline:none}
 <table>
 <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
-<tr><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span></td><td>The tool found a setting that does not meet the check.</td></tr>
-<tr><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span></td><td>The tool found something that needs a person to look at it.</td></tr>
-<tr><td class="status"><span class="tag s-Error"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,0.5 L15.5,8 L8,15.5 L0.5,8 Z M7.2,4 L8.8,4 L8.8,9 L7.2,9 Z M7.2,10.3 L8.8,10.3 L8.8,12 L7.2,12 Z" fill-rule="evenodd" /></svg>Error</span></td><td>The check could not be evaluated because of a fault in the tool. Tell the person who ran the tool.</td></tr>
-<tr><td class="status"><span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z" /></svg>Not available</span></td><td>The data could not be read, for example because of a missing permission or licence, or a skipped step.</td></tr>
-<tr><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td>The tool cannot prove this. A person must check it. Any facts the tool could read are listed.</td></tr>
-<tr><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z" /></svg>Pass</span></td><td>The part the tool can measure meets the check. Read the detail for what a person must still confirm.</td></tr>
+<tr><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td>The tool found a setting that does not meet the check.</td></tr>
+<tr><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td>The tool found something that needs a person to look at it.</td></tr>
+<tr><td class="status"><span class="tag s-Error"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.1,1 L10.9,1 L15,5.1 L15,10.9 L10.9,15 L5.1,15 L1,10.9 L1,5.1 Z M7.2,4.2 L8.8,4.2 L8.8,9.2 L7.2,9.2 Z M7.2,10.5 L8.8,10.5 L8.8,12.1 L7.2,12.1 Z" fill-rule="evenodd" /></svg>Error</span></td><td>The check could not be evaluated because of a fault in the tool. Tell the person who ran the tool.</td></tr>
+<tr><td class="status"><span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M4.4,7.15 L11.6,7.15 L11.6,8.85 L4.4,8.85 Z" fill-rule="evenodd" /></svg>Not available</span></td><td>The data could not be read, for example because of a missing permission or licence, or a skipped step.</td></tr>
+<tr><td class="status"><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></td><td>The tool cannot prove this. A person must check it. Any facts the tool could read are listed.</td></tr>
+<tr><td class="status"><span class="tag s-Pass"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z" fill-rule="evenodd" /></svg>Pass</span></td><td>The part the tool can measure meets the check. Read the detail for what a person must still confirm.</td></tr>
 </tbody>
 </table>
 </div>
@@ -236,7 +253,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-1">
 <h3 id="check-1-title">1. Everyone with full admin rights is listed, and cut to the people who should hold them.</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.</p>
 <p><span class="label">Next step:</span> Bring the number of Global Administrators to between 2 and 4.</p>
@@ -255,7 +272,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-2">
 <h3 id="check-2-title">2. Every other admin role is listed and cut to need.</h3>
 <div class="status-line">
-<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span>
+<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> The tool cannot tell whether a role is still needed. A person must confirm each one.</p>
 </div>
 <p>A guest, or a principal the tool could not identify, holds an admin role. Review these first.</p>
@@ -275,7 +292,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-3">
 <h3 id="check-3-title">3. Standing access held by an IT provider or reseller is listed, and removed where unjustified.</h3>
 <div class="status-line">
-<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span>
+<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> The tool cannot read every kind of partner access. In the Microsoft 365 admin centre, open Settings, then Partner relationships. List each partner and the roles it holds, and agree any change with the provider.</p>
 </div>
 <p>Signs of provider access were found. Confirm that each one is justified.</p>
@@ -293,7 +310,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-4">
 <h3 id="check-4-title">4. An emergency account is created and handed to the business.</h3>
 <div class="status-line">
-<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span>
 <p><span class="label">Still to confirm:</span> The tool cannot prove that an emergency account exists, is stored safely or has been handed to the business. Confirm this by hand. CIS recommends two such accounts.</p>
 </div>
 <p>The tool infers an emergency account from Conditional Access exclusions. That is not possible in this tenant.</p>
@@ -312,7 +329,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-5">
 <h3 id="check-5-title">5. Multi-factor sign-in is required for everyone.</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 <p><span class="label">Still to confirm:</span> The tool does not read the older per-user multi-factor settings. Look at those by hand.</p>
 </div>
 <p>Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.</p>
@@ -332,7 +349,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-6">
 <h3 id="check-6-title">6. Text-message codes are off, and an authenticator app or passkey is on.</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, so that nobody is locked out, then switch text messages off.</p>
 <p><span class="label">Next step:</span> Move people to an authenticator app or a passkey, then switch text-message codes off.</p>
@@ -355,7 +372,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-7">
 <h3 id="check-7-title">7. Older sign-in methods that skip multi-factor are blocked.</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.</p>
 <p><span class="label">Next step:</span> Block older sign-in methods, after checking what still uses them.</p>
@@ -374,7 +391,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-8">
 <h3 id="check-8-title">8. Sign-in logs are read for the period the licence covers.</h3>
 <div class="status-line">
-<span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5,6.5 L14.5,6.5 L14.5,9.5 L1.5,9.5 Z" /></svg>Not available</span>
+<span class="tag s-NotAvailable"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M4.4,7.15 L11.6,7.15 L11.6,8.85 L4.4,8.85 Z" fill-rule="evenodd" /></svg>Not available</span>
 </div>
 <p>Sign-in logs could not be read, so this check was not evaluated. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.</p>
 <ul class="meta">
@@ -387,7 +404,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-9">
 <h3 id="check-9-title">9. Every registered application is listed with its permissions.</h3>
 <div class="status-line">
-<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span>
+<span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span>
 <p><span class="label">Still to confirm:</span> The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.</p>
 </div>
 <p>The tool lists the applications and what they can reach.</p>
@@ -428,7 +445,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-10">
 <h3 id="check-10-title">10. Unused applications are removed.</h3>
 <div class="status-line">
-<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span>
+<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> Before removing one, confirm that nothing depends on it. Some applications work without signing in.</p>
 </div>
 <p>Some applications show no recent sign-in. They may be unused.</p>
@@ -451,7 +468,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-11">
 <h3 id="check-11-title">11. Permissions are cut to what each app uses.</h3>
 <div class="status-line">
-<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span>
+<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.</p>
 </div>
 <p>Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves.</p>
@@ -472,7 +489,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-12">
 <h3 id="check-12-title">12. User consent to new apps is restricted.</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 <p><span class="label">Still to confirm:</span> Restricting new consent does not remove access already given. See checks 9 to 11.</p>
 </div>
 <p>Users can give any application access to their own data without an administrator.</p>
@@ -492,7 +509,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-13">
 <h3 id="check-13-title">13. The domain lists which servers may send its mail (SPF).</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 <p><span class="label">Still to confirm:</span> The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.</p>
 </div>
 <p>SPF is missing, or allows any server, for: example.org.</p>
@@ -509,7 +526,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-14">
 <h3 id="check-14-title">14. Outgoing mail is signed (DKIM).</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 <p><span class="label">Still to confirm:</span> A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.</p>
 </div>
 <p>DKIM signing is not in place for: example.org.</p>
@@ -526,7 +543,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-15">
 <h3 id="check-15-title">15. Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 <p><span class="label">Still to confirm:</span> Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.</p>
 </div>
 <p>There is no usable DMARC record for: example.org.</p>
@@ -543,7 +560,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-16">
 <h3 id="check-16-title">16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</h3>
 <div class="status-line">
-<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span>
+<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.</p>
 </div>
 <p>Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.</p>
@@ -568,7 +585,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-17">
 <h3 id="check-17-title">17. A record is kept of who opens each mailbox.</h3>
 <div class="status-line">
-<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3,1.5 L8,6.5 L13,1.5 L14.5,3 L9.5,8 L14.5,13 L13,14.5 L8,9.5 L3,14.5 L1.5,13 L6.5,8 L1.5,3 Z" /></svg>Fail</span>
+<span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Mailbox auditing is switched off for the whole organisation. After an incident, there would be no record of what was opened. The logs must be on beforehand.</p>
 <p><span class="label">Next step:</span> Switch mailbox auditing on for the organisation.</p>
@@ -590,7 +607,7 @@ article:target,section:target,tr:target{outline:none}
 <article class="check" id="check-18">
 <h3 id="check-18-title">18. Anti-phishing and link protection are reviewed.</h3>
 <div class="status-line">
-<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 L15.5,15 L0.5,15 Z M7.2,6 L8.8,6 L8.8,10.5 L7.2,10.5 Z M7.2,11.7 L8.8,11.7 L8.8,13.3 L7.2,13.3 Z" fill-rule="evenodd" /></svg>Warning</span>
+<span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> A person must review the settings against what the licence offers, and say if something needs a different one. No filter catches everything.</p>
 </div>
 <p>Spoof intelligence is off in the default anti-phishing policy.</p>
@@ -617,12 +634,12 @@ article:target,section:target,tr:target{outline:none}
 <table class="signoff">
 <thead><tr><th scope="col">Check</th><th scope="col">What to confirm</th><th scope="col">Confirmed by</th><th scope="col">Date</th><th scope="col">Note</th></tr></thead>
 <tbody>
-<tr id="check-19"><th scope="row">19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
-<tr id="check-20"><th scope="row">20. The storage account is in the business&#39;s name, and its country is written in the scope.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
-<tr id="check-21"><th scope="row">21. The time that copies are kept is set, and the key that writes them cannot read or delete them.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
-<tr id="check-22"><th scope="row">22. SharePoint and OneDrive are covered the same way.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
-<tr id="check-23"><th scope="row">23. A daily signal and any failures are sent to an address outside Microsoft 365.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
-<tr id="check-24"><th scope="row">24. One mailbox is restored with the business, and the date is recorded.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-19"><th scope="row">19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-20"><th scope="row">20. The storage account is in the business&#39;s name, and its country is written in the scope.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-21"><th scope="row">21. The time that copies are kept is set, and the key that writes them cannot read or delete them.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-22"><th scope="row">22. SharePoint and OneDrive are covered the same way.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-23"><th scope="row">23. A daily signal and any failures are sent to an address outside Microsoft 365.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-24"><th scope="row">24. One mailbox is restored with the business, and the date is recorded.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
 </tbody>
 </table>
 </div>

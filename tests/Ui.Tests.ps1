@@ -149,13 +149,15 @@ Describe 'App window: colours' {
             $words | Should -Not -BeLessThan $shape
         }
     }
-    It 'keeps the palette of the window apart from the palette of the HTML report' {
-        # The report keeps its own colours and shapes until it is redesigned.
-        $report = & $module { Get-ColourPalette }
-        $report['Brush.Paper'] | Should -Be '#F6F7F5'
-        @($palette.Keys) | Should -Not -Contain 'Brush.Paper'
-        (& $module { Get-StatusShapeName -Status 'Pass' }) | Should -Be 'tick'
-        (& $module { Get-StatusGlyphName -Status 'Pass' }) | Should -Be 'status.pass'
+    It 'shares one palette and one set of shapes with the HTML report' {
+        # There is no second list of colours and no second shape of a status.
+        (& $module { Get-Command -Name 'Get-ColourPalette', 'Get-StatusGlyphName' -ErrorAction SilentlyContinue }) | Should -BeNullOrEmpty
+        (& $module { Get-StatusShapeName -Status 'Pass' }) | Should -Be 'status.pass'
+        { & $module { Get-UiShape -Name 'tick' } } | Should -Throw
+        $private = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Private\Report\ReportHtml.ps1') -Raw -Encoding UTF8
+        $private | Should -Match '\$p = Get-UiPalette'
+        $private | Should -Match 'Get-UiShape -Name \$Name'
+        $private | Should -Not -Match '#[0-9A-Fa-f]{6}\b'
     }
     It 'names no colour outside the palette block' {
         $rest = [regex]::Replace($xamlText, '(?s)<!-- Palette: start -->.*?<!-- Palette: end -->', '')
@@ -256,16 +258,16 @@ Describe 'App window: colours' {
     }
     It 'draws the shape of <_> in the window from the same data as Get-UiShape' -ForEach @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') {
         $style = & $module { param($status) Get-UiStatusStyle -Status $status } $_
-        $style.GlyphName | Should -Match '^status\.'
-        $style.Glyph | Should -Match '^F0 M[0-9.,]+ '
+        $style.ShapeName | Should -Match '^status\.'
+        $style.Shape | Should -Match '^F0 M[0-9.,]+ '
         $inXaml = [regex]::Match($xamlText, '<Geometry x:Key="Glyph\.' + $_ + '">([^<]+)</Geometry>')
         $inXaml.Success | Should -BeTrue
-        $inXaml.Groups[1].Value | Should -BeExactly $style.Glyph
+        $inXaml.Groups[1].Value | Should -BeExactly $style.Shape
         # The markup chooses the shape and its colour by the status.
         $xamlText | Should -Match ('(?s)<DataTrigger Binding="\{Binding Status\}" Value="' + $_ + '">\s*<Setter Property="Data" Value="\{StaticResource Glyph\.' + $_ + '\}"/>\s*<Setter Property="Fill" Value="\{DynamicResource Brush\.Status\.' + $_ + '\}"/>')
     }
     It 'uses a different shape in the window for each status, and the same data for a notice' {
-        $glyphs = @(foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) { (& $module { param($status) Get-UiStatusStyle -Status $status } $status).Glyph })
+        $glyphs = @(foreach ($status in @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error')) { (& $module { param($status) Get-UiStatusStyle -Status $status } $status).Shape })
         @($glyphs | Select-Object -Unique) | Should -HaveCount 6
         $between = [regex]::Match($xamlText, '(?s)Glyph: start\..*?<!-- Glyph: end -->').Value
         foreach ($one in [regex]::Matches($between, '<Geometry x:Key="Glyph\.([A-Za-z]+)">([^<]+)</Geometry>')) {

@@ -391,21 +391,52 @@ Describe 'The HTML report is one safe, well-formed file' {
             $tag.InnerText.Trim() | Should -Not -BeNullOrEmpty
         }
     }
+    It 'draws <_> with the shape and the colours of the app window, and with no frame round it' -ForEach @('Pass', 'Fail', 'Warning', 'Manual', 'NotAvailable', 'Error') {
+        $module = Get-Module -Name M365ChecklistReader
+        $style = & $module { param($status) Get-UiStatusStyle -Status $status } $_
+        $html = & $module { param($status) Get-ReportStatusTag -Status $status } $_
+        $drawn = [regex]::Match($html, '<path d="([^"]+)" fill-rule="evenodd" />')
+        $drawn.Success | Should -BeTrue
+        ('F0 ' + $drawn.Groups[1].Value) | Should -BeExactly $style.Shape
+        $sheet = (Get-TestHtmlDocument -Html $reports['good-tenant']).SelectSingleNode('//style').InnerText
+        $screen = $sheet.Substring(0, $sheet.IndexOf('@media print'))
+        $screen | Should -Match ([regex]::Escape("span.s-$_{color:$($style.TextColour)}"))
+        $screen | Should -Match ([regex]::Escape("span.s-$_ svg{fill:$($style.Colour)}"))
+        # A status is its shape and its words: no pill and no tint behind them.
+        [regex]::Match($screen, 'span\.tag\{[^}]*\}').Value | Should -Not -Match 'border|background|padding'
+    }
     It 'uses only colours of the app palette on screen' {
         $module = Get-Module -Name M365ChecklistReader
-        $palette = @((& $module { Get-ColourPalette }).Values)
+        $palette = @((& $module { Get-UiPalette }).Values)
         $style = (Get-TestHtmlDocument -Html $reports['good-tenant']).SelectSingleNode('//style').InnerText
         $screen = $style.Substring(0, $style.IndexOf('@media print'))
         $used = @([regex]::Matches($screen, '#[0-9A-Fa-f]{3,8}\b') | ForEach-Object { $_.Value } | Sort-Object -Unique)
         $used.Count | Should -BeGreaterThan 10
         foreach ($colour in $used) { $palette | Should -Contain $colour }
+        # The page, a group, the text, the hairline and the links are those of the window.
+        $named = & $module { Get-UiPalette }
+        $screen | Should -Match ([regex]::Escape("body{margin:0;background:$($named['Brush.Window']);color:$($named['Brush.Label']);"))
+        $screen | Should -Match ([regex]::Escape("section.card,article.check{background:$($named['Brush.Content']);border:1px solid $($named['Brush.Separator']);border-radius:10px;"))
+        $screen | Should -Match ([regex]::Escape("a{color:$($named['Brush.AccentText']);"))
+    }
+    It 'puts no box inside a group: tables and counts have hairlines only' {
+        $style = (Get-TestHtmlDocument -Html $reports['poor-tenant']).SelectSingleNode('//style').InnerText
+        $screen = $style.Substring(0, $style.IndexOf('@media print'))
+        [regex]::Match($screen, 'div\.wide\{[^}]*\}').Value | Should -Not -Match 'border|background'
+        [regex]::Match($screen, 'ul\.counts li\{[^}]*\}').Value | Should -Not -Match 'border|background'
+        [regex]::Match($screen, 'section\.notice[^{]*\{[^}]*\}').Value | Should -BeNullOrEmpty
+        # A notice is told by a shape before its first words, hidden from screen readers.
+        $document = Get-TestHtmlDocument -Html $reports['poor-tenant']
+        $glyphs = @($document.SelectNodes("//section[contains(@class,'notice')]//svg[contains(@class,'glyph')]"))
+        $glyphs | Should -HaveCount 2
+        foreach ($glyph in $glyphs) { $glyph.GetAttribute('aria-hidden') | Should -Be 'true' }
     }
     It 'has enough contrast for every pair of colours it puts together' {
         $module = Get-Module -Name M365ChecklistReader
         $pairs = @(& $module { Get-ReportColourPair })
         $pairs.Count | Should -BeGreaterThan 15
         foreach ($pair in $pairs) {
-            $ratio = & $module { param($fore, $back) $palette = Get-ColourPalette; Get-UiContrastRatio -Foreground $palette[$fore] -Background $palette[$back] } $pair.Foreground $pair.Background
+            $ratio = & $module { param($fore, $back) $palette = Get-UiPalette; Get-UiContrastRatio -Foreground $palette[$fore] -Background $palette[$back] } $pair.Foreground $pair.Background
             $ratio | Should -Not -BeLessThan $pair.Minimum -Because "$($pair.Use): $($pair.Foreground) on $($pair.Background)"
         }
     }
@@ -440,7 +471,7 @@ Describe 'The HTML report is one safe, well-formed file' {
         $style | Should -Match '"Segoe UI Variable Display","Segoe UI"'
         $style | Should -Not -Match '(?i)SF Pro|San Francisco|Helvetica|-apple-system|BlinkMacSystemFont'
         $screen = $style.Substring(0, $style.IndexOf('@media print'))
-        (@([regex]::Matches($screen, 'border-radius:([^;}]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',') | Should -Be '12px,4px,6px,8px'
+        (@([regex]::Matches($screen, 'border-radius:([^;}]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',') | Should -Be '10px,6px'
         $screen | Should -Not -Match 'box-shadow|text-shadow|gradient|animation|transition'
         $print = $style.Substring($style.IndexOf('@media print'))
         $print | Should -Match 'path\.mark-n,path\.mark-core\{fill:#000\}'

@@ -412,20 +412,25 @@ function Get-EvidenceTree {
 
 function Get-ReportColourPair {
     # Every pair of colours the HTML report puts together on screen, with the least
-    # contrast it must have. A test fails when a pair falls short.
+    # contrast it must have: 4.5 to 1 for text and 3 to 1 for a shape or the focus
+    # ring. The names are those of Get-UiPalette. A test fails when a pair falls short.
     param()
 
     $pair = New-Object 'System.Collections.Generic.List[object]'
-    foreach ($surface in @('Brush.Paper', 'Brush.Raised')) {
-        $pair.Add(@('Brush.Ink', $surface, 4.5, 'Text'))
-        $pair.Add(@('Brush.InkMuted', $surface, 4.5, 'Secondary text'))
-        $pair.Add(@('Brush.PrimaryDeep', $surface, 4.5, 'Link'))
-        $pair.Add(@('Brush.Primary', $surface, 4.5, 'Link under the pointer, the bar of a notice and the core point of the mark'))
+    # The page has the colour of the window, and a group has the colour of content.
+    foreach ($surface in @('Brush.Window', 'Brush.Content')) {
+        $pair.Add(@('Brush.Label', $surface, 4.5, 'Text'))
+        $pair.Add(@('Brush.Secondary', $surface, 4.5, 'Secondary text, and the shape before the privacy notice'))
+        $pair.Add(@('Brush.AccentText', $surface, 4.5, 'Link'))
+        $pair.Add(@('Brush.AccentDeep', $surface, 4.5, 'Link under the pointer'))
         $pair.Add(@('Brush.Focus', $surface, 3.0, 'Focus ring'))
     }
     foreach ($status in $script:StatusOrder) {
-        $pair.Add(@("Brush.Status.$status", "Brush.Tint.$status", 4.5, 'Status tag'))
+        $pair.Add(@("Brush.Status.$status", 'Brush.Content', 3.0, 'Shape of a status'))
+        $pair.Add(@("Brush.StatusText.$status", 'Brush.Content', 4.5, 'Words of a status'))
     }
+    $pair.Add(@('Brush.Mark', 'Brush.Window', 3.0, 'The letter of the mark'))
+    $pair.Add(@('Brush.MarkCore', 'Brush.Window', 3.0, 'The core point of the mark'))
     foreach ($item in $pair) {
         [pscustomobject][ordered]@{
             Foreground = [string]$item[0]

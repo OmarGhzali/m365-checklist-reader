@@ -4,29 +4,32 @@
 # numbers and fixed words, never from text that came from the tenant.
 
 function Get-ReportStyleSheet {
-    # The style sheet. Every screen colour comes from the palette that the app window uses.
+    # The style sheet. Every screen colour comes from the palette of the app window,
+    # Get-UiPalette, so that the report and the window cannot drift apart.
     param()
 
-    $p = Get-ColourPalette
-    $paper = $p['Brush.Paper']
-    $raised = $p['Brush.Raised']
-    $ink = $p['Brush.Ink']
-    $muted = $p['Brush.InkMuted']
-    $rule = $p['Brush.Rule']
-    $primary = $p['Brush.Primary']
-    $deep = $p['Brush.PrimaryDeep']
+    $p = Get-UiPalette
+    $window = $p['Brush.Window']
+    $content = $p['Brush.Content']
+    $label = $p['Brush.Label']
+    $muted = $p['Brush.Secondary']
+    $rule = $p['Brush.Separator']
+    $link = $p['Brush.AccentText']
+    $deep = $p['Brush.AccentDeep']
     $focus = $p['Brush.Focus']
 
-    # The same language as the app window: its two fonts with Segoe UI to fall back
-    # on, groups with a hairline and a corner of 12, tags with a corner of 6, large
-    # numerals for the counts, and hairlines in place of heavy table borders.
+    # The same language as the app window. Its two fonts, with Segoe UI to fall
+    # back on. A group is white on the colour of the window, with one hairline and
+    # a corner of 10. Inside a group there are hairlines only: no box stands in a
+    # box. A status is its shape and its words, with no frame round them. The
+    # accent is kept for links and for the ring of the keyboard focus.
     $text = '"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif'
     $display = '"Segoe UI Variable Display","Segoe UI",system-ui,Arial,sans-serif'
 
     $css = New-Object 'System.Collections.Generic.List[string]'
     $css.Add('*{box-sizing:border-box}')
-    $css.Add("body{margin:0;background:$paper;color:$ink;font-family:$text;font-size:1rem;line-height:1.5}")
-    $css.Add('main{max-width:64rem;margin:0 auto;padding:2rem 1.5rem 1.5rem}')
+    $css.Add("body{margin:0;background:$window;color:$label;font-family:$text;font-size:1rem;line-height:1.5}")
+    $css.Add('main{max-width:60rem;margin:0 auto;padding:2.5rem 1.5rem 1.5rem}')
     $css.Add("h1,h2,p.headline,ul.counts strong{font-family:$display}")
     $css.Add('h1{font-size:2rem;line-height:1.15;margin:0 0 .25rem;font-weight:600}')
     $css.Add('h2{font-size:1.375rem;line-height:1.25;margin:2.5rem 0 .75rem;font-weight:600}')
@@ -34,48 +37,66 @@ function Get-ReportStyleSheet {
     $css.Add('h3{font-size:1.0625rem;line-height:1.35;margin:0 0 .5rem;font-weight:600}')
     $css.Add("h4{font-size:.875rem;line-height:1.35;margin:1rem 0 .25rem;font-weight:600;color:$muted}")
     $css.Add('p{margin:.4rem 0}')
-    $css.Add("a{color:$deep;text-decoration:underline;text-underline-offset:2px}")
-    $css.Add("a:hover{color:$primary}")
-    $css.Add("a:focus-visible{outline:2px solid $focus;outline-offset:2px;border-radius:4px}")
+    $css.Add("a{color:$link;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}")
+    $css.Add("a:hover{color:$deep}")
+    # A list of links, one in every row, is in the colour of text, so that the
+    # accent stays rare. The line under each one says that it is a link.
+    $css.Add("ul.first a,td a{color:$label;text-decoration-color:$($p['Brush.ControlBorder'])}")
+    $css.Add("ul.first a:hover,td a:hover{color:$link;text-decoration-color:$link}")
+    $css.Add("a:focus-visible{outline:3px solid $focus;outline-offset:2px;border-radius:6px}")
     $css.Add("article:target,section:target,tr:target{outline:2px solid $focus;outline-offset:2px}")
     $css.Add("header.top p{color:$muted;margin:0 0 1.25rem}")
-    $css.Add("section.card,article.check{background:$raised;border:1px solid $rule;border-radius:12px;padding:1.25rem 1.5rem;margin:1rem 0}")
+    $css.Add("section.card,article.check{background:$content;border:1px solid $rule;border-radius:10px;padding:1.25rem 1.5rem;margin:1rem 0}")
     $css.Add('article.check{scroll-margin-top:1rem}')
     $css.Add('section.plain p{margin:.5rem 0;font-size:1.0625rem}')
     $css.Add('section.plain p:first-of-type{font-weight:600}')
-    $css.Add("section.notice{border-inline-start:4px solid $primary}")
-    $css.Add('dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:0}')
-    $css.Add("dl.facts dt{color:$muted}")
-    $css.Add('dl.facts dd{margin:0;overflow-wrap:anywhere}')
+    # A notice is a group like any other. It is told by the shape before its first words.
+    $css.Add('svg.glyph{vertical-align:-.15em;margin-inline-end:.5rem}')
+    $css.Add("svg.g-info{fill:$muted}")
+    $css.Add("svg.g-warning{fill:$($p['Brush.Status.Warning'])}")
+    # The facts of the read are rows with a hairline between them.
+    $css.Add('dl.facts{display:grid;grid-template-columns:max-content 1fr;margin:0}')
+    $css.Add("dl.facts dt,dl.facts dd{margin:0;padding:.45rem 0;border-top:1px solid $rule}")
+    $css.Add("dl.facts dt{color:$muted;padding-inline-end:1.5rem}")
+    $css.Add('dl.facts dd{overflow-wrap:anywhere}')
+    $css.Add('dl.facts dt:first-of-type,dl.facts dt:first-of-type+dd{border-top:0;padding-top:0}')
     $css.Add('p.headline{font-size:1.25rem;line-height:1.3;font-weight:600;margin:0 0 1rem}')
-    $css.Add('ul.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin:0;padding:0;list-style:none}')
-    $css.Add("ul.counts li{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;border:1px solid $rule;border-radius:8px;padding:.5rem .75rem .65rem;background:$paper}")
+    # The counts stand side by side, each a numeral over its status, with no box.
+    $css.Add('ul.counts{display:flex;flex-wrap:wrap;gap:1rem 2.75rem;margin:0;padding:0;list-style:none}')
+    $css.Add('ul.counts li{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem}')
     $css.Add('ul.counts strong{font-size:1.75rem;line-height:1.1;font-weight:600}')
     $css.Add('ul.first{margin:.5rem 0 0;padding:0;list-style:none}')
     $css.Add("ul.first li{padding:.6rem 0;border-top:1px solid $rule}")
     $css.Add('ul.first li:first-child{border-top:0}')
-    $css.Add('ul.first span.tag{margin-inline-end:.5rem}')
+    $css.Add('ul.first span.tag{margin-inline-end:.6rem}')
     $css.Add('ul.first p{margin:.2rem 0 0}')
     $css.Add('h3.also{margin:1.25rem 0 0}')
-    $css.Add("caption{caption-side:top;text-align:start;padding:.5rem .75rem;font-size:.875rem;color:$muted}")
+    $css.Add("caption{caption-side:top;text-align:start;padding:0 0 .5rem;font-size:.875rem;color:$muted}")
     $css.Add('ul.evidence ul{margin:.15rem 0 .3rem;padding-inline-start:1.25rem}')
-    $css.Add('span.tag{display:inline-flex;align-items:center;gap:.35rem;padding-block:.1rem .15rem;padding-inline:.5rem .55rem;border:1px solid currentColor;border-radius:6px;font-weight:600;font-size:.875rem;vertical-align:middle;white-space:nowrap}')
-    $css.Add('span.tag svg{flex:none;fill:currentColor}')
+    # A status: its shape in the colour of the status, and its words in the darker
+    # colour that reads as text. The shape and the words carry the meaning.
+    $css.Add('span.tag{display:inline-block;font-weight:600;white-space:nowrap}')
+    $css.Add('span.tag svg{vertical-align:-.15em;margin-inline-end:.4rem}')
     foreach ($status in $script:StatusOrder) {
-        $css.Add("span.s-$status{color:$($p["Brush.Status.$status"]);background:$($p["Brush.Tint.$status"])}")
+        $css.Add("span.s-$status{color:$($p["Brush.StatusText.$status"])}")
+        $css.Add("span.s-$status svg{fill:$($p["Brush.Status.$status"])}")
     }
     $css.Add('span.label{font-weight:600}')
-    # A table sits in a rounded frame. Inside it there are hairlines only.
-    $css.Add("div.wide{overflow-x:auto;margin:.75rem 0;border:1px solid $rule;border-radius:8px;background:$raised}")
+    # A table has hairlines between its rows and no frame, because it stands in a
+    # group already. The table to sign has lines between its columns as well, so
+    # that each place to write in is marked.
+    $css.Add('div.wide{overflow-x:auto;margin:.75rem 0}')
     $css.Add('table{border-collapse:collapse;width:100%}')
-    $css.Add("th,td{border:0;border-top:1px solid $rule;padding:.5rem .75rem;text-align:start;vertical-align:top}")
-    $css.Add("th+th,th+td,td+td{border-inline-start:1px solid $rule}")
-    $css.Add('thead th{border-top:0;font-size:.875rem}')
-    $css.Add("thead th{background:$paper;font-weight:600}")
+    $css.Add("th,td{border:0;border-top:1px solid $rule;padding:.55rem .75rem;text-align:start;vertical-align:top}")
+    $css.Add('th:first-child,td:first-child{padding-inline-start:0}')
+    $css.Add('th:last-child,td:last-child{padding-inline-end:0}')
+    $css.Add("thead th{border-top:0;font-size:.875rem;font-weight:600;color:$muted}")
     $css.Add('tbody th{font-weight:600}')
     $css.Add('tbody th span.tag{margin-top:.3rem}')
     $css.Add('td.num,th.num{text-align:end;white-space:nowrap}')
     $css.Add('td.status{white-space:nowrap}')
+    $css.Add("table.signoff{border-bottom:1px solid $rule}")
+    $css.Add("table.signoff th+th,table.signoff th+td,table.signoff td+td{border-inline-start:1px solid $rule}")
     $css.Add('div.status-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem .75rem;margin:.25rem 0 .5rem}')
     $css.Add('div.status-line p{flex:1 1 22rem;margin:0}')
     $css.Add('ul.evidence{margin:.25rem 0 0;padding-inline-start:1.25rem}')
@@ -96,31 +117,35 @@ function Get-ReportStyleSheet {
     $css.Add('table.apps td p{margin:0 0 .3rem}')
     $css.Add('table.signoff td.fill{min-width:7rem;height:3.5rem}')
     # Whose tool made the report: the mark of Nexa Core Security, drawn as paths, and one line.
-    $css.Add("footer.foot{max-width:64rem;margin:0 auto;padding:.5rem 1.5rem 3rem;display:flex;align-items:center;gap:.6rem;color:$muted;font-size:.875rem}")
+    $css.Add("footer.foot{max-width:60rem;margin:0 auto;padding:.5rem 1.5rem 3rem;display:flex;align-items:center;gap:.6rem;color:$muted;font-size:.875rem}")
     $css.Add('footer.foot svg{flex:none}')
     $css.Add('footer.foot p{margin:0}')
-    $css.Add("path.mark-n{fill:$ink}")
-    $css.Add("path.mark-core{fill:$primary}")
+    $css.Add("path.mark-n{fill:$($p['Brush.Mark'])}")
+    $css.Add("path.mark-core{fill:$($p['Brush.MarkCore'])}")
     # Print. Black on white. A status is told by its shape and its words, so it reads
     # the same without colour. Tables are never clipped: a wide table wraps its text.
+    # On paper a table has a frame and a line between its columns.
     $css.Add('@page{margin:15mm}')
     $css.Add('@media print{')
     $css.Add('body{background:#fff;color:#000;font-size:10pt}')
     $css.Add('main{max-width:none;padding:0}')
-    $css.Add('section.card,article.check,ul.counts li,div.wide,table,th{background:#fff;border-color:#000}')
-    $css.Add('ul.meta,ul.first li{border-color:#000}')
+    $css.Add('section.card,article.check,div.wide,table,th{background:#fff;border-color:#000}')
+    $css.Add('ul.meta,ul.first li,dl.facts dt,dl.facts dd{border-color:#000}')
     $css.Add('span.tag{background:#fff;color:#000}')
+    $css.Add('span.tag svg,svg.glyph{fill:#000}')
     $css.Add('a{color:#000;text-decoration:none}')
     $css.Add('p.back{display:none}')
-    $css.Add('header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,caption,footer.foot{color:#000}')
+    $css.Add('header.top p,dl.facts dt,ul.meta,p.small,span.small,h4,caption,thead th,footer.foot{color:#000}')
     $css.Add('path.mark-n,path.mark-core{fill:#000}')
     $css.Add('footer.foot{max-width:none;padding:1rem 0 0}')
     $css.Add('h2,h3,h4,div.status-line{break-after:avoid;page-break-after:avoid}')
     $css.Add('tr,li,dl.facts,section.notice,div.status-line,footer.foot{break-inside:avoid;page-break-inside:avoid}')
     $css.Add('thead{display:table-header-group}')
     $css.Add('div.wide{overflow:visible}')
+    $css.Add('table{border:1px solid #000;font-size:9pt}')
     $css.Add('th,td{border-color:#000;overflow-wrap:anywhere;word-break:break-word}')
-    $css.Add('table{font-size:9pt}')
+    $css.Add('th+th,th+td,td+td{border-inline-start:1px solid #000}')
+    $css.Add('th:first-child,td:first-child,th:last-child,td:last-child{padding-inline:.5rem}')
     $css.Add('table.apps{min-width:0}')
     $css.Add('table.apps th,table.apps td{font-size:8pt;padding:.25rem .35rem}')
     $css.Add('table.signoff td.fill{height:1.6cm}')
@@ -130,23 +155,33 @@ function Get-ReportStyleSheet {
     return ($css.ToArray() -join "`n")
 }
 
-function Get-ReportStatusTag {
-    # A status as a shape and words. The shape is inline SVG, hidden from screen
-    # readers, because the words beside it say the same thing.
-    param([string]$Status, [string]$Label)
+function Get-ReportShapeHtml {
+    # One shape of Get-UiShape as inline SVG. It is hidden from screen readers,
+    # because the words beside it say the same thing. -Class names the style that
+    # gives it its colour.
+    param([Parameter(Mandatory = $true)][string]$Name, [string]$Class = '')
 
-    $class = 'NotAvailable'
-    if ($script:StatusOrder -contains $Status) { $class = $Status }
-    if ([string]::IsNullOrWhiteSpace($Label)) { $Label = Get-StatusLabel -Status $Status }
-    $path = Get-ShapePath -Name (Get-StatusShapeName -Status $Status)
+    $path = Get-UiShape -Name $Name
     $fill = ''
     if ($path.StartsWith('F0 ')) {
         $path = $path.Substring(3)
         $fill = ' fill-rule="evenodd"'
     }
-    return "<span class=""tag s-$class""><svg viewBox=""0 0 16 16"" width=""14"" height=""14"" aria-hidden=""true"" focusable=""false""><path d=""$path""$fill /></svg>$(ConvertTo-HtmlText $Label)</span>"
+    $classText = ''
+    if ($Class -ne '') { $classText = " class=""$Class""" }
+    return "<svg$classText viewBox=""0 0 16 16"" width=""16"" height=""16"" aria-hidden=""true"" focusable=""false""><path d=""$path""$fill /></svg>"
 }
 
+function Get-ReportStatusTag {
+    # A status as a shape and words: the same shape and the same colours as in the
+    # app window.
+    param([string]$Status, [string]$Label)
+
+    $class = 'NotAvailable'
+    if ($script:StatusOrder -contains $Status) { $class = $Status }
+    if ([string]::IsNullOrWhiteSpace($Label)) { $Label = Get-StatusLabel -Status $Status }
+    return "<span class=""tag s-$class"">$(Get-ReportShapeHtml -Name (Get-StatusShapeName -Status $Status))$(ConvertTo-HtmlText $Label)</span>"
+}
 function Get-ReportFooterHtml {
     # The last thing in the report: whose tool made it. The mark is inline SVG, hidden
     # from screen readers, because the words beside it say the same thing. Fixed text only.
@@ -390,7 +425,7 @@ function ConvertTo-HtmlReport {
     }
     $html.Add('</section>')
     $html.Add("<section class=""card notice"" aria-label=""$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.label'))"">")
-    $html.Add("<p><span class=""label"">$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.store'))</span></p>")
+    $html.Add("<p>$(Get-ReportShapeHtml -Name 'status.info' -Class 'glyph g-info')<span class=""label"">$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.store'))</span></p>")
     $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.privacy.limits'))</p>")
     $html.Add('</section>')
     $html.Add('<section class="card" aria-labelledby="facts-title">')
@@ -463,7 +498,7 @@ function ConvertTo-HtmlReport {
 
     if ($model.Missed.Count -gt 0) {
         $html.Add('<section class="card notice" aria-labelledby="missed-title">')
-        $html.Add("<h2 id=""missed-title"">$(ConvertTo-HtmlText (Get-Text -Id 'report.missed.heading'))</h2>")
+        $html.Add("<h2 id=""missed-title"">$(Get-ReportShapeHtml -Name 'status.warning' -Class 'glyph g-warning')$(ConvertTo-HtmlText (Get-Text -Id 'report.missed.heading'))</h2>")
         $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.missed.intro'))</p>")
         $html.Add('<ul>')
         foreach ($part in $model.Missed) {

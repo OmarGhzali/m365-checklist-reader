@@ -744,11 +744,10 @@ function Get-UiStatusStyle {
     # carry the meaning. The colour only repeats it, and comes from the palette.
     param([Parameter(Mandatory = $true)][string]$Status)
 
-    # The words are the same ones the reports use. ShapeName and Shape are the
-    # shape of the report, which a row of the results carries. GlyphName and Glyph
-    # are the shape the window draws: MainWindow.xaml holds the same data as its
-    # Glyph.* resources and chooses one by the status, and a test compares the two.
-    $style = @{ ShapeName = (Get-StatusShapeName -Status $Status); GlyphName = (Get-StatusGlyphName -Status $Status); Label = (Get-StatusLabel -Status $Status) }
+    # The words and the shape are the same ones the HTML report uses.
+    # MainWindow.xaml holds the data of the shape as its Glyph.* resources and
+    # chooses one by the status, and a test compares the two.
+    $style = @{ ShapeName = (Get-StatusShapeName -Status $Status); Label = (Get-StatusLabel -Status $Status) }
     $known = $Status
     $palette = Get-UiPalette
     if (-not $palette.Contains("Brush.Status.$known")) { $known = 'NotAvailable' }
@@ -757,8 +756,6 @@ function Get-UiStatusStyle {
         Label      = [string]$style.Label
         ShapeName  = [string]$style.ShapeName
         Shape      = (Get-UiShape -Name ([string]$style.ShapeName))
-        GlyphName  = [string]$style.GlyphName
-        Glyph      = (Get-UiShape -Name ([string]$style.GlyphName))
         # The fill of the shape, and the darker colour of the words.
         Brush      = "Brush.Status.$known"
         Colour     = [string]$palette["Brush.Status.$known"]

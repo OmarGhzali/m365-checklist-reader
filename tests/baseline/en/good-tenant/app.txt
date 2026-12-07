@@ -16,8 +16,8 @@ Muted: False
 NextStep: 
 Number: 1
 SearchText: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass: the part the tool can measure
 Title: Everyone with full admin rights is listed, and cut to the people who should hold them.
@@ -38,8 +38,8 @@ Muted: False
 NextStep: 
 Number: 2
 SearchText: 2. Every other admin role is listed and cut to need.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every other admin role is listed and cut to need.
@@ -60,8 +60,8 @@ Muted: False
 NextStep: 
 Number: 3
 SearchText: 3. Standing access held by an IT provider or reseller is listed, and removed where unjustified.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Standing access held by an IT provider or reseller is listed, and removed where unjustified.
@@ -82,8 +82,8 @@ Muted: False
 NextStep: 
 Number: 4
 SearchText: 4. An emergency account is created and handed to the business.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: An emergency account is created and handed to the business.
@@ -104,8 +104,8 @@ Muted: False
 NextStep: 
 Number: 5
 SearchText: 5. Multi-factor sign-in is required for everyone.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: Multi-factor sign-in is required for everyone.
@@ -126,8 +126,8 @@ Muted: False
 NextStep: 
 Number: 6
 SearchText: 6. Text-message codes are off, and an authenticator app or passkey is on.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: Text-message codes are off, and an authenticator app or passkey is on.
@@ -148,8 +148,8 @@ Muted: False
 NextStep: 
 Number: 7
 SearchText: 7. Older sign-in methods that skip multi-factor are blocked.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: Older sign-in methods that skip multi-factor are blocked.
@@ -170,8 +170,8 @@ Muted: False
 NextStep: 
 Number: 8
 SearchText: 8. Sign-in logs are read for the period the licence covers.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Sign-in logs are read for the period the licence covers.
@@ -192,8 +192,8 @@ Muted: False
 NextStep: 
 Number: 9
 SearchText: 9. Every registered application is listed with its permissions.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every registered application is listed with its permissions.
@@ -214,8 +214,8 @@ Muted: False
 NextStep: 
 Number: 10
 SearchText: 10. Unused applications are removed.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass: the part the tool can measure
 Title: Unused applications are removed.
@@ -236,8 +236,8 @@ Muted: False
 NextStep: 
 Number: 11
 SearchText: 11. Permissions are cut to what each app uses.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Permissions are cut to what each app uses.
@@ -258,8 +258,8 @@ Muted: False
 NextStep: 
 Number: 12
 SearchText: 12. User consent to new apps is restricted.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: User consent to new apps is restricted.
@@ -280,8 +280,8 @@ Muted: False
 NextStep: 
 Number: 13
 SearchText: 13. The domain lists which servers may send its mail (SPF).
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: The domain lists which servers may send its mail (SPF).
@@ -302,8 +302,8 @@ Muted: False
 NextStep: 
 Number: 14
 SearchText: 14. Outgoing mail is signed (DKIM).
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: Outgoing mail is signed (DKIM).
@@ -324,8 +324,8 @@ Muted: False
 NextStep: 
 Number: 15
 SearchText: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: Fake email in the business's name is rejected, switched on in two steps (DMARC).
@@ -346,8 +346,8 @@ Muted: False
 NextStep: 
 Number: 16
 SearchText: 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass: the part the tool can measure
 Title: Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
@@ -368,8 +368,8 @@ Muted: False
 NextStep: 
 Number: 17
 SearchText: 17. A record is kept of who opens each mailbox.
-Shape: M1.5,8.5 L3.5,6.5 L6.5,9.5 L12.5,2.5 L14.5,4.5 L6.5,13.5 Z
-ShapeName: tick
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
+ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: A record is kept of who opens each mailbox.
@@ -390,8 +390,8 @@ Muted: False
 NextStep: 
 Number: 18
 SearchText: 18. Anti-phishing and link protection are reviewed.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Anti-phishing and link protection are reviewed.
@@ -412,8 +412,8 @@ Muted: False
 NextStep: 
 Number: 19
 SearchText: 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
@@ -434,8 +434,8 @@ Muted: False
 NextStep: 
 Number: 20
 SearchText: 20. The storage account is in the business's name, and its country is written in the scope.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: The storage account is in the business's name, and its country is written in the scope.
@@ -456,8 +456,8 @@ Muted: False
 NextStep: 
 Number: 21
 SearchText: 21. The time that copies are kept is set, and the key that writes them cannot read or delete them.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: The time that copies are kept is set, and the key that writes them cannot read or delete them.
@@ -478,8 +478,8 @@ Muted: False
 NextStep: 
 Number: 22
 SearchText: 22. SharePoint and OneDrive are covered the same way.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: SharePoint and OneDrive are covered the same way.
@@ -500,8 +500,8 @@ Muted: False
 NextStep: 
 Number: 23
 SearchText: 23. A daily signal and any failures are sent to an address outside Microsoft 365.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: A daily signal and any failures are sent to an address outside Microsoft 365.
@@ -522,8 +522,8 @@ Muted: False
 NextStep: 
 Number: 24
 SearchText: 24. One mailbox is restored with the business, and the date is recorded.
-Shape: F0 M8,1 A7,7 0 1 1 8,15 A7,7 0 1 1 8,1 Z M8,4 A4,4 0 1 0 8,12 A4,4 0 1 0 8,4 Z
-ShapeName: ring
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: One mailbox is restored with the business, and the date is recorded.
