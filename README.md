@@ -124,6 +124,16 @@ After a read, the app signs out of Microsoft Graph and Exchange Online, and says
 
 A passing report does not mean that a tenant is secure. See [Statuses](#statuses) for what each status means.
 
+### Language
+
+The app and its reports are written in English. French and Arabic are prepared for and are not available yet: each appears once its file of strings has been added.
+
+When more than one language is there, the start screen shows a small **Language** picker, with each language under its own name. Choosing one changes the whole window at once, and the next report is written in that language. The first time, the app starts in the display language of Windows when that is one of its languages, and in English otherwise. With one language to choose from, the picker is not shown.
+
+The choice is kept in one small file, `settings.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It holds the code of the language and nothing else. Delete the file to go back to the language of Windows. See [The language you chose](docs/output-and-privacy.md#the-language-you-chose).
+
+On the command line, `-Language` chooses the language of the reports. See [the command line](docs/command-line.md).
+
 ### Keyboard and display
 
 - Every control can be reached with the Tab key. Hold Alt to see the underlined letter of each button and box, then press that letter.
@@ -186,7 +196,7 @@ Every parameter, the other commands, the output files and the tests are in [Use 
 
 ## What it does not do
 
-- It keeps nothing between runs, unless you tick "Remember this tenant on this computer" in the app. It then keeps the tenant ID, its default domain and the account name in one small file, and never a password or a token. See [Remembering the tenant](docs/output-and-privacy.md#remembering-the-tenant).
+- It keeps nothing between runs, unless you tick "Remember this tenant on this computer" in the app. It then keeps the tenant ID, its default domain and the account name in one small file, and never a password or a token. See [Remembering the tenant](docs/output-and-privacy.md#remembering-the-tenant). The app also keeps the language you choose for its window, once there is more than one to choose from.
 - It does not change anything. See [How read-only is kept](docs/read-only.md#how-read-only-is-kept).
 - It does not fix findings.
 - It does not check the backup. Checks 19 to 24 are about a system outside the tenant, so they are always reported as `Manual`.

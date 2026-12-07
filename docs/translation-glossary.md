@@ -2,7 +2,7 @@
 
 This page is for whoever writes or reviews a language file in `src/M365ChecklistReader/Data/Strings`. It says which words are fixed, which follow Microsoft, and which are ours. The French and Arabic forms of the terms are in [translation-glossary.json](translation-glossary.json), because this page, like every page here, is written in plain ASCII.
 
-No French or Arabic language file exists yet. Until one does, `-Language fr` and `-Language ar` give English. The app window is not yet read from the table.
+No French or Arabic language file exists yet. Until one does, `-Language fr` and `-Language ar` give English, and the app window does not offer the language. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
 
 ## How a language file works
 
@@ -12,6 +12,20 @@ No French or Arabic language file exists yet. Until one does, `-Language fr` and
 - Where the wording depends on a number, the entry holds one sentence for each plural form of the language: `one` and `other` in English and French, and `zero`, `one`, `two`, `few`, `many` and `other` in Arabic. French uses `one` for 0 and 1. Every form of an entry has the same places. `other` must be there.
 - An ID that a language file does not have is shown in English. The tests in `tests/Language.Tests.ps1` and `tests/Translation.Tests.ps1` hold the table and the code together.
 - The IDs, the status values (`Pass`, `Fail`, `Warning`, `Manual`, `NotAvailable`, `Error`), the field names of `results.json` and the automation values (`Automated`, `Partly automated`, `Manual`) are data. They stay in English in the files. Only the words shown for them are translated.
+
+## Adding a language file
+
+1. Copy `en.json` to `fr.json` or `ar.json`, in the same folder, and translate the text of each entry. Keep every ID as it is.
+2. Set `language.name` to the name of the language in its own words. The picker of the app window shows that name.
+3. Nothing else is needed. The app window offers a language as soon as its file is there, and `-Language` then gives it on the command line. For Arabic the window turns round to run right to left by itself.
+
+## The words of the app window
+
+- An underscore marks the access key of a button, a box or a heading: `_Read a tenant` is pressed with Alt and R. Each language chooses its own letters. Keep one underscore in every entry that has one in English, and put it before a letter that no other entry on the same screen uses. A test checks every language that has a file. In Arabic, put it before an Arabic letter that is on the keyboard.
+- An entry that ends in `.name` or `.help` is not shown. A screen reader reads it. It has no underscore.
+- The entries that the window file shows as they are have no numbered place. Do not add one.
+- `ui.summary.days`, `ui.summary.max`, `ui.step.total`, `ui.tile.name` and `ui.evidence.more` have plural forms.
+- The name of the app, Microsoft 365 Checklist Reader, and the names of the two Microsoft modules are not in the table. They are the same in every language.
 
 ## Rules for every sentence
 
@@ -26,7 +40,7 @@ No French or Arabic language file exists yet. Until one does, `-Language fr` and
 
 ## Text that runs left to right inside Arabic
 
-The tool marks these values itself, so a translator does nothing for them: addresses, domain names, IDs, names of permissions, DNS records, and names of roles and of commands. Names of people and names that a person gave to a policy or a rule are left as they are. In Markdown they are put between the Unicode marks U+2066 and U+2069. In HTML they are put in `<bdi dir="ltr">`.
+The tool marks these values itself, so a translator does nothing for them: addresses, domain names, IDs, names of permissions, DNS records, and names of roles and of commands. Names of people and names that a person gave to a policy or a rule are left as they are. In Markdown they are put between the Unicode marks U+2066 and U+2069. In HTML they are put in `<bdi dir="ltr">`. In the app window they are put between U+202A and U+202C, the older pair, which is the one the window draws correctly.
 
 A Microsoft name that stands in the sentence itself, such as `Disconnect-ExchangeOnline` or `-OlderExchangeSignIn`, is typed by the translator. In Arabic, put U+2066 before it and U+2069 after it in the language file.
 
@@ -109,3 +123,4 @@ These are ours. They follow the wording of the Nexa Core Security website in eac
 1. Run `tools/Invoke-LocalCheck.ps1`. The tests check that every place of every entry is kept and that plural forms are complete.
 2. Make both reports from `tests/fixtures/poor-tenant.json` with `-Language` set, and read them from top to bottom.
 3. For Arabic, open `report.html` in a browser and check that addresses, domain names and permission names read left to right.
+4. Start the app, choose the language in the picker and look at each screen at its smallest size: the start screen with Options open, a read in progress, the results and the About sheet. Nothing may be cut off, and each access key must work.

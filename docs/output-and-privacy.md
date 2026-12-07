@@ -70,4 +70,15 @@ If the app cannot write to that folder, it says so in one line under the box and
 
 The app checks the file each time it reads it. A file that is not exactly what the app writes is ignored as a whole. The command line never reads or writes this file: `Invoke-M365ChecklistReader` keeps nothing.
 
+## The language you chose
+
+The app window has a language picker when more than one language is there. Today only English is, so the picker is not shown and nothing is kept.
+
+- **What is kept:** the code of the language you chose, such as `fr`, and the number of the file format. Nothing about a tenant, an account or a report.
+- **Where:** one small file, `settings.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`, beside the remembered tenant and apart from it. Plain text, UTF-8 with no byte order mark.
+- **When:** only when you choose a language in the picker. Starting the app writes nothing.
+- **How to remove it:** delete the file. The app then starts in the display language of Windows when that is one of its languages, and in English otherwise.
+
+The app checks the file each time it reads it. A file that is not exactly what the app writes is ignored as a whole. If the app cannot write to the folder, the choice lasts until the window is closed. The command line never reads or writes this file: there the language is `-Language`.
+
 [Back to the README](../README.md)
