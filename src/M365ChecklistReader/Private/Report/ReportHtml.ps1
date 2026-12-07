@@ -180,7 +180,7 @@ function ConvertTo-HtmlPermissionCell {
         )
         $lead = ConvertTo-HtmlText ([string]$entry.Resource)
         $after = ''
-        if ($Delegated) { $after = "<br /><span class=""small"">$(ConvertTo-HtmlText (Get-Text -Id 'report.apps.consentedBy' -Value (Get-ReportConsentText $entry)))</span>" }
+        if ($Delegated) { $after = "<br /><span class=""small"">$(ConvertTo-HtmlText (Get-ReportConsentText $entry))</span>" }
         "<p><span class=""label"">$(Get-Text -Id 'text.labelOnly' -Value $lead)</span> $(Get-TextJoin -Item $shown -Id 'list.comma')$after</p>"
     }
     if (@($parts).Count -eq 0) {
@@ -237,7 +237,7 @@ function Get-HtmlApplicationTable {
     $html.Add('<tbody>')
     foreach ($row in $withPermissions) {
         $name = [string]$row.Name
-        if ($name.Trim() -eq '') { $name = Get-Text -Id 'report.apps.noName' }
+        if ($name.Trim() -eq '') { $name = Get-Text -Id 'app.noName' }
         $cell = ConvertTo-HtmlText $name
         if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell<br /><span class=""small"">$(ConvertTo-HtmlText ([string]$row.Note))</span>" }
         $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlLtr ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")

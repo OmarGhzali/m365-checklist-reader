@@ -30,16 +30,17 @@
     # Connect-MgGraph uses it when no other application is named.
     ToolSignInAppId = '14d82eec-204b-4c2f-b7e8-296a70dab67e'
 
-    # User consent policies that Microsoft ships, and what each one allows.
+    # User consent policies that Microsoft ships. What each one allows is said in
+    # the table of strings, under 'b12.policy.' and the name given here.
     # The key is the part of the policy ID after 'ManagePermissionGrantsForSelf.'.
     ConsentPolicies = @{
-        'microsoft-user-default-legacy'      = 'Users may approve any application, for any permission that does not need an administrator.'
-        'microsoft-user-default-low'         = 'Users may approve applications from verified publishers, and applications registered in this tenant, for permissions classed as low impact.'
-        'microsoft-user-default-recommended' = 'Microsoft manages the setting and may change what users can approve.'
+        'microsoft-user-default-legacy'      = 'legacy'
+        'microsoft-user-default-low'         = 'low'
+        'microsoft-user-default-recommended' = 'recommended'
         # A built-in policy that Microsoft manages. Microsoft's own pages spell its
         # ID in three ways, so all three are known here.
-        'microsoft-user-default-allow-consent-apps' = 'A built-in policy that Microsoft manages. Microsoft describes it as letting users approve popular mail applications for mail permissions, under conditions that Microsoft updates.'
-        'microsoft-user-allow-default-consent-apps' = 'A built-in policy that Microsoft manages. Microsoft describes it as letting users approve popular mail applications for mail permissions, under conditions that Microsoft updates.'
-        'microsoft-user-default-consent-apps'       = 'A built-in policy that Microsoft manages. Microsoft describes it as letting users approve popular mail applications for mail permissions, under conditions that Microsoft updates.'
+        'microsoft-user-default-allow-consent-apps' = 'consentApps'
+        'microsoft-user-allow-default-consent-apps' = 'consentApps'
+        'microsoft-user-default-consent-apps'       = 'consentApps'
     }
 }

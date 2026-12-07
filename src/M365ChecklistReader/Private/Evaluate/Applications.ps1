@@ -119,7 +119,7 @@ function Get-PermissionName {
     param([string]$Permission)
 
     if (Test-IsIdText $Permission) {
-        return "a permission the resource no longer names (ID $(Get-ShortId $Permission.Trim()))"
+        return (Get-Text -Id 'app.permission.unnamed' -Value (ConvertTo-LtrValue -Text (Get-ShortId $Permission.Trim())))
     }
     return ([string]$Permission).Trim()
 }
@@ -197,16 +197,16 @@ function Get-ApplicationRow {
         $isTool = ($appId -ne '' -and $appId -eq $toolAppId)
         $owner = ([string]$app.appOwnerOrganizationId).ToLowerInvariant()
 
-        $publisher = 'Not recorded'
-        if ($isMicrosoft) { $publisher = 'Microsoft' }
-        elseif ($registered.ContainsKey($appId) -or ($owner -ne '' -and $owner -eq $tenantId)) { $publisher = 'This tenant' }
-        elseif ($owner -ne '' -or ($registrationsRead -and [string]$app.servicePrincipalType -eq 'Application')) { $publisher = 'Another organisation' }
+        $publisher = Get-Text -Id 'app.publisher.notRecorded'
+        if ($isMicrosoft) { $publisher = Get-Text -Id 'app.publisher.microsoft' }
+        elseif ($registered.ContainsKey($appId) -or ($owner -ne '' -and $owner -eq $tenantId)) { $publisher = Get-Text -Id 'app.publisher.thisTenant' }
+        elseif ($owner -ne '' -or ($registrationsRead -and [string]$app.servicePrincipalType -eq 'Application')) { $publisher = Get-Text -Id 'app.publisher.other' }
 
         # Application permissions, grouped by the resource they are on. Each name once.
         $applicationPermissions = @(
             foreach ($group in @(Get-ItemList $app.applicationPermissions | Group-Object -Property resource | Sort-Object -Property Name)) {
                 $resource = ConvertTo-SafeText -Text ([string]$group.Name)
-                if ($resource.Trim() -eq '') { $resource = 'A resource with no name' }
+                if ($resource.Trim() -eq '') { $resource = Get-Text -Id 'app.resource.noName' }
                 [pscustomobject][ordered]@{
                     Resource    = $resource
                     Permissions = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-PermissionName ([string]$_.permission) }))
@@ -221,20 +221,33 @@ function Get-ApplicationRow {
             foreach ($group in @(Get-ItemList $app.delegatedPermissions | Group-Object -Property resource, { $_.consentType -eq 'AllPrincipals' } | Sort-Object -Property Name)) {
                 $first = $group.Group[0]
                 $resource = ConvertTo-SafeText -Text ([string]$first.resource)
-                if ($resource.Trim() -eq '') { $resource = 'A resource with no name' }
+                if ($resource.Trim() -eq '') { $resource = Get-Text -Id 'app.resource.noName' }
                 $forAll = ($first.consentType -eq 'AllPrincipals')
                 $scopes = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-ItemList $_.scopes } | ForEach-Object { [string]$_ }))
                 $users = @(Get-DistinctText -Text @($group.Group | ForEach-Object { [string]$_.principalUpn }))
-                # Who consented. ConsentBy reads on after the words 'Consented by'.
-                $consent = 'An administrator, for all users'
-                $consentBy = 'an administrator, for all users'
+                # Who consented. ConsentText is the whole of it, as the reports
+                # show it: 'Consented by an administrator, for all users'. Consent
+                # and ConsentBy are the older fields, which an older reader of
+                # results.json may use. ConsentBy reads on after 'Consented by'.
+                $consent = Get-Text -Id 'app.consent.admin'
+                $consentBy = Get-Text -Id 'app.consentBy.admin'
+                $consentText = Get-Text -Id 'app.consented.admin'
                 $userCount = 0
                 if (-not $forAll) {
                     $userCount = $group.Group.Count
-                    if ($users.Count -eq 1) { $consentBy = "$($users[0]), for themselves" }
-                    elseif ($users.Count -gt 1) { $consentBy = "$($users -join ', '), each for themselves" }
-                    elseif ($userCount -eq 1) { $consentBy = '1 user, for themselves' }
-                    else { $consentBy = "$userCount users, each for themselves" }
+                    $names = Get-TextJoin -Item @($users | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Id 'list.comma'
+                    if ($users.Count -eq 1) {
+                        $consentBy = Get-Text -Id 'app.consentBy.user' -Value $names
+                        $consentText = Get-Text -Id 'app.consented.user' -Value $names
+                    }
+                    elseif ($users.Count -gt 1) {
+                        $consentBy = Get-Text -Id 'app.consentBy.users' -Value $names
+                        $consentText = Get-Text -Id 'app.consented.users' -Value $names
+                    }
+                    else {
+                        $consentBy = Get-Text -Id 'app.consentBy.count' -Value $userCount -Count $userCount
+                        $consentText = Get-Text -Id 'app.consented.count' -Value $userCount -Count $userCount
+                    }
                     $consent = $consentBy
                 }
                 # Broad holds the broad scopes of a grant for all users. BroadForUser
@@ -249,6 +262,7 @@ function Get-ApplicationRow {
                     ForAllUsers = $forAll
                     Consent     = $consent
                     ConsentBy   = $consentBy
+                    ConsentText = $consentText
                     UserCount   = $userCount
                     Scopes      = $scopes
                     Broad       = $broad
@@ -280,16 +294,27 @@ function Get-ApplicationRow {
         if ($null -ne $last) { $lastText = Get-DateText -Date $last }
         switch ($state) {
             'Recent' { $signInText = $lastText }
-            'Old' { $signInText = "$lastText, more than $($script:UnusedAppDays) days ago" }
-            'None' { $signInText = 'None recorded' }
-            'New' { $signInText = "None yet. Made in the last $($script:UnusedAppDays) days" }
-            default { $signInText = 'Not known' }
+            'Old' { $signInText = Get-Text -Id 'app.signIn.old' -Value $lastText, $script:UnusedAppDays }
+            'None' { $signInText = Get-Text -Id 'app.signIn.none' }
+            'New' { $signInText = Get-Text -Id 'app.signIn.new' -Value $script:UnusedAppDays }
+            default { $signInText = Get-Text -Id 'app.signIn.notKnown' }
         }
 
+        # The note under the name of the application: a whole entry of the table
+        # for each case. NoteShort is the same without its last full stop, for a
+        # place where the note stands in brackets.
+        $noteId = ''
+        if ($isTool) { $noteId = 'app.note.tool' }
+        elseif ($isMicrosoft) { $noteId = 'app.note.microsoft' }
+        if ($app.accountEnabled -eq $false) {
+            if ($noteId -eq '') { $noteId = 'app.note.off' } else { $noteId = "$noteId.off" }
+        }
         $note = ''
-        if ($isTool) { $note = 'Microsoft application. This tool signs in through it.' }
-        elseif ($isMicrosoft) { $note = 'Microsoft application.' }
-        if ($app.accountEnabled -eq $false) { $note = ("$note Sign-in is switched off.").Trim() }
+        $noteShort = ''
+        if ($noteId -ne '') {
+            $note = Get-Text -Id $noteId
+            $noteShort = Get-Text -Id ($noteId -replace '^app\.note\.', 'app.noteShort.')
+        }
 
         # 1: broad tenant-wide access and no recent sign-in. 2: broad tenant-wide access.
         # 3: other tenant-wide access. 4: access for single users only. 5: no permissions.
@@ -307,6 +332,7 @@ function Get-ApplicationRow {
             IsMicrosoft            = $isMicrosoft
             IsToolSignInApp        = $isTool
             Note                   = $note
+            NoteShort              = $noteShort
             Enabled                = ($app.accountEnabled -ne $false)
             ApplicationPermissions = $applicationPermissions
             DelegatedPermissions   = $delegatedPermissions
@@ -322,7 +348,7 @@ function Get-ApplicationRow {
     return @($rows | Sort-Object -Property Rank, Name, AppId)
 }
 
-function Get-AppLabel {
+function Get-AppLabelMessage {
     # The name of an application with a short form of its ID, so that two
     # applications with one name can be told apart. Says when it is Microsoft's.
     #
@@ -333,25 +359,32 @@ function Get-AppLabel {
     param($Row)
 
     $name = ([string]$Row.Name).Replace('[', '(').Replace(']', ')')
-    if ($name.Trim() -eq '') { $name = 'An application with no name' }
-    $label = "$name (ID $($Row.ShortId))"
-    if ($Row.IsToolSignInApp -eq $true) { return "[Microsoft application. This tool signs in through it.] $label" }
-    if ($Row.IsMicrosoft -eq $true) { return "[Microsoft application] $label" }
-    return $label
+    if ($name.Trim() -eq '') { $name = Get-Message -Id 'app.noName' }
+    $id = 'app.label'
+    if ($Row.IsToolSignInApp -eq $true) { $id = 'app.label.tool' }
+    elseif ($Row.IsMicrosoft -eq $true) { $id = 'app.label.microsoft' }
+    return (Get-Message -Id $id -Value $name, (ConvertTo-LtrValue -Text ([string]$Row.ShortId)))
 }
 
-function Get-AppPermissionText {
-    # The permissions of one application in one line. With -BroadOnly, only the
+function Get-AppLabel {
+    # The same in words, in the language in use.
+    param($Row)
+
+    return (ConvertTo-MessageText -Message (Get-AppLabelMessage -Row $Row))
+}
+
+function Get-AppPermissionMessage {
+    # The permissions of one application as one value. With -BroadOnly, only the
     # tenant-wide permissions on the tool's list of broad ones. With
     # -BroadForUserOnly, only the broad ones that single users gave for themselves.
     param($Row, [switch]$BroadOnly, [switch]$BroadForUserOnly)
 
-    $parts = New-Object 'System.Collections.Generic.List[string]'
+    $parts = @()
     foreach ($group in @(Get-ItemList $Row.ApplicationPermissions)) {
         if ($BroadForUserOnly) { continue }
         $names = @(Get-ItemList $group.Permissions)
         if ($BroadOnly) { $names = @(Get-ItemList $group.Broad) }
-        if ($names.Count -gt 0) { $parts.Add("application permissions on $($group.Resource): $($names -join ', ')") }
+        if ($names.Count -gt 0) { $parts += Get-Message -Id 'app.perm.application' -Value ([string]$group.Resource), (ConvertTo-PermissionList -Name $names) }
     }
     foreach ($group in @(Get-ItemList $Row.DelegatedPermissions)) {
         $names = @(Get-ItemList $group.Scopes)
@@ -359,17 +392,31 @@ function Get-AppPermissionText {
         if ($BroadForUserOnly) { $names = @(Get-ItemList $group.BroadForUser) }
         if ($names.Count -eq 0) { continue }
         if ($group.ForAllUsers -eq $true) {
-            $parts.Add("delegated permissions on $($group.Resource), for all users by an administrator: $($names -join ', ')")
-        }
-        elseif ($group.UserCount -eq 1) {
-            $parts.Add("delegated permissions on $($group.Resource), for 1 user by that user: $($names -join ', ')")
+            $parts += Get-Message -Id 'app.perm.delegated.all' -Value ([string]$group.Resource), (ConvertTo-PermissionList -Name $names)
         }
         else {
-            $parts.Add("delegated permissions on $($group.Resource), for $($group.UserCount) users by each of them: $($names -join ', ')")
+            $users = [int]$group.UserCount
+            $parts += Get-Message -Id 'app.perm.delegated.users' -Value ([string]$group.Resource), (ConvertTo-PermissionList -Name $names), $users -Count $users
         }
     }
     if ($parts.Count -eq 0) {
-        return 'no permissions granted'
+        return (Get-Message -Id 'app.perm.none')
     }
-    return ($parts.ToArray() -join '; ')
+    return (ConvertTo-ListValue -Item $parts -Join semicolon)
+}
+
+function ConvertTo-PermissionList {
+    # Names of permissions as one value: each stays left to right, with commas.
+    param([string[]]$Name)
+
+    # A permission that has no name any more is given in words, which run
+    # with the language.
+    return (ConvertTo-ListValue -Item @($Name | ForEach-Object { if ($_ -match '\s') { $_ } else { ConvertTo-LtrValue -Text $_ } }) -Join comma)
+}
+
+function Get-AppLineMessage {
+    # One line of evidence for one application: its label, then its permissions.
+    param($Row, [switch]$BroadOnly, [switch]$BroadForUserOnly)
+
+    return (Get-Message -Id 'app.line' -Value (Get-AppLabelMessage -Row $Row), (Get-AppPermissionMessage -Row $Row -BroadOnly:$BroadOnly -BroadForUserOnly:$BroadForUserOnly))
 }

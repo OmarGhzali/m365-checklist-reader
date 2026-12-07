@@ -353,8 +353,9 @@ function ConvertTo-CheckResult {
         Full          = ("$plainText $remedyText").Trim()
         TextMessage   = $text
         RemedyMessage = $remedy
-        # Both, as the sentences of a finding.
+        # Both, as the sentences of a finding, and as one message.
         Messages      = @(Get-ItemList @($text, $remedy))
+        Message       = (Get-JoinedMessage -Message @($text, $remedy))
     }
 }
 

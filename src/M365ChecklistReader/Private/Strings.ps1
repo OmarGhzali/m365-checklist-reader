@@ -382,3 +382,14 @@ function Get-MessageId {
         }
     }
 }
+
+function Get-JoinedMessage {
+    # Several sentences as one message, for a place that takes one: a line of
+    # evidence, or a value of another message. Up to six.
+    param([AllowNull()][object[]]$Message)
+
+    $items = @(Get-ItemList $Message)
+    if ($items.Count -eq 0) { return $null }
+    if ($items.Count -eq 1) { return $items[0] }
+    return (Get-Message -Id "text.join$($items.Count)" -Value $items)
+}

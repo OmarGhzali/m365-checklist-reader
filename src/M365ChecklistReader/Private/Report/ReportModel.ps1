@@ -218,13 +218,16 @@ function Get-ReportModel {
 }
 
 function Get-ReportConsentText {
-    # Who consented to a group of delegated permissions, to read on after the words
-    # 'Consented by'. Results from an older version have the Consent field only.
+    # Who consented to a group of delegated permissions: 'Consented by an
+    # administrator, for all users'. Results from an older version do not have
+    # the whole of it in one field, so it is put together from what they have.
     param($Entry)
 
+    $whole = [string]$Entry.ConsentText
+    if (-not [string]::IsNullOrWhiteSpace($whole)) { return $whole }
     $text = [string]$Entry.ConsentBy
     if ([string]::IsNullOrWhiteSpace($text)) { $text = [string]$Entry.Consent }
-    return $text
+    return (Get-Text -Id 'report.apps.consentedBy' -Value $text)
 }
 
 function Get-ReportNextStep {

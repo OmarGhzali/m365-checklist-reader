@@ -32,7 +32,7 @@ function ConvertTo-MarkdownPermissionCell {
             }
         )
         $text = Get-Text -Id 'text.label' -Value (ConvertTo-MarkdownText ([string]$entry.Resource)), (Get-TextJoin -Item $shown -Id 'list.comma')
-        if ($Delegated) { $text = Get-Text -Id 'report.apps.delegated' -Value $text, (ConvertTo-MarkdownText (Get-ReportConsentText $entry)) }
+        if ($Delegated) { $text = Get-Text -Id 'text.thenNote' -Value $text, (ConvertTo-MarkdownText (Get-ReportConsentText $entry)) }
         $text
     }
     if (@($parts).Count -eq 0) {
@@ -72,10 +72,13 @@ function Get-MarkdownApplicationTable {
         $lines.Add((Get-MarkdownRow -Cell $head -Rule))
         foreach ($row in $withPermissions) {
             $name = [string]$row.Name
-            if ($name.Trim() -eq '') { $name = Get-Text -Id 'report.apps.noName' }
+            if ($name.Trim() -eq '') { $name = Get-Text -Id 'app.noName' }
             $cell = ConvertTo-MarkdownText $name
             # The note is a sentence. Inside brackets it loses its last full stop.
-            if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = Get-Text -Id 'text.withNote' -Value $cell, (ConvertTo-MarkdownText (([string]$row.Note).Trim().TrimEnd('.'))) }
+            # A result from an older version has the sentence only.
+            $note = [string]$row.NoteShort
+            if ([string]::IsNullOrWhiteSpace($note)) { $note = ([string]$row.Note).Trim().TrimEnd('.') }
+            if (-not [string]::IsNullOrWhiteSpace($note)) { $cell = Get-Text -Id 'text.withNote' -Value $cell, (ConvertTo-MarkdownText $note) }
             $line = "| $cell | $(ConvertTo-MarkdownText ([string]$row.ShortId)) | $(ConvertTo-MarkdownText ([string]$row.Publisher)) | $(ConvertTo-MarkdownPermissionCell -Group $row.ApplicationPermissions) | $(ConvertTo-MarkdownPermissionCell -Group $row.DelegatedPermissions -Delegated) |"
             if ($showSignIn) { $line = "$line $(ConvertTo-MarkdownText ([string]$row.SignInText)) |" }
             $lines.Add($line)
