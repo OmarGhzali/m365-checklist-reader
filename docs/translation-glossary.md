@@ -2,7 +2,7 @@
 
 This page is for whoever writes or reviews a language file in `src/M365ChecklistReader/Data/Strings`. It says which words are fixed, which follow Microsoft, and which are ours. The French and Arabic forms of the terms are in [translation-glossary.json](translation-glossary.json), because this page, like every page here, is written in plain ASCII.
 
-The French file, `fr.json`, is written. It has not yet been reviewed by a second native reader. No Arabic language file exists yet. Until one does, `-Language ar` gives English, and the app window does not offer Arabic. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
+The French file, `fr.json`, and the Arabic file, `ar.json`, are written. Neither has yet been reviewed by a second native reader. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
 
 ## How a language file works
 
@@ -21,7 +21,7 @@ The French file, `fr.json`, is written. It has not yet been reviewed by a second
 
 ## The words of the app window
 
-- An underscore marks the access key of a button, a box or a heading: `_Read a tenant` is pressed with Alt and R. Each language chooses its own letters. Keep one underscore in every entry that has one in English, and put it before a letter that no other entry on the same screen uses. A test checks every language that has a file. In Arabic, put it before an Arabic letter that is on the keyboard.
+- An underscore marks the access key of a button, a box or a heading: `_Read a tenant` is pressed with Alt and R. Each language chooses its own letters. Keep one underscore in every entry that has one in English, and put it before a letter that no other entry on the same screen uses. A test checks every language that has a file. `ar.json` does it another way, as Arabic versions of Windows do: the label is all Arabic, and the access key is the Latin letter of the English entry, in brackets at the end, as in `(_R)`. Where the label ends in a Latin word, U+200F stands before the bracket, so that the brackets stay round the letter.
 - An entry that ends in `.name` or `.help` is not shown. A screen reader reads it. It has no underscore.
 - The entries that the window file shows as they are have no numbered place. Do not add one.
 - `ui.summary.days`, `ui.summary.max`, `ui.step.total`, `ui.tile.name` and `ui.evidence.more` have plural forms.
@@ -40,7 +40,9 @@ The French file, `fr.json`, is written. It has not yet been reviewed by a second
 
 ## Text that runs left to right inside Arabic
 
-The tool marks these values itself, so a translator does nothing for them: addresses, domain names, IDs, names of permissions, DNS records, and names of roles and of commands. Names of people and names that a person gave to a policy or a rule are left as they are. In Markdown they are put between the Unicode marks U+2066 and U+2069. In HTML they are put in `<bdi dir="ltr">`. In the app window they are put between U+202A and U+202C, the older pair, which is the one the window draws correctly.
+The tool marks these values itself, so a translator does nothing for them: addresses, domain names, IDs, names of permissions, DNS records, and names of roles and of commands. In Markdown they are put between the Unicode marks U+2066 and U+2069. In HTML they are put in `<bdi dir="ltr">`. In the app window they are put between U+202A and U+202C, the older pair, which is the one the window draws correctly, with U+200F on each side.
+
+A name that a person typed in the tenant, such as the name of a policy, a rule, an application, a person or the organisation, is not forced either way: it takes the direction of its own first letter and is kept apart from the sentence round it, so that its brackets and full stops stay with it. In Markdown it stands between U+2068 and U+2069, and in HTML in `<bdi>`. In the window it stands between U+202A or U+202B, by its first letter, and U+202C. This is done in a language that runs right to left, and in any language for a name that holds Arabic or Hebrew letters. Other names are left as they are, so English and French reports do not change.
 
 A Microsoft name that stands in the sentence itself, such as `Disconnect-ExchangeOnline` or `-OlderExchangeSignIn`, is typed by the translator. In Arabic, put U+2066 before it and U+2069 after it in the language file.
 
@@ -65,7 +67,7 @@ They are written as in English, in Latin letters, in every language.
 
 Use the word that Microsoft uses in its own admin centres and on Microsoft Learn in that language, so that a reader finds the same word on the screen. Where the tool reads a name from the tenant, such as the name of a role, it shows what Microsoft Graph gave, which is English. Where the name stands in a sentence of the table, use Microsoft's translated name.
 
-In the JSON file, `checked` says for each language whether a form was found on a Microsoft page. The French forms were looked up on Microsoft Learn in French in December 2026. Each one that was found has `"fr": true`, the page it was found on, and a note where Microsoft's pages do not agree with each other. Those pages are translated by machine in places: on one page a passkey has four French names. So a check in the Microsoft Entra admin centre, the Exchange admin centre and the Microsoft Defender portal set to French is still worth doing. The Arabic forms were written from memory and none is checked. Check each one in an admin centre set to Arabic, then set `"ar"` to `true`.
+In the JSON file, `checked` says for each language whether a form was found on a Microsoft page. The French forms were looked up on Microsoft Learn in French in December 2026. Each one that was found has `"fr": true`, the page it was found on, and a note where Microsoft's pages do not agree with each other. Those pages are translated by machine in places: on one page a passkey has four French names. So a check in the Microsoft Entra admin centre, the Exchange admin centre and the Microsoft Defender portal set to French is still worth doing. The Arabic forms were looked up on Microsoft Learn in Arabic (ar-sa) in December 2026. Each one that was found has `"ar": true`, with `arSource` and `arNote` as for French. The Microsoft Entra, Exchange and Microsoft Purview pages under ar-sa were served in English, so many terms of those products could not be checked there: they are proposals with `"ar": false`. Check each of those in an admin centre set to Arabic, then set `"ar"` to `true`.
 
 Where the English of the tool uses a plain word in place of Microsoft's term, the French does the same, except for one: the English says 'multi-factor sign-in', and the French uses Microsoft's own term for multi-factor authentication, because that is the word on the screen.
 
@@ -99,7 +101,7 @@ These are ours. They follow the wording of the Nexa Core Security website in eac
 
 | English | Note |
 | --- | --- |
-| Nexa Core Security | The site has a form of the name for French and for Arabic. In the footer of a report, use the form of the language. `fr.json` keeps the English name for now, until the owner says which form the tool shows. |
+| Nexa Core Security | The site has a form of the name for French and for Arabic. In the footer of a report, use the form of the language. `fr.json` and `ar.json` keep the English name for now, until the owner says which form the tool shows. |
 | check | One of the 24. Not 'test' and not 'control' in the sense of a rule. |
 | checklist | The 24 checks as a whole |
 | read (the read, to read a tenant) | The tool reads and changes nothing. Choose a word that cannot mean 'scan' or 'audit'. |
@@ -117,7 +119,7 @@ These are ours. They follow the wording of the Nexa Core Security website in eac
 
 - Plain, short sentences. One fact in each.
 - French: address the reader as 'vous'. Do not write a sentence that only fits a man or only a woman: say that the session is open, not that the reader is signed in. `fr.json` puts a no-break space, U+00A0, before a colon, a semicolon, a question mark and an exclamation mark, and inside the angle quotation marks, which it uses where the English has quotation marks. The reports and the app window show it, and the lines of evidence that end in a number are still read as such. It uses the straight apostrophe throughout. Use the straight apostrophe or the typographic one, but the same one throughout a file.
-- Arabic: Modern Standard Arabic, addressed to more than one reader, as the site does. No vowel marks. Latin letters for product names.
+- Arabic: Modern Standard Arabic, addressed to more than one reader, as the site does. Latin letters for product names, Western digits, and the month names January to December in their Arabic spelling, as used in Egypt and the Gulf. The Arabic comma, semicolon and question mark, and the Latin full stop. No lengthening stroke between letters. A vowel mark only where a word could be read two ways without it, such as the mark of the passive on 'is read'. `ar.json` writes the forms for one and for two without a digit, as Arabic does.
 - Say what was found and what to do. Do not say how serious it feels.
 
 ## Before a language file is merged
