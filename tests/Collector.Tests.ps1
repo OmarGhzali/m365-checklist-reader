@@ -200,7 +200,7 @@ Describe 'Reading a tenant through stand-ins' {
     }
     It 'names the account that made the read in results.json, as the report does' {
         $resultDocument.signedInAs | Should -Be 'reader@example.com'
-        (@($resultDocument.PSObject.Properties.Name) -join ',') | Should -Be 'schemaVersion,tool,collectedAt,tenant,signedInAs,results'
+        (@($resultDocument.PSObject.Properties.Name) -join ',') | Should -Be 'schemaVersion,tool,language,collectedAt,tenant,signedInAs,results'
     }
     It 'never leaves a report from an earlier run beside new results' {
         # An earlier run wrote report.html. This run is asked for no HTML report.

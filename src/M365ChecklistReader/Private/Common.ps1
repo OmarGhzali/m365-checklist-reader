@@ -566,6 +566,9 @@ function Get-ResultDocument {
     return [pscustomobject][ordered]@{
         schemaVersion = $script:SnapshotSchemaVersion
         tool          = [pscustomobject][ordered]@{ name = $script:ToolName; version = $script:ToolVersion }
+        # The language of the words in the results. The messages beside the
+        # words, and every ID, status and field name, are the same in each.
+        language      = [string]$script:Language
         collectedAt   = ConvertTo-IsoText $Snapshot.collectedAt
         tenant        = $Snapshot.tenant
         # The account that made the read, as the report shows it. Empty for a

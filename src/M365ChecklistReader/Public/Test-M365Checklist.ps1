@@ -11,6 +11,11 @@ function Test-M365Checklist {
     .PARAMETER Snapshot
     The snapshot object.
 
+    .PARAMETER Language
+    The language of the words in the results: en, fr or ar. A language that has
+    no file of strings yet gives English. Statuses, IDs and field names are the
+    same in every language.
+
     .EXAMPLE
     $snapshot = Get-Content .\snapshot.json -Raw | ConvertFrom-Json
     Test-M365Checklist -Snapshot $snapshot
@@ -19,8 +24,23 @@ function Test-M365Checklist {
     [OutputType([object[]])]
     param(
         [Parameter(Mandatory = $true)]
-        [object]$Snapshot
+        [object]$Snapshot,
+        [ValidateSet('en', 'fr', 'ar')][string]$Language
     )
+
+    $previous = $script:Language
+    if ($PSBoundParameters.ContainsKey('Language')) { $script:Language = Get-LanguageInUse -Language $Language }
+    try {
+        return @(Get-ChecklistResult -Snapshot $Snapshot)
+    }
+    finally {
+        $script:Language = $previous
+    }
+}
+
+function Get-ChecklistResult {
+    # One result for each check, in the language in use.
+    param($Snapshot)
 
     $results = foreach ($definition in (Get-ChecklistData).Checks) {
         try {

@@ -60,6 +60,12 @@ function Invoke-M365ChecklistReader {
     such as a report.html from an earlier run when -Html is not given, is never
     replaced or removed. The command stops and says so.
 
+    .PARAMETER Language
+    The language of the reports and of the words in results.json: en, fr or ar.
+    English when not given. A language that has no file of strings yet gives
+    English. The snapshot, and every status, ID and field name, is the same in
+    every language, so a saved snapshot can be evaluated again in another one.
+
     .PARAMETER PassThru
     Return the results as objects as well as writing the files.
 
@@ -92,7 +98,45 @@ function Invoke-M365ChecklistReader {
         [Parameter(ParameterSetName = 'Write')][switch]$Html,
         [Parameter(ParameterSetName = 'Write')][switch]$Force,
         [Parameter(ParameterSetName = 'Write')][switch]$PassThru,
-        [Parameter(ParameterSetName = 'Write')][switch]$SignOut
+        [Parameter(ParameterSetName = 'Write')][switch]$SignOut,
+        [ValidateSet('en', 'fr', 'ar')][string]$Language = 'en'
+    )
+
+    $previousLanguage = $script:Language
+    $script:Language = Get-LanguageInUse -Language $Language
+    try {
+        # Everything but the language, which is now set for the whole run.
+        $arguments = @{}
+        foreach ($key in $PSBoundParameters.Keys) {
+            if ($key -ne 'Language') { $arguments[$key] = $PSBoundParameters[$key] }
+        }
+        return (Invoke-ChecklistRun @arguments)
+    }
+    finally {
+        $script:Language = $previousLanguage
+    }
+}
+
+function Invoke-ChecklistRun {
+    # The run itself, in the language in use. It takes what
+    # Invoke-M365ChecklistReader takes.
+    [CmdletBinding()]
+    param(
+        [string]$OutputPath,
+        [string]$SnapshotPath,
+        [switch]$NoFiles,
+        [switch]$SkipExchange,
+        [switch]$SkipDns,
+        [string]$TenantId,
+        [int]$SignInLogDays = 30,
+        [int]$MaxSignIns = 5000,
+        [string]$DnsServer,
+        [switch]$OlderExchangeSignIn,
+        [switch]$Html,
+        [switch]$Force,
+        [switch]$PassThru,
+        [switch]$SignOut,
+        [string]$Language = 'en'
     )
 
     # A saved snapshot is loaded first, so that a file that is not a snapshot leaves
@@ -178,7 +222,7 @@ function Invoke-M365ChecklistReader {
         Invoke-StepNote -Step WriteReports
 
         $resultDocument = Get-ResultDocument -Snapshot $snapshot -Result $results
-        Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth 10) -Force:$Force
+        Save-TextFile -Path $resultFile -Text (ConvertTo-Json -InputObject $resultDocument -Depth $script:ResultJsonDepth) -Force:$Force
         Save-TextFile -Path $markdownFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) -Force:$Force
         if ($Html) {
             Save-TextFile -Path $htmlFile -Text (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html) -Force:$Force

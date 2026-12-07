@@ -2998,7 +2998,7 @@ Describe 'App window: an earlier read is looked at without writing anything' {
         @($document.results) | Should -HaveCount 24
         $document.tenant.displayName | Should -Be 'Example Supplies Ltd'
         $document.tool.version | Should -Not -BeNullOrEmpty
-        (@($document.PSObject.Properties.Name) -join ',') | Should -Be 'schemaVersion,tool,collectedAt,tenant,signedInAs,results'
+        (@($document.PSObject.Properties.Name) -join ',') | Should -Be 'schemaVersion,tool,language,collectedAt,tenant,signedInAs,results'
         $after = @(Get-ChildItem -LiteralPath $TestDrive -Recurse -Force | ForEach-Object { $_.FullName })
         ($after -join '|') | Should -Be ($before -join '|')
     }
@@ -3006,8 +3006,8 @@ Describe 'App window: an earlier read is looked at without writing anything' {
         $out = Join-Path -Path $TestDrive -ChildPath ('same-' + [guid]::NewGuid().ToString('N'))
         [void](Invoke-M365ChecklistReader -SnapshotPath $fixture -OutputPath $out)
         $written = ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path -Path $out -ChildPath 'results.json') -Raw -Encoding UTF8)
-        $viewed = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject (Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles) -Depth 10)
-        (ConvertTo-Json -InputObject $viewed.results -Depth 10) | Should -BeExactly (ConvertTo-Json -InputObject $written.results -Depth 10)
+        $viewed = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject (Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles) -Depth 30)
+        (ConvertTo-Json -InputObject $viewed.results -Depth 30) | Should -BeExactly (ConvertTo-Json -InputObject $written.results -Depth 30)
     }
     It 'does not take -NoFiles without a snapshot, or together with a folder to write to' {
         { Invoke-M365ChecklistReader -NoFiles } | Should -Throw

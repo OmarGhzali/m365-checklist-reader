@@ -393,3 +393,63 @@ function Get-JoinedMessage {
     if ($items.Count -eq 1) { return $items[0] }
     return (Get-Message -Id "text.join$($items.Count)" -Value $items)
 }
+
+function Get-LanguageInUse {
+    # The code of the language to use when one is asked for. A language with no
+    # file yet gives English, so that the page is not marked as being in a
+    # language that none of its words are in.
+    param([string]$Language)
+
+    $code = [string](Get-LanguageInfo -Language $Language).Code
+    if ($code -ne 'en' -and (Get-StringTable -Language $code).Count -eq 0) {
+        return 'en'
+    }
+    return $code
+}
+
+function ConvertTo-LocalResult {
+    # Results put into words in the language in use, from the messages they
+    # hold. A result from an older version holds no messages and is given back
+    # as it is. So is a result with a message this version does not know. The
+    # table of applications keeps the words it was made with.
+    param([AllowNull()][object[]]$Result)
+
+    $all = @(Get-ItemList $Result)
+    $first = @($all | Where-Object { $null -ne $_.Messages -and (Test-IsMessage -Value $_.Messages.Title) }) | Select-Object -First 1
+    if ($null -eq $first) { return $all }
+    $same = $false
+    try { $same = ((ConvertTo-MessageText -Message $first.Messages.Title) -ceq [string]$first.Title) } catch { $same = $false }
+    if ($same) { return $all }
+
+    foreach ($item in $all) {
+        $messages = $item.Messages
+        if ($null -eq $messages -or -not (Test-IsMessage -Value $messages.Title)) {
+            $item
+            continue
+        }
+        try {
+            $copy = [ordered]@{}
+            foreach ($property in $item.PSObject.Properties) { $copy[$property.Name] = $property.Value }
+            foreach ($name in @('Title', 'GroupTitle', 'StatusLabel', 'DataSource', 'NextStep')) {
+                if (Test-IsMessage -Value $messages.$name) {
+                    $copy[$name] = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message @(ConvertTo-CleanMessage -Message $messages.$name)) -KeepIsolate
+                }
+            }
+            $finding = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message @(ConvertTo-CleanMessage -Message $messages.Finding)) -KeepIsolate
+            $confirm = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message @(ConvertTo-CleanMessage -Message $messages.ToConfirm)) -KeepIsolate
+            $copy['Finding'] = $finding
+            $copy['ToConfirm'] = $confirm
+            $copy['Detail'] = ("$finding $confirm").Trim()
+            $copy['Licence'] = ConvertTo-SafeText -Text (ConvertTo-MessageText -Message @(ConvertTo-CleanMessage -Message $messages.Licence)) -KeepIsolate
+            $copy['Evidence'] = @(
+                foreach ($line in @(ConvertTo-CleanMessage -Message $messages.Evidence)) {
+                    ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $line) -KeepIsolate
+                }
+            )
+            [pscustomobject]$copy
+        }
+        catch {
+            $item
+        }
+    }
+}

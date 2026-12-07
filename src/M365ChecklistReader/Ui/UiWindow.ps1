@@ -1009,7 +1009,7 @@ function Show-UiResult {
     $viewOnly = ($null -ne $Document)
     if ($viewOnly) {
         # Through JSON and back, so that the screen shows what results.json would hold.
-        $document = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $Document -Depth 10)
+        $document = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $Document -Depth $script:ResultJsonDepth)
         $OutputPath = ''
     }
     else {

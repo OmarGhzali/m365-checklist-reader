@@ -8,6 +8,9 @@ $script:ToolName = 'm365-checklist-reader'
 $script:ProductName = 'Microsoft 365 Checklist Reader'
 $script:ToolVersion = '0.2.0'
 $script:SnapshotSchemaVersion = 1
+# How deep results.json is written. A message can hold a list of messages that
+# hold values, so the results are deeper than they look.
+$script:ResultJsonDepth = 30
 # Tag on the information stream messages that say which step has started.
 $script:StepNoteTag = 'M365ChecklistReaderStep'
 # Tag on the messages that say part of the current step could not be read.
