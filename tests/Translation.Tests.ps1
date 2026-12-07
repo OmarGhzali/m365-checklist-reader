@@ -378,7 +378,12 @@ Describe 'The pseudo-language' {
         (& $module { (Get-StringTable -Language 'fr').Count + (Get-StringTable -Language 'ar').Count }) | Should -Be 0
     }
     It 'is not named anywhere in the module' {
-        $code = (@(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -Include '*.ps1', '*.psm1', '*.psd1', '*.json', '*.xaml' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
-        $code | Should -Not -Match '(?i)pseudo'
+        $wanted = @('.ps1', '.psm1', '.psd1', '.json', '.xaml')
+        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $wanted -contains $_.Extension })
+        $files.Count | Should -BeGreaterThan 20
+        $named = @($files | Where-Object { [System.IO.File]::ReadAllText($_.FullName) -match '(?i)pseudo' } | ForEach-Object { $_.Name })
+        # On a build server the names go to the summary of the run as well.
+        if ($named.Count -gt 0 -and $env:GITHUB_ACTIONS) { Write-Host "::error::The pseudo-language is named in: $($named -join ', ')" }
+        ($named -join ', ') | Should -BeExactly ''
     }
 }
