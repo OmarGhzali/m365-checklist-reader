@@ -187,3 +187,82 @@ Describe 'Plurals, lists, dates and values that keep their direction' {
         (@($list | ForEach-Object { "$($_.Code)=$($_.Tag)=$($_.Direction)" }) -join ' ') | Should -Be 'en=en-GB=ltr fr=fr=ltr ar=ar=rtl'
     }
 }
+
+Describe 'A language file other than English' {
+    # A translated file must be a whole one: the same entries, the same numbered
+    # places, the plural forms its language needs and the same keys for the keyboard.
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $english = & $module { Get-StringTable -Language 'en' }
+        function Get-TestPlaceSet {
+            param([string]$Text)
+            $plain = $Text.Replace('{{', '').Replace('}}', '')
+            return (@([regex]::Matches($plain, '\{(\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',')
+        }
+    }
+    It 'has every entry of the English file and no other, in <Code>' -ForEach @(
+        @{ Code = 'fr' }
+        @{ Code = 'ar' }
+    ) {
+        $table = & $module { param($c) Get-StringTable -Language $c } $Code
+        $missing = @($english.Keys | Where-Object { -not $table.ContainsKey($_) })
+        $extra = @($table.Keys | Where-Object { -not $english.ContainsKey($_) })
+        ($missing -join ', ') | Should -BeExactly ''
+        ($extra -join ', ') | Should -BeExactly ''
+    }
+    It 'keeps the numbered places of every sentence, in <Code>' -ForEach @(
+        @{ Code = 'fr' }
+        @{ Code = 'ar' }
+    ) {
+        $table = & $module { param($c) Get-StringTable -Language $c } $Code
+        $wrong = New-Object System.Collections.Generic.List[string]
+        foreach ($id in $english.Keys) {
+            $from = $english[$id]
+            $to = $table[$id]
+            if ($from -is [hashtable]) {
+                if ($to -isnot [hashtable]) { $wrong.Add($id); continue }
+                # The form for many things names every place. A form for one or for
+                # two things may leave the number out, and may not add a place.
+                $all = Get-TestPlaceSet -Text ([string]$from['other'])
+                if ((Get-TestPlaceSet -Text ([string]$to['other'])) -ne $all) { $wrong.Add($id); continue }
+                $allowed = @($all -split ',')
+                foreach ($form in $to.Keys) {
+                    $places = @((Get-TestPlaceSet -Text ([string]$to[$form])) -split ',' | Where-Object { $_ -ne '' })
+                    if (@($places | Where-Object { $allowed -notcontains $_ }).Count -gt 0) { $wrong.Add("$id.$form") }
+                }
+            }
+            elseif ($to -is [hashtable]) { $wrong.Add($id) }
+            elseif ((Get-TestPlaceSet -Text ([string]$to)) -ne (Get-TestPlaceSet -Text ([string]$from))) { $wrong.Add($id) }
+        }
+        ($wrong -join ', ') | Should -BeExactly ''
+    }
+    It 'gives every plural the forms that <Code> needs' -ForEach @(
+        @{ Code = 'fr'; Forms = @('one', 'other') }
+        @{ Code = 'ar'; Forms = @('zero', 'one', 'two', 'few', 'many', 'other') }
+    ) {
+        $table = & $module { param($c) Get-StringTable -Language $c } $Code
+        $wrong = New-Object System.Collections.Generic.List[string]
+        foreach ($id in $table.Keys) {
+            if ($table[$id] -isnot [hashtable]) { continue }
+            foreach ($form in $Forms) {
+                if ([string]::IsNullOrWhiteSpace([string]$table[$id][$form])) { $wrong.Add("$id.$form") }
+            }
+        }
+        ($wrong -join ', ') | Should -BeExactly ''
+    }
+    It 'keeps one key for the keyboard where English has one, in <Code>' -ForEach @(
+        @{ Code = 'fr' }
+        @{ Code = 'ar' }
+    ) {
+        $table = & $module { param($c) Get-StringTable -Language $c } $Code
+        $wrong = New-Object System.Collections.Generic.List[string]
+        foreach ($id in $english.Keys) {
+            if (-not $id.StartsWith('ui.', [System.StringComparison]::Ordinal)) { continue }
+            if ($english[$id] -is [hashtable] -or $table[$id] -is [hashtable]) { continue }
+            $from = @(([string]$english[$id]).ToCharArray() | Where-Object { $_ -eq [char]'_' }).Count
+            $to = @(([string]$table[$id]).ToCharArray() | Where-Object { $_ -eq [char]'_' }).Count
+            if ($from -ne $to) { $wrong.Add($id) }
+        }
+        ($wrong -join ', ') | Should -BeExactly ''
+    }
+}
