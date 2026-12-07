@@ -1243,7 +1243,10 @@ Describe 'App window: results as rows' {
         # each side, so that the bracket between the name and the domain stays put.
         # The marks are compared one code at a time: -eq does not see them.
         $mark = [string][char]0x200F
-        $want = $mark + [string][char]0x202A + 'Example Trading (UK) Ltd.' + [string][char]0x202C + $mark + ' (' + $mark + [string][char]0x202A + 'example.com' + [string][char]0x202C + $mark + ').'
+        # A left-to-right mark stands just inside each end of a value, so that a
+        # bracket at its end stays put when a line breaks inside the value.
+        $hold = [string][char]0x200E
+        $want = $mark + [string][char]0x202A + $hold + 'Example Trading (UK) Ltd.' + $hold + [string][char]0x202C + $mark + ' (' + $mark + [string][char]0x202A + $hold + 'example.com' + $hold + [string][char]0x202C + $mark + ').'
         $heading.StartsWith($want, [System.StringComparison]::Ordinal) | Should -BeTrue
         $english = & $module { param($document) $was = $script:Language; $script:Language = 'en'; try { Get-UiResultHeading -Document $document } finally { $script:Language = $was } } $document
         $english.StartsWith('Example Trading (UK) Ltd. (example.com).', [System.StringComparison]::Ordinal) | Should -BeTrue
@@ -4215,10 +4218,13 @@ Describe 'App window: direction, and room for longer words' {
         [string]::CompareOrdinal((& $module $inEnglish ("x '" + $nameStart + "1 $arabicName A" + $nameEnd + "' $marked")), ("x '" + [string][char]0x200E + [string][char]0x202B + "1 $arabicName A" + [string][char]0x202C + [string][char]0x200E + "' " + [string][char]0x202A + 'a@example.org' + [string][char]0x202C)) | Should -Be 0
         (& $module $inEnglish ($nameStart + '12' + $nameEnd)).Contains($nameStart) | Should -BeFalse
         # In a window that runs right to left a value that runs the other way has
-        # a mark of the window's direction on each side of it.
         $code = Get-TestNoFileLanguageCode
         $inWindow = & $module { param($t, $c) $was = $script:Language; $script:Language = $c; $script:LanguageByCode[$c] = [pscustomobject]@{ Code = $c; Tag = $c; Direction = 'rtl' }; try { ConvertTo-UiShownText -Text $t } finally { $script:Language = $was; $script:LanguageByCode.Remove($c) } } "x $marked y" $code
-        [string]::CompareOrdinal($inWindow, ('x ' + [string][char]0x200F + [string][char]0x202A + 'a@example.org' + [string][char]0x202C + [string][char]0x200F + ' y')) | Should -Be 0
+        # a mark of the window's direction on each side of it, and a left-to-right
+        # mark just inside each end, which holds a bracket there when a line breaks.
+        [string]::CompareOrdinal($inWindow, ('x ' + [string][char]0x200F + [string][char]0x202A + [string][char]0x200E + 'a@example.org' + [string][char]0x200E + [string][char]0x202C + [string][char]0x200F + ' y')) | Should -Be 0
+        $inWindowName = & $module { param($t, $c) $was = $script:Language; $script:Language = $c; $script:LanguageByCode[$c] = [pscustomobject]@{ Code = $c; Tag = $c; Direction = 'rtl' }; try { ConvertTo-UiShownText -Text $t } finally { $script:Language = $was; $script:LanguageByCode.Remove($c) } } ($nameStart + 'Block old (test)' + $nameEnd) $code
+        [string]::CompareOrdinal($inWindowName, ([string][char]0x200F + [string][char]0x202A + [string][char]0x200E + 'Block old (test)' + [string][char]0x200E + [string][char]0x202C + [string][char]0x200F)) | Should -Be 0
         (& $module { ConvertTo-UiShownText -Text '' }) | Should -BeExactly ''
         (& $module { ConvertTo-UiShownText -Text $null }) | Should -BeExactly ''
     }

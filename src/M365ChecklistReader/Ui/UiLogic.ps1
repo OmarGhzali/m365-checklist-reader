@@ -1563,9 +1563,14 @@ function ConvertTo-UiShownText {
     # and the closing bracket would move. So a value that runs against the
     # window gets a mark of the window's own direction on each side of it,
     # U+200F in a window that runs right to left and U+200E otherwise.
+    # When a line breaks inside such a value, the window lets a bracket at the
+    # end of the value fall out of it and turn round. So in a window that runs
+    # right to left a left-to-right mark, U+200E, also stands just inside each
+    # end of the value, and holds a bracket there in place.
     $rightToLeft = ([string](Get-LanguageInfo).Direction -eq 'rtl')
     $side = ''
-    if ($rightToLeft) { $side = [string][char]0x200F }
+    $hold = ''
+    if ($rightToLeft) { $side = [string][char]0x200F; $hold = [string][char]0x200E }
     $shown = [regex]::Replace($Text, '\u2068([^\u2066\u2068\u2069]*)\u2069', {
             param($found)
             $name = [string]$found.Groups[1].Value
@@ -1575,10 +1580,10 @@ function ConvertTo-UiShownText {
                 if ($rightToLeft) { return ([string][char]0x202B + $name + [string][char]0x202C) }
                 return ([string][char]0x200E + [string][char]0x202B + $name + [string][char]0x202C + [string][char]0x200E)
             }
-            return ($side + [string][char]0x202A + $name + [string][char]0x202C + $side)
+            return ($side + [string][char]0x202A + $hold + $name + $hold + [string][char]0x202C + $side)
         })
-    $shown = $shown.Replace([string][char]0x2066, $side + [string][char]0x202A).Replace([string][char]0x2068, '')
-    return $shown.Replace([string][char]0x2069, [string][char]0x202C + $side)
+    $shown = $shown.Replace([string][char]0x2066, $side + [string][char]0x202A + $hold).Replace([string][char]0x2068, '')
+    return $shown.Replace([string][char]0x2069, $hold + [string][char]0x202C + $side)
 }
 
 function Get-UiText {
