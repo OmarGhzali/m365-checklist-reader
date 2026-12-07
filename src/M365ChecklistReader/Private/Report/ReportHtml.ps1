@@ -178,7 +178,7 @@ function ConvertTo-HtmlPermissionCell {
                 if ($broad -contains [string]$name) { "<strong>$(ConvertTo-HtmlText $name)</strong>" } else { ConvertTo-HtmlText $name }
             }
         )
-        $lead = ConvertTo-HtmlText ([string]$entry.Resource)
+        $lead = ConvertTo-HtmlName ([string]$entry.Resource)
         $after = ''
         if ($Delegated) { $after = "<br /><span class=""small"">$(ConvertTo-HtmlText (Get-ReportConsentText $entry))</span>" }
         "<p><span class=""label"">$(Get-Text -Id 'text.labelOnly' -Value $lead)</span> $(Get-TextJoin -Item $shown -Id 'list.comma')$after</p>"
@@ -237,8 +237,8 @@ function Get-HtmlApplicationTable {
     $html.Add('<tbody>')
     foreach ($row in $withPermissions) {
         $name = [string]$row.Name
-        if ($name.Trim() -eq '') { $name = Get-Text -Id 'app.noName' }
-        $cell = ConvertTo-HtmlText $name
+        $cell = ConvertTo-HtmlName $name
+        if ($name.Trim() -eq '') { $cell = ConvertTo-HtmlText (Get-Text -Id 'app.noName') }
         if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell<br /><span class=""small"">$(ConvertTo-HtmlText ([string]$row.Note))</span>" }
         $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlLtr ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")
     }
@@ -380,7 +380,7 @@ function ConvertTo-HtmlReport {
     # Run facts, then the privacy line, so that both are on the first printed page.
     $html.Add('<header class="top">')
     $html.Add("<h1>$(ConvertTo-HtmlText (Get-Text -Id 'report.title'))</h1>")
-    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.readOn' -Value $model.TenantName, $model.ReadAt))</p>")
+    $html.Add("<p>$(ConvertTo-HtmlText (Get-Text -Id 'report.readOn' -Value (ConvertTo-NameValue -Text $model.TenantName), $model.ReadAt))</p>")
     $html.Add('</header>')
     # A few plain sentences for someone who reads no further.
     $html.Add('<section class="card plain" aria-labelledby="plain-title">')

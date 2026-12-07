@@ -128,14 +128,20 @@ function ConvertTo-SafeText {
     $clean = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?', '[removed]'
     $clean = $clean -replace '(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}', '[removed]'
     $clean = $clean -replace '[\r\n\t\x0B\x0C\x85\u2028\u2029]+', ' '
+    # A name from the tenant is put between U+2068 and U+2069, in a language
+    # that runs right to left and, when the name holds a right-to-left letter,
+    # in any other. That pair is kept by the same rule. U+2066 is kept only in a
+    # language that runs right to left, as before.
     $keep = $false
-    if ($KeepIsolate -and [string](Get-LanguageInfo).Direction -eq 'rtl') {
-        $keep = (($clean -replace '[^\u2066\u2069]', '') -match '^(\u2066\u2069)+$')
+    if ($KeepIsolate) {
+        $marks = ($clean -replace '[^\u2066\u2068\u2069]', '')
+        if ([string](Get-LanguageInfo).Direction -eq 'rtl') { $keep = ($marks -match '^([\u2066\u2068]\u2069)+$') }
+        else { $keep = ($marks -match '^(\u2068\u2069)+$') }
     }
     # The soft hyphen is named, because Windows PowerShell does not count it as a
     # format character.
     if ($keep) {
-        $clean = $clean -replace '(?![\u2066\u2069])[\p{Cf}\p{Cc}\u00AD]', ''
+        $clean = $clean -replace '(?![\u2066\u2068\u2069])[\p{Cf}\p{Cc}\u00AD]', ''
     }
     else {
         $clean = $clean -replace '[\p{Cf}\p{Cc}\u00AD]', ''
@@ -198,6 +204,7 @@ function ConvertTo-CleanValue {
     if ($Value -is [ValueType]) { return $Value }
     if (Test-IsMessage -Value $Value) { return @(ConvertTo-CleanMessage -Message $Value)[0] }
     if ($null -ne $Value.PSObject.Properties['ltr']) { return [pscustomobject][ordered]@{ ltr = (ConvertTo-SafeText -Text ([string]$Value.ltr)) } }
+    if ($null -ne $Value.PSObject.Properties['name'] -and @($Value.PSObject.Properties).Count -eq 1) { return [pscustomobject][ordered]@{ name = (ConvertTo-SafeText -Text ([string]$Value.name)) } }
     if ($null -ne $Value.PSObject.Properties['date']) { return [pscustomobject][ordered]@{ date = (ConvertTo-SafeText -Text ([string]$Value.date)) } }
     if ($null -ne $Value.PSObject.Properties['list']) {
         $items = @(foreach ($entry in @(Get-ItemList $Value.list)) { , (ConvertTo-CleanValue -Value $entry) })

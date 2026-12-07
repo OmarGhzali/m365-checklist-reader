@@ -943,10 +943,13 @@ function Get-UiResultHeading {
     }
     if ($name -eq '') { $name = Get-UiText -Id 'ui.heading.noName' }
     $domainValue = ConvertTo-LtrValue -Text $domain
-    if ($domain -ne '' -and $null -ne $date) { return (Get-UiText -Id 'ui.heading.full' -Value $name, $domainValue, $when) }
-    if ($domain -ne '') { return (Get-UiText -Id 'ui.heading.full.noDate' -Value $name, $domainValue) }
-    if ($null -ne $date) { return (Get-UiText -Id 'ui.heading.noDomain' -Value $name, $when) }
-    return (Get-UiText -Id 'ui.heading.noDomain.noDate' -Value $name)
+    # The name of the organisation was typed by a person. It is kept apart from
+    # the words round it where the direction of the text could move its brackets.
+    $nameValue = ConvertTo-NameValue -Text $name
+    if ($domain -ne '' -and $null -ne $date) { return (Get-UiText -Id 'ui.heading.full' -Value $nameValue, $domainValue, $when) }
+    if ($domain -ne '') { return (Get-UiText -Id 'ui.heading.full.noDate' -Value $nameValue, $domainValue) }
+    if ($null -ne $date) { return (Get-UiText -Id 'ui.heading.noDomain' -Value $nameValue, $when) }
+    return (Get-UiText -Id 'ui.heading.noDomain.noDate' -Value $nameValue)
 }
 
 function Get-UiSignedOutText {
@@ -1362,7 +1365,32 @@ function ConvertTo-UiShownText {
     if ([string]::IsNullOrEmpty($Text)) {
         return ''
     }
-    return $Text.Replace([string][char]0x2066, [string][char]0x202A).Replace([string][char]0x2069, [string][char]0x202C)
+    # A name from the tenant stands between U+2068 and U+2069 and takes the
+    # direction of its own first letter. The window does not know that pair
+    # either, so the first letter is looked at here, and the name is put between
+    # U+202B and U+202C when that letter runs right to left, and between U+202A
+    # and U+202C otherwise.
+    # The older marks do not keep a value apart from what stands beside it as
+    # the newer ones do: two values with only a bracket between them would join,
+    # and the closing bracket would move. So a value that runs against the
+    # window gets a mark of the window's own direction on each side of it,
+    # U+200F in a window that runs right to left and U+200E otherwise.
+    $rightToLeft = ([string](Get-LanguageInfo).Direction -eq 'rtl')
+    $side = ''
+    if ($rightToLeft) { $side = [string][char]0x200F }
+    $shown = [regex]::Replace($Text, '\u2068([^\u2066\u2068\u2069]*)\u2069', {
+            param($found)
+            $name = [string]$found.Groups[1].Value
+            $first = ''
+            if ($name -match '\p{L}') { $first = [string]$Matches[0] }
+            if ($first -match $script:RightToLeftLetter) {
+                if ($rightToLeft) { return ([string][char]0x202B + $name + [string][char]0x202C) }
+                return ([string][char]0x200E + [string][char]0x202B + $name + [string][char]0x202C + [string][char]0x200E)
+            }
+            return ($side + [string][char]0x202A + $name + [string][char]0x202C + $side)
+        })
+    $shown = $shown.Replace([string][char]0x2066, $side + [string][char]0x202A).Replace([string][char]0x2068, '')
+    return $shown.Replace([string][char]0x2069, [string][char]0x202C + $side)
 }
 
 function Get-UiText {

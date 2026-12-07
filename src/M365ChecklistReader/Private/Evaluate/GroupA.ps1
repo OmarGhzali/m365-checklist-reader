@@ -54,8 +54,8 @@ function Get-PrincipalMessage {
     # and the holder. Each fact is an entry of its own in the table of strings.
     param($Row)
 
-    $name = [string]$Row.principalDisplayName
-    if ([string]::IsNullOrWhiteSpace($name)) {
+    $name = ConvertTo-NameValue -Text ([string]$Row.principalDisplayName)
+    if ([string]::IsNullOrWhiteSpace([string]$Row.principalDisplayName)) {
         $name = ConvertTo-LtrValue -Text ([string]$Row.principalId)
     }
     $flags = @()
@@ -69,7 +69,7 @@ function Get-PrincipalMessage {
     if ($Row.userType -eq 'Guest') { $flags += Get-Message -Id 'role.tag.guest' }
     if ($Row.accountEnabled -eq $false) { $flags += Get-Message -Id 'role.tag.blocked' }
     if ($Row.onPremisesSyncEnabled -eq $true) { $flags += Get-Message -Id 'role.tag.synced' }
-    if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += Get-Message -Id 'role.tag.viaGroup' -Value ([string]$Row.viaGroup) }
+    if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += Get-Message -Id 'role.tag.viaGroup' -Value (ConvertTo-NameValue -Text ([string]$Row.viaGroup)) }
     $tags = ConvertTo-ListValue -Item $flags -Join comma
     if (-not [string]::IsNullOrWhiteSpace([string]$Row.principalUpn)) {
         return (Get-Message -Id 'role.holder.address' -Value $name, (ConvertTo-LtrValue -Text ([string]$Row.principalUpn)), $tags)
@@ -313,7 +313,7 @@ function Get-PolicyGapLine {
     # gap in who or what it covers. Nothing is returned for a policy without one.
     param($Summary, $GroupMember)
 
-    $name = [string]$Summary.Name
+    $name = ConvertTo-NameValue -Text ([string]$Summary.Name)
     $exclusion = Get-PolicyExclusion -Policy $Summary.Policy -GroupMember $GroupMember
     if ($exclusion.Count -gt $script:PolicyExclusionMaximum) {
         Get-Message -Id 'a.gap.excluded' -Value $name, $exclusion.Count, $script:PolicyExclusionMaximum
@@ -328,7 +328,7 @@ function Get-PolicyGapLine {
     if ($Summary.WeakStrength -eq $true) {
         $strength = ([string]$Summary.StrengthName).Trim()
         if ($strength -eq '') { Get-Message -Id 'a.gap.weakStrength.noName' -Value $name }
-        else { Get-Message -Id 'a.gap.weakStrength' -Value $name, $strength }
+        else { Get-Message -Id 'a.gap.weakStrength' -Value $name, (ConvertTo-NameValue -Text $strength) }
     }
 }
 function Test-CoversModernClient {
@@ -488,7 +488,7 @@ function Test-CheckA2 {
     if ($serviceRows.Count -gt 0) {
         $evidence += Get-Message -Id 'a2.services' -Value $serviceRows.Count
         foreach ($group in @($serviceRows | Group-Object -Property { Get-RoleNameText $_ } | Sort-Object -Property Name)) {
-            $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { $name = [string]$_.principalDisplayName; if ($name.Trim() -eq '') { Get-Message -Id 'a2.serviceNoName' } else { $name } })
+            $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { $name = [string]$_.principalDisplayName; if ($name.Trim() -eq '') { Get-Message -Id 'a2.serviceNoName' } else { ConvertTo-NameValue -Text $name } })
             $evidence += Get-Message -Id 'a2.serviceRole' -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
         }
     }
@@ -646,8 +646,8 @@ function Test-CheckA5 {
     $partial = @($mfa | Where-Object { $_.State -eq 'enabled' -and -not ($_.AllUsers -and $_.AllApps) })
 
     $evidence += Get-Message -Id 'a5.policiesRead' -Value $summaries.Count
-    foreach ($summary in $enabledFull) { $evidence += Get-Message -Id 'a5.enabledFull' -Value ([string]$summary.Name), (Get-ExclusionMessage -Summary $summary) }
-    foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a5.reportOnly' -Value ([string]$summary.Name) }
+    foreach ($summary in $enabledFull) { $evidence += Get-Message -Id 'a5.enabledFull' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)), (Get-ExclusionMessage -Summary $summary) }
+    foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a5.reportOnly' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
     if ($partial.Count -gt 0) { $evidence += Get-Message -Id 'a5.partial' -Value $partial.Count }
     foreach ($summary in $enabledFull) {
         foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
@@ -791,9 +791,9 @@ function Test-CheckA7 {
 
         foreach ($summary in $enabled) {
             $types = ConvertTo-ListValue -Item @($summary.ClientAppTypes | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
-            $evidence += Get-Message -Id 'a7.enabled' -Value ([string]$summary.Name), $types, (Get-ExclusionMessage -Summary $summary)
+            $evidence += Get-Message -Id 'a7.enabled' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)), $types, (Get-ExclusionMessage -Summary $summary)
         }
-        foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a7.reportOnly' -Value ([string]$summary.Name) }
+        foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a7.reportOnly' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
         foreach ($summary in $enabled) {
             foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
         }

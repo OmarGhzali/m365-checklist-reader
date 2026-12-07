@@ -1016,6 +1016,27 @@ Describe 'App window: results as rows' {
         $heading = & $module { param($document) Get-UiResultHeading -Document $document } $document
         $heading | Should -Be 'Example Trading Ltd (example.com). Read on 30 November 2026, 09:00 UTC.'
     }
+    It 'keeps the name of the organisation apart from the heading where the text runs right to left' {
+        # The name was typed by a person. Its brackets and full stops must not
+        # move to the other side of it.
+        $document = [pscustomobject]@{ collectedAt = '2026-11-30T09:00:00Z'; tenant = [pscustomobject]@{ displayName = 'Example Trading (UK) Ltd.'; defaultDomain = 'example.com' } }
+        $code = Get-TestNoFileLanguageCode
+        & $module { param($c) $script:LanguageByCode[$c] = [pscustomobject]@{ Code = $c; Tag = $c; Direction = 'rtl' } } $code
+        try {
+            $heading = & $module { param($document, $c) $was = $script:Language; $script:Language = $c; try { Get-UiResultHeading -Document $document } finally { $script:Language = $was } } $document $code
+        }
+        finally {
+            & $module { param($c) $script:LanguageByCode.Remove($c) } $code
+        }
+        # The window is given the older marks, and a mark of its own direction on
+        # each side, so that the bracket between the name and the domain stays put.
+        # The marks are compared one code at a time: -eq does not see them.
+        $mark = [string][char]0x200F
+        $want = $mark + [string][char]0x202A + 'Example Trading (UK) Ltd.' + [string][char]0x202C + $mark + ' (' + $mark + [string][char]0x202A + 'example.com' + [string][char]0x202C + $mark + ').'
+        $heading.StartsWith($want, [System.StringComparison]::Ordinal) | Should -BeTrue
+        $english = & $module { param($document) $was = $script:Language; $script:Language = 'en'; try { Get-UiResultHeading -Document $document } finally { $script:Language = $was } } $document
+        $english.StartsWith('Example Trading (UK) Ltd. (example.com).', [System.StringComparison]::Ordinal) | Should -BeTrue
+    }
     It 'does not fail when the tenant or the date is missing' {
         $heading = & $module { Get-UiResultHeading -Document ([pscustomobject]@{ results = @() }) }
         $heading | Should -Match 'not recorded'
@@ -3598,6 +3619,21 @@ Describe 'App window: direction, and room for longer words' {
         $shown = & $module { param($t) ConvertTo-UiShownText -Text "x $t y" } $marked
         $shown | Should -BeExactly ('x ' + [string][char]0x202A + 'a@example.org' + [string][char]0x202C + ' y')
         (& $module { ConvertTo-UiShownText -Text 'Plain words.' }) | Should -BeExactly 'Plain words.'
+        # A name from the tenant takes the direction of its own first letter. The
+        # window is given the older mark for that direction.
+        $nameStart = [string][char]0x2068
+        $nameEnd = [string][char]0x2069
+        $arabicName = -join @(0x645, 0x628, 0x64A, 0x639, 0x627, 0x62A | ForEach-Object { [char]$_ })
+        # The marks are compared one code at a time: -eq does not see them.
+        $inEnglish = { param($t) $was = $script:Language; $script:Language = 'en'; try { ConvertTo-UiShownText -Text $t } finally { $script:Language = $was } }
+        [string]::CompareOrdinal((& $module $inEnglish ("x '" + $nameStart + '(1) Block old.' + $nameEnd + "' y")), ("x '" + [string][char]0x202A + '(1) Block old.' + [string][char]0x202C + "' y")) | Should -Be 0
+        [string]::CompareOrdinal((& $module $inEnglish ("x '" + $nameStart + "1 $arabicName A" + $nameEnd + "' $marked")), ("x '" + [string][char]0x200E + [string][char]0x202B + "1 $arabicName A" + [string][char]0x202C + [string][char]0x200E + "' " + [string][char]0x202A + 'a@example.org' + [string][char]0x202C)) | Should -Be 0
+        (& $module $inEnglish ($nameStart + '12' + $nameEnd)).Contains($nameStart) | Should -BeFalse
+        # In a window that runs right to left a value that runs the other way has
+        # a mark of the window's direction on each side of it.
+        $code = Get-TestNoFileLanguageCode
+        $inWindow = & $module { param($t, $c) $was = $script:Language; $script:Language = $c; $script:LanguageByCode[$c] = [pscustomobject]@{ Code = $c; Tag = $c; Direction = 'rtl' }; try { ConvertTo-UiShownText -Text $t } finally { $script:Language = $was; $script:LanguageByCode.Remove($c) } } "x $marked y" $code
+        [string]::CompareOrdinal($inWindow, ('x ' + [string][char]0x200F + [string][char]0x202A + 'a@example.org' + [string][char]0x202C + [string][char]0x200F + ' y')) | Should -Be 0
         (& $module { ConvertTo-UiShownText -Text '' }) | Should -BeExactly ''
         (& $module { ConvertTo-UiShownText -Text $null }) | Should -BeExactly ''
     }

@@ -390,8 +390,8 @@ Describe 'The pseudo-language' {
             $domain = [string]$run.Snapshot.tenant.defaultDomain
             $run.ArabicHtml.Contains("<bdi dir=""ltr"">$domain</bdi>") | Should -BeTrue
             $run.ArabicMd.Contains("$start$domain$end") | Should -BeTrue
-            @([regex]::Matches($run.ArabicMd, $start)).Count | Should -Be @([regex]::Matches($run.ArabicMd, $end)).Count
-            @([regex]::Matches($run.ArabicHtml, '<bdi dir="ltr">')).Count | Should -Be @([regex]::Matches($run.ArabicHtml, '</bdi>')).Count
+            @([regex]::Matches($run.ArabicMd, '[\u2066\u2068]')).Count | Should -Be @([regex]::Matches($run.ArabicMd, $end)).Count
+            @([regex]::Matches($run.ArabicHtml, '<bdi( dir="ltr")?>')).Count | Should -Be @([regex]::Matches($run.ArabicHtml, '</bdi>')).Count
             # The same report, left to right, has none of the marks.
             $run.Markdown.Contains($start) | Should -BeFalse
             $run.Html | Should -Not -Match '<bdi'
@@ -407,6 +407,103 @@ Describe 'The pseudo-language' {
         } $definition "a${start}b${end}c@example.org"
         $result.Evidence[0] | Should -BeExactly 'abc@example.org'
         $result.Evidence[1] | Should -BeExactly "${start}abc@example.org${end}"
+    }
+    It 'puts the rows of the application table, made in English, into the words of the language of a report' {
+        # The rows hold words of the tool: the publisher, who consented, the note
+        # and the last sign-in. They go through results.json and back first.
+        $run = $runs['poor-tenant']
+        $plain = @(Test-M365Checklist -Snapshot $run.Snapshot)
+        $back = @((ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject ([pscustomobject]@{ results = $plain }) -Depth 30)).results)
+        $old = @((ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject ([pscustomobject]@{ results = $plain }) -Depth 30)).results)
+        foreach ($item in $old) {
+            if ($null -eq $item.Data) { continue }
+            $item.Data.PSObject.Properties.Remove('SummaryMessages')
+            foreach ($row in @($item.Data.Applications)) {
+                if ($null -eq $row) { continue }
+                $row.PSObject.Properties.Remove('Messages')
+                foreach ($group in @($row.ApplicationPermissions) + @($row.DelegatedPermissions)) { if ($null -ne $group) { $group.PSObject.Properties.Remove('Messages') } }
+            }
+        }
+        & $module { param($t) $script:StringTableCache['fr'] = $t } $pseudo
+        try {
+            $markdown = ConvertTo-M365ChecklistReport -Snapshot $run.Snapshot -Result $back -Format Markdown -Language fr
+            $html = ConvertTo-M365ChecklistReport -Snapshot $run.Snapshot -Result $back -Format Html -Language fr
+            $oldMarkdown = ConvertTo-M365ChecklistReport -Snapshot $run.Snapshot -Result $old -Format Markdown -Language fr
+        }
+        finally {
+            & $module { $script:StringTableCache.Remove('fr') }
+        }
+        (@(Get-TestPlainWord -Text $markdown | Where-Object { $run.Allowed -cnotcontains $_ }) -join ' ') | Should -BeNullOrEmpty
+        (@(Get-TestPlainWord -Text $html -Html | Where-Object { $run.Allowed -cnotcontains $_ }) -join ' ') | Should -BeNullOrEmpty
+        foreach ($id in @('app.publisher.other', 'app.consented.admin')) { $markdown.Contains([string]$pseudo[$id]) | Should -BeTrue -Because $id }
+        $markdown.Contains('Another organisation') | Should -BeFalse
+        # Rows that an older version wrote hold no messages. They keep their words.
+        $oldMarkdown.Contains('Another organisation') | Should -BeTrue
+        $oldMarkdown.Contains([string]$pseudo['report.apps.heading']) | Should -BeTrue
+    }
+    It 'gives every text of a row of the application table as a message that says the same' {
+        $rows = @(@(Test-M365Checklist -Snapshot $runs['poor-tenant'].Snapshot) | Where-Object { $null -ne $_.Data -and $null -ne $_.Data.Applications } | Select-Object -First 1).Data.Applications
+        $rows.Count | Should -BeGreaterThan 3
+        $checked = 0
+        foreach ($row in $rows) {
+            foreach ($name in @('Publisher', 'Note', 'NoteShort', 'LastSignIn', 'SignInText')) {
+                if ([string]$row.$name -eq '') { continue }
+                (& $module { param($m) ConvertTo-MessageText -Message $m } $row.Messages.$name) | Should -BeExactly ([string]$row.$name) -Because "$($row.Name) $name"
+                $checked++
+            }
+            foreach ($group in @($row.DelegatedPermissions)) {
+                foreach ($name in @('Consent', 'ConsentBy', 'ConsentText')) {
+                    (& $module { param($m) ConvertTo-MessageText -Message $m } $group.Messages.$name) | Should -BeExactly ([string]$group.$name) -Because "$($row.Name) $name"
+                    $checked++
+                }
+            }
+        }
+        $checked | Should -BeGreaterThan 20
+    }
+    It 'keeps a name from the tenant apart from the sentence round it, without forcing its direction' {
+        $nameStart = [string][char]0x2068
+        $start = [string][char]0x2066
+        $end = [string][char]0x2069
+        $arabicName = -join @(0x645, 0x628, 0x64A, 0x639, 0x627, 0x62A | ForEach-Object { [char]$_ })
+        $table = @{ 'z' = 'Policy "{0}".' }
+        & $module { param($t) $script:StringTableCache['en'] = $t } $table
+        try {
+            [string]::CompareOrdinal((& $module { Get-Text -Id 'z' -Value (ConvertTo-NameValue -Text 'Block (old).') }), 'Policy "Block (old).".') | Should -Be 0
+            [string]::CompareOrdinal((& $module { Get-Text -Id 'z' -Value (ConvertTo-NameValue -Text 'Block (old).') -Language 'ar' }), ('Policy "' + $nameStart + 'Block (old).' + $end + '".')) | Should -Be 0
+            $inEnglish = & $module { param($n) Get-Text -Id 'z' -Value (ConvertTo-NameValue -Text $n) } "$arabicName (1)"
+            [string]::CompareOrdinal($inEnglish, ('Policy "' + $nameStart + "$arabicName (1)" + $end + '".')) | Should -Be 0
+            [string]::CompareOrdinal((& $module { param($h) ConvertTo-HtmlIsolate -Html $h } $inEnglish), ('Policy "<bdi>' + "$arabicName (1)" + '</bdi>".')) | Should -Be 0
+            [string]::CompareOrdinal((& $module { Get-Text -Id 'z' -Value (ConvertTo-NameValue -Text '') -Language 'ar' }), 'Policy "".') | Should -Be 0
+            # A mark inside the name is taken out before the pair is put round it.
+            [string]::CompareOrdinal((& $module { param($n) Get-Text -Id 'z' -Value (ConvertTo-NameValue -Text $n) -Language 'ar' } ('a' + [char]0x202E + $start + 'b')), ('Policy "' + $nameStart + 'ab' + $end + '".')) | Should -Be 0
+        }
+        finally {
+            & $module { $script:StringTableCache.Remove('en') }
+        }
+        # In a right-to-left report the name of a policy is kept apart in both reports.
+        $run = $runs['poor-tenant']
+        $policy = 'MFA for everyone (testing)'
+        (ConvertTo-Json -InputObject $run.Snapshot.sections.conditionalAccess -Depth 12).Contains($policy) | Should -BeTrue
+        $run.ArabicMd.Contains($nameStart + $policy + $end) | Should -BeTrue
+        $run.ArabicHtml.Contains('<bdi>' + [System.Net.WebUtility]::HtmlEncode($policy) + '</bdi>') | Should -BeTrue
+        $run.ArabicHtml.Contains($nameStart) | Should -BeFalse
+        @([regex]::Matches($run.ArabicMd, '[\u2066\u2068]')).Count | Should -Be @([regex]::Matches($run.ArabicMd, $end)).Count
+        (@([regex]::Matches($run.ArabicHtml, '<bdi( dir="ltr")?>')).Count) | Should -Be @([regex]::Matches($run.ArabicHtml, '</bdi>')).Count
+        # The message of the result holds the name as a name, for another language later.
+        $messages = ConvertTo-Json -InputObject @($run.Arabic | ForEach-Object { $_.Messages.Evidence }) -Depth 30 -Compress
+        $messages.Contains('{"name":' + (ConvertTo-Json -InputObject $policy) + '}') | Should -BeTrue
+        # In a left-to-right report only a name with right-to-left letters is kept apart.
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        $application = @($snapshot.sections.servicePrincipals.data.items | Where-Object { @($_.applicationPermissions).Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$_.displayName) })[0]
+        $application.displayName = "$arabicName (1)"
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
+        $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html
+        $markdown.Contains($nameStart + "$arabicName (1)" + $end) | Should -BeTrue
+        $html.Contains('<bdi>' + "$arabicName (1)" + '</bdi>') | Should -BeTrue
+        @([regex]::Matches($html, '<bdi>')).Count | Should -Be @([regex]::Matches($html, '</bdi>')).Count
+        $html | Should -Not -Match '<bdi dir='
+        @([regex]::Matches($markdown, $nameStart)).Count | Should -Be @([regex]::Matches($markdown, $end)).Count
     }
     It 'is not in the list of languages' {
         (@(& $module { Get-LanguageList } | ForEach-Object { $_.Code }) -join ',') | Should -Be 'en,fr,ar'

@@ -61,6 +61,26 @@ function ConvertTo-HtmlLtr {
     return (ConvertTo-HtmlText (Get-Text -Id 'text.value' -Value (ConvertTo-LtrValue -Text $clean)))
 }
 
+function ConvertTo-MarkdownName {
+    # For a name that a person typed in the tenant, such as the name of an
+    # application. It takes the direction of its own first letter, and is kept
+    # apart from the text round it where that matters, see ConvertTo-NameValue.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    $clean = ConvertTo-SafeText -Text $Text
+    if ($clean -eq '') { return '' }
+    return (ConvertTo-MarkdownText (Get-Text -Id 'text.value' -Value (ConvertTo-NameValue -Text $clean)))
+}
+
+function ConvertTo-HtmlName {
+    # The same for the HTML report.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    $clean = ConvertTo-SafeText -Text $Text
+    if ($clean -eq '') { return '' }
+    return (ConvertTo-HtmlText (Get-Text -Id 'text.value' -Value (ConvertTo-NameValue -Text $clean)))
+}
+
 function ConvertTo-HtmlText {
     param([AllowNull()][AllowEmptyString()][string]$Text)
 

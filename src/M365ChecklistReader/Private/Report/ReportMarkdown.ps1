@@ -31,7 +31,7 @@ function ConvertTo-MarkdownPermissionCell {
                 if ($broad -contains [string]$name) { "**$(ConvertTo-MarkdownText $name)**" } else { ConvertTo-MarkdownText $name }
             }
         )
-        $text = Get-Text -Id 'text.label' -Value (ConvertTo-MarkdownText ([string]$entry.Resource)), (Get-TextJoin -Item $shown -Id 'list.comma')
+        $text = Get-Text -Id 'text.label' -Value (ConvertTo-MarkdownName ([string]$entry.Resource)), (Get-TextJoin -Item $shown -Id 'list.comma')
         if ($Delegated) { $text = Get-Text -Id 'text.thenNote' -Value $text, (ConvertTo-MarkdownText (Get-ReportConsentText $entry)) }
         $text
     }
@@ -72,8 +72,8 @@ function Get-MarkdownApplicationTable {
         $lines.Add((Get-MarkdownRow -Cell $head -Rule))
         foreach ($row in $withPermissions) {
             $name = [string]$row.Name
-            if ($name.Trim() -eq '') { $name = Get-Text -Id 'app.noName' }
-            $cell = ConvertTo-MarkdownText $name
+            $cell = ConvertTo-MarkdownName $name
+            if ($name.Trim() -eq '') { $cell = ConvertTo-MarkdownText (Get-Text -Id 'app.noName') }
             # The note is a sentence. Inside brackets it loses its last full stop.
             # A result from an older version has the sentence only.
             $note = [string]$row.NoteShort
@@ -179,7 +179,7 @@ function ConvertTo-MarkdownReport {
     $lines = New-Object 'System.Collections.Generic.List[string]'
     $lines.Add('# ' + (Get-Text -Id 'report.title'))
     $lines.Add('')
-    $lines.Add((Get-Text -Id 'report.readOn' -Value (ConvertTo-MarkdownText $model.TenantName), (ConvertTo-MarkdownText $model.ReadAt)))
+    $lines.Add((Get-Text -Id 'report.readOn' -Value (ConvertTo-NameValue -Text (ConvertTo-MarkdownText $model.TenantName)), (ConvertTo-MarkdownText $model.ReadAt)))
     $lines.Add('')
     # A few plain sentences for someone who reads no further.
     $lines.Add('## ' + (Get-Text -Id 'report.plain.heading'))

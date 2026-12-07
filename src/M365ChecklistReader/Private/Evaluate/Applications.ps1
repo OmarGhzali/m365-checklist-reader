@@ -202,20 +202,34 @@ function Get-ApplicationRow {
         $isTool = ($appId -ne '' -and $appId -eq $toolAppId)
         $owner = ([string]$app.appOwnerOrganizationId).ToLowerInvariant()
 
-        $publisher = Get-Text -Id 'app.publisher.notRecorded'
-        if ($isMicrosoft) { $publisher = Get-Text -Id 'app.publisher.microsoft' }
-        elseif ($registered.ContainsKey($appId) -or ($owner -ne '' -and $owner -eq $tenantId)) { $publisher = Get-Text -Id 'app.publisher.thisTenant' }
-        elseif ($owner -ne '' -or ($registrationsRead -and [string]$app.servicePrincipalType -eq 'Application')) { $publisher = Get-Text -Id 'app.publisher.other' }
+        # Every text of a row that is made of the tool's own words is kept as a
+        # message as well, under Messages, as a result keeps its messages. The
+        # row can then be put into words in another language later.
+        $publisherMessage = Get-Message -Id 'app.publisher.notRecorded'
+        if ($isMicrosoft) { $publisherMessage = Get-Message -Id 'app.publisher.microsoft' }
+        elseif ($registered.ContainsKey($appId) -or ($owner -ne '' -and $owner -eq $tenantId)) { $publisherMessage = Get-Message -Id 'app.publisher.thisTenant' }
+        elseif ($owner -ne '' -or ($registrationsRead -and [string]$app.servicePrincipalType -eq 'Application')) { $publisherMessage = Get-Message -Id 'app.publisher.other' }
+        $publisher = ConvertTo-MessageText -Message $publisherMessage
 
         # Application permissions, grouped by the resource they are on. Each name once.
         $applicationPermissions = @(
             foreach ($group in @(Get-ItemList $app.applicationPermissions | Group-Object -Property resource | Sort-Object -Property Name)) {
                 $resource = ConvertTo-SafeText -Text ([string]$group.Name)
-                if ($resource.Trim() -eq '') { $resource = Get-Text -Id 'app.resource.noName' }
+                $groupMessages = [ordered]@{}
+                if ($resource.Trim() -eq '') {
+                    $groupMessages['Resource'] = Get-Message -Id 'app.resource.noName'
+                    $resource = ConvertTo-MessageText -Message $groupMessages['Resource']
+                }
+                # A permission that has no name any more is shown in words. Those
+                # words are kept with their message, so that they can be said again.
+                $permissionNames = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-PermissionName ([string]$_.permission) }))
+                $inWords = @($permissionNames | Where-Object { $script:UnnamedPermission.ContainsKey($_) } | ForEach-Object { [pscustomobject][ordered]@{ text = [string]$_; message = @(ConvertTo-CleanMessage -Message $script:UnnamedPermission[$_])[0] } })
+                if ($inWords.Count -gt 0) { $groupMessages['Permissions'] = $inWords }
                 [pscustomobject][ordered]@{
                     Resource    = $resource
-                    Permissions = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-PermissionName ([string]$_.permission) }))
+                    Permissions = $permissionNames
                     Broad       = @(Get-DistinctText -Text @($group.Group | ForEach-Object { [string]$_.permission } | Where-Object { Test-IsBroadPermission $_ }))
+                    Messages    = [pscustomobject]$groupMessages
                 }
             }
         )
@@ -226,7 +240,11 @@ function Get-ApplicationRow {
             foreach ($group in @(Get-ItemList $app.delegatedPermissions | Group-Object -Property resource, { $_.consentType -eq 'AllPrincipals' } | Sort-Object -Property Name)) {
                 $first = $group.Group[0]
                 $resource = ConvertTo-SafeText -Text ([string]$first.resource)
-                if ($resource.Trim() -eq '') { $resource = Get-Text -Id 'app.resource.noName' }
+                $groupMessages = [ordered]@{}
+                if ($resource.Trim() -eq '') {
+                    $groupMessages['Resource'] = Get-Message -Id 'app.resource.noName'
+                    $resource = ConvertTo-MessageText -Message $groupMessages['Resource']
+                }
                 $forAll = ($first.consentType -eq 'AllPrincipals')
                 $scopes = @(Get-DistinctText -Text @($group.Group | ForEach-Object { Get-ItemList $_.scopes } | ForEach-Object { [string]$_ }))
                 $users = @(Get-DistinctText -Text @($group.Group | ForEach-Object { [string]$_.principalUpn }))
@@ -234,27 +252,33 @@ function Get-ApplicationRow {
                 # show it: 'Consented by an administrator, for all users'. Consent
                 # and ConsentBy are the older fields, which an older reader of
                 # results.json may use. ConsentBy reads on after 'Consented by'.
-                $consent = Get-Text -Id 'app.consent.admin'
-                $consentBy = Get-Text -Id 'app.consentBy.admin'
-                $consentText = Get-Text -Id 'app.consented.admin'
+                $consentMessage = Get-Message -Id 'app.consent.admin'
+                $consentByMessage = Get-Message -Id 'app.consentBy.admin'
+                $consentTextMessage = Get-Message -Id 'app.consented.admin'
                 $userCount = 0
                 if (-not $forAll) {
                     $userCount = $group.Group.Count
-                    $names = Get-TextJoin -Item @($users | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Id 'list.comma'
+                    $names = ConvertTo-ListValue -Item @($users | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
                     if ($users.Count -eq 1) {
-                        $consentBy = Get-Text -Id 'app.consentBy.user' -Value $names
-                        $consentText = Get-Text -Id 'app.consented.user' -Value $names
+                        $consentByMessage = Get-Message -Id 'app.consentBy.user' -Value $names
+                        $consentTextMessage = Get-Message -Id 'app.consented.user' -Value $names
                     }
                     elseif ($users.Count -gt 1) {
-                        $consentBy = Get-Text -Id 'app.consentBy.users' -Value $names
-                        $consentText = Get-Text -Id 'app.consented.users' -Value $names
+                        $consentByMessage = Get-Message -Id 'app.consentBy.users' -Value $names
+                        $consentTextMessage = Get-Message -Id 'app.consented.users' -Value $names
                     }
                     else {
-                        $consentBy = Get-Text -Id 'app.consentBy.count' -Value $userCount -Count $userCount
-                        $consentText = Get-Text -Id 'app.consented.count' -Value $userCount -Count $userCount
+                        $consentByMessage = Get-Message -Id 'app.consentBy.count' -Value $userCount -Count $userCount
+                        $consentTextMessage = Get-Message -Id 'app.consented.count' -Value $userCount -Count $userCount
                     }
-                    $consent = $consentBy
+                    $consentMessage = $consentByMessage
                 }
+                $groupMessages['Consent'] = @(ConvertTo-CleanMessage -Message $consentMessage)[0]
+                $groupMessages['ConsentBy'] = @(ConvertTo-CleanMessage -Message $consentByMessage)[0]
+                $groupMessages['ConsentText'] = @(ConvertTo-CleanMessage -Message $consentTextMessage)[0]
+                $consent = ConvertTo-MessageText -Message $groupMessages['Consent']
+                $consentBy = ConvertTo-MessageText -Message $groupMessages['ConsentBy']
+                $consentText = ConvertTo-MessageText -Message $groupMessages['ConsentText']
                 # Broad holds the broad scopes of a grant for all users. BroadForUser
                 # holds those of a grant that single users made for themselves. That
                 # reaches less, so check 11 lists the two apart.
@@ -272,6 +296,7 @@ function Get-ApplicationRow {
                     Scopes      = $scopes
                     Broad       = $broad
                     BroadForUser = $broadForUser
+                    Messages    = [pscustomobject]$groupMessages
                 }
             }
         )
@@ -295,15 +320,20 @@ function Get-ApplicationRow {
             elseif ($null -eq $created -or $created -lt $signIn.Cutoff) { $state = 'None' }
             else { $state = 'New' }
         }
+        $rowMessages = [ordered]@{ Publisher = $publisherMessage }
         $lastText = ''
-        if ($null -ne $last) { $lastText = Get-DateText -Date $last }
-        switch ($state) {
-            'Recent' { $signInText = $lastText }
-            'Old' { $signInText = Get-Text -Id 'app.signIn.old' -Value $lastText, $script:UnusedAppDays }
-            'None' { $signInText = Get-Text -Id 'app.signIn.none' }
-            'New' { $signInText = Get-Text -Id 'app.signIn.new' -Value $script:UnusedAppDays }
-            default { $signInText = Get-Text -Id 'app.signIn.notKnown' }
+        if ($null -ne $last) {
+            $rowMessages['LastSignIn'] = Get-Message -Id 'text.value' -Value $last
+            $lastText = ConvertTo-MessageText -Message $rowMessages['LastSignIn']
         }
+        switch ($state) {
+            'Recent' { $rowMessages['SignInText'] = $rowMessages['LastSignIn'] }
+            'Old' { $rowMessages['SignInText'] = Get-Message -Id 'app.signIn.old' -Value $last, $script:UnusedAppDays }
+            'None' { $rowMessages['SignInText'] = Get-Message -Id 'app.signIn.none' }
+            'New' { $rowMessages['SignInText'] = Get-Message -Id 'app.signIn.new' -Value $script:UnusedAppDays }
+            default { $rowMessages['SignInText'] = Get-Message -Id 'app.signIn.notKnown' }
+        }
+        $signInText = ConvertTo-MessageText -Message $rowMessages['SignInText']
 
         # The note under the name of the application: a whole entry of the table
         # for each case. NoteShort is the same without its last full stop, for a
@@ -317,8 +347,10 @@ function Get-ApplicationRow {
         $note = ''
         $noteShort = ''
         if ($noteId -ne '') {
-            $note = Get-Text -Id $noteId
-            $noteShort = Get-Text -Id ($noteId -replace '^app\.note\.', 'app.noteShort.')
+            $rowMessages['Note'] = Get-Message -Id $noteId
+            $rowMessages['NoteShort'] = Get-Message -Id ($noteId -replace '^app\.note\.', 'app.noteShort.')
+            $note = ConvertTo-MessageText -Message $rowMessages['Note']
+            $noteShort = ConvertTo-MessageText -Message $rowMessages['NoteShort']
         }
 
         # 1: broad tenant-wide access and no recent sign-in. 2: broad tenant-wide access.
@@ -348,6 +380,7 @@ function Get-ApplicationRow {
             SignInState            = $state
             SignInText             = $signInText
             Rank                   = $rank
+            Messages               = [pscustomobject]$rowMessages
         }
     }
     return @($rows | Sort-Object -Property Rank, Name, AppId)
@@ -365,6 +398,7 @@ function Get-AppLabelMessage {
 
     $name = ([string]$Row.Name).Replace('[', '(').Replace(']', ')')
     if ($name.Trim() -eq '') { $name = Get-Message -Id 'app.noName' }
+    else { $name = ConvertTo-NameValue -Text $name }
     $id = 'app.label'
     if ($Row.IsToolSignInApp -eq $true) { $id = 'app.label.tool' }
     elseif ($Row.IsMicrosoft -eq $true) { $id = 'app.label.microsoft' }

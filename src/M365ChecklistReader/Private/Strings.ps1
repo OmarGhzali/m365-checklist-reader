@@ -238,11 +238,39 @@ function ConvertTo-LtrValue {
     return [pscustomobject]@{ PSTypeName = 'M365ChecklistReader.LtrValue'; Text = [string]$Text }
 }
 
+# A name that a person typed in the tenant: of a policy, a rule, a mailbox, an
+# application or a holder of a role. It may be in any script, so its direction
+# is not forced. It is put between 'first strong isolate' and 'pop directional
+# isolate', U+2068 and U+2069: the name then runs the way of its own first
+# letter and cannot move the punctuation of the sentence round it.
+$script:NameStart = [string][char]0x2068
+$script:RightToLeftLetter = '[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]'
+
+function ConvertTo-NameValue {
+    # Marks a value as a name from the tenant. Get-Text isolates it in a language
+    # that runs right to left. In a language that runs left to right it isolates
+    # only a name that holds a right-to-left letter, so that every other name is
+    # written as it always was.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    return [pscustomobject]@{ PSTypeName = 'M365ChecklistReader.NameValue'; Text = [string]$Text }
+}
+
 function ConvertTo-TextValue {
     # One value on its way into a sentence.
     param([AllowNull()][object]$Value, [string]$Language = $script:Language)
 
     if ($null -eq $Value) { return '' }
+    if ($Value.PSObject.TypeNames -contains 'M365ChecklistReader.NameValue') {
+        $text = [string]$Value.Text
+        if ($text -eq '') { return '' }
+        if ([string](Get-LanguageInfo -Language $Language).Direction -eq 'rtl' -or $text -match $script:RightToLeftLetter) {
+            $clean = ConvertTo-SafeText -Text $text
+            if ($clean -eq '') { return '' }
+            return ($script:NameStart + $clean + $script:LtrEnd)
+        }
+        return $text
+    }
     if ($Value.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') {
         $text = [string]$Value.Text
         if ($text -ne '' -and [string](Get-LanguageInfo -Language $Language).Direction -eq 'rtl') {
@@ -261,7 +289,9 @@ function ConvertTo-HtmlIsolate {
     param([AllowNull()][AllowEmptyString()][string]$Html)
 
     if ([string]::IsNullOrEmpty($Html)) { return '' }
-    return $Html.Replace($script:LtrStart, '<bdi dir="ltr">').Replace($script:LtrEnd, '</bdi>')
+    # A name from the tenant gets the element with no direction, which takes the
+    # direction of its own first letter.
+    return $Html.Replace($script:LtrStart, '<bdi dir="ltr">').Replace($script:NameStart, '<bdi>').Replace($script:LtrEnd, '</bdi>')
 }
 
 # A message is the ID of an entry of the table with the values for its numbered
@@ -272,6 +302,7 @@ function ConvertTo-HtmlIsolate {
 #
 # A value is a number, a text, another message, or one of these:
 #   { ltr }         a text that must stay left to right, see ConvertTo-LtrValue
+#   { name }        a name from the tenant, see ConvertTo-NameValue
 #   { list, join }  items to join in the way of the language
 #   { date }        a day, written in words in the language
 
@@ -292,6 +323,7 @@ function Get-Message {
             elseif ($item -is [bool]) { [string]$item }
             elseif ($item -is [ValueType]) { $item }
             elseif ($item.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') { [pscustomobject][ordered]@{ ltr = [string]$item.Text } }
+            elseif ($item.PSObject.TypeNames -contains 'M365ChecklistReader.NameValue') { [pscustomobject][ordered]@{ name = [string]$item.Text } }
             else { , $item }
         }
     )
@@ -308,6 +340,7 @@ function ConvertTo-ListValue {
     $items = New-Object 'System.Collections.Generic.List[object]'
     foreach ($entry in @(Get-ItemList $Item)) {
         if ($entry.PSObject.TypeNames -contains 'M365ChecklistReader.LtrValue') { $items.Add([pscustomobject][ordered]@{ ltr = [string]$entry.Text }) }
+        elseif ($entry.PSObject.TypeNames -contains 'M365ChecklistReader.NameValue') { $items.Add([pscustomobject][ordered]@{ name = [string]$entry.Text }) }
         else { $items.Add($entry) }
     }
     return [pscustomobject][ordered]@{ list = $items.ToArray(); join = $Join }
@@ -329,6 +362,7 @@ function ConvertTo-MessageValue {
     if ($Value -is [ValueType]) { return [string]$Value }
     if (Test-IsMessage -Value $Value) { return (ConvertTo-MessageText -Message $Value -Language $Language) }
     if ($null -ne $Value.PSObject.Properties['ltr']) { return (ConvertTo-LtrValue -Text ([string]$Value.ltr)) }
+    if ($null -ne $Value.PSObject.Properties['name'] -and @($Value.PSObject.Properties).Count -eq 1) { return (ConvertTo-NameValue -Text ([string]$Value.name)) }
     if ($null -ne $Value.PSObject.Properties['date']) {
         $date = ConvertTo-UtcDate $Value.date
         if ($null -eq $date) { return '' }
@@ -411,7 +445,8 @@ function ConvertTo-LocalResult {
     # Results put into words in the language in use, from the messages they
     # hold. A result from an older version holds no messages and is given back
     # as it is. So is a result with a message this version does not know. The
-    # table of applications keeps the words it was made with.
+    # rows of the application table and the short summary beside them are put
+    # into words in the same way, where they hold their messages.
     param([AllowNull()][object[]]$Result)
 
     $all = @(Get-ItemList $Result)
@@ -446,10 +481,85 @@ function ConvertTo-LocalResult {
                     ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $line) -KeepIsolate
                 }
             )
+            if ($null -ne $item.Data) { $copy['Data'] = ConvertTo-LocalData -Data $item.Data }
             [pscustomobject]$copy
         }
         catch {
             $item
         }
     }
+}
+
+function ConvertTo-LocalText {
+    # The words of one message in the language in use, cleaned as a result is.
+    param([AllowNull()]$Message)
+
+    return (ConvertTo-SafeText -Text (ConvertTo-MessageText -Message @(ConvertTo-CleanMessage -Message $Message)) -KeepIsolate)
+}
+
+function ConvertTo-LocalData {
+    # What a result holds beside its words, in the language in use: the short
+    # summary of the application checks and the rows of the application table.
+    # Data from an older version holds no messages and is given back as it is.
+    param([AllowNull()]$Data)
+
+    if ($null -eq $Data -or $Data -is [string] -or $Data -is [ValueType]) { return $Data }
+    $copy = [ordered]@{}
+    foreach ($property in $Data.PSObject.Properties) { $copy[$property.Name] = $property.Value }
+    $summary = @(Get-ItemList $Data.SummaryMessages | Where-Object { Test-IsMessage -Value $_ })
+    if ($summary.Count -gt 0) {
+        $copy['Summary'] = @(foreach ($line in $summary) { ConvertTo-LocalText -Message $line })
+    }
+    if ($null -ne $Data.Applications) {
+        $copy['Applications'] = @(foreach ($row in @(Get-ItemList $Data.Applications)) { ConvertTo-LocalApplicationRow -Row $row })
+    }
+    return [pscustomobject]$copy
+}
+
+function ConvertTo-LocalApplicationRow {
+    # One row of the application table in the language in use. A row from an
+    # older version holds no messages and keeps the words it was made with.
+    param($Row)
+
+    $messages = $Row.Messages
+    if ($null -eq $messages) { return $Row }
+    try {
+        $copy = [ordered]@{}
+        foreach ($property in $Row.PSObject.Properties) { $copy[$property.Name] = $property.Value }
+        foreach ($name in @('Publisher', 'Note', 'NoteShort', 'LastSignIn', 'SignInText')) {
+            if (Test-IsMessage -Value $messages.$name) { $copy[$name] = ConvertTo-LocalText -Message $messages.$name }
+        }
+        foreach ($list in @('ApplicationPermissions', 'DelegatedPermissions')) {
+            $copy[$list] = @(foreach ($group in @(Get-ItemList $Row.$list)) { ConvertTo-LocalPermissionGroup -Group $group })
+        }
+        return [pscustomobject]$copy
+    }
+    catch {
+        return $Row
+    }
+}
+
+function ConvertTo-LocalPermissionGroup {
+    # One group of permissions of a row, with the tool's own words in the
+    # language in use: who consented, and the words for a resource with no name.
+    param($Group)
+
+    $messages = $Group.Messages
+    if ($null -eq $messages) { return $Group }
+    $copy = [ordered]@{}
+    foreach ($property in $Group.PSObject.Properties) { $copy[$property.Name] = $property.Value }
+    foreach ($name in @('Resource', 'Consent', 'ConsentBy', 'ConsentText')) {
+        if (Test-IsMessage -Value $messages.$name) { $copy[$name] = ConvertTo-LocalText -Message $messages.$name }
+    }
+    # A permission that is shown in words, because it has no name any more.
+    $inWords = @(Get-ItemList $messages.Permissions | Where-Object { Test-IsMessage -Value $_.message })
+    if ($inWords.Count -gt 0) {
+        $copy['Permissions'] = @(
+            foreach ($permission in @(Get-ItemList $Group.Permissions)) {
+                $found = @($inWords | Where-Object { [string]$_.text -ceq [string]$permission }) | Select-Object -First 1
+                if ($null -ne $found) { ConvertTo-LocalText -Message $found.message } else { $permission }
+            }
+        )
+    }
+    return [pscustomobject]$copy
 }

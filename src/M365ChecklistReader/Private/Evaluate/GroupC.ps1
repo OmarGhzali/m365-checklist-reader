@@ -340,25 +340,26 @@ function Get-MailboxLabel {
     $kindMessage = $null
     if ($Kind -ne '') { $kindMessage = Get-Message -Id "mail.kind.$Kind" }
     $shownValue = ConvertTo-LtrValue -Text $shown
+    $nameValue = ConvertTo-NameValue -Text $name
 
     if ($Unresolved) {
         if ($name -eq '') {
             if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.unresolved') }
             return (Get-Message -Id 'mail.label.unresolvedKind' -Value $kindMessage)
         }
-        if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.label.nameUnresolved' -Value $name) }
-        return (Get-Message -Id 'mail.label.nameKindUnresolved' -Value $name, $kindMessage)
+        if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.label.nameUnresolved' -Value $nameValue) }
+        return (Get-Message -Id 'mail.label.nameKindUnresolved' -Value $nameValue, $kindMessage)
     }
     if ($name -eq '' -or $name -eq $shown) {
         if ($null -eq $kindMessage) { return $shownValue }
         return (Get-Message -Id 'mail.label.addressKind' -Value $shownValue, $kindMessage)
     }
     if ($shown -eq '') {
-        if ($null -eq $kindMessage) { return $name }
-        return (Get-Message -Id 'mail.label.nameKind' -Value $name, $kindMessage)
+        if ($null -eq $kindMessage) { return $nameValue }
+        return (Get-Message -Id 'mail.label.nameKind' -Value $nameValue, $kindMessage)
     }
-    if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.label.nameAddress' -Value $name, $shownValue) }
-    return (Get-Message -Id 'mail.label.nameKindAddress' -Value $name, $kindMessage, $shownValue)
+    if ($null -eq $kindMessage) { return (Get-Message -Id 'mail.label.nameAddress' -Value $nameValue, $shownValue) }
+    return (Get-Message -Id 'mail.label.nameKindAddress' -Value $nameValue, $kindMessage, $shownValue)
 }
 
 function Get-TargetPlace {
@@ -443,7 +444,7 @@ function Get-ForwardTarget {
                     continue
                 }
                 $shown = ConvertTo-LtrValue -Text $address
-                if ($label -ne '' -and $addresses.Count -eq 1) { $shown = Get-Message -Id 'mail.label.nameAddress' -Value $label, (ConvertTo-LtrValue -Text $address) }
+                if ($label -ne '' -and $addresses.Count -eq 1) { $shown = Get-Message -Id 'mail.label.nameAddress' -Value (ConvertTo-NameValue -Text $label), (ConvertTo-LtrValue -Text $address) }
                 $place = 'Outside'
                 if ($InternalDomain -contains (Get-DomainFromAddress $address)) { $place = 'Inside' }
                 Get-TargetPlace -Place $place -Value $shown
@@ -458,7 +459,7 @@ function Get-ForwardTarget {
         return (Get-RecipientPlace -Entry $entry -InternalDomain $InternalDomain)
     }
     if ($label -ne '') {
-        return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.label.nameUnresolved' -Value $label))
+        return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.label.nameUnresolved' -Value (ConvertTo-NameValue -Text $label)))
     }
     if ($isOldAddress -or $kind -ne '' -or $value -eq '') {
         return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.unnamed'))
@@ -466,7 +467,7 @@ function Get-ForwardTarget {
     if ($value -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') {
         return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.unnamed.id' -Value (ConvertTo-LtrValue -Text (Get-ShortId $value))))
     }
-    return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.label.nameUnresolved' -Value $value))
+    return (Get-TargetPlace -Place 'Unplaced' -Value (Get-Message -Id 'mail.label.nameUnresolved' -Value (ConvertTo-NameValue -Text $value)))
 }
 
 function Get-ForwardTargetList {
@@ -497,7 +498,7 @@ function Get-AutoForwardingMessage {
     # tool promises nothing about what Microsoft does.
     param([string]$Name, [string]$Mode)
 
-    $shown = ConvertTo-LtrValue -Text $Name
+    $shown = ConvertTo-NameValue -Text $Name
     switch (([string]$Mode).Trim().ToLowerInvariant()) {
         'automatic' { return (Get-Message -Id 'c16.auto.automatic' -Value $shown) }
         'on' { return (Get-Message -Id 'c16.auto.on' -Value $shown) }
@@ -564,7 +565,7 @@ function Test-CheckC16 {
             if ($rule.enabled -eq $false) { $id = 'c16.inboxRule.disabled' }
             $split = Get-ForwardTargetList -Target $targets -Lookup $lookup -InternalDomain $internalDomains
             $groupTargets += [int]$split.Groups
-            $ruleName = ConvertTo-LtrValue -Text ([string]$rule.name)
+            $ruleName = ConvertTo-NameValue -Text ([string]$rule.name)
             $on = ConvertTo-LtrValue -Text ([string]$rule.mailbox)
             if ($split.External.Count -gt 0) { $externalLines += Get-Message -Id $id -Value $ruleName, $on, (ConvertTo-ListValue -Item $split.External -Join comma) }
             if ($split.Unplaced.Count -gt 0) { $unplacedLines += Get-Message -Id $id -Value $ruleName, $on, (ConvertTo-ListValue -Item $split.Unplaced -Join comma) }
@@ -582,7 +583,7 @@ function Test-CheckC16 {
             if (([string]$rule.state).Trim() -eq '') { $id = 'c16.transport' }
             $split = Get-ForwardTargetList -Target @(Get-ItemList $rule.targets) -Lookup $lookup -InternalDomain $internalDomains
             $groupTargets += [int]$split.Groups
-            $ruleName = ConvertTo-LtrValue -Text ([string]$rule.name)
+            $ruleName = ConvertTo-NameValue -Text ([string]$rule.name)
             if ($split.External.Count -gt 0) { $externalLines += Get-Message -Id $id -Value $ruleName, (ConvertTo-ListValue -Item $split.External -Join comma), $state }
             if ($split.Unplaced.Count -gt 0) { $unplacedLines += Get-Message -Id $id -Value $ruleName, (ConvertTo-ListValue -Item $split.Unplaced -Join comma), $state }
             if ($split.Internal.Count -gt 0) { $internalLines += Get-Message -Id $id -Value $ruleName, (ConvertTo-ListValue -Item $split.Internal -Join comma), $state }
@@ -784,7 +785,7 @@ function Get-AntiPhishPolicyMessage {
     elseif ($level -ne '') {
         $parts += Get-Message -Id 'c18.part.threshold.other' -Value (ConvertTo-LtrValue -Text $level)
     }
-    $name = ConvertTo-LtrValue -Text ([string]$Policy.name)
+    $name = ConvertTo-NameValue -Text ([string]$Policy.name)
     $isDefault = ($Policy.isDefault -eq $true)
     if ($parts.Count -gt 0) {
         $id = 'c18.policy.parts'
@@ -848,7 +849,7 @@ function Test-CheckC18 {
                     Get-Message -Id "c18.link.office.$(Get-SwitchName $policy.enableSafeLinksForOffice)"
                     Get-Message -Id "c18.link.through.$through"
                 )
-                $evidence += Get-Message -Id 'c18.link' -Value (ConvertTo-LtrValue -Text ([string]$policy.name)), (ConvertTo-ListValue -Item $parts -Join comma)
+                $evidence += Get-Message -Id 'c18.link' -Value (ConvertTo-NameValue -Text ([string]$policy.name)), (ConvertTo-ListValue -Item $parts -Join comma)
             }
             $forEmail = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -eq $true })
             if ($forEmail.Count -eq 0) {
