@@ -3636,8 +3636,9 @@ Describe 'App window: direction, and room for longer words' {
     It 'changes the marks round a value for the pair that the window knows, and nothing else' {
         $marked = [string][char]0x2066 + 'a@example.org' + [string][char]0x2069
         $shown = & $module { param($t) ConvertTo-UiShownText -Text "x $t y" } $marked
-        $shown | Should -BeExactly ('x ' + [string][char]0x202A + 'a@example.org' + [string][char]0x202C + ' y')
-        (& $module { ConvertTo-UiShownText -Text 'Plain words.' }) | Should -BeExactly 'Plain words.'
+        # Compared character by character: -BeExactly does not see a mark of direction.
+        [string]::CompareOrdinal([string]$shown, ('x ' + [string][char]0x202A + 'a@example.org' + [string][char]0x202C + ' y')) | Should -Be 0
+        [string]::CompareOrdinal([string](& $module { ConvertTo-UiShownText -Text 'Plain words.' }), 'Plain words.') | Should -Be 0
         # A name from the tenant takes the direction of its own first letter. The
         # window is given the older mark for that direction.
         $nameStart = [string][char]0x2068

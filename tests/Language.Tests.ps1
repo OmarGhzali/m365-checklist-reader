@@ -172,11 +172,13 @@ Describe 'Plurals, lists, dates and values that keep their direction' {
         $table = @{ 'z' = 'Mail goes to {0}.' }
         & $module { param($t) $script:StringTableCache['en'] = $t } $table
         try {
-            (& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text 'a@example.org') }) | Should -BeExactly 'Mail goes to a@example.org.'
-            $arabic = & $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text 'a@example.org') -Language 'ar' }
-            $arabic | Should -BeExactly ('Mail goes to ' + [char]0x2066 + 'a@example.org' + [char]0x2069 + '.')
-            (& $module { param($h) ConvertTo-HtmlIsolate -Html $h } $arabic) | Should -BeExactly 'Mail goes to <bdi dir="ltr">a@example.org</bdi>.'
-            (& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text '') -Language 'ar' }) | Should -BeExactly 'Mail goes to .'
+            # Compared character by character. -BeExactly does not see a mark of
+            # direction, so it would pass with a mark too many or too few.
+            [string]::CompareOrdinal([string](& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text 'a@example.org') }), 'Mail goes to a@example.org.') | Should -Be 0
+            $arabic = [string](& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text 'a@example.org') -Language 'ar' })
+            [string]::CompareOrdinal($arabic, ('Mail goes to ' + [char]0x2066 + 'a@example.org' + [char]0x2069 + '.')) | Should -Be 0
+            [string]::CompareOrdinal([string](& $module { param($h) ConvertTo-HtmlIsolate -Html $h } $arabic), 'Mail goes to <bdi dir="ltr">a@example.org</bdi>.') | Should -Be 0
+            [string]::CompareOrdinal([string](& $module { Get-Text -Id 'z' -Value (ConvertTo-LtrValue -Text '') -Language 'ar' }), 'Mail goes to .') | Should -Be 0
         }
         finally {
             & $module { $script:StringTableCache.Clear() }
