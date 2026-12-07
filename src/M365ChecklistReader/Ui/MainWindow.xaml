@@ -64,6 +64,7 @@
         <SolidColorBrush x:Key="Brush.Separator" Color="#E3E3E8"/>
         <SolidColorBrush x:Key="Brush.Fill" Color="#E9E9EC"/>
         <SolidColorBrush x:Key="Brush.FillStrong" Color="#DDDDE2"/>
+        <SolidColorBrush x:Key="Brush.RowSelected" Color="#E4E4E9"/>
         <SolidColorBrush x:Key="Brush.ControlBorder" Color="#808085"/>
         <SolidColorBrush x:Key="Brush.Accent" Color="#A3202F"/>
         <SolidColorBrush x:Key="Brush.AccentDeep" Color="#861A26"/>
@@ -130,6 +131,16 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- A screen of panes that scroll by themselves, so that the screen itself does not. -->
+        <Style x:Key="Screen.Panes" TargetType="Grid">
+            <Style.Triggers>
+                <Trigger Property="Visibility" Value="Visible">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard Storyboard="{StaticResource Motion.FadeIn}"/>
+                    </Trigger.EnterActions>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <!-- A sheet and the scrim under it, over the whole window. -->
         <Style x:Key="Sheet" TargetType="Grid">
             <Style.Triggers>
@@ -175,6 +186,12 @@
         <Geometry x:Key="Icon.PopUp">M4.8,6.6 L8,9.8 L11.2,6.6</Geometry>
         <Geometry x:Key="Icon.Close">M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5</Geometry>
         <Geometry x:Key="Icon.Tick">M3.5,8.5 L6.5,11.5 L12.5,4.5</Geometry>
+        <!-- The way back: it points against the way the window runs. -->
+        <Geometry x:Key="Icon.Back">M9.8,3.9 L5.7,8 L9.8,12.1</Geometry>
+        <!-- The rows of the sidebar that are not a status: a page of lines, and a list of lines. -->
+        <Geometry x:Key="Icon.Summary">M3.5,2 L12.5,2 A1.5,1.5 0 0 1 14,3.5 L14,12.5 A1.5,1.5 0 0 1 12.5,14 L3.5,14 A1.5,1.5 0 0 1 2,12.5 L2,3.5 A1.5,1.5 0 0 1 3.5,2 Z M5,5.6 L11,5.6 M5,8 L11,8 M5,10.4 L8.5,10.4</Geometry>
+        <Geometry x:Key="Icon.All">M2.5,4 L13.5,4 M2.5,8 L13.5,8 M2.5,12 L13.5,12</Geometry>
+        <Geometry x:Key="Icon.Folder">M2.25,4.25 A1,1 0 0 1 3.25,3.25 L6.1,3.25 L7.6,4.9 L12.75,4.9 A1,1 0 0 1 13.75,5.9 L13.75,12 A1,1 0 0 1 12.75,13 L3.25,13 A1,1 0 0 1 2.25,12 Z</Geometry>
         <!-- The solid shapes of a status and of a notice, each with its sign cut out. Glyph: start.
              Get-UiShape holds the same data under the names status.pass and so on, and a test compares the two. -->
         <Geometry x:Key="Glyph.Pass">F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z</Geometry>
@@ -241,13 +258,25 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- The same ring, drawn inside, for rows of a list and segments, which a ring outside would clip. -->
+        <!-- The same ring, drawn inside, for rows of a list, which a ring outside would clip. -->
         <Style x:Key="FocusRingInside">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
                         <Rectangle Margin="1" StrokeThickness="3" RadiusX="7" RadiusY="7" SnapsToDevicePixels="True" Opacity="0.7"
                                    Stroke="{DynamicResource Brush.Focus}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The ring of the chosen row of the list of checks. The row is filled with the accent,
+             so its ring is drawn inside it, in the colour of text on the accent. -->
+        <Style x:Key="FocusRingOnAccent">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="2" StrokeThickness="2" RadiusX="6" RadiusY="6" SnapsToDevicePixels="True" Opacity="0.7"
+                                   Stroke="{DynamicResource Brush.OnAccent}"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -334,7 +363,7 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Foreground" Value="{DynamicResource Brush.Label}"/>
         </Style>
-        <!-- The label above a list or a group of segments. -->
+        <!-- The label above a list or a group. -->
         <Style x:Key="SectionLabel" TargetType="Label">
             <Setter Property="Padding" Value="4,0,0,6"/>
             <Setter Property="FontSize" Value="11.5"/>
@@ -349,11 +378,27 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{StaticResource Radius.Group}"/>
         </Style>
+        <!-- A group on a white pane, as in the detail of a check: it is told from the pane by its
+             fill. The hairline round it shows where it is in high-contrast mode. -->
+        <Style x:Key="Group.Tinted" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Brush.Window}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Separator}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Group}"/>
+        </Style>
         <!-- The hairline between two rows of a group. It starts where the words start. -->
         <Style x:Key="Hairline" TargetType="Border">
             <Setter Property="Height" Value="1"/>
             <Setter Property="Margin" Value="14,0,0,0"/>
             <Setter Property="Background" Value="{DynamicResource Brush.Separator}"/>
+        </Style>
+        <!-- The same hairline, above a row of a list that is a group. The first row has none. -->
+        <Style x:Key="Hairline.Above" TargetType="Border" BasedOn="{StaticResource Hairline}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Path=(ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <!-- The line under a row that says what is wrong with its field: a shape and words. -->
         <Style x:Key="FieldProblem" TargetType="DockPanel">
@@ -499,6 +544,48 @@
                     <Setter Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
                 </Trigger>
             </Style.Triggers>
+        </Style>
+        <!-- The main action in a toolbar: as high as the plain buttons beside it. -->
+        <Style x:Key="Button.Prominent.Small" TargetType="Button" BasedOn="{StaticResource Button.Prominent}">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="12,0,12,1"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+        <!-- The way back, at the top of a sidebar: an arrow and a word, in the colour of a link.
+             The arrow turns with the window. -->
+        <Style x:Key="Button.Back" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}"/>
+            <Setter Property="Padding" Value="4,0,9,1"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Border x:Name="HoverFill" CornerRadius="{StaticResource Radius.Field}" Opacity="0" Background="{DynamicResource Brush.AccentTint}"/>
+                            <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}">
+                                <Path Style="{StaticResource Icon}" StrokeThickness="1.8" Margin="0,1,3,0"
+                                      FlowDirection="{Binding FlowDirection, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Data="{StaticResource Icon.Back}"/>
+                                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                            </StackPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource Motion.HoverIn}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource Motion.HoverOut}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <!-- A square button that holds only an icon. It must be given an accessible name. -->
         <Style x:Key="Button.Icon" TargetType="Button">
@@ -1034,6 +1121,9 @@
                 <DataTrigger Binding="{Binding Status}" Value="All">
                     <Setter Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Summary">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="Pass">
                     <Setter Property="Data" Value="{StaticResource Glyph.Pass}"/>
                     <Setter Property="Fill" Value="{DynamicResource Brush.Status.Pass}"/>
@@ -1125,29 +1215,149 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- A row. Chosen: a bar at its start, a fill and a heavier title. Never colour alone. -->
-        <Style x:Key="ListRow" TargetType="ListBoxItem">
+        <!-- A source list: the list of a sidebar, on the fill of the sidebar, with no frame. -->
+        <Style x:Key="SourceList" TargetType="ListBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Label}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ScrollViewer Focusable="False" Background="{TemplateBinding Background}">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A row of a source list. Chosen: a fill and heavier words. The row stays chosen, and
+             shown as chosen, when the keyboard focus is somewhere else. -->
+        <Style x:Key="SourceRow" TargetType="ListBoxItem">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Padding" Value="14,8,8,9"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Padding" Value="8,4,10,5"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Grid>
+                            <Border x:Name="Back" CornerRadius="{StaticResource Radius.Field}" Background="Transparent"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.Fill}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.RowSelected}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The list of a pane: no frame, on the white of the pane. -->
+        <Style x:Key="PaneList" TargetType="ListBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Label}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ScrollViewer Focusable="False" Padding="8,4,8,8" Background="{TemplateBinding Background}">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A row of the list of a pane. A hairline parts it from the next row of its section.
+             Chosen: filled with the accent, with heavier words in the colour of text on the
+             accent. The row stays chosen, and shown as chosen, when the keyboard focus is
+             somewhere else. Its fill also covers the hairline of the row above it. -->
+        <Style x:Key="ListRow" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="10,9,10,10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid>
+                            <Border x:Name="Line" Height="1" VerticalAlignment="Bottom" Margin="36,0,0,0" Background="{DynamicResource Brush.Separator}"/>
+                            <Border x:Name="Cover" Margin="0,-1,0,0" Visibility="Collapsed" Background="{DynamicResource Brush.Content}"/>
                             <Border x:Name="Back" CornerRadius="{StaticResource Radius.Row}" Background="Transparent"/>
-                            <Border x:Name="Bar" Width="3" CornerRadius="1.5" HorizontalAlignment="Left" Margin="4,8,0,8" Visibility="Collapsed"
-                                    Background="{DynamicResource Brush.Accent}"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Last}" Value="True">
+                                <Setter TargetName="Line" Property="Visibility" Value="Hidden"/>
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.Window}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.Fill}"/>
-                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.Accent}"/>
+                                <Setter TargetName="Cover" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Line" Property="Visibility" Value="Hidden"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Panel.ZIndex" Value="1"/>
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingOnAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A row of a group that can be pressed, and then shows one check: the shape of its
+             status, its title, a second line, and an arrow at the far end that turns with the
+             window. The row is given a check as its data, and
+             must be given the name of the check for a screen reader. -->
+        <Style x:Key="Button.Row" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Label}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="AutomationProperties.HelpText" Value="{DynamicResource ui.result.first.help}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Border x:Name="HoverFill" Margin="4" CornerRadius="{StaticResource Radius.Field}" Opacity="0" Background="{DynamicResource Brush.Fill}"/>
+                            <Border x:Name="PressFill" Margin="4" CornerRadius="{StaticResource Radius.Field}" Visibility="Collapsed" Background="{DynamicResource Brush.FillStrong}"/>
+                            <Grid Margin="14,9,10,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Style="{StaticResource StatusGlyph}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" LineHeight="19" LineStackingStrategy="BlockLineHeight"/>
+                                    <TextBlock Style="{StaticResource Text.Sub}" Text="{Binding Line}"/>
+                                </StackPanel>
+                                <Path Grid.Column="2" Style="{StaticResource Icon}" Margin="8,0,0,0"
+                                      FlowDirection="{Binding FlowDirection, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Data="{StaticResource Icon.Disclosure}"/>
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource Motion.HoverIn}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource Motion.HoverOut}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="PressFill" Property="Visibility" Value="Visible"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1165,65 +1375,6 @@
                         <Border Background="Transparent" Padding="12,6,8,6">
                             <ContentPresenter/>
                         </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- One segment of the filter. The segments act as one group of radio buttons. Each shows
-             a count as a large numeral, with the shape and the words of its status.
-             Chosen: a raised thumb with a border, a bar under it and heavier words. Never colour alone. -->
-        <Style x:Key="Tile" TargetType="RadioButton">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
-            <Setter Property="Foreground" Value="{DynamicResource Brush.Label}"/>
-            <Setter Property="GroupName" Value="StatusFilter"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid Background="Transparent">
-                            <Border x:Name="HoverFill" CornerRadius="{StaticResource Radius.Control}" Opacity="0" Background="{DynamicResource Brush.FillStrong}"/>
-                            <Border x:Name="Thumb" CornerRadius="{StaticResource Radius.Control}" BorderThickness="1" Visibility="Collapsed" SnapsToDevicePixels="True"
-                                    Background="{DynamicResource Brush.Content}" BorderBrush="{DynamicResource Brush.ControlBorder}"/>
-                            <Grid Margin="12,5,10,10">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal">
-                                    <TextBlock x:Name="Number" Text="{Binding Count}" FontSize="22" FontWeight="SemiBold"
-                                               FontFamily="{StaticResource Font.Display}"/>
-                                    <Path Style="{StaticResource StatusGlyph}" Margin="8,3,0,0"/>
-                                </StackPanel>
-                                <TextBlock x:Name="Word" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource StatusWord}" FontSize="11.5" FontWeight="Normal"
-                                           TextWrapping="Wrap"/>
-                            </Grid>
-                            <Border x:Name="Bar" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="12,0,12,4" Visibility="Collapsed"
-                                    Background="{DynamicResource Brush.Accent}"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard Storyboard="{StaticResource Motion.HoverIn}"/>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard Storyboard="{StaticResource Motion.HoverOut}"/>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Thumb" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Word" Property="FontWeight" Value="SemiBold"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="HoverFill" Property="Visibility" Value="Collapsed"/>
-                                <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource Brush.DisabledText}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -1251,30 +1402,263 @@
     </Window.Icon>
 
     <Grid>
+        <!-- The first column is the sidebar of the results. On the other screens it is not
+             shown and takes no room. The rows: the toolbar, the line that stands in for the
+             sidebar in a narrow window, a message, and the screen. -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <!-- The sidebar of the results. It runs the full height of the window: the way back to
+             the start screen, which tenant the results are for, and a source list: the
+             summary, then the checks by status. Tag says how it is arranged. Wide: a pane at
+             the side. Compact, in a narrow window: one line under the toolbar, where a pop-up
+             button holds what the source list holds. The code sets Tag from the width. -->
+        <Border x:Name="Sidebar" Tag="Wide" Visibility="Collapsed">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Grid.Column" Value="0"/>
+                    <Setter Property="Grid.Row" Value="0"/>
+                    <Setter Property="Grid.RowSpan" Value="4"/>
+                    <Setter Property="Width" Value="208"/>
+                    <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                    <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Separator}"/>
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="Compact">
+                            <Setter Property="Grid.Column" Value="1"/>
+                            <Setter Property="Grid.Row" Value="1"/>
+                            <Setter Property="Grid.RowSpan" Value="1"/>
+                            <Setter Property="Width" Value="Auto"/>
+                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Button x:Name="StartAgainButton" Content="{DynamicResource ui.result.back}"
+                        AutomationProperties.Name="{DynamicResource ui.result.back.name}" AutomationProperties.HelpText="{DynamicResource ui.result.back.help}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Back}">
+                            <Setter Property="DockPanel.Dock" Value="Top"/>
+                            <Setter Property="Margin" Value="12,10,12,10"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Sidebar}" Value="Compact">
+                                    <Setter Property="DockPanel.Dock" Value="Left"/>
+                                    <Setter Property="Margin" Value="12,6,4,6"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <!-- Which tenant the results are for, and when it was read. -->
+                <StackPanel x:Name="TenantBlock" DockPanel.Dock="Top" Margin="18,6,14,0">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Sidebar}" Value="Compact">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock x:Name="TenantName" Style="{StaticResource Text.Headline}" FontSize="15"/>
+                    <TextBlock x:Name="TenantDomain" Style="{StaticResource Text.Foot}" Margin="0,1,0,0"/>
+                    <TextBlock x:Name="TenantWhen" Style="{StaticResource Text.Foot}"/>
+                </StackPanel>
+                <!-- In a narrow window: the same rows as the source list, in a pop-up button. -->
+                <ComboBox x:Name="FilterBox" DisplayMemberPath="Name" TextSearch.TextPath="Name"
+                          AutomationProperties.Name="{DynamicResource ui.result.filter.name}">
+                    <ComboBox.Style>
+                        <Style TargetType="ComboBox" BasedOn="{StaticResource PopUpButton}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Sidebar}" Value="Compact">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Setter Property="DockPanel.Dock" Value="Left"/>
+                                    <Setter Property="Margin" Value="4,0,12,0"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ComboBox.Style>
+                </ComboBox>
+                <!-- In a narrow window: the tenant and the day in one line. -->
+                <TextBlock x:Name="HeaderContext" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Sub}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Sidebar}" Value="Compact">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Setter Property="DockPanel.Dock" Value="Left"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Margin" Value="0,0,16,1"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- The source list. The arrow keys move through it, and a letter jumps to a row.
+                     The heading of its second part is a label, so that its key leads here. -->
+                <ListBox x:Name="SidebarList" Margin="10,18,10,10" ItemContainerStyle="{StaticResource SourceRow}" TextSearch.TextPath="StatusLabel"
+                         AutomationProperties.Name="{DynamicResource ui.result.filter.name}">
+                    <ListBox.Style>
+                        <Style TargetType="ListBox" BasedOn="{StaticResource SourceList}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Sidebar}" Value="Compact">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.Style>
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <Label x:Name="Heading" Style="{StaticResource SectionLabel}" Padding="8,16,0,5" Target="{Binding ElementName=SidebarList}"
+                                           Content="{DynamicResource ui.result.checks}"/>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Name}" Value="">
+                                            <Setter TargetName="Heading" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path x:Name="SummaryIcon" Grid.Column="0" Style="{StaticResource Icon}" Visibility="Collapsed" Data="{StaticResource Icon.Summary}"
+                                      Stroke="{DynamicResource Brush.Accent}"/>
+                                <Path x:Name="AllIcon" Grid.Column="0" Style="{StaticResource Icon}" Visibility="Collapsed" Data="{StaticResource Icon.All}"
+                                      Stroke="{DynamicResource Brush.Accent}"/>
+                                <Path Grid.Column="0" Style="{StaticResource StatusGlyph}"/>
+                                <TextBlock x:Name="Word" Grid.Column="1" Margin="9,0,8,1" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusLabel}"/>
+                                <TextBlock x:Name="Number" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,0,1" FontWeight="Normal" Text="{Binding CountText}"
+                                           Foreground="{DynamicResource Brush.Secondary}"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Summary">
+                                    <Setter TargetName="SummaryIcon" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="All">
+                                    <Setter TargetName="AllIcon" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <!-- No check has this status. The row can still be chosen. -->
+                                <DataTrigger Binding="{Binding Muted}" Value="True">
+                                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Brush.Secondary}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
         <!-- The toolbar: one quiet strip at the top of every screen. Whose app this is leads.
-             The language and the way to the About sheet follow, at the far end. -->
-        <Grid x:Name="Toolbar" Grid.Row="0" Height="48">
+             The language and the way to the About sheet follow, at the far end. On the
+             results screen it stands over the list and the detail: what the list shows
+             leads, and the actions for a check and for the report stand before the
+             language. Tag holds the name of the screen, and the code sets it. -->
+        <Border x:Name="Toolbar" Grid.Row="0" Grid.Column="1" Height="48" Tag="Start" BorderThickness="0,0,0,1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="BorderBrush" Value="Transparent"/>
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="Result">
+                            <Setter Property="Background" Value="{DynamicResource Brush.Content}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Separator}"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <Grid Margin="16,0,12,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <ContentControl Grid.Column="0" Template="{StaticResource Mark}" Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center"
-                                Focusable="False" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.mark.name}"/>
-                <TextBlock Grid.Column="1" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
-                           Text="{DynamicResource ui.about.value.owner}" Foreground="{DynamicResource Brush.Secondary}"/>
-                <!-- On the results screen: which tenant the results are for, and when it was read. -->
-                <TextBlock x:Name="HeaderContext" Grid.Column="2" Style="{StaticResource Text.Sub}" Margin="24,0,14,1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Toolbar}" Value="Result">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <ContentControl Template="{StaticResource Mark}" Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center"
+                                    Focusable="False" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.mark.name}"/>
+                    <TextBlock FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
+                               Text="{DynamicResource ui.about.value.owner}" Foreground="{DynamicResource Brush.Secondary}"/>
+                </StackPanel>
+                <!-- On the results screen: what the list shows, and how many checks that is. -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,1">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Toolbar}" Value="Result">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock x:Name="ResultTitle" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ResultCount" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Brush.Secondary}"/>
+                </StackPanel>
+                <!-- On the results screen: Copy, for the check that is shown, and what can be done
+                     with the report. One of the last three is the main action, never two. -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=Toolbar}" Value="Result">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <!-- With no check chosen there is nothing to copy. The button then says so. -->
+                    <Button x:Name="CopyDetailButton" Margin="0,0,8,0" Content="{DynamicResource ui.detail.copy}" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="{DynamicResource ui.detail.copy.name}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.Plain.Small}">
+                                <Setter Property="ToolTip" Value="{DynamicResource ui.detail.copy.name}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="ToolTip" Value="{DynamicResource ui.detail.copy.none}"/>
+                                        <Setter Property="AutomationProperties.HelpText" Value="{DynamicResource ui.detail.copy.none}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="OpenFolderButton" Style="{StaticResource Button.Plain.Small}" Margin="0,0,8,0" Content="{DynamicResource ui.result.openFolder}"/>
+                    <Button x:Name="OpenReportButton" Style="{StaticResource Button.Prominent.Small}" Content="{DynamicResource ui.result.openReport}"/>
+                    <!-- Shown for a snapshot that was opened to look at. Nothing is written until it is pressed. -->
+                    <Button x:Name="SaveReportButton" Style="{StaticResource Button.Prominent.Small}" Visibility="Collapsed" Content="{DynamicResource ui.result.save}"
+                            AutomationProperties.HelpText="{DynamicResource ui.result.save.help}"/>
+                </StackPanel>
                 <!-- The language of the window. Each language is named in its own words. The code
                      lists only the languages whose file of strings is there, and hides the
                      button when there is one language to choose from. A choice works at once. -->
@@ -1289,10 +1673,9 @@
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </Button>
             </Grid>
-        </Grid>
-
+        </Border>
         <!-- A message: what happened and what to do next. It sits above the current screen. -->
-        <Border x:Name="MessagePanel" Grid.Row="1" Style="{StaticResource Group}" Visibility="Collapsed" Margin="24,2,24,8">
+        <Border x:Name="MessagePanel" Grid.Row="2" Grid.Column="1" Style="{StaticResource Group}" Visibility="Collapsed" Margin="24,2,24,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -1337,7 +1720,7 @@
         </Border>
 
         <!-- Start screen: one centred column. -->
-        <ScrollViewer x:Name="StartPanel" Grid.Row="2" Style="{StaticResource Screen}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="StartPanel" Grid.Row="3" Grid.Column="1" Style="{StaticResource Screen}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel x:Name="StartColumn" Margin="24,8,24,24" MaxWidth="520">
                 <!-- The app, named once: its mark on a tile, its name and what it does. -->
                 <Border Width="68" Height="68" CornerRadius="16" HorizontalAlignment="Center" Background="{DynamicResource Brush.Content}">
@@ -1683,7 +2066,7 @@
         </ScrollViewer>
 
         <!-- Running screen -->
-        <ScrollViewer x:Name="RunPanel" Grid.Row="2" Style="{StaticResource Screen}" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="RunPanel" Grid.Row="3" Grid.Column="1" Style="{StaticResource Screen}" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <!-- The grid is as tall as the window allows, and never so short that the list of
                  steps has no room. What stands above the list changes, so the least height does too. -->
             <Grid MaxWidth="808" Height="{Binding ViewportHeight, ElementName=RunPanel}">
@@ -1834,292 +2217,212 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Results screen. In a small window the whole screen scrolls, so that the list keeps a usable height. -->
-        <ScrollViewer x:Name="ResultPanel" Grid.Row="2" Style="{StaticResource Screen}" Tag="Wide" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <Grid>
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Setter Property="MinHeight" Value="492"/>
-                        <Setter Property="Height" Value="{Binding ViewportHeight, ElementName=ResultPanel}"/>
+        <!-- Results screen: the content beside the sidebar. It shows one of three things: the
+             summary, the list of checks with the detail of one check, or one sentence when
+             no check has the chosen status. Under them, one line says where the results
+             are. The list and the detail scroll by themselves. The screen does not. -->
+        <Grid x:Name="ResultPanel" Grid.Row="3" Grid.Column="1" Style="{StaticResource Screen.Panes}" Visibility="Collapsed"
+              Background="{DynamicResource Brush.Content}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- The summary: the results in one sentence, the number of checks for each status,
+                 what a passing report does not mean, and the checks to look at first. -->
+            <ScrollViewer x:Name="SummaryView" Grid.Row="0" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="28,22,28,24" MaxWidth="600" HorizontalAlignment="Left">
+                    <!-- The focus starts here, so that a screen reader reads the summary first. -->
+                    <TextBlock x:Name="ResultSummary" Style="{StaticResource Text.Title}" Focusable="True"
+                               FocusVisualStyle="{StaticResource FocusRing}"/>
+                    <!-- Said in a sentence when there is no check to look at first. -->
+                    <TextBlock x:Name="ResultFirstLook" Style="{StaticResource Text.Body}" Margin="0,8,0,0"/>
+
+                    <Border Style="{StaticResource Group.Tinted}" Margin="0,18,0,0">
+                        <ItemsControl x:Name="SummaryCounts" Focusable="False" IsTabStop="False" AlternationCount="100"
+                                      AutomationProperties.Name="{DynamicResource ui.result.counts.name}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <Border Style="{StaticResource Hairline.Above}" Margin="40,0,0,0"/>
+                                        <Grid Margin="14,8,14,9" AutomationProperties.Name="{Binding AccessibleName}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Path Grid.Column="0" Style="{StaticResource StatusGlyph}"/>
+                                            <TextBlock Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusLabel}"/>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding CountText}"
+                                                       Foreground="{DynamicResource Brush.Secondary}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Style="{StaticResource Text.GroupFooter}" Text="{DynamicResource ui.result.notSecure}"/>
+
+                    <!-- The same checks, in the same order, as 'What to look at first' in the report.
+                         Each row is a button that shows its check in the list of all checks. -->
+                    <StackPanel x:Name="FirstLookSection">
+                        <TextBlock Style="{StaticResource Text.Section}" Margin="0,22,0,6" Text="{DynamicResource ui.result.first}"/>
+                        <Border Style="{StaticResource Group.Tinted}">
+                            <StackPanel KeyboardNavigation.DirectionalNavigation="Contained">
+                                <Button x:Name="FirstLook1" Style="{StaticResource Button.Row}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                                <Border Style="{StaticResource Hairline}" Margin="40,0,0,0" Visibility="{Binding Visibility, ElementName=FirstLook2}"/>
+                                <Button x:Name="FirstLook2" Style="{StaticResource Button.Row}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                                <Border Style="{StaticResource Hairline}" Margin="40,0,0,0" Visibility="{Binding Visibility, ElementName=FirstLook3}"/>
+                                <Button x:Name="FirstLook3" Style="{StaticResource Button.Row}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                                <Border Style="{StaticResource Hairline}" Margin="40,0,0,0" Visibility="{Binding Visibility, ElementName=FirstLook4}"/>
+                                <Button x:Name="FirstLook4" Style="{StaticResource Button.Row}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                                <Border Style="{StaticResource Hairline}" Margin="40,0,0,0" Visibility="{Binding Visibility, ElementName=FirstLook5}"/>
+                                <Button x:Name="FirstLook5" Style="{StaticResource Button.Row}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- What else to know about these results: where a report would be written,
+                         that it should be kept private, and which sessions the app has ended. -->
+                    <StackPanel Margin="14,20,14,0">
+                        <TextBlock x:Name="SaveTargetNote" Style="{StaticResource Text.Foot}" Visibility="Collapsed" Margin="0,0,0,2"/>
+                        <TextBlock Style="{StaticResource Text.Foot}" Text="{DynamicResource ui.private}"/>
+                        <TextBlock x:Name="SignedOutNote" Style="{StaticResource Text.Foot}" Visibility="Collapsed" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- The list of checks. The arrow keys move through it, and typing a number jumps
+                 to that check. The first check is chosen when the list is filled. -->
+            <Border x:Name="ListArea" Grid.Row="0" Grid.Column="0" BorderThickness="0,0,1,0" Visibility="Collapsed"
+                    BorderBrush="{DynamicResource Brush.Separator}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Width" Value="318"/>
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
-                                <Setter Property="MinHeight" Value="0"/>
-                                <Setter Property="Height" Value="Auto"/>
-                            </DataTrigger>
-                            <!-- Long: side by side as in a wide window, but the words above the list
-                                 are too long for the list to fit under them. The page scrolls. -->
-                            <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Long">
-                                <Setter Property="MinHeight" Value="0"/>
-                                <Setter Property="Height" Value="Auto"/>
+                            <DataTrigger Binding="{Binding Tag, ElementName=Sidebar}" Value="Compact">
+                                <Setter Property="Width" Value="256"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </Grid.Style>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <!-- The way back to the start screen is at the top, where it is in view at every window size. -->
-                <Grid Grid.Row="0" Margin="24,6,24,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0">
-                        <TextBlock x:Name="ResultSummary" Style="{StaticResource Text.Title}" Focusable="True"
-                                   FocusVisualStyle="{StaticResource FocusRing}"/>
-                        <!-- The same order as 'What to look at first' in the report. -->
-                        <TextBlock x:Name="ResultFirstLook" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,4,0,0"/>
-                        <TextBlock Style="{StaticResource Text.Sub}" Margin="0,3,0,0"
-                                   Text="{DynamicResource ui.result.notSecure}"/>
-                    </StackPanel>
-                    <!-- Second in the tab order, straight after the summary that takes the focus first. -->
-                    <Button x:Name="StartAgainButton" Grid.Column="1" VerticalAlignment="Top" Margin="16,0,0,0" Content="{DynamicResource ui.result.back}"
-                            AutomationProperties.Name="{DynamicResource ui.result.back.name}" AutomationProperties.HelpText="{DynamicResource ui.result.back.help}"/>
-                </Grid>
-
-                <!-- The filter counts the checks and filters the list. Its segments act as one group of radio buttons. -->
-                <StackPanel Grid.Row="1" Margin="24,12,24,0">
-                    <Label x:Name="TileLabel" Style="{StaticResource SectionLabel}" Target="{Binding ElementName=TilePanel}" Content="{DynamicResource ui.result.filter}"/>
-                    <Border CornerRadius="{StaticResource Radius.Group}" Padding="4" BorderThickness="1"
-                            Background="{DynamicResource Brush.Fill}" BorderBrush="{DynamicResource Brush.Separator}">
-                        <!-- The group can take the focus, so that the key of its label has somewhere to go.
-                             The code passes the focus on to the chosen segment. Tab does not stop here. -->
-                        <UniformGrid x:Name="TilePanel" Rows="0" Focusable="True" KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.result.filter.name}">
-                            <UniformGrid.Style>
-                                <Style TargetType="UniformGrid">
-                                    <Setter Property="Columns" Value="7"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
-                                            <Setter Property="Columns" Value="4"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </UniformGrid.Style>
-                            <RadioButton x:Name="TileAll" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}" IsChecked="True" IsTabStop="True"/>
-                            <RadioButton x:Name="TileFail" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
-                            <RadioButton x:Name="TileWarning" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
-                            <RadioButton x:Name="TileError" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
-                            <RadioButton x:Name="TileNotAvailable" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
-                            <RadioButton x:Name="TileManual" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
-                            <RadioButton x:Name="TilePass" Style="{StaticResource Tile}" AutomationProperties.Name="{Binding AccessibleName}"/>
-                        </UniformGrid>
-                    </Border>
-                </StackPanel>
-
-                <!-- The list and the detail: side by side, or one above the other in a narrow window. -->
-                <Grid x:Name="ResultBody" Grid.Row="2" Margin="24,12,24,0">
-                    <Grid.Style>
-                        <Style TargetType="Grid">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Long">
-                                    <Setter Property="Height" Value="420"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Grid.Style>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="5*"/>
-                        <ColumnDefinition Width="7*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Grid x:Name="ListArea">
-                        <Grid.Style>
-                            <Style TargetType="Grid">
-                                <Setter Property="Grid.Row" Value="0"/>
-                                <Setter Property="Grid.Column" Value="0"/>
-                                <Setter Property="Grid.ColumnSpan" Value="1"/>
-                                <Setter Property="Margin" Value="0,0,16,0"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
-                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
-                                        <Setter Property="Margin" Value="0"/>
-                                        <Setter Property="Height" Value="300"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Grid.Style>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Label x:Name="ResultListLabel" Grid.Row="0" Style="{StaticResource SectionLabel}" Target="{Binding ElementName=ResultList}" Content="{DynamicResource ui.result.checks}"/>
-                        <ListBox x:Name="ResultList" Grid.Row="1" ItemContainerStyle="{StaticResource ListRow}" TextSearch.TextPath="SearchText">
-                            <ListBox.GroupStyle>
-                                <GroupStyle>
-                                    <GroupStyle.HeaderTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="14,12,10,4">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource Brush.Secondary}"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding ItemCount}" FontSize="11.5" FontWeight="SemiBold" Margin="8,0,0,0"
-                                                           Foreground="{DynamicResource Brush.Secondary}"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </GroupStyle.HeaderTemplate>
-                                </GroupStyle>
-                            </ListBox.GroupStyle>
-                            <ListBox.ItemTemplate>
+                </Border.Style>
+                <ListBox x:Name="ResultList" Style="{StaticResource PaneList}" ItemContainerStyle="{StaticResource ListRow}" TextSearch.TextPath="SearchText"
+                         AutomationProperties.Name="{DynamicResource ui.result.title.all}">
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
                                 <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Path Grid.Column="0" Style="{StaticResource StatusGlyph}" VerticalAlignment="Top" Margin="0,2,10,0"/>
-                                        <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{Binding ListTitle}" TextWrapping="Wrap"
-                                                       LineHeight="19" LineStackingStrategy="BlockLineHeight"/>
-                                            <TextBlock Style="{StaticResource StatusWord}" FontWeight="Normal" Margin="0,1,0,0"/>
-                                        </StackPanel>
-                                    </Grid>
+                                    <TextBlock Style="{StaticResource Text.Section}" Margin="10,12,10,6" Text="{Binding Name}"/>
                                 </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <TextBlock x:Name="EmptyListNote" Grid.Row="1" Style="{StaticResource Text.Sub}" Visibility="Collapsed" Margin="18,16,16,16"
-                                   Text="{DynamicResource ui.result.empty}"/>
-                    </Grid>
-
-                    <Border x:Name="DetailArea" CornerRadius="{StaticResource Radius.Group}" BorderThickness="1"
-                            Background="{DynamicResource Brush.Content}" BorderBrush="{DynamicResource Brush.Separator}">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Grid.Row" Value="0"/>
-                                <Setter Property="Grid.Column" Value="1"/>
-                                <Setter Property="Grid.ColumnSpan" Value="1"/>
-                                <Setter Property="Margin" Value="0,21,0,0"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
-                                        <Setter Property="Grid.Row" Value="1"/>
-                                        <Setter Property="Grid.Column" Value="0"/>
-                                        <Setter Property="Grid.ColumnSpan" Value="2"/>
-                                        <Setter Property="Margin" Value="0,12,0,0"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      Focusable="True" IsTabStop="True" FocusVisualStyle="{StaticResource FocusRingInside}"
-                                      AutomationProperties.Name="{DynamicResource ui.detail.name}">
-                            <StackPanel x:Name="DetailPanel" Margin="20,16,16,20">
-                                <TextBlock x:Name="DetailTitle" Style="{StaticResource Text.Title}"/>
-                                <Grid Margin="0,9,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ContentPresenter x:Name="DetailStatus" Grid.Column="0" ContentTemplate="{StaticResource StatusMark}" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="CopyDetailNote" Grid.Column="1" Style="{StaticResource Text.Sub}" VerticalAlignment="Center" Visibility="Collapsed"
-                                               AutomationProperties.LiveSetting="Polite" Text="{DynamicResource ui.detail.copied}"/>
-                                    <Button x:Name="CopyDetailButton" Grid.Column="2" Style="{StaticResource Button.Plain.Small}" Margin="10,0,0,0" Content="{DynamicResource ui.detail.copy}"
-                                            AutomationProperties.Name="{DynamicResource ui.detail.copy.name}"/>
-                                </Grid>
-
-                                <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.meaning}"/>
-                                <TextBox x:Name="DetailText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.detail.meaning}"/>
-
-                                <!-- The same two parts as the report: what to do first, and what a person must still confirm. -->
-                                <StackPanel x:Name="DetailNextSection">
-                                    <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.next}"/>
-                                    <TextBox x:Name="DetailNext" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.detail.next}"/>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Path x:Name="Shape" Grid.Column="0" Style="{StaticResource StatusGlyph}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
+                                               LineHeight="19" LineStackingStrategy="BlockLineHeight"/>
+                                    <TextBlock x:Name="Second" Style="{StaticResource Text.Sub}" FontWeight="Normal" Text="{Binding Line}"/>
                                 </StackPanel>
-                                <StackPanel x:Name="DetailConfirmSection">
-                                    <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.confirm}"/>
-                                    <TextBox x:Name="DetailConfirm" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.detail.confirm}"/>
-                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <!-- On the accent fill of the chosen row: the shape is in the colour of text
+                                     on the accent, and its sign shows the fill through. -->
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <Setter TargetName="Shape" Property="Fill" Value="{DynamicResource Brush.OnAccent}"/>
+                                    <Setter TargetName="Second" Property="Foreground" Value="{DynamicResource Brush.OnAccent}"/>
+                                    <Setter TargetName="Second" Property="Opacity" Value="0.85"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
 
-                                <StackPanel x:Name="DetailEvidenceSection">
-                                    <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.evidence}"/>
-                                    <ItemsControl x:Name="DetailEvidenceList" Focusable="False" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.detail.evidence}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,0,0,4">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Ellipse Grid.Column="0" Width="5" Height="5" VerticalAlignment="Top" Margin="2,7,10,0" Fill="{DynamicResource Brush.Secondary}"/>
-                                                    <TextBox Grid.Column="1" Style="{StaticResource TextBox.Plain}" IsTabStop="False" Text="{Binding Mode=OneWay}" AutomationProperties.Name="{Binding Mode=OneWay}"/>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
+            <!-- The detail of the chosen check. A long list of what was read scrolls here, and nowhere else. -->
+            <ScrollViewer x:Name="DetailScroll" Grid.Row="0" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="True" IsTabStop="True" FocusVisualStyle="{StaticResource FocusRingInside}"
+                          AutomationProperties.Name="{DynamicResource ui.detail.name}">
+                <StackPanel x:Name="DetailPanel" Margin="28,22,28,24">
+                    <TextBlock x:Name="DetailContext" Style="{StaticResource Text.Foot}"/>
+                    <TextBlock x:Name="DetailTitle" Style="{StaticResource Text.Title}" Margin="0,3,0,0"/>
+                    <ContentPresenter x:Name="DetailStatus" ContentTemplate="{StaticResource StatusMark}" HorizontalAlignment="Left" Margin="0,9,0,0"/>
 
-                                <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.method}"/>
-                                <TextBlock x:Name="DetailMethod" Style="{StaticResource Text.Body}"/>
+                    <TextBox x:Name="DetailText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" Margin="0,16,0,0" AutomationProperties.Name="{DynamicResource ui.detail.meaning}"/>
 
-                                <StackPanel x:Name="DetailCisSection">
-                                    <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.cis}"/>
-                                    <TextBlock x:Name="DetailCis" Style="{StaticResource Text.Body}"/>
-                                </StackPanel>
+                    <!-- The same two parts as the report: what to do first, and what a person must still confirm. -->
+                    <StackPanel x:Name="DetailNextSection">
+                        <TextBlock Style="{StaticResource Text.Section}" Margin="0,20,0,6" Text="{DynamicResource ui.detail.next}"/>
+                        <Border Style="{StaticResource Group.Tinted}" Padding="14,11,14,12">
+                            <TextBox x:Name="DetailNext" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.detail.next}"/>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel x:Name="DetailConfirmSection">
+                        <TextBlock Style="{StaticResource Text.Section}" Margin="0,20,0,6" Text="{DynamicResource ui.detail.confirm}"/>
+                        <Border Style="{StaticResource Group.Tinted}" Padding="14,11,14,12">
+                            <TextBox x:Name="DetailConfirm" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.detail.confirm}"/>
+                        </Border>
+                    </StackPanel>
 
-                                <StackPanel x:Name="DetailLicenceSection">
-                                    <TextBlock Style="{StaticResource Text.Section}" Text="{DynamicResource ui.detail.licence}"/>
-                                    <TextBlock x:Name="DetailLicence" Style="{StaticResource Text.Body}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-                </Grid>
+                    <!-- What was read, as rows of one group with hairlines between them. Each can be selected and copied. -->
+                    <StackPanel x:Name="DetailEvidenceSection">
+                        <TextBlock Style="{StaticResource Text.Section}" Margin="0,20,0,6" Text="{DynamicResource ui.detail.evidence}"/>
+                        <Border Style="{StaticResource Group.Tinted}">
+                            <ItemsControl x:Name="DetailEvidenceList" Focusable="False" IsTabStop="False" AlternationCount="100000" AutomationProperties.Name="{DynamicResource ui.detail.evidence}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <Border Style="{StaticResource Hairline.Above}"/>
+                                            <TextBox Style="{StaticResource TextBox.Plain}" IsTabStop="False" Margin="14,9,14,10" Text="{Binding Mode=OneWay}" AutomationProperties.Name="{Binding Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
 
-                <!-- Where the report is, and what to do with it. -->
-                <Border Grid.Row="3" Margin="0,16,0,0" Padding="24,10,24,10" BorderThickness="0,1,0,0"
-                        Background="{DynamicResource Brush.Content}" BorderBrush="{DynamicResource Brush.Separator}">
-                    <DockPanel LastChildFill="True">
-                        <WrapPanel VerticalAlignment="Center">
-                            <WrapPanel.Style>
-                                <Style TargetType="WrapPanel">
-                                    <Setter Property="DockPanel.Dock" Value="Right"/>
-                                    <Setter Property="Margin" Value="16,0,0,0"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Tag, ElementName=ResultPanel}" Value="Narrow">
-                                            <Setter Property="DockPanel.Dock" Value="Bottom"/>
-                                            <Setter Property="Margin" Value="0,8,0,0"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </WrapPanel.Style>
-                            <Button x:Name="OpenReportButton" Style="{StaticResource Button.Prominent}" Margin="0,2,8,2" Content="{DynamicResource ui.result.openReport}"/>
-                            <Button x:Name="OpenFolderButton" Margin="0,2,0,2" Content="{DynamicResource ui.result.openFolder}"/>
-                            <!-- Shown for a snapshot that was opened to look at. Nothing is written until it is pressed. -->
-                            <Button x:Name="SaveReportButton" Margin="0,2,0,2" Visibility="Collapsed" Content="{DynamicResource ui.result.save}"
-                                    AutomationProperties.HelpText="{DynamicResource ui.result.save.help}"/>
-                        </WrapPanel>
-                        <Grid VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Style="{StaticResource Icon}" VerticalAlignment="Top" Margin="0,2,10,0"
-                                  Data="{StaticResource Icon.Lock}"/>
-                            <StackPanel Grid.Column="1">
-                                <TextBox x:Name="OutputPathText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" AutomationProperties.Name="{DynamicResource ui.result.where.name}"/>
-                                <TextBlock x:Name="SaveTargetNote" Style="{StaticResource Text.Sub}" Visibility="Collapsed"/>
-                                <TextBlock Style="{StaticResource Text.Sub}" Text="{DynamicResource ui.private}"/>
-                                <TextBlock x:Name="SignedOutNote" Style="{StaticResource Text.Sub}" Visibility="Collapsed"/>
-                            </StackPanel>
-                        </Grid>
-                    </DockPanel>
-                </Border>
-            </Grid>
-        </ScrollViewer>
+                    <!-- How it is checked, the related CIS reference and the note on the licence, as footnotes. -->
+                    <StackPanel Margin="0,16,0,0">
+                        <TextBlock x:Name="DetailMethod" Style="{StaticResource Text.Foot}"/>
+                        <TextBlock x:Name="DetailCis" Style="{StaticResource Text.Foot}" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="DetailLicence" Style="{StaticResource Text.Foot}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
+            <!-- No check has the chosen status: one calm sentence, where the list and the detail would be. -->
+            <TextBlock x:Name="EmptyListNote" Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource Text.Body}" Visibility="Collapsed" Margin="28"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                       Text="{DynamicResource ui.result.empty}" Foreground="{DynamicResource Brush.Secondary}"/>
+
+            <!-- Where the results are: one quiet line, like a path bar. A lock for a snapshot that
+                 was only opened, since nothing has been written. A folder for a saved report.
+                 The path can be selected and copied, and runs left to right in every language. -->
+            <Border x:Name="PathBar" Grid.Row="1" Grid.ColumnSpan="2" MinHeight="30" BorderThickness="0,1,0,0"
+                    Background="{DynamicResource Brush.Window}" BorderBrush="{DynamicResource Brush.Separator}">
+                <DockPanel Margin="16,6,16,7">
+                    <TextBlock x:Name="CopyDetailNote" DockPanel.Dock="Right" Style="{StaticResource Text.Foot}" FontWeight="SemiBold" Margin="16,0,0,0" Visibility="Collapsed"
+                               AutomationProperties.LiveSetting="Polite" Text="{DynamicResource ui.detail.copied}" Foreground="{DynamicResource Brush.Label}"/>
+                    <Path x:Name="PathLock" DockPanel.Dock="Left" Style="{StaticResource Icon}" VerticalAlignment="Top" Margin="0,0,7,0" Data="{StaticResource Icon.Lock}"/>
+                    <Path x:Name="PathFolder" DockPanel.Dock="Left" Style="{StaticResource Icon}" VerticalAlignment="Top" Margin="0,0,7,0" Visibility="Collapsed" Data="{StaticResource Icon.Folder}"/>
+                    <TextBox x:Name="OutputPathText" Style="{StaticResource TextBox.Plain}" IsTabStop="False" FontSize="11.5" VerticalAlignment="Center"
+                             AutomationProperties.Name="{DynamicResource ui.result.where.name}" Foreground="{DynamicResource Brush.Secondary}"/>
+                </DockPanel>
+            </Border>
+        </Grid>
         <!-- About: whose app this is. A sheet over the window, on a scrim. While it is open the
              code switches off everything under it, so that no key reaches a control it hides. -->
-        <Grid x:Name="AboutPanel" Grid.Row="0" Grid.RowSpan="3" Style="{StaticResource Sheet}" Visibility="Collapsed"
+        <Grid x:Name="AboutPanel" Grid.Row="0" Grid.RowSpan="4" Grid.ColumnSpan="2" Style="{StaticResource Sheet}" Visibility="Collapsed"
               KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
             <Border Style="{StaticResource Scrim}"/>
             <Grid MaxWidth="400" Margin="24,16,24,16" HorizontalAlignment="Center" VerticalAlignment="Center">

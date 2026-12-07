@@ -293,6 +293,9 @@ function Get-ReadOnlyUiMethodRule {
             # The window and its controls.
             'BringIntoView', 'FindName', 'FindResource', 'Focus', 'RaiseAutomationEvent'
             'ScrollIntoView', 'ScrollToTop', 'SelectAll', 'UpdateLayout', 'GetApartmentState'
+            # Finds the row of a list that is chosen, so that the keyboard focus can be
+            # put on it. It reads the window only.
+            'ContainerFromIndex'
             # Hearing what the person does.
             'Add_Checked', 'Add_Click', 'Add_Closed', 'Add_Closing', 'Add_GotFocus', 'Add_GotKeyboardFocus', 'Add_Loaded'
             'Add_PreviewKeyDown', 'Add_SelectionChanged', 'Add_SizeChanged', 'Add_TextChanged', 'Add_Tick'
@@ -336,7 +339,7 @@ function Get-ReadOnlyUiPropertyName {
         # The timer and the second runspace.
         'Interval', 'ApartmentState', 'ThreadOptions', 'Runspace'
         # The window's own notes about itself, and the options of a read.
-        'AboutReturnFocus', 'CancelRequested', 'CancelTime', 'ChosenParent', 'CloseWhenStopped', 'CurrentIndex', 'DefaultOutputPath'
+        'AboutReturnFocus', 'CancelRequested', 'CancelTime', 'Choosing', 'ChosenParent','CloseWhenStopped', 'CurrentIndex', 'DefaultOutputPath'
         'DefaultRedirected', 'Document', 'Handle', 'HighContrast', 'LightBrush', 'Memory', 'Notice', 'NotRun'
         'Prerequisite', 'Result', 'ReturnFocus', 'Row', 'Run', 'Screen', 'ThemeHandler', 'Timer'
         # The language of the window, the direction it runs in, and what the window

@@ -21,7 +21,7 @@ function Get-UiHighContrastMap {
 
     $map = [ordered]@{}
     foreach ($name in (Get-UiPalette).Keys) {
-        if ($name -match '^Brush\.(Window|Content|Sidebar|Fill|FillStrong|AccentTint)$') {
+        if ($name -match '^Brush\.(Window|Content|Sidebar|Fill|FillStrong|RowSelected|AccentTint)$') {
             $map[$name] = 'Window'
         }
         elseif ($name -match '^Brush\.(Accent|AccentDeep|MarkCore|MarkCoreLight)$') {
@@ -50,6 +50,14 @@ function Get-UiFocusRingOpacity {
     param()
 
     return 0.7
+}
+
+function Get-UiChosenRowNoteOpacity {
+    # How solid the second line of the chosen check is drawn, on the accent.
+    # MainWindow.xaml holds the same number, and a test compares the two.
+    param()
+
+    return 0.85
 }
 
 function Get-UiBlendedColour {
@@ -100,9 +108,9 @@ function Get-UiPalettePair {
     param()
 
     $pair = New-Object 'System.Collections.Generic.List[object]'
-    # The surfaces that hold text: the window, a group, the sidebar and the fill of
-    # a row under the pointer or of a chosen row.
-    $surfaces = @('Brush.Window', 'Brush.Content', 'Brush.Sidebar', 'Brush.Fill')
+    # The surfaces that hold text: the window, a group, the sidebar, the fill of a
+    # row under the pointer and the fill of the chosen row of the sidebar.
+    $surfaces = @('Brush.Window', 'Brush.Content', 'Brush.Sidebar', 'Brush.Fill', 'Brush.RowSelected')
     foreach ($surface in $surfaces) {
         $pair.Add(@('Brush.Label', $surface, 4.5, 'Text', 1.0))
         $pair.Add(@('Brush.Secondary', $surface, 4.5, 'Secondary text', 1.0))
@@ -115,6 +123,11 @@ function Get-UiPalettePair {
     $pair.Add(@('Brush.AccentText', 'Brush.AccentTint', 4.5, 'Text that acts as a link, under the pointer', 1.0))
     $pair.Add(@('Brush.OnAccent', 'Brush.Accent', 4.5, 'Main button text, and the icon on its tile', 1.0))
     $pair.Add(@('Brush.OnAccent', 'Brush.AccentDeep', 4.5, 'Main button text, under the pointer', 1.0))
+    # The chosen row of the list of checks is filled with the accent. Its title and
+    # the shape of its status are in the colour of text on the accent, its second
+    # line lets a little of the fill through, and so does its focus ring.
+    $pair.Add(@('Brush.OnAccent', 'Brush.Accent', 4.5, 'Second line of the chosen check', (Get-UiChosenRowNoteOpacity)))
+    $pair.Add(@('Brush.OnAccent', 'Brush.Accent', 3.0, 'Shape of a status and focus ring on the chosen check', (Get-UiFocusRingOpacity)))
     # A pressed main button is darkened with the text colour, so its fill lies between these two.
     $pair.Add(@('Brush.OnAccent', 'Brush.Label', 4.5, 'Main button text, pressed', 1.0))
     $pair.Add(@('Brush.DisabledText', 'Brush.Fill', 4.5, 'Disabled button text', 1.0))
@@ -154,7 +167,12 @@ function Get-UiShape {
 
 function Get-UiLayout {
     # How the screens are arranged for a window of the given size.
-    # Narrow: the list and the detail of the results go one above the other.
+    # The results have three panes side by side: the sidebar, the list and the
+    # detail. Compact: the window is too narrow for three, so the sidebar gives
+    # way to one line above the list, with the way back and a pop-up button that
+    # holds what the sidebar listed, and the list is a little narrower.
+    # The list and the detail each scroll by themselves at every size, so the
+    # screen itself never scrolls.
     # The start screen is one column of a fixed width, which fits the smallest
     # window, so it is arranged the same way at every size.
     param(
@@ -163,34 +181,10 @@ function Get-UiLayout {
     )
 
     $result = 'Wide'
-    if ($Width -lt 760) { $result = 'Narrow' }
+    if ($Width -lt 820) { $result = 'Compact' }
     return [pscustomobject][ordered]@{
         Result = $result
     }
-}
-
-function Get-UiResultFit {
-    # Whether the list and the detail of the results fit under the words above
-    # them, in a window that shows them side by side. 'Wide' when they fit:
-    # nothing scrolls but the list and the detail. 'Long' when they do not, as
-    # can happen in a language with longer words: the page then scrolls, and the
-    # list and the detail keep a height that can be used.
-    # -Body is the height the list has now, -Viewport what the screen shows and
-    # -Extent the height of everything on it.
-    param(
-        [Parameter(Mandatory = $true)][string]$Now,
-        [double]$Body,
-        [double]$Viewport,
-        [double]$Extent
-    )
-
-    if ($Now -eq 'Long') {
-        # Back only when there is clear room, so that the screen does not flip.
-        if (($Viewport - ($Extent - $Body)) -ge 240) { return 'Wide' }
-        return 'Long'
-    }
-    if ($Body -lt 200) { return 'Long' }
-    return 'Wide'
 }
 
 function Get-UiMarkup {
@@ -838,20 +832,41 @@ function ConvertTo-UiResultRow {
     }
 }
 
-function Get-UiSummaryTile {
-    # The tiles above the list. Each one counts the checks with one status and, when
-    # chosen, shows only those checks. The first tile shows every check. A tile with
-    # no checks cannot be chosen.
+function Get-UiSidebarRow {
+    # The rows of the sidebar of the results: the summary, then every check, then
+    # the checks of each status with their number. Choosing a row shows the
+    # summary, or the list of those checks. A status that no check has stays in
+    # the sidebar, muted, and can be chosen: the screen then says that no check
+    # has it. Title and CountLine are what the toolbar says while the row is
+    # chosen. Name is the row in the pop-up button that stands in for the sidebar
+    # in a narrow window.
     param([object[]]$Result)
 
     $all = @(Get-ItemList $Result)
+    $summary = Get-UiText -Id 'ui.result.summary'
+    [pscustomobject][ordered]@{
+        Status         = 'Summary'
+        StatusLabel    = $summary
+        Count          = $all.Count
+        CountText      = ''
+        Muted          = $false
+        Section        = ''
+        Name           = $summary
+        Title          = $summary
+        CountLine      = (Get-UiText -Id 'ui.result.count' -Value $all.Count -Count $all.Count)
+        AccessibleName = $summary
+    }
+    $word = Get-UiText -Id 'ui.tile.all'
     [pscustomobject][ordered]@{
         Status         = 'All'
-        StatusLabel    = (Get-UiText -Id 'ui.tile.all')
-        Shape          = ''
+        StatusLabel    = $word
         Count          = $all.Count
+        CountText      = [string]$all.Count
         Muted          = $false
-        Enabled        = $true
+        Section        = 'Checks'
+        Name           = (Get-UiText -Id 'text.withNote' -Value $word, $all.Count)
+        Title          = (Get-UiText -Id 'ui.result.title.all')
+        CountLine      = (Get-UiText -Id 'ui.result.count.all' -Value $all.Count -Count $all.Count)
         AccessibleName = (Get-UiText -Id 'ui.tile.all.name' -Value $all.Count)
     }
     foreach ($status in $script:StatusOrder) {
@@ -860,12 +875,70 @@ function Get-UiSummaryTile {
         [pscustomobject][ordered]@{
             Status         = $status
             StatusLabel    = $style.Label
-            Shape          = $style.Shape
             Count          = $count
+            CountText      = [string]$count
             Muted          = ($count -eq 0)
-            Enabled        = ($count -gt 0)
+            Section        = 'Checks'
+            Name           = (Get-UiText -Id 'text.withNote' -Value ([string]$style.Label), $count)
+            Title          = [string]$style.Label
+            CountLine      = (Get-UiText -Id 'ui.result.count' -Value $count -Count $count)
             AccessibleName = (Get-UiText -Id 'ui.tile.name' -Value ([string]$style.Label), $count -Count $count)
         }
+    }
+}
+
+function Get-UiListRow {
+    # The rows the list of checks shows for one row of the sidebar, in order.
+    # 'All' leads with the checks to look at first, in the order of the report and
+    # under a heading of their own, and then gives the rest by part of the
+    # checklist. A status gives its checks by part of the checklist.
+    # Each row is a copy of a row of ConvertTo-UiResultRow with what the window
+    # adds. Section is the heading the row stands under. Line is its second line
+    # in the list and Context the line above its title in the detail. First says
+    # whether it is one to look at first. Last says whether it ends its section,
+    # so that no hairline is drawn under it.
+    param(
+        [object[]]$Row,
+        [object[]]$Result,
+        [AllowEmptyString()][string]$Status = 'All'
+    )
+
+    $rows = @(Get-ItemList $Row)
+    $results = @(Get-ItemList $Result)
+    $part = @{}
+    foreach ($item in $results) {
+        $part[[string]$item.Id] = ConvertTo-UiShownText -Text ([string]$item.GroupTitle)
+    }
+    $firstId = @(Get-AttentionList -Result $results | Select-Object -First $script:FirstLookCount | ForEach-Object { [string]$_.Id })
+    $everything = ([string]::IsNullOrWhiteSpace($Status) -or $Status -eq 'All')
+
+    $ordered = New-Object 'System.Collections.Generic.List[object]'
+    if ($everything) {
+        $heading = Get-UiText -Id 'ui.result.first'
+        foreach ($id in $firstId) {
+            foreach ($one in @($rows | Where-Object { [string]$_.Id -eq $id })) {
+                $ordered.Add(@{ Row = $one; Section = $heading })
+            }
+        }
+    }
+    foreach ($one in @(Get-UiFilteredRow -Row $rows -Status $Status)) {
+        if ($everything -and $firstId -contains [string]$one.Id) { continue }
+        $ordered.Add(@{ Row = $one; Section = [string]$part[[string]$one.Id] })
+    }
+
+    for ($index = 0; $index -lt $ordered.Count; $index++) {
+        $one = $ordered[$index].Row
+        $section = [string]$ordered[$index].Section
+        $last = ($index -eq ($ordered.Count - 1))
+        if (-not $last) { $last = ([string]$ordered[$index + 1].Section -ne $section) }
+        $copy = [ordered]@{}
+        foreach ($property in @($one.PSObject.Properties)) { $copy[$property.Name] = $property.Value }
+        $copy['Section'] = $section
+        $copy['Line'] = Get-UiText -Id 'ui.result.checkLine' -Value ([string]$one.Number), ([string]$one.StatusLabel)
+        $copy['Context'] = Get-UiText -Id 'ui.result.checkLine' -Value ([string]$one.Number), ([string]$part[[string]$one.Id])
+        $copy['First'] = ($firstId -contains [string]$one.Id)
+        $copy['Last'] = $last
+        [pscustomobject]$copy
     }
 }
 
@@ -947,9 +1020,37 @@ function Get-UiResultDocument {
     return $document
 }
 
+function Get-UiResultTenant {
+    # Which tenant the results are for and when it was read, as the three lines
+    # at the top of the sidebar: the name, the domain and the day.
+    param($Document)
+
+    $name = ''
+    $domain = ''
+    $when = Get-UiText -Id 'ui.heading.when.noDate'
+    if ($null -ne $Document) {
+        if ($null -ne $Document.tenant) {
+            $name = ([string]$Document.tenant.displayName).Trim()
+            $domain = ([string]$Document.tenant.defaultDomain).Trim()
+        }
+        $date = ConvertTo-UtcDate $Document.collectedAt
+        if ($null -ne $date) {
+            $when = Get-UiText -Id 'ui.heading.when' -Value (Get-ReportDateText $date)
+        }
+    }
+    if ($name -eq '') { $name = Get-UiText -Id 'ui.heading.noName' }
+    return [pscustomobject][ordered]@{
+        # The name of the organisation was typed by a person, and the domain runs
+        # left to right in every language.
+        Name   = (Get-UiText -Id 'text.value' -Value (ConvertTo-NameValue -Text $name))
+        Domain = $(if ($domain -eq '') { '' } else { Get-UiText -Id 'text.value' -Value (ConvertTo-LtrValue -Text $domain) })
+        When   = $when
+    }
+}
+
 function Get-UiResultHeading {
     # One line that says which tenant the results are for, and when it was read.
-    # It is shown at the right of the header.
+    # It is shown above the list in a narrow window, where the sidebar gives way.
     param($Document)
 
     $name = ''
@@ -1428,21 +1529,4 @@ function Get-UiText {
     )
 
     return (ConvertTo-UiShownText -Text (Get-Text -Id $Id -Value $Value -Count $Count -Language $Language))
-}
-
-function Get-UiArrowStep {
-    # Which way an arrow key moves in a row of segments: 1 for the next one, -1
-    # for the one before, 0 for any other key. In a window that runs right to
-    # left, the next segment is on the left.
-    param([string]$Key, [bool]$RightToLeft)
-
-    $step = 0
-    switch ($Key) {
-        'Left' { $step = -1 }
-        'Up' { $step = -1 }
-        'Right' { $step = 1 }
-        'Down' { $step = 1 }
-    }
-    if ($RightToLeft -and @('Left', 'Right') -contains $Key) { $step = -$step }
-    return $step
 }

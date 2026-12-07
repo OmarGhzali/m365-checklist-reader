@@ -68,6 +68,10 @@ function Initialize-UiWindow {
         Issue             = @()
         Copied            = ''
         MemoryNote        = $null
+        # The row of the sidebar that is chosen on the results screen: 'Summary',
+        # 'All' or a status. Choosing is true while the code itself moves the choice.
+        Filter            = 'Summary'
+        Choosing          = $false
     }
 
     # Keep the window inside the screen. At 200% scaling a small screen has less room than the window asks for.
@@ -137,24 +141,17 @@ function Add-UiHandler {
             catch { Show-UiError -ErrorObject $_ }
         })
 
-    foreach ($tile in @(Get-UiTile)) {
-        $tile.Add_Checked({ try { Show-UiResultList } catch { Show-UiError -ErrorObject $_ } })
+    # The sidebar of the results, and the pop-up button that stands in for it in a
+    # narrow window. Choosing a row shows the summary or the checks of that row.
+    # The list itself answers the arrow keys and a typed letter.
+    $control.SidebarList.Add_SelectionChanged({ try { Invoke-UiFilterChoice -Index ([int]$script:UiState.Control.SidebarList.SelectedIndex) } catch { Show-UiError -ErrorObject $_ } })
+    $control.FilterBox.Add_SelectionChanged({ try { Invoke-UiFilterChoice -Index ([int]$script:UiState.Control.FilterBox.SelectedIndex) } catch { Show-UiError -ErrorObject $_ } })
+    # The key of the heading 'Checks' gives the focus to the list. It goes on to the chosen row.
+    $control.SidebarList.Add_GotFocus({ try { Show-UiFocusedRow -List $script:UiState.Control.SidebarList } catch { Show-UiError -ErrorObject $_ } })
+    # A check to look at first, on the summary. Pressing it shows that check.
+    foreach ($button in @(Get-UiFirstLookButton)) {
+        $button.Add_Click({ try { Show-UiCheck -Id ([string]$args[0].DataContext.Id) } catch { Show-UiError -ErrorObject $_ } })
     }
-    # The arrow keys move between the tiles, as they do in a group of radio buttons.
-    # In a window that runs right to left the next tile is on the left.
-    $control.TilePanel.Add_PreviewKeyDown({
-            try {
-                $step = Get-UiArrowStep -Key ([string]$args[1].Key) -RightToLeft ([string]$script:UiState.Window.FlowDirection -eq 'RightToLeft')
-                if ($step -ne 0) {
-                    Select-UiTile -Step $step
-                    $args[1].Handled = $true
-                }
-            }
-            catch { Show-UiError -ErrorObject $_ }
-        })
-    $control.TilePanel.Add_GotKeyboardFocus({ try { Show-UiFocusedTile } catch { Show-UiError -ErrorObject $_ } })
-    # The key of the label gives the focus to the group. It goes on to the chosen segment.
-    $control.TilePanel.Add_GotFocus({ try { Show-UiFocusedTile } catch { Show-UiError -ErrorObject $_ } })
     $control.ResultList.Add_SelectionChanged({ try { Show-UiResultDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
@@ -274,31 +271,10 @@ function Show-UiLayout {
     $layout = Get-UiLayout -Width $width -Height $height
 
     # The start screen is one column that fits the smallest window, so only the
-    # results screen has more than one arrangement.
-    # A window that is wide enough keeps 'Long' until Show-UiResultFit says otherwise.
-    if ([string]$layout.Result -eq 'Narrow' -or [string]$control.ResultPanel.Tag -eq 'Narrow') {
-        $control.ResultPanel.Tag = [string]$layout.Result
-    }
-    Show-UiResultFit
-}
-
-function Show-UiResultFit {
-    # On the results screen, in a window that shows the list and the detail side
-    # by side: lets the page scroll when the words above the list leave it too
-    # little room. See Get-UiResultFit.
-    param()
-
-    $state = $script:UiState
-    $control = $state.Control
-    $now = [string]$control.ResultPanel.Tag
-    if ($state.Screen -ne 'Result' -or $now -eq 'Narrow' -or $control.ResultPanel.ActualHeight -le 0) {
-        return
-    }
-    $state.Window.UpdateLayout()
-    $fit = Get-UiResultFit -Now $now -Body $control.ResultBody.ActualHeight -Viewport $control.ResultPanel.ViewportHeight -Extent $control.ResultPanel.ExtentHeight
-    if ($fit -ne $now) {
-        $control.ResultPanel.Tag = $fit
-        $state.Window.UpdateLayout()
+    # results screen has more than one arrangement: with the sidebar at the side,
+    # or, in a narrow window, with one line above the list in its place.
+    if ([string]$control.Sidebar.Tag -ne [string]$layout.Result) {
+        $control.Sidebar.Tag = [string]$layout.Result
     }
 }
 
@@ -315,18 +291,26 @@ function Show-UiScreen {
     if ($Name -ne 'Result') {
         $control.HeaderContext.Text = ''
     }
+    # The sidebar belongs to the results. The toolbar shows what the screen needs.
+    $control.Sidebar.Visibility = $(if ($Name -eq 'Result') { 'Visible' } else { 'Collapsed' })
+    $control.Toolbar.Tag = $Name
     # A message is as wide as the column of the screen it sits above.
     $control.MessagePanel.MaxWidth = @{ Start = 520; Run = 760; Result = 100000 }[$Name]
 
     # A screen that has just been shown must be laid out before it can take the focus.
     $script:UiState.Window.UpdateLayout()
     # On the results screen the focus starts on the summary, so that a screen reader
-    # reads it. Tab then goes to the tiles and the list.
+    # reads it. With a list of checks on screen it starts on the chosen check.
     # On the running screen the focus starts on the words of the step, not on
     # Cancel, so that Enter or Space cannot stop a read by accident. Enter presses
-    # 'Read a tenant' on the start screen only.
+    # 'Read a tenant' on the start screen only. The results screen has no button
+    # that Enter presses: Enter in a list must not write a report or open one.
     $control.ReadButton.IsDefault = ($Name -eq 'Start')
-    Show-UiResultFit
+    if ($Name -eq 'Result' -and $control.SummaryView.Visibility -ne 'Visible') {
+        if ($control.ListArea.Visibility -eq 'Visible') { Show-UiFocusedRow -List $control.ResultList -Always }
+        else { [void]$control.SidebarList.Focus() }
+        return
+    }
     $focus = @{ Start = $control.ReadButton; Run = $control.RunStepText; Result = $control.ResultSummary }
     [void]$focus[$Name].Focus()
 }
@@ -336,7 +320,7 @@ function Get-UiAboutCover {
     param()
 
     $control = $script:UiState.Control
-    return @($control.Toolbar, $control.MessagePanel, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
+    return @($control.Sidebar, $control.Toolbar, $control.MessagePanel, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
 }
 
 function Show-UiAbout {
@@ -429,12 +413,28 @@ function Invoke-UiStartAgain {
     $state.Row = @()
     $state.Document = $null
     $state.SnapshotPath = ''
-    $control.ResultList.ItemsSource = $null
+    $state.Filter = 'Summary'
+    $state.Choosing = $true
+    try {
+        $control.SidebarList.ItemsSource = $null
+        $control.FilterBox.ItemsSource = $null
+        $control.ResultList.ItemsSource = $null
+    }
+    finally { $state.Choosing = $false }
+    $control.SummaryCounts.ItemsSource = $null
+    foreach ($button in @(Get-UiFirstLookButton)) { $button.DataContext = $null }
     $control.DetailEvidenceList.ItemsSource = $null
     $control.DetailPanel.Visibility = 'Hidden'
+    $control.CopyDetailNote.Visibility = 'Collapsed'
     $control.ResultSummary.Text = ''
     $control.ResultFirstLook.Text = ''
+    $control.ResultTitle.Text = ''
+    $control.ResultCount.Text = ''
+    $control.TenantName.Text = ''
+    $control.TenantDomain.Text = ''
+    $control.TenantWhen.Text = ''
     $control.OutputPathText.Text = ''
+    $control.SaveTargetNote.Text = ''
     $control.SignedOutNote.Text = ''
     $control.SignedOutNote.Visibility = 'Collapsed'
     Show-UiMemory
@@ -615,6 +615,7 @@ function Copy-UiDetail {
         return
     }
     Copy-UiText -Text (Get-UiDetailCopyText -Row $row)
+    # Said at the far end of the line at the foot, and to a screen reader.
     $control.CopyDetailNote.Visibility = 'Visible'
     Send-UiLiveNote -Element $control.CopyDetailNote
 }
@@ -995,62 +996,126 @@ function Invoke-UiSaveReport {
     Invoke-UiRun -Mode Snapshot -Parameter $option.Parameter
 }
 
-function Get-UiTile {
-    # The filter tiles, in the order they are shown.
+function Get-UiFirstLookButton {
+    # The rows of 'Look at these first' on the summary, in the order they are shown.
     param()
 
     $control = $script:UiState.Control
-    return @($control.TileAll, $control.TileFail, $control.TileWarning, $control.TileError, $control.TileNotAvailable, $control.TileManual, $control.TilePass)
+    return @($control.FirstLook1, $control.FirstLook2, $control.FirstLook3, $control.FirstLook4, $control.FirstLook5)
 }
 
-function Select-UiTile {
-    # Moves the choice to the next or the previous tile that can be chosen.
-    param([Parameter(Mandatory = $true)][int]$Step)
+function Show-UiFocusedRow {
+    # Gives the keyboard focus to the chosen row of a list, so that the arrow keys
+    # go on from there. Without -Always it does so only when the focus is on the
+    # list itself, as it is after the key of its label was pressed.
+    param([Parameter(Mandatory = $true)]$List, [switch]$Always)
 
-    Select-UiSegment -Segment @(Get-UiTile) -Step $Step
-}
-
-function Select-UiSegment {
-    # Moves the choice in a row of segments to the next or the previous one that
-    # can be chosen, and gives it the focus.
-    param([object[]]$Segment, [Parameter(Mandatory = $true)][int]$Step)
-
-    $tile = @($Segment | Where-Object { $_.IsEnabled -and $_.Visibility -eq 'Visible' })
-    if ($tile.Count -eq 0) {
+    if (-not $Always -and -not ($List.IsKeyboardFocused -or $List.IsFocused)) {
         return
     }
+    $index = [int]$List.SelectedIndex
+    if ($index -lt 0) {
+        return
+    }
+    $script:UiState.Window.UpdateLayout()
+    $row = $List.ItemContainerGenerator.ContainerFromIndex($index)
+    if ($null -ne $row) {
+        [void]$row.Focus()
+    }
+}
+
+function Invoke-UiFilterChoice {
+    # The person chose a row of the sidebar, or of the pop-up button that stands in
+    # for it in a narrow window. -Index is the place of the row.
+    param([Parameter(Mandatory = $true)][int]$Index)
+
+    $state = $script:UiState
+    if ($state.Choosing -or $Index -lt 0) {
+        return
+    }
+    $rows = @($state.Control.SidebarList.ItemsSource)
+    if ($Index -ge $rows.Count) {
+        return
+    }
+    Select-UiFilter -Status ([string]$rows[$Index].Status)
+}
+
+function Select-UiFilter {
+    # Chooses a row of the sidebar: 'Summary', 'All' or a status. The sidebar and
+    # the pop-up button both show the choice, and the screen shows the summary or
+    # the checks of that row. A name that is not in the sidebar gives the summary.
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Status)
+
+    $state = $script:UiState
+    $control = $state.Control
+    $rows = @($control.SidebarList.ItemsSource)
     $at = 0
-    for ($index = 0; $index -lt $tile.Count; $index++) {
-        if ($tile[$index].IsChecked -eq $true) { $at = $index }
+    for ($index = 0; $index -lt $rows.Count; $index++) {
+        if ([string]$rows[$index].Status -eq $Status) { $at = $index }
     }
-    $next = ($at + $Step + $tile.Count) % $tile.Count
-    $tile[$next].IsChecked = $true
-    [void]$tile[$next].Focus()
+    $state.Filter = 'Summary'
+    if ($rows.Count -gt 0) { $state.Filter = [string]$rows[$at].Status }
+    $state.Choosing = $true
+    try {
+        if ($rows.Count -gt 0) {
+            $control.SidebarList.SelectedIndex = $at
+            $control.FilterBox.SelectedIndex = $at
+        }
+    }
+    finally { $state.Choosing = $false }
+    Show-UiResultView
 }
 
-function Show-UiFocusedSegment {
-    # Only the chosen segment is a stop for the Tab key, as in a group of radio
-    # buttons. Focus that lands on the group itself moves to the chosen segment.
-    param([Parameter(Mandatory = $true)]$Panel, [object[]]$Segment)
-
-    $chosen = $null
-    foreach ($one in @($Segment)) {
-        $one.IsTabStop = ($one.IsChecked -eq $true)
-        if ($one.IsChecked -eq $true) { $chosen = $one }
-    }
-    if ($null -ne $chosen -and ($Panel.IsKeyboardFocused -or $Panel.IsFocused)) {
-        [void]$chosen.Focus()
-    }
-}
-
-function Show-UiFocusedTile {
-    # Only the chosen tile is a stop for the Tab key, as in a group of radio buttons.
-    # Focus that lands on the group itself moves to the chosen tile.
+function Show-UiResultView {
+    # Shows what the chosen row of the sidebar stands for: the summary, the list of
+    # checks with the detail of one, or one sentence when no check has the status.
+    # The toolbar says what is shown and how many checks that is.
     param()
 
-    Show-UiFocusedSegment -Panel $script:UiState.Control.TilePanel -Segment @(Get-UiTile)
+    $state = $script:UiState
+    $control = $state.Control
+    $chosen = @(@($control.SidebarList.ItemsSource) | Where-Object { [string]$_.Status -eq [string]$state.Filter }) | Select-Object -First 1
+    if ($null -eq $chosen) {
+        return
+    }
+    $control.ResultTitle.Text = [string]$chosen.Title
+    $control.ResultCount.Text = [string]$chosen.CountLine
+    [System.Windows.Automation.AutomationProperties]::SetName($control.ResultList, [string]$chosen.Title)
+
+    $summary = ([string]$chosen.Status -eq 'Summary')
+    $empty = (-not $summary -and [int]$chosen.Count -eq 0)
+    $control.SummaryView.Visibility = $(if ($summary) { 'Visible' } else { 'Collapsed' })
+    $control.EmptyListNote.Visibility = $(if ($empty) { 'Visible' } else { 'Collapsed' })
+    $control.ListArea.Visibility = $(if ($summary -or $empty) { 'Collapsed' } else { 'Visible' })
+    $control.DetailScroll.Visibility = $(if ($summary -or $empty) { 'Collapsed' } else { 'Visible' })
+    if ($summary) {
+        $state.Choosing = $true
+        try { $control.ResultList.ItemsSource = $null }
+        finally { $state.Choosing = $false }
+        $control.SummaryView.ScrollToTop()
+        Show-UiResultDetail
+        return
+    }
+    Show-UiResultList
 }
 
+function Show-UiCheck {
+    # Shows one check: chooses 'All' in the sidebar and the check in the list, and
+    # gives the list the keyboard focus. This is what a row of 'Look at these
+    # first' does.
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Id)
+
+    $control = $script:UiState.Control
+    Select-UiFilter -Status All
+    $rows = @($control.ResultList.ItemsSource)
+    for ($index = 0; $index -lt $rows.Count; $index++) {
+        if ([string]$rows[$index].Id -eq $Id) {
+            $control.ResultList.SelectedIndex = $index
+            $control.ResultList.ScrollIntoView($rows[$index])
+        }
+    }
+    Show-UiFocusedRow -List $control.ResultList -Always
+}
 function Show-UiResult {
     # Shows the results screen. After a read, the results come from the file the
     # tool has just written. For a snapshot that was opened to look at, they come
@@ -1084,28 +1149,31 @@ function Show-UiResult {
     $state.Raw = @(Get-ItemList $document.results)
     $state.SignedOut = @($SignedOut)
 
+    # One button of the toolbar is the main action, and never two. For a snapshot
+    # that was opened to look at it is 'Save a Report...': there is no folder yet,
+    # and saving is a choice. After a read or a save it is 'Open the Report'.
     # With no HTML report, opening the folder is the main action.
     $hasReport = (Test-UiReportOffered -OutputPath $OutputPath -WroteReport:$WroteReport)
     $control.OpenReportButton.Visibility = $(if ($hasReport) { 'Visible' } else { 'Collapsed' })
-    $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Plain' } else { 'Button.Prominent' }))
-    # A snapshot that was opened to look at has no folder yet. Saving is a choice.
+    $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Plain.Small' } else { 'Button.Prominent.Small' }))
     $control.OpenFolderButton.Visibility = $(if ($viewOnly) { 'Collapsed' } else { 'Visible' })
     $control.SaveReportButton.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
     $control.SaveTargetNote.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
+    # A lock for a snapshot that was only opened. A folder for results that were saved.
+    $control.PathLock.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
+    $control.PathFolder.Visibility = $(if ($viewOnly) { 'Collapsed' } else { 'Visible' })
 
     Show-UiResultWord -First
-    Show-UiFocusedTile
     Show-UiScreen -Name Result
     $control.HeaderContext.Text = Get-UiResultHeading -Document $document
-    $control.ResultPanel.ScrollToTop()
 }
 
 function Show-UiResultWord {
     # Puts the results that are open into the words of the language in use: the
-    # summary, the tiles, the list and the notes at the foot. The words come from
+    # sidebar, the summary, the list and the line at the foot. The words come from
     # the messages the results hold, never from reading their text. -First is for
-    # results that have just arrived: the list then shows every check. Without it
-    # the chosen tile and the chosen check stay as they are.
+    # results that have just arrived: the screen then shows the summary. Without
+    # it the chosen row of the sidebar and the chosen check stay as they are.
     param([switch]$First)
 
     $state = $script:UiState
@@ -1117,36 +1185,65 @@ function Show-UiResultWord {
     $state.Result = @(ConvertTo-LocalResult -Result $state.Raw)
     $state.Row = @(ConvertTo-UiResultRow -Result $state.Result)
 
+    # The summary: the sentence, the number of checks for each status that has
+    # any, and the checks to look at first, in the same order as the report.
     $control.ResultSummary.Text = Get-UiSummarySentence -Result $state.Result
-    # Which checks to look at first, in the same order as the report.
+    $sidebar = @(Get-UiSidebarRow -Result $state.Result)
+    $control.SummaryCounts.ItemsSource = @($sidebar | Where-Object { [string]$_.Section -ne '' -and [string]$_.Status -ne 'All' -and [int]$_.Count -gt 0 })
+    $firstRow = @(Get-UiListRow -Row $state.Row -Result $state.Result -Status All | Where-Object { $_.First })
+    $button = @(Get-UiFirstLookButton)
+    for ($index = 0; $index -lt $button.Count; $index++) {
+        if ($index -lt $firstRow.Count) {
+            $button[$index].DataContext = $firstRow[$index]
+            $button[$index].Visibility = 'Visible'
+        }
+        else {
+            $button[$index].DataContext = $null
+            $button[$index].Visibility = 'Collapsed'
+        }
+    }
+    $control.FirstLookSection.Visibility = $(if ($firstRow.Count -gt 0) { 'Visible' } else { 'Collapsed' })
+    # The same order in one sentence. It is shown when there is no check to look at
+    # first, and it then says what is left to do by hand.
     $firstLook = ConvertTo-UiShownText -Text (Get-AttentionOrderText -Result $state.Result)
     $control.ResultFirstLook.Text = $firstLook
-    $control.ResultFirstLook.Visibility = $(if ($firstLook -eq '') { 'Collapsed' } else { 'Visible' })
+    $control.ResultFirstLook.Visibility = $(if ($firstLook -eq '' -or $firstRow.Count -gt 0) { 'Collapsed' } else { 'Visible' })
+
     $control.OutputPathText.Text = Get-UiSavedText -OutputPath ([string]$state.OutputPath) -SnapshotPath ([string]$state.SnapshotPath)
     $signedOutText = Get-UiSignedOutText -Service $state.SignedOut
     $control.SignedOutNote.Text = $signedOutText
     $control.SignedOutNote.Visibility = $(if ($signedOutText -eq '') { 'Collapsed' } else { 'Visible' })
     $control.SaveTargetNote.Text = $(if ($viewOnly) { Get-UiSaveTargetText -Folder ([string]$control.OutputFolderBox.Text).Trim() } else { '' })
+
+    # Which tenant the results are for: three lines in the sidebar, and one line
+    # above the list in a narrow window.
+    $tenant = Get-UiResultTenant -Document $state.Document
+    $control.TenantName.Text = [string]$tenant.Name
+    $control.TenantDomain.Text = [string]$tenant.Domain
+    $control.TenantDomain.Visibility = $(if ([string]$tenant.Domain -eq '') { 'Collapsed' } else { 'Visible' })
+    $control.TenantWhen.Text = [string]$tenant.When
     if ($state.Screen -eq 'Result') {
         $control.HeaderContext.Text = Get-UiResultHeading -Document $state.Document
     }
 
+    # The sidebar, and the pop-up button that stands in for it. The chosen row and
+    # the chosen check are found again by what they are, not by their words.
     $chosen = ''
     if (-not $First -and $null -ne $control.ResultList.SelectedItem) { $chosen = [string]$control.ResultList.SelectedItem.Id }
-    $tile = @(Get-UiTile)
-    $data = @(Get-UiSummaryTile -Result $state.Result)
-    for ($index = 0; $index -lt $tile.Count; $index++) {
-        $tile[$index].DataContext = $data[$index]
-        $tile[$index].IsEnabled = [bool]$data[$index].Enabled
+    $filter = 'Summary'
+    if (-not $First) { $filter = [string]$state.Filter }
+    $state.Choosing = $true
+    try {
+        $list = [System.Collections.ArrayList]::new()
+        foreach ($row in $sidebar) { [void]$list.Add($row) }
+        $control.SidebarList.ItemsSource = $list
+        $view = [System.Windows.Data.CollectionViewSource]::GetDefaultView($list)
+        $view.GroupDescriptions.Clear()
+        $view.GroupDescriptions.Add([System.Windows.Data.PropertyGroupDescription]::new('Section'))
+        $control.FilterBox.ItemsSource = $sidebar
     }
-    if (-not $First -or $control.TileAll.IsChecked -eq $true) {
-        Show-UiResultList
-    }
-    else {
-        # Choosing the tile fills the list.
-        $control.TileAll.IsChecked = $true
-    }
-    Show-UiResultFit
+    finally { $state.Choosing = $false }
+    Select-UiFilter -Status $filter
     if ($chosen -ne '') {
         $index = 0
         foreach ($row in @($control.ResultList.ItemsSource)) {
@@ -1157,50 +1254,46 @@ function Show-UiResultWord {
 }
 
 function Show-UiResultList {
-    # Fills the list with the checks that match the chosen tile, in groups A to D.
+    # Fills the list with the checks of the chosen row of the sidebar, under their
+    # headings, and chooses the first one, so that the detail is never empty.
     param()
 
     $state = $script:UiState
     $control = $state.Control
-    $status = 'All'
-    foreach ($tile in @(Get-UiTile)) {
-        $tile.IsTabStop = ($tile.IsChecked -eq $true)
-        if ($tile.IsChecked -eq $true -and $null -ne $tile.DataContext) {
-            $status = [string]$tile.DataContext.Status
-        }
-    }
-    $rows = @(Get-UiFilteredRow -Row $state.Row -Status $status)
+    $rows = @(Get-UiListRow -Row $state.Row -Result $state.Result -Status ([string]$state.Filter))
 
     $list = [System.Collections.ArrayList]::new()
     foreach ($row in $rows) { [void]$list.Add($row) }
     $control.ResultList.ItemsSource = $list
     $view = [System.Windows.Data.CollectionViewSource]::GetDefaultView($list)
     $view.GroupDescriptions.Clear()
-    $view.GroupDescriptions.Add([System.Windows.Data.PropertyGroupDescription]::new('GroupHeading'))
+    $view.GroupDescriptions.Add([System.Windows.Data.PropertyGroupDescription]::new('Section'))
 
-    if ($rows.Count -eq 0) {
-        $control.EmptyListNote.Visibility = 'Visible'
-    }
-    else {
-        $control.EmptyListNote.Visibility = 'Collapsed'
+    if ($rows.Count -gt 0) {
         $control.ResultList.SelectedIndex = 0
     }
     Show-UiResultDetail
 }
-
 function Show-UiResultDetail {
     # Shows the check that is selected in the list. A part with nothing to say is left out.
     param()
 
     $control = $script:UiState.Control
+    if ($script:UiState.Choosing) {
+        return
+    }
     $row = $control.ResultList.SelectedItem
     $control.CopyDetailNote.Visibility = 'Collapsed'
+    # Copy copies the check that is shown. With none shown it is switched off,
+    # and its help text says why.
+    $control.CopyDetailButton.IsEnabled = ($null -ne $row)
     if ($null -eq $row) {
         $control.DetailPanel.Visibility = 'Hidden'
         return
     }
     $control.DetailPanel.Visibility = 'Visible'
-    $control.DetailTitle.Text = [string]$row.ListTitle
+    $control.DetailContext.Text = [string]$row.Context
+    $control.DetailTitle.Text = [string]$row.Title
     $control.DetailStatus.Content = $row
     $control.DetailText.Text = [string]$row.Finding
     $control.DetailNext.Text = [string]$row.NextStep
@@ -1212,9 +1305,9 @@ function Show-UiResultDetail {
     $control.DetailEvidenceSection.Visibility = $(if ($evidence.Count -gt 0) { 'Visible' } else { 'Collapsed' })
     $control.DetailMethod.Text = [string]$row.Method
     $control.DetailCis.Text = [string]$row.CisReference
-    $control.DetailCisSection.Visibility = $(if ([string]$row.CisReference -ne '') { 'Visible' } else { 'Collapsed' })
+    $control.DetailCis.Visibility = $(if ([string]$row.CisReference -ne '') { 'Visible' } else { 'Collapsed' })
     $control.DetailLicence.Text = [string]$row.Licence
-    $control.DetailLicenceSection.Visibility = $(if ([string]$row.Licence -ne '') { 'Visible' } else { 'Collapsed' })
+    $control.DetailLicence.Visibility = $(if ([string]$row.Licence -ne '') { 'Visible' } else { 'Collapsed' })
     $control.DetailScroll.ScrollToTop()
 }
 
@@ -1389,6 +1482,4 @@ function Show-UiWord {
             Show-UiMessageText
         }
     }
-    # Longer or shorter words can need another arrangement.
-    Show-UiResultFit
 }

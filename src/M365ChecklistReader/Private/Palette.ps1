@@ -10,6 +10,8 @@ function Get-WindowPalette {
     # MainWindow.xaml holds the same values in its palette block.
     # Status.* fills the shape of a status. StatusText.* is the darker colour of
     # its words, so that they can be read as text on every surface.
+    # RowSelected fills the chosen row of the sidebar. It is a little lighter than
+    # FillStrong, so that the shape of every status keeps 3 to 1 on it.
     param()
 
     return [ordered]@{
@@ -22,6 +24,7 @@ function Get-WindowPalette {
         'Brush.Separator'               = '#E3E3E8'
         'Brush.Fill'                    = '#E9E9EC'
         'Brush.FillStrong'              = '#DDDDE2'
+        'Brush.RowSelected'             = '#E4E4E9'
         'Brush.ControlBorder'           = '#808085'
         'Brush.Accent'                  = '#A3202F'
         'Brush.AccentDeep'              = '#861A26'

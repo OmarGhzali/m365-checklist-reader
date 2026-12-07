@@ -206,7 +206,16 @@ Describe 'App window: colours' {
         $drawn.Count | Should -BeGreaterThan 3
         foreach ($one in $drawn) { $one | Should -Match ('Opacity="' + [regex]::Escape(([double]$ring).ToString([cultureinfo]::InvariantCulture)) + '"') }
         @($pairs | Where-Object { $_.Foreground -eq 'Brush.Focus' -and $_.Minimum -eq 3.0 }).Count | Should -BeGreaterThan 2
-        @($pairs | Where-Object { $_.Foreground -like 'Brush.Status.*' }).Count | Should -Be 24
+        # Six shapes of a status on five surfaces: the window, a group, the sidebar, the
+        # fill of a row under the pointer and the fill of the chosen row of the sidebar.
+        @($pairs | Where-Object { $_.Foreground -like 'Brush.Status.*' }).Count | Should -Be 30
+        # The chosen check is filled with the accent. Its second line is not fully solid,
+        # and the markup draws it as the list says.
+        $note = & $module { Get-UiChosenRowNoteOpacity }
+        @($pairs | Where-Object { $_.Foreground -eq 'Brush.OnAccent' -and $_.Background -eq 'Brush.Accent' -and $_.Opacity -eq $note -and $_.Minimum -eq 4.5 }) | Should -HaveCount 1
+        $xamlText | Should -Match ('<Setter TargetName="Second" Property="Opacity" Value="' + [regex]::Escape(([double]$note).ToString([cultureinfo]::InvariantCulture)) + '"/>')
+        @($pairs | Where-Object { $_.Foreground -eq 'Brush.OnAccent' -and $_.Background -eq 'Brush.Accent' -and $_.Opacity -eq $ring -and $_.Minimum -eq 3.0 }) | Should -HaveCount 1
+        $xamlText | Should -Match ('(?s)<Style x:Key="FocusRingOnAccent">.*?Opacity="' + [regex]::Escape(([double]$ring).ToString([cultureinfo]::InvariantCulture)) + '"\s+Stroke="\{DynamicResource Brush\.OnAccent\}"')
     }
     It 'gives every pair enough contrast: 4.5 to 1 for text, 3 to 1 for the focus ring and control borders' {
         $short = @($pairs | Where-Object { $_.Ratio -lt $_.Minimum } | ForEach-Object { "$($_.Foreground) on $($_.Background): $($_.Ratio), needs $($_.Minimum)" })
@@ -273,16 +282,49 @@ Describe 'App window: colours' {
 
 Describe 'App window: layout' {
     # The start screen is one column that fits the smallest window, so only the
-    # results screen has more than one arrangement.
+    # results screen has more than one arrangement: with the sidebar at the side,
+    # or, in a window too narrow for three panes, with one line in its place.
     It 'arranges the results in a window of <Width> by <Height> as <Result>' -ForEach @(
         @{ Width = 1000; Height = 680; Result = 'Wide' }
-        @{ Width = 800; Height = 600; Result = 'Wide' }
-        @{ Width = 640; Height = 900; Result = 'Narrow' }
-        @{ Width = 740; Height = 700; Result = 'Narrow' }
-        @{ Width = 640; Height = 420; Result = 'Narrow' }
+        @{ Width = 820; Height = 600; Result = 'Wide' }
+        @{ Width = 819; Height = 600; Result = 'Compact' }
+        @{ Width = 640; Height = 900; Result = 'Compact' }
+        @{ Width = 740; Height = 700; Result = 'Compact' }
+        @{ Width = 640; Height = 420; Result = 'Compact' }
     ) {
         $layout = & $module { param($w, $h) Get-UiLayout -Width $w -Height $h } $Width $Height
         $layout.Result | Should -Be $Result
+    }
+    It 'lets the sidebar give way to one line with a pop-up button, in the window file' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $sidebar = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Sidebar' })[0]
+        $sidebar.GetAttribute('Tag') | Should -Be 'Wide'
+        # Wide: the first column, the full height. Compact: one row under the toolbar.
+        $setters = @($sidebar.SelectNodes('*[local-name()="Border.Style"]/*[local-name()="Style"]/*[local-name()="Setter"]') | ForEach-Object { "$($_.GetAttribute('Property'))=$($_.GetAttribute('Value'))" })
+        $setters | Should -Contain 'Grid.Column=0'
+        $setters | Should -Contain 'Grid.RowSpan=4'
+        $setters | Should -Contain 'Width=208'
+        $compact = @($sidebar.SelectNodes('*[local-name()="Border.Style"]/*[local-name()="Style"]/*[local-name()="Style.Triggers"]/*[local-name()="Trigger"]'))
+        $compact | Should -HaveCount 1
+        $compact[0].GetAttribute('Value') | Should -Be 'Compact'
+        $moved = @($compact[0].SelectNodes('*[local-name()="Setter"]') | ForEach-Object { "$($_.GetAttribute('Property'))=$($_.GetAttribute('Value'))" })
+        $moved | Should -Contain 'Grid.Column=1'
+        $moved | Should -Contain 'Grid.Row=1'
+        # What each part of the sidebar does in a narrow window.
+        foreach ($pair in @(@('SidebarList', 'Collapsed'), @('TenantBlock', 'Collapsed'), @('FilterBox', 'Visible'), @('HeaderContext', 'Visible'))) {
+            $part = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $pair[0] })[0]
+            $trigger = @($part.SelectNodes('.//*[local-name()="DataTrigger"]') | Where-Object { $_.GetAttribute('Binding') -eq '{Binding Tag, ElementName=Sidebar}' -and $_.GetAttribute('Value') -eq 'Compact' })
+            $trigger | Should -HaveCount 1
+            @($trigger[0].SelectNodes('*[local-name()="Setter"]') | Where-Object { $_.GetAttribute('Property') -eq 'Visibility' })[0].GetAttribute('Value') | Should -Be $pair[1]
+        }
+        # The way back stays in both.
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'StartAgainButton' })[0].SelectNodes('ancestor::*[@*[local-name()="Name"]="Sidebar"]').Count | Should -Be 1
+        # The pop-up button and the sidebar have the same name for a screen reader.
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'FilterBox' })[0].GetAttribute('AutomationProperties.Name') | Should -Be 'Summary, and checks by status'
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'SidebarList' })[0].GetAttribute('AutomationProperties.Name') | Should -Be 'Summary, and checks by status'
+        # The old arrangements, one above the other and the page that scrolls, are gone.
+        $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'MainWindow.xaml') -Raw -Encoding UTF8
+        $text | Should -Not -Match 'Value="(Narrow|Long)"'
     }
 }
 
@@ -994,26 +1036,84 @@ Describe 'App window: results as rows' {
             $sentence | Should -Not -Match '(?i)secure|safe|protected|healthy|good|compliant|no problems|nothing to do'
         }
     }
-    It 'makes a tile for all checks and one for each status, worst first' {
-        $tiles = @(& $module { param($results) Get-UiSummaryTile -Result $results } $poorResults)
-        (@($tiles | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'All=24,Fail=9,Warning=6,Error=0,NotAvailable=1,Manual=8,Pass=0'
-        $tiles[0].StatusLabel | Should -Be 'All'
-        $tiles[0].AccessibleName | Should -Be 'All checks: 24'
-        $tiles[1].AccessibleName | Should -Be 'Fail: 9 checks'
-        $tiles[4].AccessibleName | Should -Be 'Not available: 1 check'
-        (@($tiles | Select-Object -Skip 1 | ForEach-Object { $_.Count }) | Measure-Object -Sum).Sum | Should -Be 24
+    It 'makes a sidebar row for the summary, for all checks and for each status, worst first' {
+        $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $poorResults)
+        (@($rows | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Summary=24,All=24,Fail=9,Warning=6,Error=0,NotAvailable=1,Manual=8,Pass=0'
+        $rows[0].StatusLabel | Should -Be 'Summary'
+        $rows[0].AccessibleName | Should -Be 'Summary'
+        $rows[0].CountText | Should -Be ''
+        $rows[1].StatusLabel | Should -Be 'All'
+        $rows[1].AccessibleName | Should -Be 'All checks: 24'
+        $rows[2].AccessibleName | Should -Be 'Fail: 9 checks'
+        $rows[5].AccessibleName | Should -Be 'Not available: 1 check'
+        (@($rows | Select-Object -Skip 2 | ForEach-Object { $_.Count }) | Measure-Object -Sum).Sum | Should -Be 24
+        # The summary stands by itself. The rest stand under the heading 'Checks'.
+        (@($rows | ForEach-Object { [string]$_.Section }) -join ',') | Should -Be ',Checks,Checks,Checks,Checks,Checks,Checks,Checks'
+    }
+    It 'says in the toolbar what a sidebar row shows, and how many checks that is' {
+        $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $poorResults)
+        (@($rows | Select-Object -First 3 | ForEach-Object { "$($_.Title)|$($_.CountLine)" }) -join ';') | Should -Be 'Summary|24 checks;All checks|24 checks, most urgent first;Fail|9 checks'
+        $rows[5].CountLine | Should -Be '1 check'
+        $rows[7].CountLine | Should -Be '0 checks'
+        # The same rows are in the pop-up button that stands in for the sidebar in a narrow window.
+        (@($rows | Select-Object -First 3 | ForEach-Object { $_.Name }) -join ';') | Should -Be 'Summary;All (24);Fail (9)'
     }
     It 'counts the good example as 11 Pass and 13 Manual' {
-        $tiles = @(& $module { param($results) Get-UiSummaryTile -Result $results } $goodResults)
-        (@($tiles | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=13,Pass=11'
+        $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $goodResults)
+        (@($rows | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Summary=24,All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=13,Pass=11'
     }
-    It 'does not let a tile with no checks be chosen' {
-        $tiles = @(& $module { param($results) Get-UiSummaryTile -Result $results } $poorResults)
-        foreach ($tile in $tiles) {
-            $tile.Enabled | Should -Be ($tile.Count -gt 0)
-            $tile.Muted | Should -Be ($tile.Count -eq 0)
+    It 'mutes a sidebar row with no checks' {
+        $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $poorResults)
+        foreach ($row in $rows) {
+            $row.Muted | Should -Be ($row.Count -eq 0)
         }
-        (@($tiles | Where-Object { -not $_.Enabled } | ForEach-Object { $_.Status }) -join ',') | Should -Be 'Error,Pass'
+        (@($rows | Where-Object { $_.Muted } | ForEach-Object { $_.Status }) -join ',') | Should -Be 'Error,Pass'
+    }
+    It 'leads the list of all checks with the checks to look at first, then goes by part' {
+        $rows = @(& $module { param($results) $r = @(ConvertTo-UiResultRow -Result $results); Get-UiListRow -Row $r -Result $results -Status All } $poorResults)
+        $rows.Count | Should -Be 24
+        $first = @(& $module { param($results) Get-AttentionList -Result $results | Select-Object -First $script:FirstLookCount | ForEach-Object { [string]$_.Id } } $poorResults)
+        (@($rows | Select-Object -First 5 | ForEach-Object { [string]$_.Id }) -join ',') | Should -Be ($first -join ',')
+        @($rows | Where-Object { $_.First }).Count | Should -Be 5
+        @($rows | Select-Object -First 5 | ForEach-Object { $_.Section } | Select-Object -Unique) | Should -Be @('Look at these first')
+        @($rows | ForEach-Object { [string]$_.Id } | Select-Object -Unique).Count | Should -Be 24
+        # The rest are in the order of the checklist.
+        $rest = @($rows | Select-Object -Skip 5 | ForEach-Object { [int]$_.Number })
+        ($rest -join ',') | Should -Be ((@($rest | Sort-Object)) -join ',')
+        $rows[0].Line | Should -Be "Check 5 $([char]0xB7) Fail"
+        $rows[0].Context | Should -Be "Check 5 $([char]0xB7) Accounts and sign-in"
+        # The last row of a section draws no hairline under it.
+        $rows[4].Last | Should -BeTrue
+        $rows[3].Last | Should -BeFalse
+        $rows[23].Last | Should -BeTrue
+    }
+    It 'lists the checks of one status by part, with nothing ahead of them' {
+        $rows = @(& $module { param($results) $r = @(ConvertTo-UiResultRow -Result $results); Get-UiListRow -Row $r -Result $results -Status Warning } $poorResults)
+        $rows.Count | Should -Be 6
+        @($rows | Where-Object { $_.Status -ne 'Warning' }).Count | Should -Be 0
+        @($rows | Where-Object { $_.Section -eq 'Look at these first' }).Count | Should -Be 0
+        $numbers = @($rows | ForEach-Object { [int]$_.Number })
+        ($numbers -join ',') | Should -Be ((@($numbers | Sort-Object)) -join ',')
+        @(& $module { param($results) $r = @(ConvertTo-UiResultRow -Result $results); Get-UiListRow -Row $r -Result $results -Status Pass } $poorResults).Count | Should -Be 0
+    }
+    It 'keeps every property of a result row in a row of the list' {
+        $made = & $module { param($results) $r = @(ConvertTo-UiResultRow -Result $results); [pscustomobject]@{ Row = $r; List = @(Get-UiListRow -Row $r -Result $results -Status All) } } $poorResults
+        $row = @($made.Row | Where-Object { $_.Id -eq $made.List[0].Id })[0]
+        foreach ($property in @($row.PSObject.Properties)) {
+            [string]$made.List[0].($property.Name) | Should -BeExactly ([string]$property.Value)
+        }
+    }
+    It 'says in the sidebar which tenant was read, and when' {
+        $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
+        $document = Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles
+        $tenant = & $module { param($d) Get-UiResultTenant -Document $d } $document
+        $tenant.Name | Should -Be 'Example Supplies Ltd'
+        $tenant.Domain | Should -Be 'example.org'
+        $tenant.When | Should -Be 'Read on 30 November 2026, 09:00 UTC'
+        $none = & $module { Get-UiResultTenant -Document $null }
+        $none.Name | Should -Be 'Tenant name not recorded'
+        $none.Domain | Should -Be ''
+        $none.When | Should -Be 'Date of the read not recorded'
     }
     It 'filters the rows by <Status>' -ForEach @(
         @{ Status = 'Fail'; Count = 9 }
@@ -1425,15 +1525,17 @@ Describe 'App window: the window file' {
     It 'has the controls the app needs' {
         $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ })
         $needed = @(
-            'Toolbar', 'HeaderContext', 'LanguageBox', 'AboutButton'
+            'Toolbar', 'LanguageBox', 'AboutButton'
             'MessagePanel', 'MessageTitle', 'MessageAdvice', 'MessageAction1', 'MessageAction2', 'MessageDetailExpander', 'MessageDetailText', 'MessageCloseButton'
             'StartPanel', 'ReadButton', 'ReadyShape', 'ReadyText', 'MemoryPanel', 'MemoryText', 'ForgetButton', 'ModuleDetailExpander', 'ModuleDetailText', 'FirstReadNote', 'SetupPanel', 'GraphInstallCommand', 'GraphCopyButton', 'ExchangeInstallCommand', 'ExchangeCopyButton', 'CheckAgainButton', 'SkipExchangeButton'
             'SnapshotButton', 'DefaultFolderNote', 'BrowseButton', 'OutputFolderBox', 'OutputFolderError', 'SyncNote', 'SyncText'
             'OptionsExpander', 'OptionSummaryText', 'SkipExchangeBox', 'OlderSignInBox', 'SkipDnsBox', 'HtmlBox', 'RememberBox', 'MemoryNote', 'TenantIdBox', 'TenantIdError', 'SignInDaysBox', 'SignInDaysError', 'MaxSignInsBox', 'MaxSignInsError', 'DnsServerBox', 'DnsServerError', 'VersionText'
             'RunPanel', 'RunTitle', 'SignInCard', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
-            'ResultPanel', 'ResultSummary', 'TilePanel', 'TileAll', 'TileFail', 'TileWarning', 'TileError', 'TileNotAvailable', 'TileManual', 'TilePass'
-            'ResultList', 'EmptyListNote', 'DetailTitle', 'DetailStatus', 'CopyDetailButton', 'DetailText', 'DetailNextSection', 'DetailNext', 'DetailConfirmSection', 'DetailConfirm', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCisSection', 'DetailCis', 'DetailLicenceSection', 'DetailLicence'
-            'OpenReportButton', 'OpenFolderButton', 'StartAgainButton', 'OutputPathText', 'SignedOutNote'
+            'Sidebar', 'StartAgainButton', 'TenantName', 'TenantDomain', 'TenantWhen', 'FilterBox', 'HeaderContext', 'SidebarList'
+            'ResultTitle', 'ResultCount', 'CopyDetailButton', 'OpenFolderButton', 'OpenReportButton', 'SaveReportButton'
+            'ResultPanel', 'SummaryView', 'ResultSummary', 'ResultFirstLook', 'SummaryCounts', 'FirstLookSection', 'FirstLook1', 'FirstLook2', 'FirstLook3', 'FirstLook4', 'FirstLook5', 'SaveTargetNote', 'SignedOutNote'
+            'ListArea', 'ResultList', 'EmptyListNote', 'DetailScroll', 'DetailPanel', 'DetailContext', 'DetailTitle', 'DetailStatus', 'DetailText', 'DetailNextSection', 'DetailNext', 'DetailConfirmSection', 'DetailConfirm', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCis', 'DetailLicence'
+            'PathBar', 'PathLock', 'PathFolder', 'OutputPathText', 'CopyDetailNote'
         )
         foreach ($name in $needed) {
             $names | Should -Contain $name
@@ -1473,21 +1575,35 @@ Describe 'App window: the window file' {
             $names | Should -Contain ($label.GetAttribute('Target') -replace '^\{Binding ElementName=|\}$', '')
         }
     }
-    It 'gives the rows of both lists, and the tiles, a name that a screen reader can read' {
-        ([regex]::Matches($xamlText, '<Setter Property="AutomationProperties.Name" Value="\{Binding AccessibleName\}"/>')).Count | Should -Be 2
-        foreach ($tile in @($elements | Where-Object { (Get-TestXamlName -Element $_) -like 'Tile*' -and $_.LocalName -eq 'RadioButton' })) {
-            $tile.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
+    It 'gives the rows of the lists, of the sidebar and of the summary a name that a screen reader can read' {
+        # The rows of the sidebar, of the list of checks and of the list of steps.
+        $styles = @($elements | Where-Object { $_.LocalName -eq 'Style' -and @($_.SelectNodes('*[local-name()="Setter"]') | Where-Object { $_.GetAttribute('Property') -eq 'AutomationProperties.Name' -and $_.GetAttribute('Value') -eq '{Binding AccessibleName}' }).Count -eq 1 })
+        (@($styles | ForEach-Object { $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') } | Sort-Object) -join ',') | Should -Be 'ListRow,SourceRow,StepRow'
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'SidebarList' })[0].GetAttribute('ItemContainerStyle') | Should -Be '{StaticResource SourceRow}'
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'ResultList' })[0].GetAttribute('ItemContainerStyle') | Should -Be '{StaticResource ListRow}'
+        $first = @($elements | Where-Object { (Get-TestXamlName -Element $_) -match '^FirstLook\d$' })
+        $first | Should -HaveCount 5
+        # The rows of 'Look at these first' are buttons, each with the name of its check.
+        foreach ($button in $first) {
+            $button.GetAttribute('Style') | Should -Be '{StaticResource Button.Row}'
+            $button.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
         }
-        # The seven tiles. The language is chosen in a pop-up button, not in segments.
-        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 7
+        # The sidebar took the place of the tiles, which were radio buttons.
+        @($elements | Where-Object { $_.LocalName -eq 'RadioButton' }) | Should -HaveCount 0
     }
     It 'uses each access key once on the <_>' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
         $screenName = $_
         $screen = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0]
         $message = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessagePanel' })[0]
         $screen | Should -Not -BeNullOrEmpty
+        # The sidebar and the buttons of the toolbar belong to the results screen.
+        $around = @()
+        if ($screenName -eq 'ResultPanel') {
+            $around = @(@($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Sidebar' })[0].SelectNodes('.//*')) + @(@($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })[0].SelectNodes('.//*'))
+            $around.Count | Should -BeGreaterThan 20
+        }
         $keys = @(
-            foreach ($element in @($screen.SelectNodes('.//*')) + @($message.SelectNodes('.//*'))) {
+            foreach ($element in @($screen.SelectNodes('.//*')) + @($message.SelectNodes('.//*')) + $around) {
                 $attributeNames = @('Content', 'Header')
                 if ($element.LocalName -eq 'AccessText') { $attributeNames = @('Text') }
                 foreach ($attributeName in $attributeNames) {
@@ -1537,15 +1653,23 @@ Describe 'App window: the window file' {
     }
     It 'has one toolbar at the top of every screen, and says on the start screen that the app only reads' {
         # The toolbar is the first row of the window, above the message and the three screens.
+        # The row between is for the line that stands in for the sidebar in a narrow window.
+        # All of them are in the second column: the first is the sidebar of the results.
         $toolbar = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })
         $toolbar | Should -HaveCount 1
         $toolbar[0].GetAttribute('Grid.Row') | Should -Be '0'
+        $toolbar[0].GetAttribute('Grid.Column') | Should -Be '1'
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessagePanel' })[0].GetAttribute('Grid.Row') | Should -Be '2'
         foreach ($screenName in @('StartPanel', 'RunPanel', 'ResultPanel')) {
-            @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0].GetAttribute('Grid.Row') | Should -Be '2'
+            $screen = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0]
+            $screen.GetAttribute('Grid.Row') | Should -Be '3'
+            $screen.GetAttribute('Grid.Column') | Should -Be '1'
         }
         # It leads with the mark and whose app this is, and ends with the language and the way to About.
+        # Between them, on the results screen only: what the list shows, Copy, and the report.
         $inside = @($toolbar[0].SelectNodes('.//*') | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })
-        ($inside -join ',') | Should -Be 'HeaderContext,LanguageBox,AboutButton'
+        ($inside -join ',') | Should -Be 'ResultTitle,ResultCount,CopyDetailButton,OpenFolderButton,OpenReportButton,SaveReportButton,LanguageBox,AboutButton'
+        $toolbar[0].GetAttribute('Tag') | Should -Be 'Start'
         @($toolbar[0].SelectNodes('.//*[local-name()="ContentControl"]')) | Should -HaveCount 1
         @($toolbar[0].SelectNodes('.//*[local-name()="TextBlock"]') | Where-Object { $_.GetAttribute('Text') -ceq 'Nexa Core Security' }) | Should -HaveCount 1
         # The pill that said 'Read-only' is gone. The start screen says it in a sentence.
@@ -1614,7 +1738,7 @@ Describe 'App window: the window code' {
             (Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8) | Should -Not -Match '(?m)^\s*(Disconnect|Connect)-'
         }
     }
-    It 'opens a saved snapshot, lists the 24 results and filters them with a tile' -Skip:$NoWpf {
+    It 'opens a saved snapshot on the summary, lists the 24 results and filters them from the sidebar' -Skip:$NoWpf {
         $output = Join-Path -Path $TestDrive -ChildPath 'window-output'
         $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
         $script = {
@@ -1645,14 +1769,65 @@ Describe 'App window: the window code' {
                         [System.Windows.Threading.Dispatcher]::PushFrame($frame)
                         Start-Sleep -Milliseconds 50
                     }
+                    # What the screen shows first: the summary, with the focus on its sentence.
+                    $window.UpdateLayout()
+                    $view = { "$($control.SummaryView.Visibility),$($control.ListArea.Visibility),$($control.DetailScroll.Visibility),$($control.EmptyListNote.Visibility)" }
+                    $first = [pscustomobject]@{
+                        Filter   = [string]$state.Filter
+                        Chosen   = [string]$control.SidebarList.SelectedItem.Status
+                        View     = (& $view)
+                        Sidebar  = [string]$control.Sidebar.Visibility
+                        Toolbar  = [string]$control.Toolbar.Tag
+                        Title    = "$($control.ResultTitle.Text)|$($control.ResultCount.Text)"
+                        Copy     = [bool]$control.CopyDetailButton.IsEnabled
+                        Counts   = (@($control.SummaryCounts.ItemsSource | ForEach-Object { "$($_.Status)=$($_.CountText)" }) -join ',')
+                        Looks    = (@(Get-UiFirstLookButton | Where-Object { $_.Visibility -eq 'Visible' } | ForEach-Object { [string]$_.DataContext.Number }) -join ',')
+                        LookName = [string][System.Windows.Automation.AutomationProperties]::GetName($control.FirstLook1)
+                        Tenant   = "$($control.TenantName.Text)|$($control.TenantDomain.Text)|$($control.TenantWhen.Text)"
+                        Default  = (@($control.ReadButton, $control.SaveReportButton, $control.OpenReportButton, $control.OpenFolderButton | Where-Object { $_.IsDefault }).Count)
+                        Main     = (@($control.SaveReportButton, $control.OpenReportButton, $control.OpenFolderButton | Where-Object { $_.Visibility -eq 'Visible' -and $_.Style -eq $window.FindResource('Button.Prominent.Small') } | ForEach-Object { $_.Name }) -join ',')
+                        Lock     = "$($control.PathLock.Visibility),$($control.PathFolder.Visibility)"
+                    }
+                    # The second row of the sidebar is every check.
+                    $tiles = (@($control.SidebarList.ItemsSource | ForEach-Object { "$($_.Status)=$($_.Count):$([int][bool]$_.Muted)" }) -join ',')
+                    $control.SidebarList.SelectedIndex = 1
                     $allRows = $control.ResultList.Items.Count
-                    $tiles = (@(Get-UiTile | ForEach-Object { "$($_.DataContext.Status)=$($_.DataContext.Count):$([int][bool]$_.IsEnabled)" }) -join ',')
-                    $control.TileFail.IsChecked = $true
+                    $allView = (& $view)
+                    $allTitle = "$($control.ResultTitle.Text)|$($control.ResultCount.Text)"
+                    $allFirst = "$($control.ResultList.SelectedIndex):$($control.DetailContext.Text):$($control.DetailTitle.Text)"
+                    $allCopy = [bool]$control.CopyDetailButton.IsEnabled
+                    $allPopUp = [string]$control.FilterBox.SelectedItem.Name
+                    $listName = [string][System.Windows.Automation.AutomationProperties]::GetName($control.ResultList)
+                    # The pop-up button of a narrow window chooses as the sidebar does.
+                    $control.FilterBox.SelectedIndex = 2
                     $failRows = $control.ResultList.Items.Count
                     $failOnly = (@($control.ResultList.Items | Where-Object { $_.Status -ne 'Fail' }).Count -eq 0)
                     $failSelected = [string]$control.DetailTitle.Text
-                    $control.TileAll.IsChecked = $true
+                    $failSidebar = [string]$control.SidebarList.SelectedItem.Status
+                    # A status that no check has can be chosen, and says so in one sentence.
+                    Select-UiFilter -Status Pass
+                    $emptyView = (& $view)
+                    $emptyCopy = [bool]$control.CopyDetailButton.IsEnabled
+                    $emptyTitle = "$($control.ResultTitle.Text)|$($control.ResultCount.Text)"
+                    # A row of 'Look at these first' shows its check in the list of all checks.
+                    Select-UiFilter -Status Summary
+                    Show-UiCheck -Id ([string]$control.FirstLook2.DataContext.Id)
+                    $window.UpdateLayout()
+                    $shown = "$($state.Filter):$($control.ResultList.SelectedIndex):$($control.ResultList.SelectedItem.Id -eq $control.FirstLook2.DataContext.Id):$(& $view)"
+                    $control.SidebarList.SelectedIndex = 1
                     [pscustomobject]@{
+                        First            = $first
+                        AllView          = $allView
+                        AllTitle         = $allTitle
+                        AllFirst         = $allFirst
+                        AllCopy          = $allCopy
+                        AllPopUp         = $allPopUp
+                        ListName         = $listName
+                        FailSidebar      = $failSidebar
+                        EmptyView        = $emptyView
+                        EmptyCopy        = $emptyCopy
+                        EmptyTitle       = $emptyTitle
+                        Shown            = $shown
                         Title            = [string]$window.Title
                         DefaultButton    = $startFocus
                         Suggested        = $suggested
@@ -1696,12 +1871,43 @@ Describe 'App window: the window code' {
         $result[0].Screen | Should -Be 'Result'
         $result[0].Rows | Should -Be 24
         $result[0].RowsAgain | Should -Be 24
-        $result[0].Tiles | Should -Be 'All=24:1,Fail=9:1,Warning=6:1,Error=0:0,NotAvailable=1:1,Manual=8:1,Pass=0:0'
+        # The screen lands on the summary: no list yet, and nothing to copy.
+        $first = $result[0].First
+        $first.Filter | Should -Be 'Summary'
+        $first.Chosen | Should -Be 'Summary'
+        $first.View | Should -Be 'Visible,Collapsed,Collapsed,Collapsed'
+        $first.Sidebar | Should -Be 'Visible'
+        $first.Toolbar | Should -Be 'Result'
+        $first.Title | Should -Be 'Summary|24 checks'
+        $first.Copy | Should -BeFalse
+        $first.Counts | Should -Be 'Fail=9,Warning=6,NotAvailable=1,Manual=8'
+        $first.Looks | Should -Be '5,1,7,16,2'
+        $first.LookName | Should -Be 'Check 5. Multi-factor sign-in is required for everyone. Status: Fail.'
+        $first.Tenant | Should -Match '^.?Example Supplies Ltd.?\|.?example\.org.?\|Read on 30 November 2026'
+        # No button of the results screen is pressed by Enter, and one is the main action.
+        $first.Default | Should -Be 0
+        $first.Main | Should -Be 'SaveReportButton'
+        $first.Lock | Should -Be 'Visible,Collapsed'
+        # A status with no check is muted, and stays in the sidebar.
+        $result[0].Tiles | Should -Be 'Summary=24:0,All=24:0,Fail=9:0,Warning=6:0,Error=0:1,NotAvailable=1:0,Manual=8:0,Pass=0:1'
+        $result[0].AllView | Should -Be 'Collapsed,Visible,Visible,Collapsed'
+        $result[0].AllTitle | Should -Be 'All checks|24 checks, most urgent first'
+        # The first check is chosen, so the detail is never empty.
+        $result[0].AllFirst | Should -Be "0:Check 5 $([char]0xB7) Accounts and sign-in:Multi-factor sign-in is required for everyone."
+        $result[0].AllCopy | Should -BeTrue
+        $result[0].AllPopUp | Should -Be 'All (24)'
+        $result[0].ListName | Should -Be 'All checks'
         $result[0].FailRows | Should -Be 9
         $result[0].FailOnly | Should -BeTrue
-        $result[0].FailSelected | Should -Match '^\d+\. '
+        $result[0].FailSelected | Should -Not -BeNullOrEmpty
+        $result[0].FailSidebar | Should -Be 'Fail'
+        $result[0].EmptyView | Should -Be 'Collapsed,Collapsed,Collapsed,Visible'
+        $result[0].EmptyCopy | Should -BeFalse
+        $result[0].EmptyTitle | Should -Be 'Pass|0 checks'
+        $result[0].Shown | Should -Be 'All:1:True:Collapsed,Visible,Visible,Collapsed'
         $result[0].Summary | Should -Be '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
-        $result[0].Selected | Should -Match '^1\. '
+        # The check that a row of the summary showed stays chosen, and its title has no number.
+        $result[0].Selected | Should -Be 'Everyone with full admin rights is listed, and cut to the people who should hold them.'
         $result[0].Heading | Should -Match 'Example Supplies Ltd'
         # Looking at a snapshot writes nothing, so there is no report to open yet.
         $result[0].ReportButton | Should -Be 'Collapsed'
@@ -2014,7 +2220,9 @@ Describe 'App window: a sign-in to Exchange Online that did not finish' {
                         Message = [string]$control.MessagePanel.Visibility
                         Title   = [string]$control.MessageTitle.Text
                         Advice  = [string]$control.MessageAdvice.Text
-                        Rows    = $control.ResultList.Items.Count
+                        Summary = [string]$control.SummaryView.Visibility
+                        # The results open on the summary. The list holds every check once 'All' is chosen.
+                        Rows    = $(Select-UiFilter -Status All; $control.ResultList.Items.Count)
                     }
                 }
                 finally {
@@ -2027,6 +2235,7 @@ Describe 'App window: a sign-in to Exchange Online that did not finish' {
         $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $file, $output))
         $result | Should -HaveCount 1
         $result[0].Screen | Should -Be 'Result'
+        $result[0].Summary | Should -Be 'Visible'
         $result[0].Rows | Should -Be 24
         $result[0].Message | Should -Be 'Visible'
         $result[0].Title | Should -Be 'The mail checks, 14 and 16 to 18, are missing or incomplete'
@@ -2342,7 +2551,7 @@ Describe 'App window: the design system, the owner and the About sheet' {
         }
         # One radius scale: a corner is rounded by a named radius, or is a small fixed part of a shape.
         $loose = @([regex]::Matches($xamlText, 'CornerRadius="(?!\{StaticResource Radius\.)([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-        ($loose | Sort-Object) -join ' | ' | Should -Be '1.5 | 10 | 16 | 3 | 5 | 7 | 9'
+        ($loose | Sort-Object) -join ' | ' | Should -Be '10 | 16 | 3 | 5 | 7 | 9'
     }
     It 'uses fonts that are on Windows, with Segoe UI to fall back on, and none of another maker' {
         foreach ($key in @('Font.Text', 'Font.Display')) {
@@ -2522,21 +2731,26 @@ Describe 'App window: the design system, the owner and the About sheet' {
 }
 
 Describe 'App window: the way back to the start screen' {
-    It 'puts a labelled button at the top of the results screen, in tab order, with a key and a name' {
+    It 'puts a labelled button at the top of the sidebar of the results, in tab order, with a key and a name' {
         $xaml = Get-TestXamlDocument
         $all = @($xaml.SelectNodes('//*'))
         $names = @($all | ForEach-Object { $_.GetAttribute('x:Name') })
         $button = @($all | Where-Object { $_.GetAttribute('x:Name') -eq 'StartAgainButton' })
         $button | Should -HaveCount 1
-        $button[0].GetAttribute('Content') | Should -BeExactly '_Back to start'
+        $button[0].GetAttribute('Content') | Should -BeExactly '_Start'
         $button[0].GetAttribute('AutomationProperties.Name') | Should -Be 'Back to start'
         $button[0].GetAttribute('AutomationProperties.HelpText') | Should -Match 'start screen.*report stays saved'
         $button[0].GetAttribute('IsTabStop') | Should -Not -Be 'False'
         $button[0].GetAttribute('Style') | Should -Not -Match 'Quiet'
-        # At the top: after the start of the results screen, before the filter and the list.
-        $names.IndexOf('StartAgainButton') | Should -BeGreaterThan $names.IndexOf('ResultPanel')
-        $names.IndexOf('StartAgainButton') | Should -BeLessThan $names.IndexOf('TilePanel')
+        # At the top: the first thing in the sidebar, before the source list, the toolbar and the list.
+        $names.IndexOf('StartAgainButton') | Should -BeGreaterThan $names.IndexOf('Sidebar')
+        $names.IndexOf('StartAgainButton') | Should -BeLessThan $names.IndexOf('SidebarList')
+        $names.IndexOf('StartAgainButton') | Should -BeLessThan $names.IndexOf('Toolbar')
         $names.IndexOf('StartAgainButton') | Should -BeLessThan $names.IndexOf('ResultList')
+        # Tab goes through the sidebar, the toolbar, the list and the detail, in that order.
+        $order = @('Sidebar', 'SidebarList', 'Toolbar', 'CopyDetailButton', 'AboutButton', 'ResultPanel', 'ResultList', 'DetailScroll')
+        (@($order | Sort-Object { $names.IndexOf($_) }) -join ',') | Should -Be ($order -join ',')
+        @($all | Where-Object { $_.GetAttribute('TabIndex') -ne '' }) | Should -HaveCount 0
     }
     It 'goes back and reads a second time in the same session, keeping the form and deleting nothing' -Skip:$NoWpf {
         $first = Join-Path -Path $TestDrive -ChildPath ('again-1-' + [guid]::NewGuid().ToString('N'))
@@ -2577,6 +2791,12 @@ Describe 'App window: the way back to the start screen' {
                     $out.FirstRunScreen = [string]$state.Screen
                     Wait-TestRun
                     $out.FirstScreen = [string]$state.Screen
+                    # The results open on the summary. The list holds every check once 'All' is chosen.
+                    $out.FirstView = "$($state.Filter),$($control.SummaryView.Visibility),$($control.Sidebar.Visibility),$([int]$control.SidebarList.Items.Count)"
+                    $out.FirstMain = (@($control.SaveReportButton, $control.OpenReportButton, $control.OpenFolderButton | Where-Object { $_.Visibility -eq 'Visible' -and $_.Style -eq $window.FindResource('Button.Prominent.Small') } | ForEach-Object { $_.Name }) -join ',')
+                    $out.FirstPlain = (@($control.SaveReportButton, $control.OpenReportButton, $control.OpenFolderButton | Where-Object { $_.Visibility -eq 'Visible' -and $_.Style -eq $window.FindResource('Button.Plain.Small') } | ForEach-Object { $_.Name }) -join ',')
+                    $out.FirstLock = "$($control.PathLock.Visibility),$($control.PathFolder.Visibility)"
+                    Select-UiFilter -Status All
                     $out.FirstRows = [int]$control.ResultList.Items.Count
                     $out.FirstHeader = [string]$control.HeaderContext.Text
                     $out.FirstMessage = [string]$control.MessageTitle.Text
@@ -2585,6 +2805,7 @@ Describe 'App window: the way back to the start screen' {
                     Invoke-UiStartAgain
                     $out.BackScreen = [string]$state.Screen
                     $out.BackRows = [int]$control.ResultList.Items.Count
+                    $out.BackSidebar = "$($state.Filter),$($control.Sidebar.Visibility),$([int]$control.SidebarList.Items.Count),$([int]$control.FilterBox.Items.Count),$($control.Toolbar.Tag),$($control.TenantName.Text)"
                     $out.BackResult = @($state.Result).Count
                     $out.BackSummary = [string]$control.ResultSummary.Text
                     $out.BackHeader = [string]$control.HeaderContext.Text
@@ -2608,6 +2829,8 @@ Describe 'App window: the way back to the start screen' {
                     $out.SecondCancel = [bool]$control.CancelButton.IsEnabled
                     Wait-TestRun
                     $out.SecondScreen = [string]$state.Screen
+                    $out.SecondView = "$($state.Filter),$($control.SummaryView.Visibility)"
+                    Select-UiFilter -Status All
                     $out.SecondRows = [int]$control.ResultList.Items.Count
                     $out.SecondSaved = [string]$control.OutputPathText.Text
                     $out.SecondFiles = (@(Get-ChildItem -LiteralPath $Second -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
@@ -2632,12 +2855,19 @@ Describe 'App window: the way back to the start screen' {
         $result[0].FirstRunScreen | Should -Be 'Run'
         $result[0].FirstMessage | Should -Be ''
         $result[0].FirstScreen | Should -Be 'Result'
+        $result[0].FirstView | Should -Be 'Summary,Visible,Visible,8'
+        # After a read the main action opens the report, and a plain button opens the folder.
+        $result[0].FirstMain | Should -Be 'OpenReportButton'
+        $result[0].FirstPlain | Should -Be 'OpenFolderButton'
+        $result[0].FirstLock | Should -Be 'Collapsed,Visible'
         $result[0].FirstRows | Should -Be 24
         $result[0].FirstHeader | Should -Match 'example\.org'
         $result[0].ButtonShown | Should -BeTrue
         # Back on the start screen, with the results gone from view.
         $result[0].BackScreen | Should -Be 'Start'
         $result[0].BackRows | Should -Be 0
+        # The sidebar is gone with the results, and the toolbar is that of the start screen.
+        $result[0].BackSidebar | Should -Be 'Summary,Collapsed,0,0,Start,'
         $result[0].BackResult | Should -Be 0
         $result[0].BackSummary | Should -Be ''
         $result[0].BackHeader | Should -Be ''
@@ -2663,6 +2893,7 @@ Describe 'App window: the way back to the start screen' {
         $result[0].SecondRunScreen | Should -Be 'Run'
         $result[0].SecondCancel | Should -BeTrue
         $result[0].SecondScreen | Should -Be 'Result'
+        $result[0].SecondView | Should -Be 'Summary,Visible'
         $result[0].SecondRows | Should -Be 24
         $result[0].SecondSaved | Should -Be "Saved to $second"
         $result[0].SecondFiles | Should -Be 'report.html,report.md,results.json'
@@ -2933,55 +3164,75 @@ Describe 'App window: Escape, Enter and Cancel during a read' {
 }
 
 Describe 'App window: the key for the filter moves the focus to it' {
-    It 'lets the group of segments take the focus, without making it a stop for Tab' {
-        $panel = @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'TilePanel' })[0]
-        $panel.GetAttribute('Focusable') | Should -Be 'True'
-        $panel.GetAttribute('KeyboardNavigation.IsTabStop') | Should -Be 'False'
-        $label = @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'TileLabel' })[0]
-        $label.GetAttribute('Target') | Should -Match 'ElementName=TilePanel'
-        $label.GetAttribute('Content') | Should -BeExactly '_Show checks by status'
+    It 'gives the heading of the sidebar a key that leads to the source list' {
+        $list = @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'SidebarList' })[0]
+        $label = @($list.SelectNodes('.//*[local-name()="Label"]'))
+        $label | Should -HaveCount 1
+        $label[0].GetAttribute('Target') | Should -Be '{Binding ElementName=SidebarList}'
+        $label[0].GetAttribute('Content') | Should -BeExactly '_Checks'
+        # The arrow keys and a typed letter are the list's own.
+        $list.GetAttribute('TextSearch.TextPath') | Should -Be 'StatusLabel'
+        @((Get-TestXamlDocument).SelectNodes('//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'ResultList' })[0].GetAttribute('TextSearch.TextPath') | Should -Be 'SearchText'
     }
-    It 'moves the focus to the chosen segment when the key of the label is used' -Skip:$NoWpf {
+    It 'moves the focus to the chosen row when the key of the heading is used' -Skip:$NoWpf {
         $folder = Join-Path -Path $TestDrive -ChildPath ('filter-key-' + [guid]::NewGuid().ToString('N'))
+        $json = ConvertTo-Json -InputObject @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant')) -Depth 6
         $script = {
-            param($Manifest, $Folder)
+            param($Manifest, $Folder, $Json)
             $ErrorActionPreference = 'Stop'
             Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
             Import-Module $Manifest -Force
             & (Get-Module -Name M365ChecklistReader) {
-                param($Folder)
+                param($Folder, $Json)
                 $out = [ordered]@{}
                 $window = Initialize-UiWindow -MemoryFolder (Join-Path -Path $Folder -ChildPath 'memory')
                 try {
                     # Shown, so that the focus can move, but not brought to the front.
                     $window.ShowActivated = $false
                     $window.Show()
-                    $control = $script:UiState.Control
+                    $state = $script:UiState
+                    $control = $state.Control
+                    $state.Result = @(ConvertFrom-Json -InputObject $Json)
+                    $state.Row = @(ConvertTo-UiResultRow -Result $state.Result)
+                    $list = [System.Collections.ArrayList]::new()
+                    foreach ($row in @(Get-UiSidebarRow -Result $state.Result)) { [void]$list.Add($row) }
+                    $control.SidebarList.ItemsSource = $list
                     Show-UiScreen -Name Result
-                    $control.TileManual.IsEnabled = $true
-                    $control.TileManual.IsChecked = $true
+                    Select-UiFilter -Status Manual
+                    $window.UpdateLayout()
                     [void]$control.StartAgainButton.Focus()
                     $out.Before = [bool]$control.StartAgainButton.IsFocused
                     # What the access key of a label does: it gives the focus to the target of the label.
-                    [void]$control.TilePanel.Focus()
-                    $out.After = [bool]$control.TileManual.IsFocused
-                    $out.PanelKeeps = [bool]$control.TilePanel.IsFocused
-                    $out.PanelTabStop = [bool][System.Windows.Input.KeyboardNavigation]::GetIsTabStop($control.TilePanel)
-                    $out.Target = [string]$control.TileLabel.Target.Name
+                    [void]$control.SidebarList.Focus()
+                    $chosen = $control.SidebarList.ItemContainerGenerator.ContainerFromIndex($control.SidebarList.SelectedIndex)
+                    $out.Chosen = [string]$control.SidebarList.SelectedItem.Status
+                    $out.After = [bool]$chosen.IsFocused
+                    $out.ListKeeps = [bool]$control.SidebarList.IsFocused
+                    $out.ListTabStop = [bool][System.Windows.Input.KeyboardNavigation]::GetIsTabStop($control.SidebarList)
+                    $out.RowName = [string][System.Windows.Automation.AutomationProperties]::GetName($chosen)
+                    # The same for the list of checks, which Show-UiCheck uses.
+                    Show-UiCheck -Id ([string]$state.Row[2].Id)
+                    $row = $control.ResultList.ItemContainerGenerator.ContainerFromIndex($control.ResultList.SelectedIndex)
+                    $out.CheckId = ([string]$control.ResultList.SelectedItem.Id -eq [string]$state.Row[2].Id)
+                    $out.CheckFocused = [bool]$row.IsFocused
                 }
                 finally {
                     $window.Close()
                     Close-UiSession
                 }
                 [pscustomobject]$out
-            } $Folder
+            } $Folder $Json
         }.ToString()
-        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder))
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder, $json))
         $result[0].Before | Should -BeTrue
+        $result[0].Chosen | Should -Be 'Manual'
         $result[0].After | Should -BeTrue
-        $result[0].PanelKeeps | Should -BeFalse
-        $result[0].PanelTabStop | Should -BeFalse
-        $result[0].Target | Should -Be 'TilePanel'
+        $result[0].ListKeeps | Should -BeFalse
+        $result[0].ListTabStop | Should -BeFalse
+        # A row of the sidebar says its word and its number.
+        $result[0].RowName | Should -Be 'Manual check: 8 checks'
+        $result[0].CheckId | Should -BeTrue
+        $result[0].CheckFocused | Should -BeTrue
     }
 }
 
@@ -3214,7 +3465,14 @@ Describe 'App window: an earlier read is looked at without writing anything' {
                     Wait-TestRun
                     $out.Screen = [string]$state.Screen
                     $out.Message = [string]$control.MessageTitle.Text
+                    # The results open on the summary. The list holds every check once 'All' is chosen.
+                    $out.View = "$($state.Filter),$($control.SummaryView.Visibility)"
+                    Select-UiFilter -Status All
                     $out.Rows = [int]$control.ResultList.Items.Count
+                    $main = { (@($control.SaveReportButton, $control.OpenReportButton, $control.OpenFolderButton | Where-Object { $_.Visibility -eq 'Visible' -and $_.Style -eq $window.FindResource('Button.Prominent.Small') } | ForEach-Object { $_.Name }) -join ',') }
+                    $out.Main = (& $main)
+                    $out.Default = (@($control.SaveReportButton, $control.OpenReportButton, $control.OpenFolderButton, $control.ReadButton | Where-Object { $_.IsDefault }).Count)
+                    $out.TargetShown0 = [string]$control.SaveTargetNote.Visibility
                     $out.Saved = [string]$control.OutputPathText.Text
                     $out.OutputPath = [string]$state.OutputPath
                     $out.Report = [string]$control.OpenReportButton.Visibility
@@ -3241,6 +3499,9 @@ Describe 'App window: an earlier read is looked at without writing anything' {
                     $out.SaveAfter = [string]$control.SaveReportButton.Visibility
                     $out.OpenFolderAfter = [string]$control.OpenFolderButton.Visibility
                     $out.ReportAfter = [string]$control.OpenReportButton.Visibility
+                    $out.MainAfter = (& $main)
+                    $out.TargetAfter = [string]$control.SaveTargetNote.Visibility
+                    Select-UiFilter -Status All
                     $out.RowsAfter = [int]$control.ResultList.Items.Count
                     $out.FilesAfterSave = (@(Get-ChildItem -LiteralPath $Target -File | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
 
@@ -3269,7 +3530,12 @@ Describe 'App window: an earlier read is looked at without writing anything' {
         $result[0].RunHelp | Should -Match 'nothing is written'
         $result[0].Message | Should -Be ''
         $result[0].Screen | Should -Be 'Result'
+        $result[0].View | Should -Be 'Summary,Visible'
         $result[0].Rows | Should -Be 24
+        # The one main action is 'Save a Report...'. Enter presses no button here.
+        $result[0].Main | Should -Be 'SaveReportButton'
+        $result[0].Default | Should -Be 0
+        $result[0].TargetShown0 | Should -Be 'Visible'
         $result[0].Saved | Should -Be "Opened from $fixture. Nothing has been written."
         $result[0].OutputPath | Should -Be ''
         $result[0].Report | Should -Be 'Collapsed'
@@ -3289,6 +3555,9 @@ Describe 'App window: an earlier read is looked at without writing anything' {
         $result[0].SaveAfter | Should -Be 'Collapsed'
         $result[0].OpenFolderAfter | Should -Be 'Visible'
         $result[0].ReportAfter | Should -Be 'Visible'
+        # Once saved, the main action opens the report.
+        $result[0].MainAfter | Should -Be 'OpenReportButton'
+        $result[0].TargetAfter | Should -Be 'Collapsed'
         $result[0].RowsAfter | Should -Be 24
         $result[0].FilesAfterSave | Should -Be 'report.html,report.md,results.json'
         $result[0].AgainScreen | Should -Be 'Start'
@@ -3396,11 +3665,23 @@ Describe 'App window: the summary names the checks to look at first, in the orde
         (& $module { param($r) Get-AttentionOrderText -Result $r } $one) | Should -BeExactly 'Look at this first: check 12.'
         (& $module { Get-AttentionOrderText -Result @() }) | Should -BeExactly ''
     }
-    It 'has a line for it under the summary, and fills it when results are shown' {
-        $names = @((Get-TestXamlDocument).SelectNodes('//*') | ForEach-Object { Get-TestXamlName -Element $_ })
+    It 'has rows for them on the summary, each a button that shows its check, and a line for when there are none' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ })
         $names | Should -Contain 'ResultFirstLook'
         $names.IndexOf('ResultFirstLook') | Should -BeGreaterThan $names.IndexOf('ResultSummary')
-        $names.IndexOf('ResultFirstLook') | Should -BeLessThan $names.IndexOf('TilePanel')
+        $names.IndexOf('ResultFirstLook') | Should -BeLessThan $names.IndexOf('FirstLookSection')
+        (@($names | Where-Object { $_ -match '^FirstLook\d$' }) -join ',') | Should -Be 'FirstLook1,FirstLook2,FirstLook3,FirstLook4,FirstLook5'
+        & $module { $script:FirstLookCount } | Should -Be 5
+        $section = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'FirstLookSection' })[0]
+        @($section.SelectNodes('.//*[local-name()="TextBlock"]') | Where-Object { $_.GetAttribute('Text') -ceq 'Look at these first' }) | Should -HaveCount 1
+        foreach ($button in @($section.SelectNodes('.//*[local-name()="Button"]'))) {
+            $button.GetAttribute('AutomationProperties.Name') | Should -Be '{Binding AccessibleName}'
+        }
+        $code = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $code | Should -Match '(?s)foreach \(\$button in @\(Get-UiFirstLookButton\)\) \{\s+\$button\.Add_Click\(\{ try \{ Show-UiCheck -Id \(\[string\]\$args\[0\]\.DataContext\.Id\) \}'
+        # The sentence is shown only when there is no row.
+        $code | Should -Match '\$control\.ResultFirstLook\.Visibility = \$\(if \(\$firstLook -eq '''' -or \$firstRow\.Count -gt 0\) \{ ''Collapsed'' \} else \{ ''Visible'' \}\)'
         $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
         $text | Should -Match '\$firstLook = ConvertTo-UiShownText -Text \(Get-AttentionOrderText -Result \$state\.Result\)\s+\$control\.ResultFirstLook\.Text = \$firstLook'
     }
@@ -3495,8 +3776,13 @@ Describe 'App window: every word comes from the table of strings' {
         $tables.Keys.Count | Should -BeGreaterThan 1
         foreach ($code in $tables.Keys) {
             $table = $tables[$code]
+            # The sidebar and the buttons of the toolbar belong to the results screen.
+            $around = @()
+            if ($screenName -eq 'ResultPanel') {
+                $around = @(@($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Sidebar' })[0].SelectNodes('.//*')) + @(@($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })[0].SelectNodes('.//*'))
+            }
             $keys = @(
-                foreach ($element in @($screen.SelectNodes('.//*')) + @($message.SelectNodes('.//*'))) {
+                foreach ($element in @($screen.SelectNodes('.//*')) + @($message.SelectNodes('.//*')) + $around) {
                     $attributeNames = @('Content', 'Header')
                     if ($element.LocalName -eq 'AccessText') { $attributeNames = @('Text') }
                     foreach ($attributeName in $attributeNames) {
@@ -3683,7 +3969,8 @@ Describe 'App window: direction, and room for longer words' {
         # It is in the toolbar, which is above every screen, and nowhere else.
         $toolbar = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })[0]
         @($toolbar.SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'LanguageBox' }) | Should -HaveCount 1
-        @($rawElements | Where-Object { $_.LocalName -eq 'ComboBox' -and @($_.SelectNodes('ancestor::*[local-name()="ControlTemplate" or local-name()="Style"]')).Count -eq 0 }) | Should -HaveCount 1
+        # The only other pop-up button stands in for the sidebar of the results in a narrow window.
+        (@($rawElements | Where-Object { $_.LocalName -eq 'ComboBox' -and @($_.SelectNodes('ancestor::*[local-name()="ControlTemplate" or local-name()="Style"]')).Count -eq 0 } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'FilterBox,LanguageBox'
         @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -match '^(About)?Language(Picker|Panel|En|Fr|Ar)$' }) | Should -HaveCount 0
         # A screen reader hears what it is, and that a choice works at once. The same
         # sentence is the tip for a pointer.
@@ -3758,30 +4045,46 @@ Describe 'App window: direction, and room for longer words' {
         (& $module { ConvertTo-UiShownText -Text '' }) | Should -BeExactly ''
         (& $module { ConvertTo-UiShownText -Text $null }) | Should -BeExactly ''
     }
-    It 'moves to the next segment with the arrow that points the way the window runs' {
-        (& $module { Get-UiArrowStep -Key 'Right' -RightToLeft $false }) | Should -Be 1
-        (& $module { Get-UiArrowStep -Key 'Left' -RightToLeft $false }) | Should -Be -1
-        (& $module { Get-UiArrowStep -Key 'Right' -RightToLeft $true }) | Should -Be -1
-        (& $module { Get-UiArrowStep -Key 'Left' -RightToLeft $true }) | Should -Be 1
-        (& $module { Get-UiArrowStep -Key 'Down' -RightToLeft $true }) | Should -Be 1
-        (& $module { Get-UiArrowStep -Key 'Up' -RightToLeft $true }) | Should -Be -1
-        (& $module { Get-UiArrowStep -Key 'Tab' -RightToLeft $false }) | Should -Be 0
+    It 'leaves the arrow keys of the sidebar and of the list of checks to the lists themselves' {
+        # Both are lists that run down the window, so Up and Down mean the same in
+        # every direction of writing, and the code turns no arrow round.
+        foreach ($name in @('SidebarList', 'ResultList')) {
+            @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq $name })[0].LocalName | Should -Be 'ListBox'
+        }
+        $code = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $code | Should -Not -Match '(SidebarList|ResultList|FilterBox)\.Add_PreviewKeyDown'
+        @(& $module { Get-Command -Name 'Get-UiArrowStep', 'Select-UiTile', 'Get-UiTile' -ErrorAction SilentlyContinue }) | Should -HaveCount 0
+    }
+    It 'turns the way back and the arrow of a row round with the window, and no other icon' {
+        # The two arrows point along the way the window runs, so they follow the control
+        # they are in. Every other icon keeps the direction the Icon style gives it.
+        $turned = @($rawElements | Where-Object { $_.LocalName -eq 'Path' -and $_.GetAttribute('FlowDirection') -eq '{Binding FlowDirection, RelativeSource={RelativeSource TemplatedParent}}' })
+        (@($turned | ForEach-Object { $_.GetAttribute('Data') } | Sort-Object -Unique) -join ',') | Should -Be '{StaticResource Icon.Back},{StaticResource Icon.Disclosure}'
+        # The path of the results and the domain of the tenant keep their direction through
+        # the marks the code puts round them.
+        $code = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiLogic.ps1') -Raw -Encoding UTF8
+        $code | Should -Match '(?s)function Get-UiResultTenant \{.*?ConvertTo-NameValue -Text \$name.*?ConvertTo-LtrValue -Text \$domain'
     }
     It 'has no fixed width that cuts words short, and no status word that ends in dots' {
         $rawText | Should -Not -Match 'MinWidth" Value="208"'
         $rawText | Should -Not -Match '<ColumnDefinition Width="92"/>'
-        $tile = @($rawElements | Where-Object { $_.LocalName -eq 'Style' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq 'Tile' })[0]
-        $word = @($tile.SelectNodes('.//*[local-name()="TextBlock"]') | Where-Object { (Get-TestXamlName -Element $_) -eq 'Word' })[0]
+        # The word of a status wraps in the sidebar, which is where it is chosen.
+        $list = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'SidebarList' })[0]
+        $word = @($list.SelectNodes('.//*[local-name()="TextBlock"]') | Where-Object { (Get-TestXamlName -Element $_) -eq 'Word' })[0]
         $word.GetAttribute('TextWrapping') | Should -Be 'Wrap'
         $word.HasAttribute('TextTrimming') | Should -BeFalse
-        # Only the name of the tenant in the header may be cut short.
-        (@($rawElements | Where-Object { $_.HasAttribute('TextTrimming') } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'HeaderContext'
+        # Only three lines may be cut short: the tenant in the line of a narrow window, and
+        # the two lines of the toolbar, which repeat what the sidebar says in full and
+        # must leave room for the buttons beside them.
+        (@($rawElements | Where-Object { $_.HasAttribute('TextTrimming') } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'HeaderContext,ResultTitle,ResultCount'
     }
-    It 'lets the page of the results scroll when the words above the list leave it too little room' {
-        (& $module { Get-UiResultFit -Now 'Wide' -Body 245 -Viewport 586 -Extent 586 }) | Should -Be 'Wide'
-        (& $module { Get-UiResultFit -Now 'Wide' -Body 40 -Viewport 586 -Extent 586 }) | Should -Be 'Long'
-        (& $module { Get-UiResultFit -Now 'Long' -Body 420 -Viewport 586 -Extent 1000 }) | Should -Be 'Long'
-        (& $module { Get-UiResultFit -Now 'Long' -Body 420 -Viewport 700 -Extent 800 }) | Should -Be 'Wide'
+    It 'lets the list and the detail scroll by themselves, so that the results screen needs no page that scrolls' {
+        $panel = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'ResultPanel' })[0]
+        $panel.LocalName | Should -Be 'Grid'
+        (@($panel.SelectNodes('.//*[local-name()="ScrollViewer"]') | Where-Object { @($_.SelectNodes('ancestor::*[local-name()="ControlTemplate" or local-name()="Style"]')).Count -eq 0 } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'SummaryView,DetailScroll'
+        # The line at the foot is outside both, so it is always in view.
+        @($panel.SelectNodes('*') | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })[-1] | Should -Be 'PathBar'
+        @(& $module { Get-Command -Name 'Get-UiResultFit', 'Show-UiResultFit' -ErrorAction SilentlyContinue }) | Should -HaveCount 0
     }
     It 'keeps the start screen in one column that fits the smallest window, so that it needs no second arrangement' {
         $column = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'StartColumn' })[0]
@@ -3953,7 +4256,7 @@ Describe 'App window: the language changes at once, on every screen' {
                         $deadline = (Get-Date).AddSeconds(120)
                         while ($state.Screen -ne 'Result' -and $control.MessagePanel.Visibility -ne 'Visible' -and (Get-Date) -lt $deadline) { & $pump }
                         $out.Screen = [string]$state.Screen
-                        $control.TileFail.IsChecked = $true
+                        Select-UiFilter -Status Fail
                         $control.ResultList.SelectedIndex = 2
                         $out.ChosenId = [string]$control.ResultList.SelectedItem.Id
                         $out.SummaryEnglish = [string]$control.ResultSummary.Text
@@ -3961,12 +4264,13 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.RowsEnglish = [int]$control.ResultList.Items.Count
                         Show-UiLanguage -Language 'fr'
                         $out.ChosenIdOther = [string]$control.ResultList.SelectedItem.Id
-                        $out.TileOther = ($control.TileFail.IsChecked -eq $true)
+                        $out.TileOther = ("$($state.Filter),$($control.SidebarList.SelectedItem.Status),$($control.FilterBox.SelectedItem.Status)" -eq 'Fail,Fail,Fail')
+                        $out.TitleOther = "$($control.ResultTitle.Text) $($control.ResultCount.Text) $($control.TenantWhen.Text) $($control.DetailContext.Text) $($control.FilterBox.SelectedItem.Name)"
                         $out.RowsOther = [int]$control.ResultList.Items.Count
                         $out.SummaryOther = [string]$control.ResultSummary.Text
                         $out.DetailOther = [string]$control.DetailTitle.Text
                         $out.FindingOther = [string]$control.DetailText.Text
-                        $out.TileWordOther = [string]$control.TileFail.DataContext.StatusLabel
+                        $out.TileWordOther = [string]$control.SidebarList.SelectedItem.StatusLabel
                         $out.HeadingOther = [string]$control.HeaderContext.Text
                         $out.SavedOther = [string]$control.OutputPathText.Text
                         $out.RowUnmarked = (@($control.ResultList.Items | ForEach-Object { $_.ListTitle; $_.StatusLabel; $_.AccessibleName; $_.GroupHeading } | Where-Object { -not ([string]$_).Contains($open) }) -join ' | ')
@@ -4068,7 +4372,7 @@ Describe 'App window: the language changes at once, on every screen' {
         $languageRun.RunIndexAfter | Should -Be 2
         $languageRun.RunEnded | Should -BeTrue
     }
-    It 'puts open results into another language from their messages, and keeps the chosen tile and the chosen check' -Skip:$NoWpf {
+    It 'puts open results into another language from their messages, and keeps the chosen row of the sidebar and the chosen check' -Skip:$NoWpf {
         $languageRun.Screen | Should -Be 'Result'
         $languageRun.ChosenId | Should -Not -BeNullOrEmpty
         $languageRun.ChosenIdOther | Should -BeExactly $languageRun.ChosenId
@@ -4078,6 +4382,7 @@ Describe 'App window: the language changes at once, on every screen' {
         $languageRun.DetailOther.StartsWith($open) | Should -BeTrue
         $languageRun.FindingOther.Contains($open) | Should -BeTrue
         $languageRun.TileWordOther.StartsWith($open) | Should -BeTrue
+        @($languageRun.TitleOther.ToCharArray() | Where-Object { [string]$_ -eq $open }).Count | Should -BeGreaterThan 4
         $languageRun.HeadingOther.StartsWith($open) | Should -BeTrue
         $languageRun.SavedOther.StartsWith($open) | Should -BeTrue
         # And back again, word for word.
