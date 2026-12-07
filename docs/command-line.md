@@ -39,7 +39,7 @@ $document.results | Format-Table Number, Status, Title
 | `-DnsServer` | A DNS server to ask, in place of the one this computer uses. An IP address or a host name. Anything else is refused before sign-in. |
 | `-Html` | Also write `report.html`. |
 | `-Force` | Replace output files that already exist. A file that this run would not write, such as an older `report.html` when `-Html` is not given, is never replaced or removed: the run stops and asks for another folder. |
-| `-Language` | The language of the reports and of the words in `results.json`: `en`, `fr` or `ar`. Default `en`. French and Arabic have no file of strings yet, so both give English for now. The app window has its own choice of language and passes it to this parameter. The snapshot is the same in every language, so a saved snapshot can be evaluated again in another one. |
+| `-Language` | The language of the reports and of the words in `results.json`: `en`, `fr` or `ar`. Default `en`. Arabic has no file of strings yet, so `ar` gives English for now. The app window has its own choice of language and passes it to this parameter. The snapshot is the same in every language, so a saved snapshot can be evaluated again in another one. |
 | `-PassThru` | Return the results as objects. |
 | `-SignOut` | When the read ends, sign out of the Microsoft Graph and Exchange Online sessions that this run opened. A session that was open before is left alone. The app always does this. |
 

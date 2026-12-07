@@ -126,7 +126,7 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 
 ### Language
 
-The app and its reports are written in English. French and Arabic are prepared for and are not available yet: each appears once its file of strings has been added.
+The app and its reports are written in English and in French. The French text uses Microsoft's own French terms where Microsoft has one. It has not yet been reviewed by a second native reader, so please open an issue if a sentence reads badly or says something else than the English. Names that are read from the tenant, such as the name of a role or of a policy, are shown as Microsoft Graph gives them. Arabic is prepared for and is not available yet: it appears once its file of strings has been added.
 
 When more than one language is there, the start screen shows a small **Language** picker, with each language under its own name. Choosing one changes the whole window at once, and the next report is written in that language. The first time, the app starts in the display language of Windows when that is one of its languages, and in English otherwise. With one language to choose from, the picker is not shown.
 

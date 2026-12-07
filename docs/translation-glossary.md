@@ -2,7 +2,7 @@
 
 This page is for whoever writes or reviews a language file in `src/M365ChecklistReader/Data/Strings`. It says which words are fixed, which follow Microsoft, and which are ours. The French and Arabic forms of the terms are in [translation-glossary.json](translation-glossary.json), because this page, like every page here, is written in plain ASCII.
 
-No French or Arabic language file exists yet. Until one does, `-Language fr` and `-Language ar` give English, and the app window does not offer the language. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
+The French file, `fr.json`, is written. It has not yet been reviewed by a second native reader. No Arabic language file exists yet. Until one does, `-Language ar` gives English, and the app window does not offer Arabic. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
 
 ## How a language file works
 
@@ -65,7 +65,9 @@ They are written as in English, in Latin letters, in every language.
 
 Use the word that Microsoft uses in its own admin centres and on Microsoft Learn in that language, so that a reader finds the same word on the screen. Where the tool reads a name from the tenant, such as the name of a role, it shows what Microsoft Graph gave, which is English. Where the name stands in a sentence of the table, use Microsoft's translated name.
 
-The forms in the JSON file were written from memory of Microsoft's pages and have not been checked against a live admin centre. Each has `"checked": false`. Check each one in the Microsoft Entra admin centre and the Exchange admin centre set to that language, then set it to `true`.
+In the JSON file, `checked` says for each language whether a form was found on a Microsoft page. The French forms were looked up on Microsoft Learn in French in December 2026. Each one that was found has `"fr": true`, the page it was found on, and a note where Microsoft's pages do not agree with each other. Those pages are translated by machine in places: on one page a passkey has four French names. So a check in the Microsoft Entra admin centre, the Exchange admin centre and the Microsoft Defender portal set to French is still worth doing. The Arabic forms were written from memory and none is checked. Check each one in an admin centre set to Arabic, then set `"ar"` to `true`.
+
+Where the English of the tool uses a plain word in place of Microsoft's term, the French does the same, except for one: the English says 'multi-factor sign-in', and the French uses Microsoft's own term for multi-factor authentication, because that is the word on the screen.
 
 | English | Where Microsoft shows it |
 | --- | --- |
@@ -97,7 +99,7 @@ These are ours. They follow the wording of the Nexa Core Security website in eac
 
 | English | Note |
 | --- | --- |
-| Nexa Core Security | The site has a form of the name for French and for Arabic. In the footer of a report, use the form of the language. |
+| Nexa Core Security | The site has a form of the name for French and for Arabic. In the footer of a report, use the form of the language. `fr.json` keeps the English name for now, until the owner says which form the tool shows. |
 | check | One of the 24. Not 'test' and not 'control' in the sense of a rule. |
 | checklist | The 24 checks as a whole |
 | read (the read, to read a tenant) | The tool reads and changes nothing. Choose a word that cannot mean 'scan' or 'audit'. |
@@ -114,7 +116,7 @@ These are ours. They follow the wording of the Nexa Core Security website in eac
 ## Tone
 
 - Plain, short sentences. One fact in each.
-- French: address the reader as 'vous'. A non-breaking space is not needed before a colon in these files. Use a plain space. Use the straight apostrophe or the typographic one, but the same one throughout a file.
+- French: address the reader as 'vous'. Do not write a sentence that only fits a man or only a woman: say that the session is open, not that the reader is signed in. `fr.json` puts a no-break space, U+00A0, before a colon, a semicolon, a question mark and an exclamation mark, and inside the angle quotation marks, which it uses where the English has quotation marks. The reports and the app window show it, and the lines of evidence that end in a number are still read as such. It uses the straight apostrophe throughout. Use the straight apostrophe or the typographic one, but the same one throughout a file.
 - Arabic: Modern Standard Arabic, addressed to more than one reader, as the site does. No vowel marks. Latin letters for product names.
 - Say what was found and what to do. Do not say how serious it feels.
 
