@@ -15,15 +15,17 @@ There are two ways to use it. Both do the same work and write the same files.
 
 ## Use the app
 
-The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its header, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
+The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
 
 The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
 
 ![The start screen of the app, with a button to read a tenant and a button to open a saved snapshot](docs/images/app-start.png)
 
-![The results screen of the app, with a count for each status, the list of checks and the detail of one check](docs/images/app-results.png)
+![The summary of the results in the app, with the count for each status and the checks to look at first](docs/images/app-summary.png)
 
-![The top of the HTML report, with the facts of the read, the summary and what to look at first](docs/images/report-top.png)
+![The results screen of the app, with the sidebar, the list of checks and the detail of one check](docs/images/app-results.png)
+
+![The top of the HTML report, with the results in plain words, the facts of the read and the summary](docs/images/report-top.png)
 
 ### What you need
 
@@ -54,7 +56,7 @@ Choose these only if you downloaded the ZIP from this repository yourself. You w
 
 The launcher starts PowerShell for this one run. It does not change the script setting of your PC or of your account.
 
-Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed in its usual place, `C:\Program Files\PowerShell\7`, and the Microsoft Graph module is found there and not in Windows PowerShell. The launcher starts each program by its full path and does not search for one. The app says which one it runs in, under **Details** in the "A live tenant" row or in the set-up steps. Install the modules from that same PowerShell.
+Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is part of Windows. It uses PowerShell 7 only if PowerShell 7 is installed in its usual place, `C:\Program Files\PowerShell\7`, and the Microsoft Graph module is found there and not in Windows PowerShell. The launcher starts each program by its full path and does not search for one. The app says which one it runs in, under **Details** at the foot of the start screen, or in the set-up steps. Install the modules from that same PowerShell.
 
 ### Step 3. Before the first read
 
@@ -66,7 +68,7 @@ The app signs in through an application of Microsoft's own, "Microsoft Graph Com
 
 **Two ways to do it.**
 
-1. **At sign-in.** The administrator starts the app once, chooses **Read a tenant** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
+1. **At sign-in.** The administrator starts the app once, chooses **Read** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
 2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it.
 
 The admin center also has a button for this: **Entra ID**, **Enterprise apps**, the application "Microsoft Graph Command Line Tools", **Permissions**, **Grant admin consent**. We have not confirmed that this button approves these four permissions for that application, so we do not rely on it here. If you use it, check the list of permissions it shows before you accept.
@@ -79,27 +81,27 @@ None of this has been tried by us on a tenant where nothing was approved before.
 
 ### Step 4. Read a tenant, or open a saved snapshot
 
-The start screen has one group with two rows, "A live tenant" and "A saved snapshot". Each row ends with its button. Under the group are three short lines on what the app does with your data, one line about the first read of a tenant, then the folder the report is saved in, then **Options**. At the usual window size both buttons, the folder and Options are in view without scrolling.
+The start screen is one column. Its first group has two rows, "Read a tenant" and "Open a saved snapshot". Each row ends with its button: **Read** and **Open...**. Two short lines under the group say what the app does with your data, and that the first read of a tenant needs an administrator once. The second group holds the folder the report is saved in, and **Options**. The last line says whether this PC is ready to read a tenant. At the usual window size both buttons, the folder and Options are in view without scrolling.
 
-**Read a tenant** signs in and reads the settings. It takes a few minutes.
+**Read** signs in and reads the settings. It takes a few minutes.
 
-1. Look at the line in the "A live tenant" row. It says "Ready to read", or "Set-up needed".
-2. If set-up is needed, the screen shows "Set-up for reading a tenant", with the command to install each missing module and a **Copy** button beside it. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command and press Enter. PowerShell may ask to install the NuGet provider, and may say that the repository PSGallery is untrusted. Answer Yes to both: PSGallery is the PowerShell Gallery, where Microsoft publishes these modules. Then choose **Check again**. If only the Exchange Online module is missing, you can choose **Skip the mail checks** in place of installing it.
-3. Check "Where the report is saved". See [Where the report is saved](#where-the-report-is-saved).
-4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, ask the app to remember the tenant, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The line beside "Options" says which settings differ from the standard ones.
-5. Choose **Read a tenant**. If a box holds something that cannot be used, the app says so beside that box and reads nothing.
+1. Look at the line at the foot of the column. It says "Ready to read", or "Set-up needed".
+2. If set-up is needed, a group named "Set-up for reading a tenant" appears under the two buttons, with the command to install each missing module and a **Copy** button beside it. The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste the command and press Enter. PowerShell may ask to install the NuGet provider, and may say that the repository PSGallery is untrusted. Answer Yes to both: PSGallery is the PowerShell Gallery, where Microsoft publishes these modules. Then choose **Check Again**. If only the Exchange Online module is missing, you can choose **Skip the Mail Checks** in place of installing it.
+3. Check "Save the report in". See [Where the report is saved](#where-the-report-is-saved).
+4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, ask the app to remember the tenant, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The words at the end of the "Options" row say which settings differ from the standard ones.
+5. Choose **Read**. If a box holds something that cannot be used, the app says so under that box and reads nothing.
 6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. The app never sees, asks for or stores your password. There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. Both come before anything is read, so a sign-in that does not finish is known in the first minute.
-7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. If the sign-in to Exchange Online does not finish, a notice above the steps says so at once. You can let the read finish without the mail checks, or cancel and read again. **Cancel** stops the read. Once a sign-in has finished, the app asks first, so that a sign-in is not thrown away by one key. If a sign-in window is open, you must close that window yourself.
+7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. If the sign-in to Exchange Online does not finish, a notice above the steps says so at once. You can let the read finish without the mail checks, or cancel and read again. **Cancel** stops the read. Once a sign-in has finished, the app asks first, so that a sign-in is not thrown away by one key. The question offers **Keep Reading** and **Stop Read**, and Enter keeps reading. If a sign-in window is open, you must close that window yourself.
 8. If you close the app during a read, it asks first. If you choose to stop, it stops the read, signs out and closes.
 
-**Open a saved snapshot** works offline. Nobody signs in and nothing is read from a tenant. The file picker starts in the folder where your reports are kept and shows the snapshot files. Choose a `snapshot.json` file from an earlier output folder. A `results.json` file cannot be opened this way, and the app says so. The app evaluates the snapshot again with the version you have now and shows the results. It writes nothing. If you want a report of what you see, choose **Save a report** on the results screen. The report then goes to a new folder, which the screen names beside the button, and the earlier report is left as it was.
+**Open...** works offline. Nobody signs in and nothing is read from a tenant. The file picker starts in the folder where your reports are kept and shows the snapshot files. Choose a `snapshot.json` file from an earlier output folder. A `results.json` file cannot be opened this way, and the app says so. The app evaluates the snapshot again with the version you have now and shows the results. It writes nothing. If you want a report of what you see, choose **Save a Report...** on the results screen. The report then goes to a new folder, which the Summary names, and the earlier report is left as it was.
 
 ### Where the report is saved
 
 The app suggests a new dated folder each time, such as `Documents\M365 Checklist Reader\2026-12-02 1430`.
 
 - If your Documents folder is kept in OneDrive, the app does not use it. It suggests a folder in your user folder, such as `C:\Users\you\M365 Checklist Reader\2026-12-02 1430`, and says so. Files saved in OneDrive are copied to OneDrive, and the report holds details of the tenant.
-- **Change...** opens a folder picker. **Type a path** lets you type or paste a folder.
+- **Change...** opens a folder picker. You can also type or paste a folder into the box under it.
 - A folder you chose is kept. After a read, the app suggests a new dated folder beside the one you used, not the standard place.
 - If you choose a folder inside OneDrive yourself, the app warns you. It does not stop you.
 - If you type a folder on another computer, such as `\\server\share\Reports`, the app warns you in the same way. It does not stop you. A network drive with a letter, such as `Z:`, is not known to the app, so it gives no warning for one.
@@ -109,16 +111,17 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 
 ### Step 5. Look at the results
 
-- The sentence at the top sums up the results, worst first. For example: "9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check."
-- The line under it names the checks to look at first, in the same order as the report. For example: "Look at these first: checks 5, 1, 7, 16 and 2."
-- The filter under it is one bar with a segment for each status. Each segment shows how many checks have that status, as a large numeral with the shape and the name of the status. Choose a segment to show only those checks. **All** shows every check. A segment with no checks cannot be chosen. The chosen segment is raised, with a border and a bar under it.
+- The results open on **Summary**. The sentence at the top sums up the results, worst first. For example: "9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check."
+- Under it are the number of checks for each status, and "Look at these first": up to five checks, in the same order as the report. Choose one to open it.
+- The sidebar names the tenant and lists **Summary**, **All** and the six statuses, each with its number of checks. Choose a status to show only those checks. **All** shows every check. A status with no checks is dimmed. In a narrow window the sidebar becomes one line above the list, with the same choices in a pop-up button.
 - Each status is shown as words and a shape, not as a colour alone.
-- The list at the left shows the checks in groups A to D, each with the shape of its status first and the name of the status under its title. Choose a check to see what was found, the next step, what a person must still confirm, the evidence, how it is checked, the related CIS reference and any licence note. **Copy** copies the detail of that check as text. The status is worded as in the report, so a pass on a partly automated check reads "Pass: the part the tool can measure".
-- **Open the report** opens the HTML report in your browser. The report is a file on your PC. After **Open a saved snapshot** there is no report yet, and the button is **Save a report**.
-- **Open the folder** shows the files in File Explorer.
-- **Back to start**, at the top right, goes back to the start screen. The report stays saved, and what you chose on the start screen is kept, so you can read again without closing the app. A new folder is suggested for the next report.
+- The list shows the checks: under **All**, the ones to look at first and then the four parts of the checklist. Each check has the shape of its status, and its number and status under its title. Choose a check to see what was found, the next step, what a person must still confirm, the evidence, how it is checked, the related CIS reference and any licence note. **Copy**, in the toolbar, copies the detail of that check as text. The status is worded as in the report, so a pass on a partly automated check reads "Pass: the part the tool can measure".
+- **Open the Report**, in the toolbar, opens the HTML report in your browser. The report is a file on your PC. After **Open...** there is no report yet, and the button is **Save a Report...**.
+- **Open the Folder** shows the files in File Explorer.
+- **Start**, at the top of the sidebar, goes back to the start screen. The report stays saved, and what you chose on the start screen is kept, so you can read again without closing the app. A new folder is suggested for the next report.
+- The line at the foot of the window says where the results were saved, or which snapshot was opened.
 
-After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the results screen. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. The sign-in to Microsoft Graph is kept inside the app and is not saved for later. This is meant to leave other PowerShell windows signed in; it has not yet been confirmed with a live sign-in.
+After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the Summary. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. The sign-in to Microsoft Graph is kept inside the app and is not saved for later. This is meant to leave other PowerShell windows signed in; it has not yet been confirmed with a live sign-in.
 
 **The output holds details of the tenant.** Store it privately. See [Output and privacy](docs/output-and-privacy.md).
 
@@ -128,7 +131,7 @@ A passing report does not mean that a tenant is secure. See [Statuses](#statuses
 
 The app and its reports are written in English, in French and in Arabic. The French and the Arabic text use Microsoft's own terms in that language where Microsoft has one. Neither the French nor the Arabic has yet been reviewed by a second native reader, so please open an issue if a sentence reads badly or says something else than the English. Names that are read from the tenant, such as the name of a role or of a policy, are shown as Microsoft Graph gives them. In Arabic the window and the HTML report run right to left, and addresses, IDs and names of permissions stay left to right.
 
-When more than one language is there, the start screen shows a small **Language** picker, with each language under its own name. Choosing one changes the whole window at once, and the next report is written in that language. The same picker is in the About sheet, which opens from every screen with the information button at the top or with F1, so the language can be changed while results are open. A report that is already written, and a read that is already going, keep their language. The first time, the app starts in the display language of Windows when that is one of its languages, and in English otherwise. With one language to choose from, the picker is not shown.
+When more than one language is there, the toolbar has a **Language** pop-up button on every screen, with each language under its own name. Choosing one changes the whole window at once, results that are open included, and the next report is written in that language. A report that is already written, and a read that is already going, keep their language. While a message or the About sheet is open, the language cannot be changed. The first time, the app starts in the display language of Windows when that is one of its languages, and in English otherwise. With one language to choose from, the button is not shown.
 
 The choice is kept in one small file, `settings.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It holds the code of the language and nothing else. Delete the file to go back to the language of Windows. See [The language you chose](docs/output-and-privacy.md#the-language-you-chose).
 
@@ -137,12 +140,12 @@ On the command line, `-Language` chooses the language of the reports. See [the c
 ### Keyboard and display
 
 - Every control can be reached with the Tab key. Hold Alt to see the underlined letter of each button and box, then press that letter.
-- Enter starts **Read a tenant** on the start screen. During a read, Escape asks to stop it. If a message is open, Escape closes the message first, and the read carries on. Before any sign-in has finished there is nothing to lose, so Escape stops the read at once.
-- On the results screen, the access key of "Show checks by status" moves to the chosen segment of the filter.
-- F1, or the round **i** button at the top right, opens **About**. It names the app, its version, its owner, the copyright and the licence, and gives the web address of Nexa Core Security as text to read. The app opens nothing on the web. Escape or **Close** closes it. While it is open, the keys of the screen under it do nothing, and a read that is going carries on.
-- On the results screen, the segments of the status filter work as one group. Tab moves to the group, and the arrow keys move between the segments. In the list, the arrow keys move between the checks, and typing a number jumps to that check.
+- Enter starts **Read** on the start screen. During a read, Escape asks to stop it. If a message is open, Escape closes the message first, and the read carries on. Before any sign-in has finished there is nothing to lose, so Escape stops the read at once.
+- A message or a question is a sheet over the screen. Enter chooses its main button and Escape closes it. In the question about stopping a read, the main button is **Keep Reading**.
+- F1, or the round **i** button at the end of the toolbar, opens **About**. It names the app, its version, its owner, the copyright and the licence, and gives the web address of Nexa Core Security as text to read. The app opens nothing on the web. Escape or **Close** closes it. While it is open, the keys of the screen under it do nothing, and a read that is going carries on.
+- On the results screen, Tab moves between the sidebar, the toolbar, the list and the detail, and the access key of "Checks" moves to the sidebar. In the sidebar and in the list, the arrow keys move between the rows. In the list, typing a number jumps to that check.
 - When a message appears, the keyboard focus moves to it. When it is closed, the focus goes back.
-- The app has its own light colours. In a high-contrast theme it uses the colours of Windows in their place. It follows the display scaling of Windows. The window can be resized: in a narrow window, each button of the start screen goes under its words, and the list and the detail are placed one above the other. A control answers the pointer with a short fade, and a screen fades in. When Windows is set to show no animation, the app shows none. There is no dark theme yet. See [Limitations](docs/limitations.md#limitations) for what has not been tested yet.
+- The app has its own light colours. In a high-contrast theme it uses the colours of Windows in their place. It follows the display scaling of Windows. The window can be resized, down to 640 by 540: in a narrow window, the sidebar of the results becomes one line above the list. A control answers the pointer with a short fade, and a screen fades in. When Windows is set to show no animation, the app shows none. There is no dark theme yet. See [Limitations](docs/limitations.md#limitations) for what has not been tested yet.
 
 ### If the app does not start
 

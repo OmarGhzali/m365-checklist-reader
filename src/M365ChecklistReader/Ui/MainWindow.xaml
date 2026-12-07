@@ -11,7 +11,13 @@
         The window of the app. It is loaded at run time and holds no code.
         Made and owned by Nexa Core Security.
 
-        The design system is the set of named resources below. Use the names.
+        The design language. Keep to it when you change this file. The HTML report
+        follows the same language and takes its colours and shapes from the same
+        place, Private\Palette.ps1.
+
+        The look is quiet: a light window, white groups, hairlines, one accent and
+        plain type. The named resources below are the whole of it. Use the names,
+        and do not write a colour, a size of type or a corner beside them.
 
         Colour   Every colour is a named brush. The palette block is the one place in
                  this file where colour values are written. Get-UiPalette holds the same
@@ -24,10 +30,17 @@
                  Accent is the one main action of a view and a ticked switch. AccentText
                  is text that acts as a link. Status.* fills the shape of a status and
                  StatusText.* is the darker colour of its words.
-        Type     Font.Text for reading and Font.Display for titles. Sizes: 28 large
-                 title, 22 title, 13.5 headline and body, 12.5 subheadline, 11.5 footnote.
+                 Text has 4.5 to 1 on its surface. A shape, a border of a control and
+                 the focus ring have 3 to 1. Add each new pair to Get-UiPalettePair.
+        Type     Font.Text for reading and Font.Display for titles. Six styles and no
+                 other size: Text.LargeTitle 28 semibold, Text.Title 22 semibold,
+                 Text.Headline 13.5 semibold, Text.Body 13.5, Text.Sub 12.5 and
+                 Text.Foot 11.5, the last two in the Secondary colour.
         Space    A rhythm of 8, with 4 and 6 inside a control. A group has 14 at its
-                 sides. The start screen is one column, 520 wide.
+                 sides. The start screen and the running screen are one centred
+                 column. The results are three panes: a sidebar of 208, a list of 318
+                 and the detail in the rest. Under 820 wide the sidebar becomes one
+                 line above the list.
         Radius   Radius.Field 6 for a box, Radius.Control 7 for a button, Radius.Row 8
                  for a row or an icon tile, Radius.Group 10 for a group or a list,
                  Radius.Sheet 12 for a sheet.
@@ -52,6 +65,28 @@
                  FlowDirection="LeftToRight", so that a tick stays a tick. So do the
                  boxes for a path, an ID, a number or a command. The arrow of an
                  expander and the progress bar turn with the window.
+
+        The rules.
+         1. One filled button on a screen or a sheet: its main action. Every other
+            button is plain, or a link.
+         2. A group is white with one hairline and a corner of 10. No group stands
+            inside a group. Inside a group there are rows and hairlines only.
+         3. A status is its shape and its word, side by side. No frame, no tint and
+            no rounded label round them, and never the colour alone.
+         4. The accent is for the main action, the chosen check, a ticked switch, the
+            progress of a read, the focus ring and text that acts as a link. It is
+            never decoration.
+         5. One toolbar, on every screen, with the language and About at its far end.
+         6. An option is a row of a group: its words lead and its control is at the
+            far end. What explains a group is a footnote under it. A problem with a
+            value stands under its row.
+         7. A message or a question is a sheet over the screen: a shape, a short
+            title, one sentence, and the buttons at the far end with the default last.
+         8. The label of a button is a verb. It ends in three dots only when it opens
+            a dialog or asks for more.
+         9. A control that cannot be used says why, beside it or in its help text.
+        10. Nothing is cut off at 640 by 540, and no list scrolls inside a page that
+            scrolls.
     -->
     <Window.Resources>
         <!-- Palette: start -->

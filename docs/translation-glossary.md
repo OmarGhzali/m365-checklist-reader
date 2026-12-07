@@ -16,7 +16,7 @@ The French file, `fr.json`, and the Arabic file, `ar.json`, are written. Neither
 ## Adding a language file
 
 1. Copy `en.json` to `fr.json` or `ar.json`, in the same folder, and translate the text of each entry. Keep every ID as it is.
-2. Set `language.name` to the name of the language in its own words. The picker of the app window shows that name.
+2. Set `language.name` to the name of the language in its own words. The language pop-up button of the app window shows that name.
 3. Nothing else is needed. The app window offers a language as soon as its file is there, and `-Language` then gives it on the command line. For Arabic the window turns round to run right to left by itself.
 
 ## The words of the app window
@@ -127,4 +127,4 @@ These are ours. They follow the wording of the Nexa Core Security website in eac
 1. Run `tools/Invoke-LocalCheck.ps1`. The tests check that every place of every entry is kept and that plural forms are complete.
 2. Make both reports from `tests/fixtures/poor-tenant.json` with `-Language` set, and read them from top to bottom.
 3. For Arabic, open `report.html` in a browser and check that addresses, domain names and permission names read left to right.
-4. Start the app, choose the language in the picker and look at each screen at its smallest size: the start screen with Options open, a read in progress, the results and the About sheet. Nothing may be cut off, and each access key must work.
+4. Start the app, choose the language in the toolbar and look at each screen at its smallest size: the start screen with Options open, a read in progress, the results and the About sheet. Nothing may be cut off, and each access key must work.

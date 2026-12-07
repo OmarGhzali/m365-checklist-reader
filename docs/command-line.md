@@ -122,6 +122,6 @@ This parses every PowerShell file, runs PSScriptAnalyzer if it is installed, and
 - the collector, run against stand-ins that record every call;
 - signing out: only when the tool connected, and never when a session was open already;
 - the app window: its logic, the names that screen readers use, the contrast of every pair of colours it uses, access keys that are not used twice on a screen, and opening a saved snapshot through the window code;
-- the look of the app and of the report: the named fonts, corners and lengths of motion, no motion when Windows shows none, and the owner in the header, in About and at the foot of both reports.
+- the look of the app and of the report: the named fonts, corners and lengths of motion, no motion when Windows shows none, and the owner in the toolbar, in About and at the foot of both reports.
 
 [Back to the README](../README.md)

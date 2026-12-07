@@ -72,11 +72,11 @@ The app checks the file each time it reads it. A file that is not exactly what t
 
 ## The language you chose
 
-The app window has a language picker on the start screen and in the About sheet: English, French and Arabic. Until you choose a language there, nothing is kept.
+The app window has a language pop-up button in its toolbar: English, French and Arabic. Until you choose a language there, nothing is kept.
 
 - **What is kept:** the code of the language you chose, such as `fr`, and the number of the file format. Nothing about a tenant, an account or a report.
 - **Where:** one small file, `settings.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`, beside the remembered tenant and apart from it. Plain text, UTF-8 with no byte order mark.
-- **When:** only when you choose a language in the picker. Starting the app writes nothing.
+- **When:** only when you choose a language there. Starting the app writes nothing.
 - **How to remove it:** delete the file. The app then starts in the display language of Windows when that is one of its languages, and in English otherwise.
 
 The app checks the file each time it reads it. A file that is not exactly what the app writes is ignored as a whole. If the app cannot write to the folder, the choice lasts until the window is closed. The command line never reads or writes this file: there the language is `-Language`.

@@ -7,6 +7,21 @@ Where these notes point to a section of the README, that section may since have 
 
 No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. One of those reads was complete, with Exchange Online. The changes made after the latest read are listed first.
 
+### The window and the report in one design language
+
+Nothing here changes what the tool reads, how it signs in or what a check reports.
+
+- The app window was rebuilt on one set of named parts: a light window, white groups with one hairline and a corner of 10, one accent colour, six sizes of type, and a solid shape with a word for each status. The comment at the top of `MainWindow.xaml` lists the parts and ten rules, such as one filled button on a screen and no group inside a group.
+- One toolbar on every screen, with the language as a pop-up button and About at its far end. The header bar, the "Read-only" label and the two language pickers are gone.
+- Start screen: one centred column. The two actions are two rows of one group, the folder and Options are rows of a second group, and what explains a group is a footnote under it. A value that cannot be used is marked under its row, with no message.
+- Running screen: one column with a progress bar that has a length, the step in progress, the steps as a quiet list, and one Cancel button. The sign-in hint and a notice are groups.
+- Results screen: a sidebar with the tenant, Summary, All and the six statuses with their counts; the list of checks; the detail of one check. The results open on Summary, with the counts and up to five checks to look at first. In a window narrower than 820 the sidebar becomes one line with a pop-up button. The buttons for the report are in the toolbar, and the line at the foot says where the results are.
+- Messages and questions are sheets over the screen, as About is. The default button is at the far end. In the question about stopping a read, the default is to keep reading.
+- The HTML report takes its colours and its status shapes from the same place as the window, `Get-UiPalette` and `Get-UiShape`. The second palette and the older shapes are gone. A status is a solid shape beside its word, with no frame round them. A table inside a group has hairlines and no frame of its own, the counts stand side by side with no boxes, and a notice is marked by a shape before its first words in place of a coloured bar. On paper it is still black on white, and there a table keeps its frame.
+- The stored English output in `tests/baseline/en` was made again from the two fixtures, with the same helper that the test compares against, `Get-TestBaselineText`. `report.md` is the same byte for byte. In `report.html` the style sheet and the drawn shapes differ, and every word outside them is the same. In `app.txt` the two lines of each check that hold its shape differ, and nothing else.
+- The pictures in `docs/images` were drawn again from the window and from the report, with the example data. The folders they show are made up.
+- Not checked: a screen reader, real key presses, a dark high-contrast theme, and any display scaling other than 125%.
+
 ### After an independent review of the code
 
 A review of the code found places where a check could pass although the data it rests on was not read, or was read too kindly. A wrong pass is the worst thing this tool can say, so each of these now gives `NotAvailable`, `Manual` or `Warning`. README, "What a check needs before it can pass", lists the rules.
