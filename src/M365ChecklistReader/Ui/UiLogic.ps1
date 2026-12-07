@@ -1091,9 +1091,12 @@ function Get-UiSignedOutText {
 
 function Get-UiStepRow {
     # The steps of a run as the rows of the list on the running screen.
-    # Finished steps have a tick. The step in progress has an open ring, which turns
-    # when Windows allows animation. Steps to come are muted. A step that could not
-    # read everything, or that was passed over, says so.
+    # Each row has a solid shape of the window's own, in the manner of the shapes
+    # of a status: a disc with a tick for a finished step, a disc with an open ring
+    # for the step in progress, which turns when Windows allows animation, a ring
+    # for a step to come, a triangle for a step that could not read everything and
+    # a disc with a dash for a step that was passed over. Both of the last say so
+    # in words as well.
     param(
         [object[]]$Plan,
         [int]$CurrentIndex = -1,
@@ -1116,11 +1119,11 @@ function Get-UiStepRow {
         if ($state -eq 'NotRun' -and $noteText -eq '') { $noteText = Get-UiText -Id 'ui.step.notRead' }
 
         switch ($state) {
-            'Done' { $shape = 'tick' }
-            'Current' { $shape = 'arc' }
-            'Problem' { $shape = 'triangle' }
-            'NotRun' { $shape = 'dash' }
-            default { $shape = 'circle' }
+            'Done' { $shape = 'step.done' }
+            'Current' { $shape = 'step.current' }
+            'Problem' { $shape = 'step.problem' }
+            'NotRun' { $shape = 'step.notRun' }
+            default { $shape = 'step.pending' }
         }
         $said = Get-UiText -Id "ui.step.state.$state"
         $name = Get-UiText -Id 'ui.step.name' -Value ($index + 1), $steps.Count, $text, $said
@@ -1135,6 +1138,27 @@ function Get-UiStepRow {
             AccessibleName = $name.Trim()
         }
     }
+}
+
+function Get-UiRunFit {
+    # How the running screen is arranged for the room it has. 'Fit': the screen
+    # does not scroll, and the list of steps takes the room that is left and
+    # scrolls by itself. 'Page': too little room is left for the list, so the list
+    # is shown in full and the screen scrolls instead. Never both, so that no
+    # list scrolls inside a page that scrolls.
+    # -Viewport is the height the screen has. -Fixed is the height of everything
+    # on it apart from the list. -Least is the least height a list that scrolls
+    # must have: room for about four steps.
+    param(
+        [Parameter(Mandatory = $true)][double]$Viewport,
+        [Parameter(Mandatory = $true)][double]$Fixed,
+        [double]$Least = 132
+    )
+
+    if (($Viewport - $Fixed) -ge $Least) {
+        return 'Fit'
+    }
+    return 'Page'
 }
 
 function Test-UiSignInExpected {
@@ -1208,9 +1232,50 @@ function Get-UiKeyAction {
     return ''
 }
 
+function Get-UiMessageButton {
+    # The buttons of the sheet that shows a message, from its leading end to its
+    # trailing end. The last one is the default: it stands at the trailing edge,
+    # it is the filled one and Enter presses it. The safe choice stands before it.
+    # A plain message has one button, 'OK', which closes it.
+    # A message that offers a way forward has that as its default, with 'Cancel'
+    # before it, which closes the sheet and does nothing else.
+    # A question about stopping a read is the other way round: stopping throws
+    # the sign-in away, so the safe answer, to keep reading, is the default, and
+    # the answer that stops stands before it. It has no 'Cancel': Escape gives the
+    # safe answer.
+    # Name is 'Close' for the button that only closes the sheet, and the name of
+    # the action for the others.
+    param([string[]]$Action = @())
+
+    $names = @($Action | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $button = @()
+    if ($names -ccontains 'KeepReading') {
+        $button = @($names | Where-Object { $_ -cne 'KeepReading' }) + @('KeepReading')
+        $labels = @($button | ForEach-Object { Get-UiMessageAction -Name $_ })
+    }
+    elseif ($names.Count -gt 0) {
+        # The first action is the way forward. Any other stands before it.
+        $rest = @($names | Select-Object -Skip 1)
+        $button = @('Close') + $rest + @($names[0])
+        $labels = @(Get-UiText -Id 'ui.message.cancel') + @($rest | ForEach-Object { Get-UiMessageAction -Name $_ }) + @(Get-UiMessageAction -Name $names[0])
+    }
+    else {
+        $button = @('Close')
+        $labels = @(Get-UiText -Id 'ui.message.ok')
+    }
+    for ($index = 0; $index -lt $button.Count; $index++) {
+        [pscustomobject][ordered]@{
+            Name    = [string]$button[$index]
+            Label   = [string]$labels[$index]
+            Default = ($index -eq ($button.Count - 1))
+        }
+    }
+}
+
 function Get-UiQuestion {
     # A question the app asks during a read, with its two answers. The first
-    # answer stops the read, the second keeps reading.
+    # answer stops the read, the second keeps reading. See Get-UiMessageButton
+    # for which of the two is the default.
     param([Parameter(Mandatory = $true)][ValidateSet('CancelRead', 'CloseDuringRead')][string]$Kind)
 
     if ($Kind -eq 'CancelRead') {

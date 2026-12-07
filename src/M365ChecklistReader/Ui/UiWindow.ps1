@@ -254,6 +254,9 @@ function Show-UiTheme {
             $resource[$name] = $light[$name]
         }
     }
+    # The fill of the chosen row of the sidebar cannot be told from the sidebar in
+    # high-contrast mode, so the row gets an edge there. See MainWindow.xaml.
+    $resource['Edge.Chosen'] = $resource[$(if ($HighContrast) { 'Edge.HighContrast' } else { 'Edge.None' })]
     $state.HighContrast = $HighContrast
 }
 
@@ -276,6 +279,33 @@ function Show-UiLayout {
     if ([string]$control.Sidebar.Tag -ne [string]$layout.Result) {
         $control.Sidebar.Tag = [string]$layout.Result
     }
+    Show-UiRunFit
+}
+
+function Show-UiRunFit {
+    # Arranges the running screen for the room it has. See Get-UiRunFit. It is
+    # called when the size of the window changes and, during a run, with every
+    # tick of the timer, because a notice that opens or closes changes the room.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    if ([string]$state.Screen -ne 'Run' -or $control.RunPanel.Visibility -ne 'Visible') {
+        return
+    }
+    $viewport = [double]$control.RunPanel.ViewportHeight
+    if ($viewport -le 0) {
+        return
+    }
+    # Everything on the screen apart from the list, with the space round the list.
+    $fixed = [double]$control.RunColumn.ActualHeight - [double]$control.RunStepList.ActualHeight
+    $fit = Get-UiRunFit -Viewport $viewport -Fixed $fixed
+    if ([string]$control.RunColumn.Tag -ne $fit) {
+        $control.RunColumn.Tag = $fit
+        $state.Window.UpdateLayout()
+        # In a screen that fits, the list scrolls to the step in progress again.
+        if ($fit -eq 'Fit' -and $null -ne $state.Run) { Show-UiRunStep }
+    }
 }
 
 function Show-UiScreen {
@@ -294,11 +324,14 @@ function Show-UiScreen {
     # The sidebar belongs to the results. The toolbar shows what the screen needs.
     $control.Sidebar.Visibility = $(if ($Name -eq 'Result') { 'Visible' } else { 'Collapsed' })
     $control.Toolbar.Tag = $Name
-    # A message is as wide as the column of the screen it sits above.
-    $control.MessagePanel.MaxWidth = @{ Start = 520; Run = 760; Result = 100000 }[$Name]
 
     # A screen that has just been shown must be laid out before it can take the focus.
     $script:UiState.Window.UpdateLayout()
+    if ($Name -eq 'Run') { Show-UiRunFit }
+    # A sheet that is open keeps the focus. The screen gets it when the sheet closes.
+    if ($control.MessagePanel.Visibility -eq 'Visible' -or $control.AboutPanel.Visibility -eq 'Visible') {
+        return
+    }
     # On the results screen the focus starts on the summary, so that a screen reader
     # reads it. With a list of checks on screen it starts on the chosen check.
     # On the running screen the focus starts on the words of the step, not on
@@ -315,12 +348,33 @@ function Show-UiScreen {
     [void]$focus[$Name].Focus()
 }
 
-function Get-UiAboutCover {
-    # Everything the About sheet covers.
+function Get-UiMessageCover {
+    # Everything the sheet of a message covers: the screens, the toolbar and the sidebar.
     param()
 
     $control = $script:UiState.Control
-    return @($control.Sidebar, $control.Toolbar, $control.MessagePanel, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
+    return @($control.Sidebar, $control.Toolbar, $control.StartPanel, $control.RunPanel, $control.ResultPanel)
+}
+
+function Get-UiAboutCover {
+    # Everything the About sheet covers: what a message covers, and a message
+    # that is open, because the About sheet lies over that too.
+    param()
+
+    return @(Get-UiMessageCover) + @($script:UiState.Control.MessagePanel)
+}
+
+function Show-UiCover {
+    # Switches off what an open sheet covers, and switches it on again when no
+    # sheet covers it, so that no access key, Enter or Escape reaches a control
+    # that a sheet hides. Called whenever a sheet opens or closes.
+    param()
+
+    $control = $script:UiState.Control
+    $about = ($control.AboutPanel.Visibility -eq 'Visible')
+    $message = ($control.MessagePanel.Visibility -eq 'Visible')
+    foreach ($part in @(Get-UiMessageCover)) { $part.IsEnabled = (-not $about -and -not $message) }
+    $control.MessagePanel.IsEnabled = (-not $about)
 }
 
 function Show-UiAbout {
@@ -335,8 +389,8 @@ function Show-UiAbout {
         return
     }
     $state.AboutReturnFocus = [System.Windows.Input.Keyboard]::FocusedElement
-    foreach ($part in @(Get-UiAboutCover)) { $part.IsEnabled = $false }
     $control.AboutPanel.Visibility = 'Visible'
+    Show-UiCover
     $control.AboutScroll.ScrollToTop()
     $state.Window.UpdateLayout()
     # The focus starts on Close, which is what Enter and Space then press. A screen
@@ -358,12 +412,16 @@ function Hide-UiAbout {
     $control.AboutPanel.Visibility = 'Collapsed'
     # With the sheet closed, the button is named by the words on it again.
     [System.Windows.Automation.AutomationProperties]::SetName($control.AboutCloseButton, (Get-UiText -Id 'ui.about.close.name'))
-    foreach ($part in @(Get-UiAboutCover)) { $part.IsEnabled = $true }
+    Show-UiCover
     $back = $state.AboutReturnFocus
     $state.AboutReturnFocus = $null
     $usable = ($null -ne $back -and $null -ne $back.PSObject.Properties['IsVisible'] -and $back.IsVisible -and $back.IsEnabled)
     if ($usable) {
         [void]$back.Focus()
+    }
+    elseif ($control.MessagePanel.Visibility -eq 'Visible') {
+        # A message is open under the About sheet. The focus goes into its sheet.
+        [void](Get-UiMessageDefaultButton).Focus()
     }
     else {
         [void]$control.AboutButton.Focus()
@@ -666,13 +724,23 @@ function Select-UiSnapshotFile {
     }
 }
 
+function Get-UiMessageDefaultButton {
+    # The button of the open message that Enter presses: the one at the far edge.
+    param()
+
+    $control = $script:UiState.Control
+    foreach ($button in @($control.MessageAction1, $control.MessageAction2, $control.MessageCloseButton)) {
+        if ($button.Visibility -eq 'Visible' -and $button.IsDefault) { return $button }
+    }
+    return $control.MessageCloseButton
+}
+
 function Show-UiMessage {
-    # Shows a message above the current screen: what happened and what to do next.
-    # The keyboard focus goes to its title, and comes back when the message is closed.
-    param(
-        [Parameter(Mandatory = $true)]$Message,
-        [switch]$KeepFocus
-    )
+    # Shows a message or a question as a sheet over the window: what happened and
+    # what to do next. Everything under the sheet is switched off until it is
+    # closed. The keyboard focus goes to its default button, which reads out the
+    # title and the advice, and comes back when the sheet is closed.
+    param([Parameter(Mandatory = $true)]$Message)
 
     $state = $script:UiState
     $control = $state.Control
@@ -686,29 +754,57 @@ function Show-UiMessage {
     $control.MessageDetailExpander.IsExpanded = $false
     $control.MessageDetailExpander.Visibility = $(if ([string]::IsNullOrWhiteSpace([string]$Message.Detail)) { 'Collapsed' } else { 'Visible' })
 
+    # The buttons. In the window file they stand from the far edge inwards: the
+    # two for an action, then the one that only closes the sheet. So the default
+    # button of the message, the last one of Get-UiMessageButton, comes first.
     $action = @()
-    if ($null -ne $Message.PSObject.Properties['Action']) { $action = @(Get-ItemList $Message.Action) }
-    $button = @($control.MessageAction1, $control.MessageAction2)
-    for ($index = 0; $index -lt $button.Count; $index++) {
-        if ($index -lt $action.Count) {
-            $button[$index].Tag = [string]$action[$index]
-            $button[$index].Visibility = 'Visible'
-        }
-        else {
-            $button[$index].Tag = ''
-            $button[$index].Visibility = 'Collapsed'
-        }
+    if ($null -ne $Message.PSObject.Properties['Action']) { $action = @(Get-ItemList $Message.Action | ForEach-Object { [string]$_ }) }
+    $wanted = @(Get-UiMessageButton -Action $action)
+    $slot = @($control.MessageAction1, $control.MessageAction2)
+    $used = 0
+    $control.MessageCloseButton.Visibility = 'Collapsed'
+    $control.MessageCloseButton.IsDefault = $false
+    foreach ($button in $slot) {
+        $button.Tag = ''
+        $button.Visibility = 'Collapsed'
+        $button.IsDefault = $false
     }
-    $control.MessageActionPanel.Visibility = $(if ($action.Count -gt 0) { 'Visible' } else { 'Collapsed' })
+    for ($index = $wanted.Count - 1; $index -ge 0; $index--) {
+        $one = $wanted[$index]
+        $button = $control.MessageCloseButton
+        if ([string]$one.Name -ne 'Close') {
+            if ($used -ge $slot.Count) { continue }
+            $button = $slot[$used]
+            $used++
+            $button.Tag = [string]$one.Name
+        }
+        $button.Visibility = 'Visible'
+        $button.IsDefault = [bool]$one.Default
+        $button.Style = $state.Window.FindResource($(if ($one.Default) { 'Button.Prominent' } else { 'Button.Plain' }))
+    }
     Show-UiMessageText
 
+    $aboutOpen = ($control.AboutPanel.Visibility -eq 'Visible')
     if ($control.MessagePanel.Visibility -ne 'Visible') {
-        $state.ReturnFocus = [System.Windows.Input.Keyboard]::FocusedElement
+        if ($aboutOpen) {
+            # The About sheet lies over this one. When it closes, the focus comes here.
+            $state.ReturnFocus = $state.AboutReturnFocus
+            $state.AboutReturnFocus = Get-UiMessageDefaultButton
+        }
+        else {
+            $state.ReturnFocus = [System.Windows.Input.Keyboard]::FocusedElement
+        }
     }
     $control.MessagePanel.Visibility = 'Visible'
-    Send-UiLiveNote -Element $control.MessageTitle
-    if (-not $KeepFocus) {
-        [void]$control.MessageTitle.Focus()
+    Show-UiCover
+    $control.MessageScroll.ScrollToTop()
+    $state.Window.UpdateLayout()
+    if ($aboutOpen) {
+        # The focus cannot move under the About sheet, so the message is read out from its title.
+        Send-UiLiveNote -Element $control.MessageTitle
+    }
+    else {
+        [void](Get-UiMessageDefaultButton).Focus()
     }
 }
 
@@ -724,13 +820,25 @@ function Show-UiMessageText {
     }
     $control.MessageTitle.Text = [string]$message.Title
     $control.MessageAdvice.Text = [string]$message.Advice
-    foreach ($button in @($control.MessageAction1, $control.MessageAction2)) {
-        if ([string]$button.Tag -ne '') { $button.Content = Get-UiMessageAction -Name ([string]$button.Tag) }
+    $action = @()
+    if ($null -ne $message.PSObject.Properties['Action']) { $action = @(Get-ItemList $message.Action | ForEach-Object { [string]$_ }) }
+    $spoken = Get-UiText -Id 'text.thenNote' -Value ([string]$message.Title), ([string]$message.Advice)
+    foreach ($one in @(Get-UiMessageButton -Action $action)) {
+        $button = $control.MessageCloseButton
+        foreach ($candidate in @($control.MessageAction1, $control.MessageAction2)) {
+            if ([string]$one.Name -ne 'Close' -and [string]$candidate.Tag -eq [string]$one.Name) { $button = $candidate }
+        }
+        $button.Content = [string]$one.Label
+        # A screen reader reads the name of the control with the focus. The focus
+        # starts on the default button, so its name starts with the title and the
+        # advice. The other buttons are named by the words on them.
+        $name = [string]$one.Label
+        if ($one.Default) { $name = "$spoken $name" }
+        [System.Windows.Automation.AutomationProperties]::SetName($button, $name)
     }
-    # A screen reader reads the title and the advice together.
-    [System.Windows.Automation.AutomationProperties]::SetName($control.MessageTitle, (Get-UiText -Id 'text.thenNote' -Value ([string]$message.Title), ([string]$message.Advice)))
+    # The title is a live region: it reads the title and the advice together.
+    [System.Windows.Automation.AutomationProperties]::SetName($control.MessageTitle, $spoken)
 }
-
 function Send-UiLiveNote {
     # Tells a screen reader that the text of an element has changed.
     param([Parameter(Mandatory = $true)]$Element)
@@ -747,17 +855,24 @@ function Send-UiLiveNote {
 }
 
 function Hide-UiMessage {
-    # Closes the message. The focus goes back to where it was, or to the main
-    # control of the screen.
+    # Closes the sheet of a message, and switches on again what it covered. The
+    # focus goes back to where it was, or to the main control of the screen.
+    # With -KeepFocus the caller puts the focus somewhere itself.
     param([switch]$KeepFocus)
 
     $state = $script:UiState
     $control = $state.Control
     $wasOpen = ($control.MessagePanel.Visibility -eq 'Visible')
     $control.MessagePanel.Visibility = 'Collapsed'
+    Show-UiCover
     $state.Message = $null
     $back = $state.ReturnFocus
     $state.ReturnFocus = $null
+    if ($wasOpen -and $control.AboutPanel.Visibility -eq 'Visible') {
+        # The About sheet is open over the message. It gives the focus back later.
+        $state.AboutReturnFocus = $back
+        return
+    }
     if (-not $wasOpen -or $KeepFocus) {
         return
     }
@@ -797,12 +912,13 @@ function Invoke-UiMessageAction {
             [void]$control.ReadButton.Focus()
         }
         'StopAndClose' {
-            Hide-UiMessage -KeepFocus
+            Hide-UiMessage
             $script:UiState.CloseWhenStopped = $true
             Invoke-UiCancel
         }
         'StopRead' {
-            Hide-UiMessage -KeepFocus
+            # The focus goes back to the words of the step, which then say 'Stopping'.
+            Hide-UiMessage
             Invoke-UiCancel
         }
         'KeepReading' {
@@ -869,31 +985,30 @@ function Hide-UiFieldProblem {
     if ($null -ne $part) {
         $part.Problem.Visibility = 'Collapsed'
         $part.Problem.Text = ''
+        [System.Windows.Automation.AutomationProperties]::SetHelpText($part.Box, '')
     }
 }
 
 function Show-UiOptionProblem {
-    # Shows each problem next to its field, opens the part of the screen that holds
-    # the first one and puts the focus on it.
+    # Shows each problem under the row of its field, opens the part of the screen
+    # that holds the first one and puts the focus on that field.
     param([Parameter(Mandatory = $true)]$Option)
 
     $control = $script:UiState.Control
     $script:UiState.Issue = @(Get-ItemList $Option.Issue)
     $first = $null
-    $words = $null
     foreach ($issue in @(Get-ItemList $Option.Issue)) {
         $part = Get-UiFieldControl -Field ([string]$issue.Field)
         if ($null -eq $part) { continue }
         $part.Problem.Text = [string]$issue.Problem
         $part.Problem.Visibility = 'Visible'
+        # A screen reader reads the help text of a box when the focus comes to it.
+        [System.Windows.Automation.AutomationProperties]::SetHelpText($part.Box, [string]$issue.Problem)
         if ($part.InOptions) { $control.OptionsExpander.IsExpanded = $true }
         if ($null -eq $first) { $first = $part }
     }
-    # The first problem, as a message of the table where it is one.
-    $words = [string]$Option.Problem
-    $issues = @(Get-ItemList $Option.Issue)
-    if ($issues.Count -gt 0 -and $null -ne $issues[0].PSObject.Properties['Message']) { $words = $issues[0].Message }
-    Show-UiMessage -KeepFocus -Message (Get-UiNote -Level Warning -Title (Get-Message -Id 'ui.settings.title') -Advice @($words, (Get-Message -Id 'ui.settings.beside')))
+    # No sheet for this: the problem is said under the row of its field, the focus
+    # goes to the first such field, and a screen reader is told.
     if ($null -ne $first) {
         $script:UiState.Window.UpdateLayout()
         [void]$first.Box.Focus()
@@ -1456,6 +1571,7 @@ function Show-UiWord {
         $part = Get-UiFieldControl -Field ([string]$issue.Field)
         if ($null -eq $part -or $part.Problem.Visibility -ne 'Visible' -or $null -eq $issue.PSObject.Properties['Message']) { continue }
         $part.Problem.Text = ConvertTo-UiShownText -Text (ConvertTo-MessageText -Message $issue.Message)
+        [System.Windows.Automation.AutomationProperties]::SetHelpText($part.Box, [string]$part.Problem.Text)
     }
 
     # A read that is going, and results that are open.

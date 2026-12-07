@@ -114,6 +114,16 @@ function Get-ShapePath {
         'status.notAvailable' { return 'F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M4.4,7.15 L11.6,7.15 L11.6,8.85 L4.4,8.85 Z' }
         'status.error' { return 'F0 M5.1,1 L10.9,1 L15,5.1 L15,10.9 L10.9,15 L5.1,15 L1,10.9 L1,5.1 Z M7.2,4.2 L8.8,4.2 L8.8,9.2 L7.2,9.2 Z M7.2,10.5 L8.8,10.5 L8.8,12.1 L7.2,12.1 Z' }
         'status.info' { return 'F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M7.2,6.9 L8.8,6.9 L8.8,12 L7.2,12 Z M7.2,4 L8.8,4 L8.8,5.6 L7.2,5.6 Z' }
+        # The shapes of a step of a run in the app window, in the same manner. A
+        # finished step, a step with a note and a step that was passed over take
+        # the shapes of a pass, a warning and 'not available'. The step in progress
+        # is a disc with an open ring cut out of it, which can turn. A step that
+        # has not started is a ring.
+        'step.done' { return (Get-ShapePath -Name 'status.pass') }
+        'step.problem' { return (Get-ShapePath -Name 'status.warning') }
+        'step.notRun' { return (Get-ShapePath -Name 'status.notAvailable') }
+        'step.current' { return 'F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3 A5,5 0 1 1 3,8 L4.9,8 A3.1,3.1 0 1 0 8,4.9 Z' }
+        'step.pending' { return 'F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,1.8 A6.2,6.2 0 1 0 8,14.2 A6.2,6.2 0 1 0 8,1.8 Z' }
         default { throw "Unknown shape '$Name'." }
     }
 }

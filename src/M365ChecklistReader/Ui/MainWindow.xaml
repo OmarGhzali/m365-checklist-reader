@@ -55,6 +55,12 @@
     -->
     <Window.Resources>
         <!-- Palette: start -->
+        <!-- The edge of the chosen row of the sidebar. In the light theme the row is told by
+             its fill and there is no edge. In high-contrast mode every surface has the
+             one window colour, so the code puts Edge.HighContrast in Edge.Chosen. -->
+        <Thickness x:Key="Edge.None">0</Thickness>
+        <Thickness x:Key="Edge.HighContrast">2</Thickness>
+        <Thickness x:Key="Edge.Chosen">0</Thickness>
         <SolidColorBrush x:Key="Brush.Window" Color="#F5F5F7"/>
         <SolidColorBrush x:Key="Brush.Content" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="Brush.Sidebar" Color="#EDEDF0"/>
@@ -1089,7 +1095,10 @@
         </Style>
 
         <!-- The progress bar: a sunken track and a fill in the accent. The border of the track has
-             the contrast of a control border, so that the whole length of the bar can be seen. -->
+             the contrast of a control border, so that the whole length of the bar can be seen.
+             The fill grows the way the window runs. When the number of steps is not known
+             the bar shows no length: the whole track is filled, more faintly. The code
+             sets Tag to Pulse when Windows allows animation, and that fill then breathes. -->
         <Style TargetType="ProgressBar">
             <Setter Property="Height" Value="6"/>
             <Setter Property="Template">
@@ -1100,7 +1109,25 @@
                                     BorderBrush="{DynamicResource Brush.ControlBorder}" BorderThickness="1"/>
                             <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left"
                                     Background="{DynamicResource Brush.Accent}"/>
+                            <Border x:Name="Unknown" CornerRadius="3" Opacity="0.45" Visibility="Collapsed"
+                                    Background="{DynamicResource Brush.Accent}"/>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsIndeterminate" Value="True">
+                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="Unknown" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Pulse">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Unknown" Storyboard.TargetProperty="Opacity"
+                                                             From="0.45" To="0.9" Duration="0:0:1.2" AutoReverse="True" RepeatBehavior="Forever"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -1244,7 +1271,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Grid>
-                            <Border x:Name="Back" CornerRadius="{StaticResource Radius.Field}" Background="Transparent"/>
+                            <Border x:Name="Back" CornerRadius="{StaticResource Radius.Field}" Background="Transparent" BorderBrush="{DynamicResource Brush.Label}" BorderThickness="0"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -1253,6 +1280,7 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Back" Property="Background" Value="{DynamicResource Brush.RowSelected}"/>
+                                <Setter TargetName="Back" Property="BorderThickness" Value="{DynamicResource Edge.Chosen}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -1404,13 +1432,13 @@
     <Grid>
         <!-- The first column is the sidebar of the results. On the other screens it is not
              shown and takes no room. The rows: the toolbar, the line that stands in for the
-             sidebar in a narrow window, a message, and the screen. -->
+             sidebar in a narrow window, and the screen. A message and the About sheet
+             lie over all three. -->
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -1426,7 +1454,7 @@
                 <Style TargetType="Border">
                     <Setter Property="Grid.Column" Value="0"/>
                     <Setter Property="Grid.Row" Value="0"/>
-                    <Setter Property="Grid.RowSpan" Value="4"/>
+                    <Setter Property="Grid.RowSpan" Value="3"/>
                     <Setter Property="Width" Value="208"/>
                     <Setter Property="BorderThickness" Value="0,0,1,0"/>
                     <Setter Property="Background" Value="{DynamicResource Brush.Sidebar}"/>
@@ -1674,53 +1702,9 @@
                 </Button>
             </Grid>
         </Border>
-        <!-- A message: what happened and what to do next. It sits above the current screen. -->
-        <Border x:Name="MessagePanel" Grid.Row="2" Grid.Column="1" Style="{StaticResource Group}" Visibility="Collapsed" Margin="24,2,24,8">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Path x:Name="MessageShape" Grid.Column="0" Width="16" Height="16" Stretch="None" VerticalAlignment="Top" Margin="14,13,0,0" Data="{Binding Shape}" FlowDirection="LeftToRight">
-                    <Path.Style>
-                        <Style TargetType="Path">
-                            <Setter Property="Fill" Value="{DynamicResource Brush.Status.Error}"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Level}" Value="Warning">
-                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Warning}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Level}" Value="Info">
-                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Manual}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Path.Style>
-                </Path>
-                <StackPanel Grid.Column="1" Margin="10,11,8,12">
-                    <TextBlock x:Name="MessageTitle" Style="{StaticResource Text.Headline}" Focusable="True"
-                               FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.LiveSetting="Assertive"/>
-                    <TextBlock x:Name="MessageAdvice" Style="{StaticResource Text.Body}" Margin="0,3,0,0"/>
-                    <WrapPanel x:Name="MessageActionPanel" Margin="0,10,0,0">
-                        <Button x:Name="MessageAction1" Margin="0,0,8,4" Visibility="Collapsed" Content="{DynamicResource ui.message.action}"/>
-                        <Button x:Name="MessageAction2" Margin="0,0,8,4" Visibility="Collapsed" Content="{DynamicResource ui.message.action}"/>
-                    </WrapPanel>
-                    <Expander x:Name="MessageDetailExpander" Margin="-3,4,0,-4" Header="{DynamicResource ui.message.details}" AutomationProperties.Name="{DynamicResource ui.message.details}">
-                        <TextBox x:Name="MessageDetailText" Style="{StaticResource TextBox.Plain}" Margin="22,0,0,4" MaxHeight="96" FlowDirection="LeftToRight"
-                                 FontFamily="{StaticResource Font.Mono}" FontSize="12.5" VerticalScrollBarVisibility="Auto"
-                                 AutomationProperties.Name="{DynamicResource ui.message.details}"/>
-                    </Expander>
-                </StackPanel>
-                <Button x:Name="MessageCloseButton" Grid.Column="2" Style="{StaticResource Button.Icon}" VerticalAlignment="Top" Margin="0,7,7,0"
-                        AutomationProperties.Name="{DynamicResource ui.message.close}" ToolTip="{DynamicResource ui.message.close}">
-                    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                </Button>
-            </Grid>
-        </Border>
 
         <!-- Start screen: one centred column. -->
-        <ScrollViewer x:Name="StartPanel" Grid.Row="3" Grid.Column="1" Style="{StaticResource Screen}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="StartPanel" Grid.Row="2" Grid.Column="1" Style="{StaticResource Screen}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel x:Name="StartColumn" Margin="24,8,24,24" MaxWidth="520">
                 <!-- The app, named once: its mark on a tile, its name and what it does. -->
                 <Border Width="68" Height="68" CornerRadius="16" HorizontalAlignment="Center" Background="{DynamicResource Brush.Content}">
@@ -2065,24 +2049,23 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Running screen -->
-        <ScrollViewer x:Name="RunPanel" Grid.Row="3" Grid.Column="1" Style="{StaticResource Screen}" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <!-- The grid is as tall as the window allows, and never so short that the list of
-                 steps has no room. What stands above the list changes, so the least height does too. -->
-            <Grid MaxWidth="808" Height="{Binding ViewportHeight, ElementName=RunPanel}">
+        <!-- Running screen: one centred column, as on the start screen. What is being done and
+             one line about it, the bar, the count of steps and the time as quiet text, the
+             step in progress, and Cancel, the one button. Then, when there is one, the hint
+             about the sign-in window and a notice, each as a group. Then the steps.
+             Tag of the column says how the screen is arranged, and the code sets it from
+             the room there is. Fit: the screen does not scroll, and the list of steps takes
+             the room that is left and scrolls by itself. Page: too little room is left for
+             the list, so the list is shown in full and the screen scrolls. Never both. -->
+        <ScrollViewer x:Name="RunPanel" Grid.Row="2" Grid.Column="1" Style="{StaticResource Screen}" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="RunColumn" MaxWidth="568" Tag="Fit">
                 <Grid.Style>
                     <Style TargetType="Grid">
-                        <Setter Property="MinHeight" Value="480"/>
+                        <Setter Property="Height" Value="{Binding ViewportHeight, ElementName=RunPanel}"/>
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Visibility, ElementName=SignInCard}" Value="Visible">
-                                <Setter Property="MinHeight" Value="560"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Visibility, ElementName=RunNotice}" Value="Visible">
-                                <Setter Property="MinHeight" Value="600"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsExpanded, ElementName=RunNoticeMore}" Value="True">
-                                <Setter Property="MinHeight" Value="760"/>
-                            </DataTrigger>
+                            <Trigger Property="Tag" Value="Page">
+                                <Setter Property="Height" Value="Auto"/>
+                            </Trigger>
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
@@ -2090,12 +2073,36 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Margin="24,8,24,0">
-                    <TextBlock x:Name="RunTitle" Style="{StaticResource Text.Title}" Text="{DynamicResource ui.run.title.Read}"/>
-                    <TextBlock x:Name="RunHelp" Style="{StaticResource Text.Body}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.Secondary}"/>
+                <StackPanel Grid.Row="0" Margin="24,20,24,0">
+                    <TextBlock x:Name="RunTitle" Style="{StaticResource Text.Title}" TextAlignment="Center" Text="{DynamicResource ui.run.title.Read}"/>
+                    <TextBlock x:Name="RunHelp" Style="{StaticResource Text.Body}" TextAlignment="Center" Margin="0,5,0,0" Foreground="{DynamicResource Brush.Secondary}"/>
+
+                    <ProgressBar x:Name="RunProgress" Margin="0,22,0,0" Minimum="0" Maximum="1" Value="0"
+                                 AutomationProperties.Name="{DynamicResource ui.run.progress.name}"/>
+                    <Grid Margin="0,7,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RunStepCount" Grid.Column="0" Style="{StaticResource Text.Foot}"/>
+                        <TextBlock x:Name="RunElapsedText" Grid.Column="1" Style="{StaticResource Text.Foot}" Margin="12,0,0,0"/>
+                    </Grid>
+                    <!-- The focus starts here, not on Cancel, so that Enter or Space cannot stop a read by accident. -->
+                    <TextBlock x:Name="RunStepText" Style="{StaticResource Text.Body}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"
+                               Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"/>
+                    <!-- The one button of the screen, at the far end. It is plain: Enter does not press it. -->
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CancelNote" Grid.Column="0" Style="{StaticResource Text.Foot}" VerticalAlignment="Center"
+                                   Text="{DynamicResource ui.run.cancelNote.Read}"/>
+                        <Button x:Name="CancelButton" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Content="{DynamicResource ui.run.cancel}"/>
+                    </Grid>
 
                     <!-- Shown while a sign-in is expected. -->
-                    <Border x:Name="SignInCard" Style="{StaticResource Group}" Padding="{StaticResource Space.Row}" Margin="0,16,0,0">
+                    <Border x:Name="SignInCard" Style="{StaticResource Group}" Padding="{StaticResource Space.Row}" Margin="0,18,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -2104,16 +2111,17 @@
                             <Path Grid.Column="0" Style="{StaticResource Shape}" Margin="0,1,10,0" Data="{StaticResource Glyph.Info}"
                                   Fill="{DynamicResource Brush.Status.Manual}"/>
                             <StackPanel Grid.Column="1">
-                                <TextBlock x:Name="SignInCardText" Style="{StaticResource Text.Headline}"
+                                <TextBlock Style="{StaticResource Text.Headline}" Text="{DynamicResource ui.run.signIn.title}"/>
+                                <TextBlock x:Name="SignInCardText" Style="{StaticResource Text.Body}" Margin="0,3,0,0"
                                            Text="{DynamicResource ui.run.signIn.one}"/>
-                                <TextBlock Style="{StaticResource Text.Sub}" Margin="0,3,0,0"
+                                <TextBlock Style="{StaticResource Text.Sub}" Margin="0,4,0,0"
                                            Text="{DynamicResource ui.run.signIn.note}"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
                     <!-- Something the person should know at once. It stays until the run ends. -->
-                    <Border x:Name="RunNotice" Style="{StaticResource Group}" Padding="{StaticResource Space.Row}" Visibility="Collapsed" Margin="0,16,0,0">
+                    <Border x:Name="RunNotice" Style="{StaticResource Group}" Padding="{StaticResource Space.Row}" Visibility="Collapsed" Margin="0,18,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -2131,37 +2139,54 @@
                         </Grid>
                     </Border>
 
-                    <Border Style="{StaticResource Group}" Padding="14,12,14,14" Margin="0,16,0,0">
-                        <StackPanel>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="RunStepCount" Grid.Column="0" Style="{StaticResource Text.Sub}"/>
-                                <TextBlock x:Name="RunElapsedText" Grid.Column="1" Style="{StaticResource Text.Sub}" Margin="12,0,0,0"/>
-                            </Grid>
-                            <!-- The focus starts here, not on Cancel, so that Enter or Space cannot stop a read by accident. -->
-                            <TextBlock x:Name="RunStepText" Style="{StaticResource Text.Headline}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"
-                                       Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"/>
-                            <ProgressBar x:Name="RunProgress" Margin="0,12,0,0" Minimum="0" Maximum="1" Value="0"
-                                         AutomationProperties.Name="{DynamicResource ui.run.progress.name}"/>
-                            <Grid Margin="0,14,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="CancelButton" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Top" Content="{DynamicResource ui.run.cancel}"/>
-                                <TextBlock x:Name="CancelNote" Grid.Column="1" Style="{StaticResource Text.Sub}" VerticalAlignment="Center"
-                                           Text="{DynamicResource ui.run.cancelNote.Read}"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <Label x:Name="RunStepListLabel" Style="{StaticResource SectionLabel}" Padding="4,18,0,6" Target="{Binding ElementName=RunStepList}" Content="{DynamicResource ui.run.steps}"/>
+                    <Label x:Name="RunStepListLabel" Style="{StaticResource SectionLabel}" Padding="14,20,14,6" Target="{Binding ElementName=RunStepList}" Content="{DynamicResource ui.run.steps}"/>
                 </StackPanel>
-                <!-- The list takes the room that is left, and scrolls to the step in progress. -->
-                <ListBox x:Name="RunStepList" Grid.Row="1" Margin="24,0,24,24" MinHeight="132" ItemContainerStyle="{StaticResource StepRow}">
+                <!-- The steps, as a quiet list. In a screen that fits it takes the room that is left
+                     and scrolls to the step in progress. In a long screen it has no scrolling of
+                     its own. -->
+                <ListBox x:Name="RunStepList" Grid.Row="1" Margin="24,0,24,24" ItemContainerStyle="{StaticResource StepRow}">
+                    <ListBox.Style>
+                        <Style TargetType="ListBox">
+                            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+                            <Setter Property="Background" Value="{DynamicResource Brush.Content}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.Label}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Separator}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+                            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBox">
+                                        <Border CornerRadius="{StaticResource Radius.Group}" SnapsToDevicePixels="True"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}">
+                                            <ScrollViewer Focusable="False" Padding="2,5,2,5">
+                                                <ItemsPresenter/>
+                                            </ScrollViewer>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=RunColumn}" Value="Page">
+                                    <Setter Property="VerticalAlignment" Value="Top"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBox">
+                                                <Border CornerRadius="{StaticResource Radius.Group}" SnapsToDevicePixels="True"
+                                                        Background="{TemplateBinding Background}"
+                                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}">
+                                                    <ItemsPresenter Margin="2,5,2,5"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.Style>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
@@ -2169,14 +2194,15 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Path x:Name="StepShape" Grid.Column="0" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Top" Margin="0,3,10,0"
-                                      RenderTransformOrigin="0.5,0.5" Data="{Binding Shape}" Fill="{DynamicResource Brush.Label}" FlowDirection="LeftToRight">
+                                <!-- The shape of the step: solid, with its sign cut out, as for a status. -->
+                                <Path x:Name="StepShape" Grid.Column="0" Width="16" Height="16" Stretch="None" VerticalAlignment="Top" Margin="0,2,10,0"
+                                      RenderTransformOrigin="0.5,0.5" Data="{Binding Shape}" Fill="{DynamicResource Brush.Secondary}" FlowDirection="LeftToRight">
                                     <Path.RenderTransform>
                                         <RotateTransform Angle="0"/>
                                     </Path.RenderTransform>
                                 </Path>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock x:Name="StepText" Text="{Binding Text}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="StepText" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="19"/>
                                     <TextBlock x:Name="StepNote" Style="{StaticResource Text.Sub}" Text="{Binding Note}"/>
                                 </StackPanel>
                             </Grid>
@@ -2189,11 +2215,11 @@
                                     <Setter TargetName="StepText" Property="FontWeight" Value="SemiBold"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding State}" Value="Pending">
-                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.Secondary}"/>
+                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.Status.NotAvailable}"/>
                                     <Setter TargetName="StepText" Property="Foreground" Value="{DynamicResource Brush.Secondary}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding State}" Value="NotRun">
-                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.Secondary}"/>
+                                    <Setter TargetName="StepShape" Property="Fill" Value="{DynamicResource Brush.Status.NotAvailable}"/>
                                     <Setter TargetName="StepText" Property="Foreground" Value="{DynamicResource Brush.Secondary}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding State}" Value="Problem">
@@ -2221,7 +2247,7 @@
              summary, the list of checks with the detail of one check, or one sentence when
              no check has the chosen status. Under them, one line says where the results
              are. The list and the detail scroll by themselves. The screen does not. -->
-        <Grid x:Name="ResultPanel" Grid.Row="3" Grid.Column="1" Style="{StaticResource Screen.Panes}" Visibility="Collapsed"
+        <Grid x:Name="ResultPanel" Grid.Row="2" Grid.Column="1" Style="{StaticResource Screen.Panes}" Visibility="Collapsed"
               Background="{DynamicResource Brush.Content}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -2420,9 +2446,91 @@
                 </DockPanel>
             </Border>
         </Grid>
+        <!-- A message or a question: a sheet over the window, on a scrim, in the manner of the
+             About sheet. A shape that says what kind it is, a short title, what to do next,
+             the technical details behind an arrow where there are any, and the buttons at
+             the far end. While it is open the code switches off everything under it.
+             The last button is the default: it stands at the far edge and Enter presses
+             it. The safe choice stands before it. Escape closes the sheet, which for a
+             question is the safe answer. A long message scrolls inside the sheet, and
+             the buttons stay in view. -->
+        <Grid x:Name="MessagePanel" Grid.Row="0" Grid.RowSpan="3" Grid.ColumnSpan="2" Style="{StaticResource Sheet}" Visibility="Collapsed"
+              KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+            <Border Style="{StaticResource Scrim}"/>
+            <Grid MinWidth="320" MaxWidth="468" Margin="24,16,24,16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Style="{StaticResource SheetShadow}"/>
+                <Border Style="{StaticResource SheetSurface}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="MessageScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <Grid Margin="20,20,20,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <!-- Not by colour alone: each kind of message has a shape of its own. -->
+                                <Path x:Name="MessageShape" Grid.Column="0" Width="28" Height="28" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,14,0" Data="{Binding Shape}" FlowDirection="LeftToRight">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Status.Error}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Warning}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Level}" Value="Info">
+                                                    <Setter Property="Fill" Value="{DynamicResource Brush.Status.Manual}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <StackPanel Grid.Column="1">
+                                    <!-- The title takes no focus. The focus starts on the default button, and the
+                                         code gives that button the title and the advice to read out. A message
+                                         that arrives while the About sheet is open is read out from here. -->
+                                    <TextBlock x:Name="MessageTitle" Style="{StaticResource Text.Headline}" FontSize="15" LineHeight="20" Margin="0,3,0,0"
+                                               AutomationProperties.LiveSetting="Assertive"/>
+                                    <TextBlock x:Name="MessageAdvice" Style="{StaticResource Text.Body}" Margin="0,6,0,0"/>
+                                    <Expander x:Name="MessageDetailExpander" Margin="-3,8,0,0" Header="{DynamicResource ui.message.details}" AutomationProperties.Name="{DynamicResource ui.message.details}">
+                                        <TextBox x:Name="MessageDetailText" Style="{StaticResource TextBox.Plain}" Margin="5,0,0,4" FlowDirection="LeftToRight"
+                                                 FontFamily="{StaticResource Font.Mono}" FontSize="12.5"
+                                                 AutomationProperties.Name="{DynamicResource ui.message.details}"/>
+                                    </Expander>
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
+                        <!-- The buttons run from the far edge inwards, and a row that is too long for the
+                             sheet breaks to a second line that also starts at the far edge. So the
+                             panel runs against the window, and each button runs with it again. The
+                             first one here is the default, the last one only closes the sheet. -->
+                        <WrapPanel x:Name="MessageActionPanel" Grid.Row="1" Margin="12,14,20,10">
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Setter Property="FlowDirection" Value="RightToLeft"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding FlowDirection, ElementName=MessagePanel}" Value="RightToLeft">
+                                            <Setter Property="FlowDirection" Value="LeftToRight"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <Button x:Name="MessageAction1" Margin="0,0,8,8" Visibility="Collapsed" Content="{DynamicResource ui.message.action}"
+                                    FlowDirection="{Binding FlowDirection, ElementName=MessagePanel}"/>
+                            <Button x:Name="MessageAction2" Margin="0,0,8,8" Visibility="Collapsed" Content="{DynamicResource ui.message.action}"
+                                    FlowDirection="{Binding FlowDirection, ElementName=MessagePanel}"/>
+                            <Button x:Name="MessageCloseButton" Margin="0,0,8,8" Content="{DynamicResource ui.message.ok}"
+                                    FlowDirection="{Binding FlowDirection, ElementName=MessagePanel}"/>
+                        </WrapPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
         <!-- About: whose app this is. A sheet over the window, on a scrim. While it is open the
              code switches off everything under it, so that no key reaches a control it hides. -->
-        <Grid x:Name="AboutPanel" Grid.Row="0" Grid.RowSpan="4" Grid.ColumnSpan="2" Style="{StaticResource Sheet}" Visibility="Collapsed"
+        <Grid x:Name="AboutPanel" Grid.Row="0" Grid.RowSpan="3" Grid.ColumnSpan="2" Style="{StaticResource Sheet}" Visibility="Collapsed"
               KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
             <Border Style="{StaticResource Scrim}"/>
             <Grid MaxWidth="400" Margin="24,16,24,16" HorizontalAlignment="Center" VerticalAlignment="Center">

@@ -302,7 +302,7 @@ Describe 'App window: layout' {
         # Wide: the first column, the full height. Compact: one row under the toolbar.
         $setters = @($sidebar.SelectNodes('*[local-name()="Border.Style"]/*[local-name()="Style"]/*[local-name()="Setter"]') | ForEach-Object { "$($_.GetAttribute('Property'))=$($_.GetAttribute('Value'))" })
         $setters | Should -Contain 'Grid.Column=0'
-        $setters | Should -Contain 'Grid.RowSpan=4'
+        $setters | Should -Contain 'Grid.RowSpan=3'
         $setters | Should -Contain 'Width=208'
         $compact = @($sidebar.SelectNodes('*[local-name()="Border.Style"]/*[local-name()="Style"]/*[local-name()="Style.Triggers"]/*[local-name()="Trigger"]'))
         $compact | Should -HaveCount 1
@@ -864,19 +864,72 @@ Describe 'App window: steps of a run' {
         @([regex]::Matches($notice.Text, '\.(\s|$)')).Count | Should -Be 2
         $notice.Text.Length | Should -BeLessThan 200
     }
-    It 'keeps room for the list of steps, and puts the rest of a notice behind an expander' {
+    It 'lets the list of steps scroll only on a screen that does not: <Name>' -ForEach @(
+        @{ Name = 'plenty of room'; Viewport = 594; Fixed = 400; Expected = 'Fit' }
+        @{ Name = 'just enough room for four steps'; Viewport = 532; Fixed = 400; Expected = 'Fit' }
+        @{ Name = 'one point too little'; Viewport = 531; Fixed = 400; Expected = 'Page' }
+        @{ Name = 'a small window with a notice open'; Viewport = 454; Fixed = 520; Expected = 'Page' }
+    ) {
+        (& $module { param($v, $f) Get-UiRunFit -Viewport $v -Fixed $f } $Viewport $Fixed) | Should -BeExactly $Expected
+    }
+    It 'arranges the running screen as one column that fits, or as a page that scrolls with the whole list' {
         $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $panel = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunPanel' })[0]
+        $panel.LocalName | Should -Be 'ScrollViewer'
+        $column = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunColumn' })[0]
+        $column.GetAttribute('Tag') | Should -Be 'Fit'
+        # Fit: the column is as high as the screen, so the screen has nothing to scroll.
+        $height = @($column.SelectNodes('*[local-name()="Grid.Style"]/*[local-name()="Style"]/*[local-name()="Setter"]') | Where-Object { $_.GetAttribute('Property') -eq 'Height' })
+        $height | Should -HaveCount 1
+        $height[0].GetAttribute('Value') | Should -Be '{Binding ViewportHeight, ElementName=RunPanel}'
+        $long = @($column.SelectNodes('*[local-name()="Grid.Style"]/*[local-name()="Style"]/*[local-name()="Style.Triggers"]/*[local-name()="Trigger"]') | Where-Object { $_.GetAttribute('Property') -eq 'Tag' -and $_.GetAttribute('Value') -eq 'Page' })
+        $long | Should -HaveCount 1
+        @($long[0].SelectNodes('*[local-name()="Setter"]') | ForEach-Object { "$($_.GetAttribute('Property'))=$($_.GetAttribute('Value'))" }) | Should -Contain 'Height=Auto'
+        # Page: the list has no scroll viewer of its own, so the wheel moves the page.
         $list = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunStepList' })[0]
-        [int]$list.GetAttribute('MinHeight') | Should -BeGreaterThan 119
+        [object]::ReferenceEquals($list.ParentNode, $column) | Should -BeTrue
+        $templates = @($list.SelectNodes('.//*[local-name()="ControlTemplate"]') | Where-Object { $_.GetAttribute('TargetType') -eq 'ListBox' })
+        $templates | Should -HaveCount 2
+        @($templates[0].SelectNodes('.//*[local-name()="ScrollViewer"]')) | Should -HaveCount 1
+        @($templates[1].SelectNodes('.//*[local-name()="ScrollViewer"]')) | Should -HaveCount 0
+        $swap = @($templates[1].SelectNodes('ancestor::*[local-name()="DataTrigger"]'))
+        $swap | Should -HaveCount 1
+        $swap[0].GetAttribute('Binding') | Should -Be '{Binding Tag, ElementName=RunColumn}'
+        $swap[0].GetAttribute('Value') | Should -Be 'Page'
+        # The code chooses between the two, and scrolls the list only where the list scrolls.
+        $windowText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiWindow.ps1') -Raw -Encoding UTF8
+        $windowText | Should -Match '(?s)function Show-UiRunFit \{.*?Get-UiRunFit -Viewport \$viewport -Fixed \$fixed.*?\$control\.RunColumn\.Tag = \$fit'
+        $runText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiRun.ps1') -Raw -Encoding UTF8
+        $runText | Should -Match "if \(\[string\]\`$control\.RunColumn\.Tag -ne 'Page'\) \{ \`$control\.RunStepList\.ScrollIntoView"
+        @([regex]::Matches($runText, 'Show-UiRunFit')).Count | Should -BeGreaterThan 0
+    }
+    It 'has one plain Cancel button on the running screen, and a bar with a length whenever the steps are known' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
+        $panel = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunPanel' })[0]
+        $buttons = @($panel.SelectNodes('.//*[local-name()="Button"]') | Where-Object { @($_.SelectNodes('ancestor::*[local-name()="ControlTemplate" or local-name()="DataTemplate"]')).Count -eq 0 })
+        $buttons | Should -HaveCount 1
+        (Get-TestXamlName -Element $buttons[0]) | Should -Be 'CancelButton'
+        $buttons[0].GetAttribute('Style') | Should -BeNullOrEmpty
+        $buttons[0].GetAttribute('IsDefault') | Should -BeNullOrEmpty
+        $buttons[0].GetAttribute('IsCancel') | Should -BeNullOrEmpty
+        # The sign-in hint and the notice are grouped boxes.
+        foreach ($name in @('SignInCard', 'RunNotice')) {
+            @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $name })[0].GetAttribute('Style') | Should -Be '{StaticResource Group}'
+        }
+        $bar = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunProgress' })[0]
+        $bar.GetAttribute('IsIndeterminate') | Should -BeNullOrEmpty
+        $runText = Get-Content -LiteralPath (Join-Path -Path (Get-TestUiFolder) -ChildPath 'UiRun.ps1') -Raw -Encoding UTF8
+        $runText | Should -Match '\$unknown = \(\$plan\.Count -eq 0\)\s+\$control\.RunProgress\.IsIndeterminate = \$unknown'
+        # A bar of no length breathes only when Windows allows animation.
+        $runText | Should -Match "\`$control\.RunProgress\.Tag = \`$\(if \(\`$unknown -and \[bool\]\[System\.Windows\.SystemParameters\]::ClientAreaAnimation\) \{ 'Pulse' \} else \{ '' \}\)"
+    }
+    It 'puts the rest of a notice behind an expander' {
+        $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
         $more = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunNoticeMore' })
         $more | Should -HaveCount 1
         $more[0].LocalName | Should -Be 'Expander'
         $more[0].GetAttribute('IsExpanded') | Should -Not -Be 'True'
         @($more[0].SelectNodes('.//*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'RunNoticeMoreText' }) | Should -HaveCount 1
-        # The least height of the screen grows with what stands above the list.
-        $text = Get-TestXamlText
-        $text | Should -Match '(?s)<DataTrigger Binding="\{Binding Visibility, ElementName=RunNotice\}" Value="Visible">\s*<Setter Property="MinHeight" Value="\d+"/>'
-        $text | Should -Match '(?s)<DataTrigger Binding="\{Binding IsExpanded, ElementName=RunNoticeMore\}" Value="True">\s*<Setter Property="MinHeight" Value="\d+"/>'
     }
     It 'shows a problem with a field by a shape as well as by colour' {
         $elements = @((Get-TestXamlDocument).SelectNodes('//*'))
@@ -1338,14 +1391,30 @@ Describe 'App window: messages in plain words' {
         (& $module { param($e) Get-ToolFailureCode -ErrorObject $e } $caught) | Should -BeExactly 'SnapshotNotFound'
     }
     It 'has words for the button <Name>' -ForEach @(
-        @{ Name = 'ChooseFile'; Words = 'Choose another file' }
-        @{ Name = 'ChangeFolder'; Words = 'Change folder' }
+        # A verb, in title case. Three dots only where the button opens a dialog.
+        @{ Name = 'ChooseFile'; Words = 'Choose Another File...' }
+        @{ Name = 'ChangeFolder'; Words = 'Change Folder...' }
         @{ Name = 'CheckAgain'; Words = 'Check Again' }
-        @{ Name = 'SkipMail'; Words = 'Skip the mail checks' }
-        @{ Name = 'StopAndClose'; Words = 'Stop the read and close' }
-        @{ Name = 'KeepReading'; Words = 'Keep reading' }
+        @{ Name = 'SkipMail'; Words = 'Skip the Mail Checks' }
+        @{ Name = 'StopAndClose'; Words = 'Stop and Close' }
+        @{ Name = 'StopRead'; Words = 'Stop Read' }
+        @{ Name = 'KeepReading'; Words = 'Keep Reading' }
     ) {
         (& $module { param($name) Get-UiMessageAction -Name $name } $Name) | Should -BeExactly $Words
+    }
+    It 'orders the buttons of a sheet, with the default at the far end: <Name>' -ForEach @(
+        @{ Name = 'a plain message has OK'; Action = @(); Expected = 'Close:OK'; Default = 'Close' }
+        @{ Name = 'a way forward is the default, after Cancel'; Action = @('ChooseFile'); Expected = 'Close:Cancel,ChooseFile:Choose Another File...'; Default = 'ChooseFile' }
+        @{ Name = 'a second way stands between'; Action = @('CheckAgain', 'SkipMail'); Expected = 'Close:Cancel,SkipMail:Skip the Mail Checks,CheckAgain:Check Again'; Default = 'CheckAgain' }
+        @{ Name = 'stopping a read: the safe answer is the default'; Action = @('StopRead', 'KeepReading'); Expected = 'StopRead:Stop Read,KeepReading:Keep Reading'; Default = 'KeepReading' }
+        @{ Name = 'closing during a read: the safe answer is the default'; Action = @('StopAndClose', 'KeepReading'); Expected = 'StopAndClose:Stop and Close,KeepReading:Keep Reading'; Default = 'KeepReading' }
+    ) {
+        $buttons = @(& $module { param($a) Get-UiMessageButton -Action $a } $Action)
+        (@($buttons | ForEach-Object { "$($_.Name):$($_.Label)" }) -join ',') | Should -BeExactly $Expected
+        (@($buttons | Where-Object { $_.Default } | ForEach-Object { $_.Name }) -join ',') | Should -BeExactly $Default
+        $buttons[-1].Default | Should -BeTrue
+        # Never more than the sheet has room for: two actions and the button that closes.
+        @($buttons | Where-Object { $_.Name -ne 'Close' }).Count | Should -BeLessThan 3
     }
     It 'refuses a button it does not know' {
         { & $module { Get-UiMessageAction -Name 'DeleteEverything' } } | Should -Throw
@@ -1526,11 +1595,11 @@ Describe 'App window: the window file' {
         $names = @($elements | ForEach-Object { Get-TestXamlName -Element $_ })
         $needed = @(
             'Toolbar', 'LanguageBox', 'AboutButton'
-            'MessagePanel', 'MessageTitle', 'MessageAdvice', 'MessageAction1', 'MessageAction2', 'MessageDetailExpander', 'MessageDetailText', 'MessageCloseButton'
+            'MessagePanel', 'MessageScroll', 'MessageShape', 'MessageTitle', 'MessageAdvice', 'MessageDetailExpander', 'MessageDetailText', 'MessageActionPanel', 'MessageAction1', 'MessageAction2', 'MessageCloseButton'
             'StartPanel', 'ReadButton', 'ReadyShape', 'ReadyText', 'MemoryPanel', 'MemoryText', 'ForgetButton', 'ModuleDetailExpander', 'ModuleDetailText', 'FirstReadNote', 'SetupPanel', 'GraphInstallCommand', 'GraphCopyButton', 'ExchangeInstallCommand', 'ExchangeCopyButton', 'CheckAgainButton', 'SkipExchangeButton'
             'SnapshotButton', 'DefaultFolderNote', 'BrowseButton', 'OutputFolderBox', 'OutputFolderError', 'SyncNote', 'SyncText'
             'OptionsExpander', 'OptionSummaryText', 'SkipExchangeBox', 'OlderSignInBox', 'SkipDnsBox', 'HtmlBox', 'RememberBox', 'MemoryNote', 'TenantIdBox', 'TenantIdError', 'SignInDaysBox', 'SignInDaysError', 'MaxSignInsBox', 'MaxSignInsError', 'DnsServerBox', 'DnsServerError', 'VersionText'
-            'RunPanel', 'RunTitle', 'SignInCard', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
+            'RunPanel', 'RunColumn', 'RunTitle', 'RunHelp', 'SignInCard', 'SignInCardText', 'RunNotice', 'RunNoticeTitle', 'RunNoticeText', 'RunNoticeMore', 'CancelNote', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
             'Sidebar', 'StartAgainButton', 'TenantName', 'TenantDomain', 'TenantWhen', 'FilterBox', 'HeaderContext', 'SidebarList'
             'ResultTitle', 'ResultCount', 'CopyDetailButton', 'OpenFolderButton', 'OpenReportButton', 'SaveReportButton'
             'ResultPanel', 'SummaryView', 'ResultSummary', 'ResultFirstLook', 'SummaryCounts', 'FirstLookSection', 'FirstLook1', 'FirstLook2', 'FirstLook3', 'FirstLook4', 'FirstLook5', 'SaveTargetNote', 'SignedOutNote'
@@ -1652,17 +1721,23 @@ Describe 'App window: the window file' {
         (@($elements | Where-Object { $_.GetAttribute('IsCancel') -eq 'True' } | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be ''
     }
     It 'has one toolbar at the top of every screen, and says on the start screen that the app only reads' {
-        # The toolbar is the first row of the window, above the message and the three screens.
-        # The row between is for the line that stands in for the sidebar in a narrow window.
+        # The toolbar is the first row of the window, above the three screens. The row
+        # between is for the line that stands in for the sidebar in a narrow window.
+        # A message is a sheet that lies over all of it.
         # All of them are in the second column: the first is the sidebar of the results.
         $toolbar = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'Toolbar' })
         $toolbar | Should -HaveCount 1
         $toolbar[0].GetAttribute('Grid.Row') | Should -Be '0'
         $toolbar[0].GetAttribute('Grid.Column') | Should -Be '1'
-        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessagePanel' })[0].GetAttribute('Grid.Row') | Should -Be '2'
+        foreach ($sheetName in @('MessagePanel', 'AboutPanel')) {
+            $sheet = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $sheetName })[0]
+            $sheet.GetAttribute('Grid.Row') | Should -Be '0'
+            $sheet.GetAttribute('Grid.RowSpan') | Should -Be '3'
+            $sheet.GetAttribute('Grid.ColumnSpan') | Should -Be '2'
+        }
         foreach ($screenName in @('StartPanel', 'RunPanel', 'ResultPanel')) {
             $screen = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0]
-            $screen.GetAttribute('Grid.Row') | Should -Be '3'
+            $screen.GetAttribute('Grid.Row') | Should -Be '2'
             $screen.GetAttribute('Grid.Column') | Should -Be '1'
         }
         # It leads with the mark and whose app this is, and ends with the language and the way to About.
@@ -1696,6 +1771,43 @@ Describe 'App window: the window file' {
         $run | Should -Match 'You sign in to Microsoft, not to this app'
         $run | Should -Match 'look behind this window or on the taskbar'
         $run | Should -Match 'you must close that window yourself'
+    }
+    It 'shows a message as a sheet over a scrim, with its buttons at the far end' {
+        $sheet = @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessagePanel' })[0]
+        $sheet.GetAttribute('Style') | Should -Be '{StaticResource Sheet}'
+        $sheet.GetAttribute('Visibility') | Should -Be 'Collapsed'
+        # The Tab key stays inside the sheet.
+        $sheet.GetAttribute('KeyboardNavigation.TabNavigation') | Should -Be 'Cycle'
+        @($sheet.SelectNodes('*[local-name()="Border"]') | Where-Object { $_.GetAttribute('Style') -eq '{StaticResource Scrim}' }) | Should -HaveCount 1
+        @($sheet.SelectNodes('.//*[local-name()="Border"]') | Where-Object { $_.GetAttribute('Style') -eq '{StaticResource SheetSurface}' }) | Should -HaveCount 1
+        # A long message scrolls inside the sheet. The buttons are outside what scrolls.
+        $scroll = @($sheet.SelectNodes('.//*[local-name()="ScrollViewer"]'))
+        $scroll | Should -HaveCount 1
+        (Get-TestXamlName -Element $scroll[0]) | Should -Be 'MessageScroll'
+        $inside = @($scroll[0].SelectNodes('.//*') | ForEach-Object { Get-TestXamlName -Element $_ } | Where-Object { $_ })
+        ($inside -join ',') | Should -Be 'MessageShape,MessageTitle,MessageAdvice,MessageDetailExpander,MessageDetailText'
+        @($scroll[0].SelectNodes('.//*[local-name()="Button"]')) | Should -HaveCount 0
+        # Its only buttons: two for an action and the one that closes it. The first in the
+        # file is the default, and the panel runs against the window, so that the default
+        # stands at the far edge and a row that breaks starts there too.
+        $panel = @($sheet.SelectNodes('.//*[local-name()="WrapPanel"]'))
+        $panel | Should -HaveCount 1
+        (Get-TestXamlName -Element $panel[0]) | Should -Be 'MessageActionPanel'
+        $buttons = @($sheet.SelectNodes('.//*[local-name()="Button"]'))
+        (@($buttons | ForEach-Object { Get-TestXamlName -Element $_ }) -join ',') | Should -Be 'MessageAction1,MessageAction2,MessageCloseButton'
+        foreach ($button in $buttons) {
+            [object]::ReferenceEquals($button.ParentNode, $panel[0]) | Should -BeTrue
+            $button.GetAttribute('FlowDirection') | Should -Be '{Binding FlowDirection, ElementName=MessagePanel}'
+        }
+        $flow = @($panel[0].SelectNodes('*[local-name()="WrapPanel.Style"]/*[local-name()="Style"]/*[local-name()="Setter"]') | Where-Object { $_.GetAttribute('Property') -eq 'FlowDirection' })
+        $flow[0].GetAttribute('Value') | Should -Be 'RightToLeft'
+        $turned = @($panel[0].SelectNodes('.//*[local-name()="DataTrigger"]'))
+        $turned | Should -HaveCount 1
+        $turned[0].GetAttribute('Binding') | Should -Be '{Binding FlowDirection, ElementName=MessagePanel}'
+        $turned[0].GetAttribute('Value') | Should -Be 'RightToLeft'
+        @($turned[0].SelectNodes('*[local-name()="Setter"]'))[0].GetAttribute('Value') | Should -Be 'LeftToRight'
+        # The title takes no focus: the focus starts on the default button.
+        @($elements | Where-Object { (Get-TestXamlName -Element $_) -eq 'MessageTitle' })[0].GetAttribute('Focusable') | Should -BeNullOrEmpty
     }
     It 'tells a screen reader about a new step, a new message and a field problem' {
         foreach ($name in @('RunStepText', 'ReadyText', 'OutputFolderError', 'TenantIdError', 'SignInDaysError', 'MaxSignInsError', 'DnsServerError')) {
@@ -1948,6 +2060,9 @@ Describe 'App window: the window code' {
                         Title   = [string]$control.MessageTitle.Text
                         Advice  = [string]$control.MessageAdvice.Text
                         Action  = [string]$control.MessageAction1.Content
+                        Close   = [string]$control.MessageCloseButton.Content
+                        Default = [string](Get-UiMessageDefaultButton).Tag
+                        StartUnder = [bool]$control.StartPanel.IsEnabled
                         Action1 = [string]$control.MessageAction1.Visibility
                         Action2 = [string]$control.MessageAction2.Visibility
                         Detail  = [string]$control.MessageDetailText.Text
@@ -1966,7 +2081,11 @@ Describe 'App window: the window code' {
         $result[0].Message | Should -Be 'Visible'
         $result[0].Title | Should -Be 'That file is not a snapshot this app can read'
         $result[0].Advice | Should -Match 'snapshot\.json'
-        $result[0].Action | Should -Be 'Choose another file'
+        # The way forward is the default button, at the far end, after Cancel.
+        $result[0].Action | Should -Be 'Choose Another File...'
+        $result[0].Close | Should -Be 'Cancel'
+        $result[0].Default | Should -Be 'ChooseFile'
+        $result[0].StartUnder | Should -BeFalse
         $result[0].Action1 | Should -Be 'Visible'
         $result[0].Action2 | Should -Be 'Collapsed'
         $result[0].Detail | Should -Match 'not a snapshot'
@@ -1989,13 +2108,14 @@ Describe 'App window: the window code' {
                             if (-not [object]::ReferenceEquals($resource[$name], $wanted)) { $name }
                         }
                     )
+                    $edgeHigh = [string]$resource['Edge.Chosen']
                     Show-UiTheme -HighContrast $false
                     $light = @(
                         foreach ($name in (Get-UiPalette).Keys) {
                             if ([string]$resource[$name].Color -ne ('#FF' + (Get-UiPalette)[$name].Substring(1))) { $name }
                         }
                     )
-                    [pscustomobject]@{ NotFromWindows = ($high -join ','); NotPutBack = ($light -join ',') }
+                    [pscustomobject]@{ NotFromWindows = ($high -join ','); NotPutBack = ($light -join ','); EdgeHigh = $edgeHigh; EdgeLight = [string]$resource['Edge.Chosen'] }
                 }
                 finally {
                     $window.Close()
@@ -2008,6 +2128,15 @@ Describe 'App window: the window code' {
         $result | Should -HaveCount 1
         $result[0].NotFromWindows | Should -BeNullOrEmpty
         $result[0].NotPutBack | Should -BeNullOrEmpty
+        # Every surface has the one window colour there, so the chosen row of the
+        # sidebar is told by an edge, which goes again in the light theme.
+        $result[0].EdgeHigh | Should -Be '2,2,2,2'
+        $result[0].EdgeLight | Should -Be '0,0,0,0'
+    }
+    It 'gives the chosen row of the sidebar an edge that only high-contrast mode draws' {
+        $text = Get-TestXamlText
+        $text | Should -Match '<Thickness x:Key="Edge\.Chosen">0</Thickness>'
+        $text | Should -Match '(?s)<Style x:Key="SourceRow".*?<Trigger Property="IsSelected" Value="True">.*?<Setter TargetName="Back" Property="BorderThickness" Value="\{DynamicResource Edge\.Chosen\}"/>'
     }
 }
 
@@ -2585,10 +2714,13 @@ Describe 'App window: the design system, the owner and the About sheet' {
             $seconds | Should -BeGreaterThan 0.149
             $seconds | Should -BeLessThan 0.251
         }
-        # Every animation takes its time from a named duration. The one exception is the
-        # turning mark of the step in progress, which the code switches off by itself.
+        # Every animation takes its time from a named duration. The two exceptions run
+        # for as long as they are shown, and the code switches each off by itself: the
+        # bar of a run with no known length, and the turning mark of the step in progress.
         $fixed = @([regex]::Matches($xamlText, ' Duration="(?!\{StaticResource Motion\.)([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-        ($fixed -join ',') | Should -Be '0:0:1.2'
+        ($fixed -join ',') | Should -Be '0:0:1.2,0:0:1.2'
+        @([regex]::Matches($xamlText, 'RepeatBehavior="Forever"')) | Should -HaveCount 2
+        $xamlText | Should -Match '(?s)<Trigger Property="Tag" Value="Pulse">\s*<Trigger\.EnterActions>'
         $still = & $module { param($text) Get-UiMarkup -Markup $text -Animate $false } $xamlText
         @([regex]::Matches($still, '<Duration x:Key="Motion\.[A-Za-z]+">0:0:0</Duration>')) | Should -HaveCount 2
         (& $module { param($text) Get-UiMarkup -Markup $text -Animate $true } $xamlText) | Should -BeExactly $xamlText
@@ -3023,7 +3155,9 @@ Describe 'App window: Escape, Enter and Cancel during a read' {
         $close = & $module { Get-UiQuestion -Kind CloseDuringRead }
         $close.Kind | Should -BeExactly 'CloseDuringRead'
         (@($close.Action) -join ',') | Should -BeExactly 'StopAndClose,KeepReading'
-        (& $module { Get-UiMessageAction -Name StopRead }) | Should -BeExactly 'Stop the read'
+        # Each answer is a verb that says what it does.
+        (& $module { Get-UiMessageAction -Name StopRead }) | Should -BeExactly 'Stop Read'
+        (& $module { Get-UiMessageAction -Name KeepReading }) | Should -BeExactly 'Keep Reading'
     }
     It 'walks through Escape, Enter and Cancel in the window' -Skip:$NoWpf {
         $folder = Join-Path -Path $TestDrive -ChildPath ('keys-' + [guid]::NewGuid().ToString('N'))
@@ -3097,11 +3231,19 @@ Describe 'App window: Escape, Enter and Cancel during a read' {
                     $out.AskTitle = [string]$control.MessageTitle.Text
                     $out.AskShown = [string]$control.MessagePanel.Visibility
                     $out.AskCancelled = [bool]$state.Run.CancelRequested
+                    # The first button in the window file stands at the far edge and is the default.
                     $out.AskButtons = "$($control.MessageAction1.Tag),$($control.MessageAction2.Tag)"
+                    $out.AskDefault = "$($control.MessageAction1.IsDefault),$($control.MessageAction2.IsDefault)"
+                    $out.AskFocus = [bool]$control.MessageAction1.IsFocused
+                    $out.AskClose = [string]$control.MessageCloseButton.Visibility
+                    $out.AskSpoken = [string][System.Windows.Automation.AutomationProperties]::GetName($control.MessageAction1)
+                    $out.AskUnder = "$($control.RunPanel.IsEnabled),$($control.Toolbar.IsEnabled)"
                     # Escape again closes the question and keeps reading.
                     Send-TestKey -Name Escape
                     $out.SecondEscapeShown = [string]$control.MessagePanel.Visibility
                     $out.SecondEscapeCancelled = [bool]$state.Run.CancelRequested
+                    $out.SecondEscapeUnder = "$($control.RunPanel.IsEnabled),$($control.Toolbar.IsEnabled)"
+                    $out.SecondEscapeFocus = [bool]$control.RunStepText.IsFocused
                     # The window is asked to close: a question, and Escape means keep reading.
                     $out.MayClose = [bool](Invoke-UiCloseRequest)
                     $out.CloseTitle = [string]$control.MessageTitle.Text
@@ -3109,11 +3251,17 @@ Describe 'App window: Escape, Enter and Cancel during a read' {
                     $out.CloseEscapeShown = [string]$control.MessagePanel.Visibility
                     $out.CloseEscapeCancelled = [bool]$state.Run.CancelRequested
                     $out.CloseEscapeWhenStopped = [bool]$state.CloseWhenStopped
-                    # The Cancel button asks too, and 'Stop the read' stops.
+                    # The Cancel button asks too. 'Keep Reading', the default, keeps reading.
                     $control.CancelButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
                     $out.ButtonAskTitle = [string]$control.MessageTitle.Text
                     $out.ButtonAskCancelled = [bool]$state.Run.CancelRequested
                     $control.MessageAction1.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    $out.KeepShown = [string]$control.MessagePanel.Visibility
+                    $out.KeepCancelled = [bool]$state.Run.CancelRequested
+                    # And 'Stop Read' stops.
+                    $control.CancelButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    $out.StopLabel = [string]$control.MessageAction2.Content
+                    $control.MessageAction2.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
                     $out.StopCancelled = [bool]($null -eq $state.Run -or $state.Run.CancelRequested)
                     $deadline = (Get-Date).AddSeconds(40)
                     while ($null -ne $state.Run -and (Get-Date) -lt $deadline) { Wait-TestTick -Count 1 }
@@ -3143,7 +3291,17 @@ Describe 'App window: Escape, Enter and Cancel during a read' {
         $result[0].AskShown | Should -Be 'Visible'
         $result[0].AskTitle | Should -Be 'Stop the read?'
         $result[0].AskCancelled | Should -BeFalse
-        $result[0].AskButtons | Should -Be 'StopRead,KeepReading'
+        # The question is a sheet. Stopping loses the sign-in, so the safe answer is the
+        # default: it has the focus, and it reads out the question before its own words.
+        $result[0].AskButtons | Should -Be 'KeepReading,StopRead'
+        $result[0].AskDefault | Should -Be 'True,False'
+        $result[0].AskFocus | Should -BeTrue
+        $result[0].AskClose | Should -Be 'Collapsed'
+        $result[0].AskSpoken | Should -Match '^Stop the read\?\. You have signed in.*\. Keep Reading$'
+        # What is under the sheet is switched off, and comes back with the focus.
+        $result[0].AskUnder | Should -Be 'False,False'
+        $result[0].SecondEscapeUnder | Should -Be 'True,True'
+        $result[0].SecondEscapeFocus | Should -BeTrue
         $result[0].SecondEscapeShown | Should -Be 'Collapsed'
         $result[0].SecondEscapeCancelled | Should -BeFalse
         # While the app asks whether to close, Escape keeps reading.
@@ -3154,6 +3312,9 @@ Describe 'App window: Escape, Enter and Cancel during a read' {
         $result[0].CloseEscapeWhenStopped | Should -BeFalse
         $result[0].ButtonAskTitle | Should -Be 'Stop the read?'
         $result[0].ButtonAskCancelled | Should -BeFalse
+        $result[0].KeepShown | Should -Be 'Collapsed'
+        $result[0].KeepCancelled | Should -BeFalse
+        $result[0].StopLabel | Should -Be 'Stop Read'
         $result[0].StopCancelled | Should -BeTrue
         $result[0].RunTwoEnded | Should -BeTrue
         $result[0].EndScreen | Should -Be 'Start'
@@ -3769,6 +3930,20 @@ Describe 'App window: every word comes from the table of strings' {
         $windowText | Should -Match '\$resource\[\$id\] = Get-UiText -Id \$id'
         $windowText | Should -Match "WordId\s+= @\(\[regex\]::Matches\(\`$markup, '\\\{DynamicResource \(ui"
     }
+    It 'puts no access key on a button of a sheet, and three dots only where a dialog opens, in every language' {
+        # A sheet has few buttons: Enter presses the default one and Escape closes it.
+        $ids = @($english.Keys | Where-Object { $_ -match '^ui\.(action\.[A-Za-z]+|message\.(ok|cancel)|about\.close)$' })
+        $ids.Count | Should -Be 10
+        foreach ($code in $tables.Keys) {
+            foreach ($id in $ids) {
+                $words = [string]$english[$id]
+                if ($tables[$code].ContainsKey($id)) { $words = [string]$tables[$code][$id] }
+                $words | Should -Not -Match '_' -Because "$id in $code"
+                $opensDialog = (@('ui.action.ChooseFile', 'ui.action.ChangeFolder') -contains $id)
+                ($words -match '\.\.\.') | Should -Be $opensDialog -Because "$id in $code"
+            }
+        }
+    }
     It 'uses each access key once on the <_>, in every language' -ForEach @('StartPanel', 'RunPanel', 'ResultPanel') {
         $screenName = $_
         $screen = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq $screenName })[0]
@@ -4165,11 +4340,18 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.StartEnglish = [string]$window.Resources['ui.start.lede']
                         $out.FlowEnglish = [string]$window.FlowDirection
 
-                        # The start screen, with a problem next to a field and a message open.
+                        # The start screen, with a problem under the row of a field. It raises no
+                        # sheet: the field gets the problem as its help text, for a screen reader.
                         $control.TenantIdBox.Text = 'not a tenant!'
                         Show-UiOptionProblem -Option (Get-UiRunOption)
                         $out.ProblemEnglish = [string]$control.TenantIdError.Text
+                        $out.ProblemSheet = [string]$control.MessagePanel.Visibility
+                        $out.ProblemHelp = [string][System.Windows.Automation.AutomationProperties]::GetHelpText($control.TenantIdBox)
+                        $out.ProblemOpened = [bool]$control.OptionsExpander.IsExpanded
+                        # And a message open, as a sheet.
+                        Show-UiMessage -Message (Get-UiMissingModuleMessage -Missing @([pscustomobject]@{ Name = 'ExchangeOnlineManagement' }))
                         $out.MessageEnglish = [string]$control.MessageTitle.Text
+                        $out.ButtonsEnglish = "$($control.MessageCloseButton.Content),$($control.MessageAction2.Content),$($control.MessageAction1.Content)"
                         # The person chooses the second language in the pop-up.
                         $box.SelectedIndex = 1
                         $out.LanguageChosen = [string]$state.Language
@@ -4179,6 +4361,8 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.ProblemOther = [string]$control.TenantIdError.Text
                         $out.MessageOther = [string]$control.MessageTitle.Text
                         $out.AdviceOther = [string]$control.MessageAdvice.Text
+                        $out.ButtonsOther = @($control.MessageCloseButton, $control.MessageAction2, $control.MessageAction1 | ForEach-Object { [string]$_.Content })
+                        $out.HelpOther = [string][System.Windows.Automation.AutomationProperties]::GetHelpText($control.TenantIdBox)
                         $out.VersionOther = [string]$control.VersionText.Text
                         $out.ReadyOther = [string]$control.ReadyText.Text
                         $out.Unfilled = (@($state.WordId | Where-Object { [string]$window.Resources[$_] -cne (Get-UiText -Id $_) }) -join ',')
@@ -4221,6 +4405,9 @@ Describe 'App window: the language changes at once, on every screen' {
                         $out.CheckedRtl = [string]$box.SelectedItem.Code
                         $out.BoxFlow = (@('OutputFolderBox', 'TenantIdBox', 'SignInDaysBox', 'MaxSignInsBox', 'DnsServerBox', 'GraphInstallCommand', 'ExchangeInstallCommand', 'MessageDetailText', 'ReadyShape', 'MessageShape') | ForEach-Object { [string]$control[$_].FlowDirection } | Sort-Object -Unique) -join ','
                         $out.TitleFlowRtl = [string]$control.StartTitle.FlowDirection
+                        # The buttons of a sheet: the panel runs against the window, each button with it.
+                        $out.SheetFlowRtl = "$($control.MessageActionPanel.FlowDirection),$($control.MessageAction1.FlowDirection),$($control.MessageCloseButton.FlowDirection)"
+                        $out.HelpCleared = [string][System.Windows.Automation.AutomationProperties]::GetHelpText($control.TenantIdBox)
                         $control.TenantIdBox.Text = ''
                         Hide-UiFieldProblem -Field TenantId
                         Hide-UiMessage -KeepFocus
@@ -4309,7 +4496,14 @@ Describe 'App window: the language changes at once, on every screen' {
         $languageRun.ProblemEnglish | Should -Match '^Type an ID such as'
         $languageRun.ProblemOther.StartsWith($open) | Should -BeTrue
         $languageRun.ProblemOther | Should -Match '00000000-0000-0000-0000-000000000000'
-        $languageRun.MessageEnglish | Should -BeExactly 'Check the settings'
+        $languageRun.ProblemSheet | Should -Be 'Collapsed'
+        $languageRun.ProblemHelp | Should -BeExactly $languageRun.ProblemEnglish
+        $languageRun.ProblemOpened | Should -BeTrue
+        $languageRun.HelpOther | Should -BeExactly $languageRun.ProblemOther
+        $languageRun.MessageEnglish | Should -BeExactly 'A PowerShell module is needed first'
+        $languageRun.ButtonsEnglish | Should -BeExactly 'Cancel,Skip the Mail Checks,Check Again'
+        @($languageRun.ButtonsOther) | Should -HaveCount 3
+        foreach ($words in @($languageRun.ButtonsOther)) { ([string]$words).StartsWith($open) | Should -BeTrue }
         $languageRun.MessageOther.StartsWith($open) | Should -BeTrue
         $languageRun.AdviceOther.StartsWith($open) | Should -BeTrue
         $languageRun.VersionOther.StartsWith($open) | Should -BeTrue
@@ -4357,6 +4551,7 @@ Describe 'App window: the language changes at once, on every screen' {
         $languageRun.FlowRtl | Should -Be 'RightToLeft'
         $languageRun.CheckedRtl | Should -Be 'ar'
         $languageRun.BoxFlow | Should -Be 'LeftToRight'
+        $languageRun.SheetFlowRtl | Should -Be 'LeftToRight,RightToLeft,RightToLeft'
         $languageRun.TitleFlowRtl | Should -Be 'RightToLeft'
     }
     It 'puts a read that is going into another language, keeps its place, and gives the run the language of the window' -Skip:$NoWpf {

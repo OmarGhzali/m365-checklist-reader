@@ -137,13 +137,21 @@ function Show-UiRunStep {
     $control.RunStepList.ItemsSource = $rows
     $control.RunProgress.Maximum = [System.Math]::Max(1, $plan.Count)
     $control.RunProgress.Value = [System.Math]::Max(0, $current)
+    # The number of steps is known before a run starts, so the bar has a length.
+    # Only a run with no plan shows a bar of no length, which breathes when
+    # Windows allows animation.
+    $unknown = ($plan.Count -eq 0)
+    $control.RunProgress.IsIndeterminate = $unknown
+    $control.RunProgress.Tag = $(if ($unknown -and [bool][System.Windows.SystemParameters]::ClientAreaAnimation) { 'Pulse' } else { '' })
 
     $expectSignIn = ($run.Mode -eq 'Read' -and -not $run.CancelRequested -and (Test-UiSignInExpected -Plan $plan -CurrentIndex $current))
     $control.SignInCard.Visibility = $(if ($expectSignIn) { 'Visible' } else { 'Collapsed' })
 
     if ($current -ge 0 -and $current -lt $rows.Count) {
         $control.RunStepCount.Text = Get-UiText -Id 'ui.step.count' -Value ($current + 1), $plan.Count
-        $control.RunStepList.ScrollIntoView($rows[$current])
+        # The list scrolls to the step in progress. On a page that scrolls the list does
+        # not scroll, and the screen stays where the person put it.
+        if ([string]$control.RunColumn.Tag -ne 'Page') { $control.RunStepList.ScrollIntoView($rows[$current]) }
         if (-not $run.CancelRequested) {
             $control.RunStepText.Text = [string]$rows[$current].Text
         }
@@ -257,6 +265,7 @@ function Invoke-UiRunTick {
         Add-UiRunNote -Text (ConvertTo-SafeMessage -Text ([string]$record.Message) -MaxLength 300)
     }
     $control.RunElapsedText.Text = Get-UiElapsedText -Elapsed ((Get-Date) - $run.Started)
+    Show-UiRunFit
 
     # A read that will not stop is left behind after a while. When the window is
     # waiting to close, the wait is short.
@@ -373,7 +382,7 @@ function Complete-UiRun {
     # The same next steps as the report gives, for a sign-in that did not finish.
     $notice = Get-UiResultNotice -Result $state.Result
     if ($null -ne $notice) {
-        Show-UiMessage -Message $notice -KeepFocus
+        Show-UiMessage -Message $notice
     }
 }
 

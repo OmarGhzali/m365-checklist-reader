@@ -332,6 +332,9 @@ function Get-ReadOnlyUiPropertyName {
         'Columns', 'Content', 'DataContext', 'FontSize', 'Height', 'IsChecked', 'IsEnabled', 'IsExpanded', 'IsTabStop'
         'IsDefault', 'ItemsSource', 'Margin', 'Maximum', 'MaxWidth', 'SelectedIndex', 'Style', 'Tag', 'Text', 'Topmost', 'Value'
         'Visibility', 'Width'
+        # The progress bar of a run whose number of steps is not known: it then shows
+        # no length. A switch on a control, which loads and opens nothing.
+        'IsIndeterminate'
         # A key press or a closing window that the code has dealt with.
         'Cancel', 'Handled'
         # The file and folder pickers.
