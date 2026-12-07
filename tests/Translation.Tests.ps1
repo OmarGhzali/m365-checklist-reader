@@ -371,9 +371,13 @@ Describe 'The pseudo-language' {
         $result.Evidence[0] | Should -BeExactly 'abc@example.org'
         $result.Evidence[1] | Should -BeExactly "${start}abc@example.org${end}"
     }
-    It 'is not a language that anyone can choose' {
+    It 'is not in the list of languages' {
         (@(& $module { Get-LanguageList } | ForEach-Object { $_.Code }) -join ',') | Should -Be 'en,fr,ar'
+    }
+    It 'is not left in the place of French or Arabic after these tests' {
         (& $module { (Get-StringTable -Language 'fr').Count + (Get-StringTable -Language 'ar').Count }) | Should -Be 0
+    }
+    It 'is not named anywhere in the module' {
         $code = (@(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -Include '*.ps1', '*.psm1', '*.psd1', '*.json', '*.xaml' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
         $code | Should -Not -Match '(?i)pseudo'
     }

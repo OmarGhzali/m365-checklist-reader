@@ -135,8 +135,7 @@ function Invoke-ChecklistRun {
         [switch]$Html,
         [switch]$Force,
         [switch]$PassThru,
-        [switch]$SignOut,
-        [string]$Language = 'en'
+        [switch]$SignOut
     )
 
     # A saved snapshot is loaded first, so that a file that is not a snapshot leaves
