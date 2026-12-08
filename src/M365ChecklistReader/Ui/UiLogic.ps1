@@ -166,7 +166,8 @@ function Get-UiShape {
 }
 
 function Get-UiLayout {
-    # How the screens are arranged for a window of the given size.
+    # How the screens are arranged for a window of the given width. The height
+    # changes nothing: the panes scroll by themselves.
     # The results have three panes side by side: the sidebar, the list and the
     # detail. Compact: the window is too narrow for three, so the sidebar gives
     # way to one line above the list, with the way back and a pop-up button that
@@ -176,8 +177,7 @@ function Get-UiLayout {
     # The start screen is one column of a fixed width, which fits the smallest
     # window, so it is arranged the same way at every size.
     param(
-        [Parameter(Mandatory = $true)][double]$Width,
-        [Parameter(Mandatory = $true)][double]$Height
+        [Parameter(Mandatory = $true)][double]$Width
     )
 
     $result = 'Wide'

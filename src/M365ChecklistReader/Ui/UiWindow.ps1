@@ -268,10 +268,8 @@ function Show-UiLayout {
     $control = $state.Control
     $window = $state.Window
     $width = $window.ActualWidth
-    $height = $window.ActualHeight
     if ($width -le 0) { $width = $window.Width }
-    if ($height -le 0) { $height = $window.Height }
-    $layout = Get-UiLayout -Width $width -Height $height
+    $layout = Get-UiLayout -Width $width
 
     # The start screen is one column that fits the smallest window, so only the
     # results screen has more than one arrangement: with the sidebar at the side,

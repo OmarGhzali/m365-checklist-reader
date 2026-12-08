@@ -294,7 +294,7 @@ Describe 'App window: layout' {
         @{ Width = 740; Height = 700; Result = 'Compact' }
         @{ Width = 640; Height = 420; Result = 'Compact' }
     ) {
-        $layout = & $module { param($w, $h) Get-UiLayout -Width $w -Height $h } $Width $Height
+        $layout = & $module { param($w) Get-UiLayout -Width $w } $Width
         $layout.Result | Should -Be $Result
     }
     It 'lets the sidebar give way to one line with a pop-up button, in the window file' {
