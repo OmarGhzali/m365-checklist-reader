@@ -298,6 +298,9 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 - [How read-only is kept](docs/read-only.md): the rules that the source is held to, and the scan that checks them.
 - [Limitations](docs/limitations.md): every known limit, what a check needs before it can pass, licences, and the relation to CIS.
 - [If the sign-in to Exchange Online does not finish](docs/exchange-sign-in.md).
+- [Architecture](docs/architecture.md): the four stages of a run, the snapshot, the folders and the tests.
+- [Threat model](docs/threat-model.md): what could go wrong with the tool, what it does about it, and what is left to you.
+- [Roadmap](ROADMAP.md): what is planned, with dates, and what is not planned.
 - [Development notes](docs/development-notes.md): how the tool got to this version.
 
 ## Getting help and reporting a fault
@@ -306,6 +309,7 @@ The tool is given as it is, with no support promise. Faults are still worth repo
 
 - **Where:** open an issue at <https://github.com/OmarGhzali/m365-checklist-reader/issues>. Issues are public.
 - **A security problem:** do not open an issue. See [SECURITY.md](SECURITY.md).
+- **How we behave here:** see the [code of conduct](CODE_OF_CONDUCT.md).
 - **What to say:** what you did, what you expected, what happened, the version from **About**, and which PowerShell the app ran in. In the app, a message has **Technical details**, which you can copy.
 - **What to leave out:** anything that names your tenant or a person. That means the tenant name and ID, domain names, account names and email addresses, names of applications of your own, and every output file: `snapshot.json`, `results.json`, `report.md` and `report.html`. Do not attach a picture of the results screen of a real tenant. Never send a password, a code or a token. The tool never asks for one.
 - **If a report shows `Error` for a check** and someone else ran the tool for you, tell that person. They can report it here.
