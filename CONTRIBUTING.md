@@ -29,6 +29,10 @@ Add or update tests for any check you change, with a passing and a failing examp
 - No claims that the tool cannot back up.
 - The code must run in Windows PowerShell 5.1 and in PowerShell 7.2 or later.
 
+## Conduct
+
+Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Security problems
 
 Do not open a public issue for a security problem. See [SECURITY.md](SECURITY.md).

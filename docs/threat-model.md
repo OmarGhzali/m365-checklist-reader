@@ -1,0 +1,116 @@
+# Threat model
+
+What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.0.
+
+**No outside practitioner has reviewed this tool or this page yet.** That review is planned: see the [roadmap](../ROADMAP.md). Until then, read this as the maker's own account.
+
+To report a problem that this page misses, see [SECURITY.md](../SECURITY.md).
+
+## What is worth protecting
+
+1. **The tenant.** The tool must not change it.
+2. **The sign-in.** The session that the person opens with Microsoft, and the tokens that Microsoft's modules hold for it.
+3. **The output.** `snapshot.json`, `results.json`, `report.md` and `report.html` hold details of the tenant: admin accounts, policies, applications, mailboxes and forwarding.
+4. **The reader's trust in a result.** A wrong `Pass` is the worst thing the tool can say.
+5. **The PC that runs the tool.**
+
+## Who and what is trusted
+
+- **Trusted:** Windows, PowerShell, Microsoft's two modules, and Microsoft's services. The tool cannot check them.
+- **Trusted with care:** the person who runs the tool, and the account they sign in with.
+- **Not trusted:** every value read from the tenant. A user or an attacker in the tenant can choose the name of an application, a mailbox, a rule or a policy. DNS answers. A snapshot file that someone else made. The copy of the tool itself, until the person has checked where it came from.
+
+## Where data crosses a line
+
+- From the PC to Microsoft Graph and Exchange Online, through Microsoft's modules, over their own connections.
+- From the PC to a DNS server, with `Resolve-DnsName`, for the tenant's verified domains.
+- From the tenant into the snapshot, and from the snapshot into the reports and the app window.
+- From the tool to the disk: the output folder, and two small files under `%LOCALAPPDATA%` when the person asks for them.
+- From a saved snapshot file back into the tool.
+- From the internet to the PC: the download of the tool, and of Microsoft's modules from the PowerShell Gallery.
+
+The tool makes no other connection. It has no update check and sends no usage data.
+
+## Threats
+
+Each threat has what the tool does, and what is left over. "Accepted" means that the tool does nothing more about it in this version, and says so here.
+
+### T1. The tool changes something in the tenant
+
+- **How:** a fault, or a later change to the code, adds a request that writes.
+- **Controls:** Microsoft Graph is called in one function with `GET` only. Exchange Online is read with `Get-` cmdlets only. The sign-in asks for four read scopes, and a test fails if a scope is not a read scope. A scan of the source fails when the code uses a command, type or method that is not on its lists. See [How read-only is kept](read-only.md).
+- **Left over:** the scan is a guard, not a proof. It reads the source as text, and it does not read Microsoft's modules. If the person was already signed in with scopes that allow changes, the tool uses that session, warns, and does not use those scopes; it cannot remove them. Use an account with read-only roles, such as Global Reader.
+
+### T2. A token, password or secret ends up in the output
+
+- **How:** a value read from the tenant, or an error message from a service, holds a secret.
+- **Controls:** the tool never asks for, selects or stores a token, password or application secret. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value. Error text is cleaned further, by a list of names such as `password` and `access_token`.
+- **Left over:** this is pattern matching and cannot know every shape of a secret. Read a snapshot before sharing it. Accepted.
+
+### T3. The output reaches someone it should not
+
+- **How:** the output folder is in OneDrive or on a share, a report is sent by email, or output is committed to a repository or attached to an issue.
+- **Controls:** the output folder is on the PC unless the person chooses another, and the app warns of a folder in OneDrive or on a share. Each report says that it holds details of the tenant. `.gitignore` leaves out the usual output names. The issue templates and SECURITY.md ask for no tenant data. The snapshot drops what the checks do not need: the list of all users, who signed in from where, and each user's sign-in methods.
+- **Left over:** the files are plain text and are not encrypted. Anyone who can read the folder can read them. Where the files go after the run is the person's choice. Accepted.
+
+### T4. Text from the tenant runs as code or misleads the reader
+
+- **How:** someone in the tenant gives an application, a rule or a mailbox a name that holds HTML, script, a link, or characters that change how text is shown.
+- **Controls:** the HTML report escapes all text from the tenant. It is one file with no scripts, and its content policy allows nothing but its own styles: no script, no picture, no connection and no form. The Markdown report writes addresses so that no viewer makes a link of them. Characters that are not shown but change the direction or the look of text are removed. The words `[Microsoft application]` are decided from the application ID, never from the name, and a name cannot put them there itself. The app window never opens text that was read from a tenant, and its markup can load nothing from an address.
+- **Left over:** a Markdown viewer may still make a link of a bare email address. A name can still be chosen to look like another name with ordinary letters. Accepted.
+
+### T5. A check passes when it should not
+
+- **How:** part of the data was not read, or was read in a way that flatters the tenant, and the check passes on what is left.
+- **Controls:** a check does not pass on data that was not read. A missing part gives `NotAvailable`, `Manual` or `Warning`, with the reason. Several checks never pass by themselves. The README, [Limitations](limitations.md) and each report say that a passing report does not mean that a tenant is secure.
+- **Left over:** the tool has been run against one live tenant. The checks were tested with made-up data and stand-ins. Expect faults. This is the largest open risk in this version, and the reason for the outside review.
+
+### T6. A snapshot or a settings file made by someone else
+
+- **How:** the person opens a `snapshot.json` that an attacker wrote, or an attacker with access to the Windows profile changes `remembered-tenant.json` or `settings.json`.
+- **Controls:** a snapshot is read as JSON data and is never run. Its values go through the same cleaning and escaping as values from a tenant. The two small files are checked each time they are read, and a file that is not exactly what the app writes is ignored as a whole. The remembered account name is only shown; it is not passed to a sign-in.
+- **Left over:** a made-up snapshot gives a made-up report. A report is only as true as its snapshot, and the tool cannot tell where a snapshot came from. A changed tenant ID in the remembered file would start the sign-in for another tenant, which the sign-in window then shows. Accepted.
+
+### T7. Reading the wrong tenant, or two tenants at once
+
+- **How:** the two sign-ins end in different tenants, or an earlier session in the same PowerShell is for another tenant.
+- **Controls:** Exchange Online is read only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so. The report names the tenant and the account that made the read.
+- **Left over:** none known.
+
+### T8. The session outlives the run
+
+- **How:** the tool leaves the person signed in, and something else in the same PowerShell uses the session.
+- **Controls:** the Microsoft Graph sign-in is kept inside the PowerShell process. After a read, and when a read is cancelled, the tool signs out of the sessions that it opened itself. It does not end a session that was there before it.
+- **Left over:** the token caches belong to Microsoft's modules and to Windows, and the tool does not manage them. A session that the person opened before the run stays open. Accepted.
+
+### T9. DNS answers that are false
+
+- **How:** the DNS server that the PC uses gives wrong records for the tenant's domains.
+- **Controls:** the lookups are for the tenant's verified domains only. The evidence of each mail check shows the records that were read. The person can name another DNS server.
+- **Left over:** the tool does not validate DNSSEC. A false answer can turn a mail check either way. Accepted.
+
+### T10. A copy of the tool that has been changed
+
+- **How:** someone gives the person a ZIP that is not the published one, or the download is changed on the way.
+- **Controls:** a release has a signed tag, and the ZIP of a release has a published SHA-256. The launcher starts PowerShell by its full path, never asks for an administrator password, and does not change the script setting of the PC. The module manifest loads one module file and nothing else, and the source folder may hold only scripts, data files and the window markup.
+- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. Accepted for 0.2.0.
+
+### T11. Microsoft's modules, or the PC, are compromised
+
+- **How:** a bad version of `Microsoft.Graph.Authentication` or `ExchangeOnlineManagement` is installed, or the PC already runs hostile code.
+- **Controls:** the tool installs and updates nothing. It asks for a major version of each module that is new enough, and says so if it is not.
+- **Left over:** the tool does not pin or verify the modules, and cannot defend a PC that is already lost. Install the modules from the PowerShell Gallery on a PC you trust. Accepted.
+
+### T12. The account that runs the tool can do more than read
+
+- **How:** the person signs in as a Global Administrator, and the session is then worth more to an attacker than a reader's.
+- **Controls:** the tool asks for read scopes only, with delegated permissions, so it can do no more than the scopes allow. The README suggests the Global Reader role.
+- **Left over:** the first read of a tenant needs an administrator once, to approve the four scopes for Microsoft's application "Microsoft Graph Command Line Tools". That approval is recorded in the tenant, and it is the administrator's act, not the tool's. It is the one lasting thing in a tenant that follows from using the tool. The README says so.
+
+## What this page does not cover
+
+- Whether the 24 checks are the right checks. See [Limitations](limitations.md).
+- Attacks on Microsoft's services or on the sign-in itself.
+- Whether someone has already got in to the tenant. The tool reads settings at one moment.
+
+[Back to the README](../README.md)
