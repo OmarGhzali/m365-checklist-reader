@@ -29,7 +29,7 @@ The dates are targets, set by one maintainer. A date that slips is changed here,
 - **A hosted service.** The tool runs on your own PC.
 - **macOS or Linux.** The app window needs Windows.
 - **A score.** A tenant gets 24 results, not a number.
-- **A full mapping to a CIS benchmark, or any claim of compliance.** The CIS numbers in the reports are related references.
+- **A full mapping to a CIS benchmark, or any claim that a tenant meets a standard.** The CIS numbers in the reports are related references.
 - **Reading the backup.** Checks 19 to 24 are confirmed by a person.
 
 ## How to ask for something
