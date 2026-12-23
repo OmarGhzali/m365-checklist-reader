@@ -269,7 +269,7 @@ The tool signs in as you, with delegated permissions. It asks Microsoft Graph fo
 
 A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it. When the account that made the read holds Global Administrator, the report says so once, under "About this read" and on check 1.
 
-For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them. If a read is refused, the check is reported as `NotAvailable` with the reason.
+For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. If a read is refused, the check is reported as `NotAvailable` with the reason.
 
 Two things to know about sign-in:
 

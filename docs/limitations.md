@@ -42,7 +42,8 @@
 - Check 13: the tool cannot tell whether the SPF record lists every service that sends mail for the business. It does not count DNS lookups or follow `include` and `redirect`. A range is called very large when it is wider than `/8` for IPv4 or `/16` for IPv6. That line is the tool's own choice.
 - Check 14: only the Microsoft 365 selectors, `selector1` and `selector2`, are looked up.
 - Checks 13 to 15: lookups use the DNS server of the computer that runs the tool, unless `-DnsServer` is given. A filtered or internal DNS server can give a different answer from the public one.
-- Check 16: hidden inbox rules are not listed by Exchange Online, so the tool cannot see them.
+- Check 16: the tool does not see hidden inbox rules. It does not ask for them. Microsoft documents [an option of `Get-InboxRule`](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule) that includes them, and this version does not use it.
+- Check 16: Microsoft documents that `Get-InboxRule` does not work for an account that holds only Global Reader. With such an account, expect the inbox rules to be missing, and the check to be `NotAvailable` when nothing else shows forwarding. We have not tested this.
 - Check 17: the tool checks that mailbox auditing is on. It does not check what is recorded or for how long.
 - Checks 19 to 24: not read at all.
 - Large tenants: the tool reads mailboxes and inbox rules one by one. It was written for small businesses and has not been tuned for thousands of mailboxes.

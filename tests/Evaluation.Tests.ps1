@@ -1789,6 +1789,31 @@ Describe 'A snapshot from before the tool kept less still evaluates' {
     }
 }
 
+Describe 'Wording: a next step that is followed word for word cuts nobody off' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $english = & $module { Get-StringTable -Language 'en' }
+    }
+    It 'gives what must come first in <Id>' -ForEach @(
+        # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+        @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)every administrator can use multi-factor sign-in, then require it.*Leave the emergency account out' }
+        @{ Id = 'check.A5.next.Warning'; Pattern = 'keep the emergency account left out' }
+        @{ Id = 'check.A7.next.Warning'; Pattern = '(?s)move it to a newer one\..*Then close the gap' }
+        # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-spf-configure
+        @{ Id = 'check.C13.next.Fail'; Pattern = '(?s)^List every service that sends mail.*Then publish one SPF record' }
+        @{ Id = 'check.C13.next.Warning'; Pattern = '(?s)^Check that the SPF record names every service.*Then end it' }
+    ) {
+        $english[$Id] | Should -Match $Pattern
+    }
+    It 'says that the tool does not ask for hidden inbox rules, and does not blame Exchange Online' {
+        # https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule
+        $english['c16.closing'] | Should -Match '^The tool does not ask Exchange Online for hidden inbox rules'
+        $limits = Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Raw
+        $limits | Should -Not -Match 'not listed by Exchange Online'
+        $limits | Should -Match 'It does not ask for them'
+    }
+}
+
 Describe 'Wording: counts, dates and next steps for a part that was not read' {
     BeforeAll {
         $module = Get-Module -Name M365ChecklistReader

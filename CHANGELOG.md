@@ -6,6 +6,8 @@ All notable changes to this tool are listed here.
 
 - **Check 6 no longer gives advice that can lock an administrator out.** It used to say to switch text-message codes or voice calls off, or to finish the move from the older settings, whatever the state of security defaults. Microsoft [warns against switching methods off](https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults) while security defaults are on. The check now says to leave every method on when they are on, or when their state was not read, and the status is then a `Warning` in place of a `Fail`. When they are off, the advice stays, but people are moved first and the emergency account is tested. When no stronger method is on, the first step is to switch one on.
 - **Check 6 gives the dates on which Microsoft stops sending its own text-message and voice codes,** [as Microsoft published them](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement) in December 2026.
+- **Next steps that could cut someone off if followed word for word are corrected.** Check 5 now says to make sure that administrators can use multi-factor sign-in first, and to keep the emergency account out of a Conditional Access policy. Check 7 says to move what still uses an older method before closing the gap. Check 13 says to list every service that sends mail for the domain before the SPF record is published or tightened.
+- **Two limits of check 16 are corrected.** Exchange Online can list hidden inbox rules. The tool does not ask for them. Microsoft also documents that the Global Reader role is not enough to read inbox rules.
 
 If you ran 0.2.0 and check 6 failed or gave a warning, look at security defaults before you switch any sign-in method off.
 

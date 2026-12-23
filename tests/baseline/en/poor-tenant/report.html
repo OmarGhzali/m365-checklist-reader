@@ -135,7 +135,7 @@ article:target,section:target,tr:target{outline:none}
 <section class="card plain" aria-labelledby="plain-title">
 <h2 id="plain-title">In plain words</h2>
 <p>9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.</p>
-<p>First, check 5: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.</p>
+<p>First, check 5: Make sure that every administrator can use multi-factor sign-in, then require it for everyone, with security defaults or a Conditional Access policy. Leave the emergency account out of a Conditional Access policy.</p>
 <p>Then, check 1: Bring the number of Global Administrators to between 2 and 4.</p>
 <p>13 more checks need attention. They are listed under &quot;What to look at first&quot;.</p>
 <p>Parts of the read were missed, so this report is not complete.</p>
@@ -172,7 +172,7 @@ article:target,section:target,tr:target{outline:none}
 <section class="card" aria-labelledby="first-title">
 <h2 id="first-title">What to look at first</h2>
 <ul class="first">
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>Make sure that every administrator can use multi-factor sign-in, then require it for everyone, with security defaults or a Conditional Access policy. Leave the emergency account out of a Conditional Access policy.</p></li>
 <li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4.</p></li>
 <li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Block older sign-in methods, after checking what still uses them.</p></li>
 <li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-16">Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.</a><p>Confirm with the owner of each mailbox that the forwarding is wanted.</p></li>
@@ -333,7 +333,7 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> The tool does not read the older per-user multi-factor settings. Look at those by hand.</p>
 </div>
 <p>Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.</p>
-<p><span class="label">Next step:</span> Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.</p>
+<p><span class="label">Next step:</span> Make sure that every administrator can use multi-factor sign-in, then require it for everyone, with security defaults or a Conditional Access policy. Leave the emergency account out of a Conditional Access policy.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Security defaults are off.</li>
@@ -515,7 +515,7 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.</p>
 </div>
 <p>SPF is missing, or allows any server, for: example.org.</p>
-<p><span class="label">Next step:</span> Publish one SPF record for each domain, ending in -all or ~all.</p>
+<p><span class="label">Next step:</span> List every service that sends mail for the domain. Then publish one SPF record that names them all and ends in -all or ~all.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>[Fail] example.org: no SPF record.</li>
@@ -563,7 +563,7 @@ article:target,section:target,tr:target{outline:none}
 <h3 id="check-16-title">16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</h3>
 <div class="status-line">
 <span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
-<p><span class="label">Still to confirm:</span> Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.</p>
+<p><span class="label">Still to confirm:</span> The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.</p>
 </div>
 <p>Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.</p>
 <p><span class="label">Next step:</span> Confirm with the owner of each mailbox that the forwarding is wanted.</p>

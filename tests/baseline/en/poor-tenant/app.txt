@@ -101,7 +101,7 @@ Licence: Conditional Access needs Microsoft Entra ID P1. Without it, security de
 ListTitle: 5. Multi-factor sign-in is required for everyone.
 Method: Automated. Data source: Microsoft Graph: security defaults and Conditional Access policies.
 Muted: False
-NextStep: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.
+NextStep: Make sure that every administrator can use multi-factor sign-in, then require it for everyone, with security defaults or a Conditional Access policy. Leave the emergency account out of a Conditional Access policy.
 Number: 5
 SearchText: 5. Multi-factor sign-in is required for everyone.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -277,7 +277,7 @@ Licence:
 ListTitle: 13. The domain lists which servers may send its mail (SPF).
 Method: Automated. Data source: DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.
 Muted: False
-NextStep: Publish one SPF record for each domain, ending in -all or ~all.
+NextStep: List every service that sends mail for the domain. Then publish one SPF record that names them all and ends in -all or ~all.
 Number: 13
 SearchText: 13. The domain lists which servers may send its mail (SPF).
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -333,7 +333,7 @@ ToConfirm: Fix genuine senders before asking receivers to reject. DMARC does not
 
 AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Warning.
 CisReference: CIS 6.2.1
-Detail: Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads. Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+Detail: Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads. The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
 Evidence: Mailboxes read: 4. || Forwarding to an address outside the business: 3. || Mailbox cara@example.org forwards all mail to cara.private@example.net. || Inbox rule '.' on sales@example.org sends mail to Archive (collector@example.net). || Inbox rule 'Old supplier' on dana@example.org sends mail to Erin Example (mail contact, erin@example.net) (rule is disabled). || Forwarding to a recipient the tool could not place: 1. || Mailbox dana@example.org forwards all mail to a recipient the tool could not name (ID 11111111). || A recipient is placed only when it is an address, or when it matches a mailbox, a mail contact, a mail user or a group that was read. A recipient listed here matched none of them. It may have been deleted. || Forwarding inside the business: 3. || Mailbox sales@example.org forwards all mail to Dana Example (dana@example.org). || Inbox rule 'Copy to Cara' on dana@example.org sends mail to Cara Example (cara@example.org). || Inbox rule 'Orders' on cara@example.org sends mail to Warehouse (mail contact, warehouse@example.org), All Staff (group, staff@example.org). || A group is counted as inside the business. The tool does not read the members of a group, so a member outside the business would not show here. || Outbound spam policy 'Default': automatic forwarding to outside addresses is not blocked by this policy (mode On). || Outbound spam policy 'Finance': automatic forwarding to outside addresses is left to Microsoft (mode Automatic). Microsoft documents that this acts as Off, which blocks it, in most tenants, but that it can still act as On in a tenant that already used it before 2021. The tool cannot tell which applies here. Microsoft advises setting On or Off.
 Finding: Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.
 Group: C
@@ -351,7 +351,7 @@ ShapeName: status.warning
 Status: Warning
 StatusLabel: Warning
 Title: Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
-ToConfirm: Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+ToConfirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
 
 AccessibleName: Check 17. A record is kept of who opens each mailbox. Status: Fail.
 CisReference: CIS 6.1
