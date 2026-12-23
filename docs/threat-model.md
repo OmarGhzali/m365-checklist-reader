@@ -98,8 +98,9 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T11. Microsoft's modules, or the PC, are compromised
 
 - **How:** a bad version of `Microsoft.Graph.Authentication` or `ExchangeOnlineManagement` is installed, or the PC already runs hostile code.
-- **Controls:** the tool installs and updates nothing. It asks for a major version of each module that is new enough, and says so if it is not.
-- **Left over:** the tool does not pin or verify the modules, and cannot defend a PC that is already lost. Install the modules from the PowerShell Gallery on a PC you trust. Accepted.
+- **Controls:** the tool installs and updates nothing. It loads the version of each module that was tested, when it is installed. Otherwise it takes the version that PowerShell finds, and says so if its major version is too old.
+- **Left over:** the tool chooses a module by its name and version. It does not check that the files are Microsoft's, and cannot defend a PC that is already lost. Install the modules from the PowerShell Gallery on a PC you trust. Accepted.
+- **The cost of an exact version:** while the tested version is installed, a newer one is not used, even if it holds a security fix. So a fix from Microsoft can reach a read later than it should. What we do about it: we plan to test the newest versions each week, by loading them, so that the tested version can move soon after a fix. That test is not part of 0.2.2. What you can do: load the newer version in the PowerShell window before you call the tool, or remove the tested one. The tool then uses the newer version, says that it was not tried, and goes on, unless the pair is known to fail.
 
 ### T12. The account that runs the tool can do more than read
 

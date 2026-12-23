@@ -13,7 +13,7 @@ All notable changes to this tool are listed here.
 Also changed:
 
 - **Check 6 no longer passes when the authenticator app and passkeys are on for some groups only.** It counts the groups and does not say which. A snapshot from an earlier version does not hold the counts, so check 6 can be `NotAvailable` where it passed before. Read the tenant again for an answer.
-- **Next steps are safer to follow word for word.** Check 1 says to keep the emergency account. Check 7 says to move people before the older methods are blocked, and to leave the emergency account out of the policy. Check 10 says to switch the sign-in of an application off and wait before it is removed. Check 15 goes through `p=quarantine`, and says to keep one record when a domain has several. Check 6 says to switch the authenticator app on for everyone before people are asked to register it.
+- **Next steps are safer to follow word for word.** Check 1 says to keep the emergency account, and to test it before anyone is removed. Check 7 says to move people before the older methods are blocked, and to leave the emergency account out of a Conditional Access policy. Check 10 says to switch the sign-in of an application off, and to wait at least a month before it is removed. Check 15 goes through `p=quarantine`. When a domain has several records it says to keep one, and to set that one to `p=none` first, because it starts to count when the others are gone. Check 6 says to switch the authenticator app on for everyone before people are asked to register it.
 - **A form for people who tried the app:** [tester feedback](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml), about two minutes.
 
 ## 0.2.1 (23 December 2026)

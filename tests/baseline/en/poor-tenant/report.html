@@ -136,7 +136,7 @@ article:target,section:target,tr:target{outline:none}
 <h2 id="plain-title">In plain words</h2>
 <p>9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.</p>
 <p>First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.</p>
-<p>Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.</p>
+<p>Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.</p>
 <p>13 more checks need attention. They are listed under &quot;What to look at first&quot;.</p>
 <p>Parts of the read were missed, so this report is not complete.</p>
 </section>
@@ -173,8 +173,8 @@ article:target,section:target,tr:target{outline:none}
 <h2 id="first-title">What to look at first</h2>
 <ul class="first">
 <li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.</p></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.</p></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of the policy, as Microsoft recommends.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.</p></li>
 <li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-16">Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.</a><p>Confirm with the owner of each mailbox that the forwarding is wanted.</p></li>
 <li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-2">Check 2 needs a look: a guest or an unidentified holder has an admin role.</a><p>Review the guest or unidentified holder of an admin role first.</p></li>
 </ul>
@@ -256,7 +256,7 @@ article:target,section:target,tr:target{outline:none}
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.</p>
-<p><span class="label">Next step:</span> Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.</p>
+<p><span class="label">Next step:</span> Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Users holding Global Administrator: 1.<ul><li>Cara Example (cara@example.org) [active]</li></ul></li>
@@ -377,7 +377,7 @@ article:target,section:target,tr:target{outline:none}
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.</p>
-<p><span class="label">Next step:</span> Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of the policy, as Microsoft recommends.</p>
+<p><span class="label">Next step:</span> Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Security defaults are off.</li>
@@ -451,7 +451,7 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> Before removing one, confirm that nothing depends on it, switch its sign-in off first and wait. Some applications work without signing in.</p>
 </div>
 <p>Some applications show no recent sign-in. They may be unused.</p>
-<p><span class="label">Next step:</span> Confirm that nothing depends on each application with no recent sign-in. Switch its sign-in off first, and wait. Then remove it.</p>
+<p><span class="label">Next step:</span> Confirm that nothing depends on each application with no recent sign-in. Switch its sign-in off first, and wait at least a month, or longer if it may run once a quarter or once a year. Then remove it.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Enabled applications not owned by Microsoft: 7.</li>

@@ -13,7 +13,7 @@ Licence: Eligible (just in time) role assignments need Microsoft Entra ID P2. Th
 ListTitle: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
 Method: Partly automated. Data source: Microsoft Graph: directory role assignments and eligible assignments.
 Muted: False
-NextStep: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.
+NextStep: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
 Number: 1
 SearchText: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -145,7 +145,7 @@ Licence: Conditional Access and sign-in logs need Microsoft Entra ID P1. Without
 ListTitle: 7. Older sign-in methods that skip multi-factor are blocked.
 Method: Automated. Data source: Microsoft Graph: security defaults, Conditional Access policies and sign-in logs.
 Muted: False
-NextStep: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of the policy, as Microsoft recommends.
+NextStep: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.
 Number: 7
 SearchText: 7. Older sign-in methods that skip multi-factor are blocked.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -211,7 +211,7 @@ Licence: Application sign-in activity needs Microsoft Entra ID P1 or P2. It is r
 ListTitle: 10. Unused applications are removed.
 Method: Partly automated. Data source: Microsoft Graph: service principal sign-in activity (beta endpoint) and app registration credential dates.
 Muted: False
-NextStep: Confirm that nothing depends on each application with no recent sign-in. Switch its sign-in off first, and wait. Then remove it.
+NextStep: Confirm that nothing depends on each application with no recent sign-in. Switch its sign-in off first, and wait at least a month, or longer if it may run once a quarter or once a year. Then remove it.
 Number: 10
 SearchText: 10. Unused applications are removed.
 Shape: F0 M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z

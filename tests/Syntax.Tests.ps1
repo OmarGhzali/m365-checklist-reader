@@ -229,6 +229,9 @@ Describe 'The documents link to each other' {
             $texts[$name] | Should -Match ([regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser'))
             $texts[$name] | Should -Match 'tested by loading, not by a live sign-in'
             $texts[$name] | Should -Not -Match 'Install-Module [A-Za-z.]+ -Scope'
+            # Without -Force the command stops when another version is installed.
+            # https://learn.microsoft.com/en-us/powershell/module/powershellget/install-module
+            $texts[$name] | Should -Match '(?s)[Ii]f (you have )?another version (is installed )?already.{0,40}`-Force`'
         }
         $texts['README.md'] | Should -Match 'msgraph-sdk-powershell/issues/3576'
         $texts['docs/exchange-sign-in.md'] | Should -Match '(?m)^## If the message says Method not found\r?$'

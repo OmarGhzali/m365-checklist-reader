@@ -1823,14 +1823,17 @@ Describe 'Wording: a next step that is followed word for word cuts nobody off' {
         # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
         @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)every administrator can use multi-factor sign-in, and move anything that signs in with an older method.*Then require.*Leave the emergency account out' }
         @{ Id = 'check.A5.next.Warning'; Pattern = 'keep the emergency account left out' }
-        @{ Id = 'check.A1.next.Fail'; Pattern = 'between 2 and 4, and keep the emergency account' }
+        @{ Id = 'check.A1.next.Fail'; Pattern = '(?s)between 2 and 4, and keep the emergency account\..*Before you remove anyone, test that the emergency account can sign in' }
         @{ Id = 'a6.next.defaultsOn'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person, administrators first, has registered it' }
         @{ Id = 'a6.next.defaultsNotRead'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person has registered it' }
         # https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-block-legacy-authentication
-        @{ Id = 'check.A7.next.Fail'; Pattern = '(?s)^Move what still uses.*then block.*Leave the emergency account out of the policy' }
-        @{ Id = 'check.A7.next.Warning'; Pattern = '(?s)move it to a newer one\..*Then close the gap.*keep the emergency account left out' }
+        @{ Id = 'check.A7.next.Fail'; Pattern = '(?s)^Move what still uses.*then block.*Leave the emergency account out of a Conditional Access policy' }
+        @{ Id = 'c15.next.many'; Pattern = '(?s)starts to count when the others are gone.*Set it to p=none.*first.*Then remove the others' }
+        @{ Id = 'c15.next.mixed'; Pattern = '(?s)keep one, set it to p=none first.*then remove the others' }
+        @{ Id = 'failure.modulePair'; Pattern = '(?s)if they are not there yet.*close this window, open a new one' }
+        @{ Id = 'check.A7.next.Warning'; Pattern = '(?s)move it to a newer one\..*with a Conditional Access policy, close its gaps and keep the emergency account left out' }
         # https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/disable-user-sign-in-portal
-        @{ Id = 'check.B10.next.Warning'; Pattern = '(?s)nothing depends on.*[Ss]witch its sign-in off first.*wait.*Then remove it' }
+        @{ Id = 'check.B10.next.Warning'; Pattern = '(?s)nothing depends on.*[Ss]witch its sign-in off first.*wait at least a month.*Then remove it' }
         @{ Id = 'b10.warning.confirm'; Pattern = '(?s)switch its sign-in off first and wait' }
         # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-dmarc-configure
         @{ Id = 'check.C15.next.Warning'; Pattern = '(?s)p=none to p=quarantine and then to p=reject.*once genuine senders pass' }

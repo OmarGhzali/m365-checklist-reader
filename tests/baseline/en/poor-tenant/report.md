@@ -8,7 +8,7 @@ Example Supplies Ltd. Read on 30 November 2026, 09:00 UTC.
 
 First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
 
-Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.
+Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
 
 13 more checks need attention. They are listed under "What to look at first".
 
@@ -45,8 +45,8 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 ## What to look at first
 
 - **Check 5 failed: multi-factor sign-in is not required for everyone.** Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
-- **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.
-- **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of the policy, as Microsoft recommends.
+- **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
+- **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.
 - **Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.** Confirm with the owner of each mailbox that the forwarding is wanted.
 - **Check 2 needs a look: a guest or an unidentified holder has an admin role.** Review the guest or unidentified holder of an admin role first.
 
@@ -107,7 +107,7 @@ The report is not complete. These parts were not read, so the checks named here 
 
 Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.
 
-Next step: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account.
+Next step: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
 
 Evidence:
 
@@ -224,7 +224,7 @@ Evidence:
 
 Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.
 
-Next step: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of the policy, as Microsoft recommends.
+Next step: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.
 
 Evidence:
 
@@ -288,7 +288,7 @@ No permissions granted (2): Old Notes Tool (ID cccc0006); Team Wiki (ID cccc0007
 
 Some applications show no recent sign-in. They may be unused.
 
-Next step: Confirm that nothing depends on each application with no recent sign-in. Switch its sign-in off first, and wait. Then remove it.
+Next step: Confirm that nothing depends on each application with no recent sign-in. Switch its sign-in off first, and wait at least a month, or longer if it may run once a quarter or once a year. Then remove it.
 
 Evidence:
 
