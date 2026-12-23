@@ -2,7 +2,7 @@
 
 All notable changes to this tool are listed here.
 
-## 0.2.0 (date to be set on release day)
+## 0.2.0 (23 December 2026)
 
 The first release.
 
