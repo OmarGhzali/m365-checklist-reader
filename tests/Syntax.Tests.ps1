@@ -174,6 +174,20 @@ Describe 'The documents link to each other' {
         $readme | Should -Match '\*\*What to leave out:\*\*'
         $readme | Should -Not -Match '(?i)please report it'
     }
+    It 'has one page for the administrator who approves, which names the application, the permissions, the limit, the removal and the warning' {
+        $texts['README.md'] | Should -Match ([regex]::Escape('](docs/for-the-administrator.md)'))
+        $page = $texts['docs/for-the-administrator.md']
+        $page | Should -Match 'not tried by us'
+        $page | Should -Match ([regex]::Escape('"Granting tenant-wide admin consent may revoke permissions that have already been granted tenant-wide for that application."'))
+        $page | Should -Match 'Assignment required'
+        $page | Should -Match 'Revoke permission'
+        # The page names the four permissions that the code asks for, and no other.
+        $data = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'src\M365ChecklistReader\Data\GraphScopes.psd1') -Raw
+        $scopes = @([regex]::Matches($data, "(?m)^\s*Scope\s*=\s*'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+        $scopes.Count | Should -Be 4
+        $named = @([regex]::Matches($page, '`([A-Za-z]+\.(?:Read|ReadWrite)[A-Za-z.]*)`') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique | Sort-Object)
+        $named | Should -Be @($scopes | Sort-Object)
+    }
     It 'has one entry in the changelog, for the first release, with its date' {
         $log = $texts['CHANGELOG.md']
         # Work that is not released yet stands above the releases, with no number and no date.

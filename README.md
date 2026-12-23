@@ -60,7 +60,7 @@ Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is par
 
 ### Step 3. Before the first read
 
-This step is needed once for each tenant. Skip it to open a saved snapshot.
+This step is needed once for each tenant. Skip it to open a saved snapshot. If someone else is the administrator, send them [For the administrator who approves](docs/for-the-administrator.md). It says what they approve, how to limit it to named people and how to remove it.
 
 The app signs in through an application of Microsoft's own, "Microsoft Graph Command Line Tools", and asks it for four read permissions: `Directory.Read.All`, `Policy.Read.All`, `RoleManagement.Read.Directory` and `AuditLog.Read.All`. In a tenant where nobody has approved these yet, an administrator must approve them once, for the whole organisation. An account that holds only the Global Reader role cannot approve them. If you try, Microsoft's sign-in window says that approval is needed and to ask an administrator, and the app says that the account does not have permission.
 
@@ -71,11 +71,11 @@ The app signs in through an application of Microsoft's own, "Microsoft Graph Com
 1. **At sign-in.** The administrator starts the app once, chooses **Read** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
 2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it.
 
-The admin center also has a button for this: **Entra ID**, **Enterprise apps**, the application "Microsoft Graph Command Line Tools", **Permissions**, **Grant admin consent**. We have not confirmed that this button approves these four permissions for that application, so we do not rely on it here. If you use it, check the list of permissions it shows before you accept.
+**Before you approve,** look at what the application already has. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and other scripts may rely on them. The page for the administrator says where to look.
 
-**After that.** Later reads work with an account that holds only Global Reader. Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
+**After that.** Later reads work with an account that holds only Global Reader, apart from the inbox rules that check 16 uses (see [Permissions](#permissions)). Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
 
-The approval is a record in the tenant, made by Microsoft's sign-in and not by this tool. It appears in the tool's own list for check 9. An administrator can remove it afterwards under **Enterprise apps**, and the next read will then need approval again.
+The approval is a record in the tenant, made by Microsoft's sign-in and not by this tool. It appears in the tool's own list for check 9. An administrator can remove it afterwards, and the next read will then need approval again.
 
 None of this has been tried by us on a tenant where nothing was approved before. It is taken from Microsoft's documentation as it stood in December 2026.
 
