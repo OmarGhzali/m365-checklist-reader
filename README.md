@@ -6,7 +6,7 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.0, not yet released. It has been run against one live tenant. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.0, not yet released. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it yet. See [Limits in brief](#limits-in-brief).
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -35,7 +35,7 @@ The pictures below show the app and the report with the made-up example data in 
 
 ### Step 1. Download
 
-1. On the GitHub page of this repository, choose **Code**, then **Download ZIP**.
+1. Open the [Releases page](https://github.com/OmarGhzali/m365-checklist-reader/releases) and download the file `m365-checklist-reader-<version>.zip` of the latest release. To check that the file is the one we published, see [Check your download](docs/check-your-download.md).
 2. Find the ZIP file in your Downloads folder. Do not open it yet.
 3. Right-click the ZIP file and choose **Properties**.
 4. If there is an **Unblock** box at the bottom of the General tab, tick it and choose **OK**. Windows marks files that come from the internet, and this removes the mark. If there is no such box, carry on.
@@ -281,6 +281,7 @@ Some data also depends on the licence of the tenant. See [Licences](docs/limitat
 ## Limits in brief
 
 - It has been run against one live tenant only. Expect faults.
+- No outside practitioner has reviewed it yet. That review is on the [roadmap](ROADMAP.md).
 - A report is one moment. Settings can change the next minute.
 - The tool reads settings. It does not show whether someone has already got in.
 - Checks 19 to 24, about the backup, are not read at all. A person confirms them.
@@ -296,6 +297,7 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 - [Use the command line](docs/command-line.md): parameters, other commands, output files, fields of a result, tests.
 - [Output and privacy](docs/output-and-privacy.md): what the reports hold, what the snapshot keeps and does not keep, how text from the tenant is cleaned, and remembering the tenant.
 - [How read-only is kept](docs/read-only.md): the rules that the source is held to, and the scan that checks them.
+- [Check your download](docs/check-your-download.md): the SHA-256 of the ZIP and the signature of the release.
 - [Limitations](docs/limitations.md): every known limit, what a check needs before it can pass, licences, and the relation to CIS.
 - [If the sign-in to Exchange Online does not finish](docs/exchange-sign-in.md).
 - [Architecture](docs/architecture.md): the four stages of a run, the snapshot, the folders and the tests.

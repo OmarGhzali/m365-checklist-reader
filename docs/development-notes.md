@@ -5,7 +5,7 @@ This is the history of the work before the first release, moved here from the ch
 Where these notes point to a section of the README, that section may since have moved to a file in this folder.
 ## Before the first release
 
-No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. One of those reads was complete, with Exchange Online. The changes made after the latest read are listed first.
+No version has been released yet. This is the first version, with the app window. It has been run against one live tenant. The latest read was made on 23 December 2026, with Exchange Online, after all the changes below. The newest changes are listed first.
 
 ### The window and the report in one design language
 
