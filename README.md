@@ -316,6 +316,7 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 
 The tool is given as it is, with no support promise. Faults are still worth reporting, and we read every report.
 - **Where:** open an issue at <https://github.com/OmarGhzali/m365-checklist-reader/issues>. Issues are public.
+- **You tried the app and nothing broke:** the [tester feedback form](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml) takes about two minutes. It also helps if you only opened the example, or stopped at a step.
 - **A security problem:** do not open an issue. See [SECURITY.md](SECURITY.md).
 - **How we behave here:** see the [code of conduct](CODE_OF_CONDUCT.md).
 - **What to say:** what you did, what you expected, what happened, the version from **About**, and which PowerShell the app ran in. In the app, a message has **Technical details**, which you can copy.
