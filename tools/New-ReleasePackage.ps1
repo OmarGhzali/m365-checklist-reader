@@ -101,7 +101,7 @@ finally {
     $sha.Dispose()
 }
 # The app opens this file for 'See an Example'. A release without it is refused.
-$example = "$base/tests/fixtures/poor-tenant.json"
+$example = "$base/src/M365ChecklistReader/Examples/poor-tenant.json"
 if (@($lines | Where-Object { $_.EndsWith("  $example", [System.StringComparison]::Ordinal) }).Count -ne 1) {
     throw "The example is not in the ZIP: $example"
 }

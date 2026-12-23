@@ -564,7 +564,9 @@ function Get-Example { Invoke-MgRestMethod -Uri '/v1.0/users' }
         $strings = Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Strings'
         $other = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object {
                 @('.ps1', '.psm1', '.psd1', '.xaml') -notcontains $_.Extension -and
-                -not ($_.DirectoryName -eq $strings -and @('en.json', 'fr.json', 'ar.json') -contains $_.Name)
+                -not ($_.DirectoryName -eq $strings -and @('en.json', 'fr.json', 'ar.json') -contains $_.Name) -and
+                # The made-up tenant of 'See an Example', and the licence, which goes with every copy.
+                @((Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Examples\poor-tenant.json'), (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'LICENSE')) -notcontains $_.FullName
             })
         (@($other | ForEach-Object { $_.Name }) -join ', ') | Should -BeNullOrEmpty
         @(Get-ChildItem -LiteralPath $strings -File | Where-Object { $_.Extension -ne '.json' }) | Should -HaveCount 0
@@ -768,10 +770,10 @@ Describe 'The module manifest' {
         # No ScriptsToProcess, NestedModules, RequiredModules, RequiredAssemblies,
         # TypesToProcess, FormatsToProcess or ModuleList: each of those would load
         # code or files that the scan does not read.
-        $expected = @('AliasesToExport', 'Author', 'CmdletsToExport', 'CompanyName', 'Copyright', 'Description', 'FunctionsToExport', 'GUID', 'ModuleVersion', 'PowerShellVersion', 'PrivateData', 'RootModule', 'VariablesToExport')
+        $expected = @('AliasesToExport', 'Author', 'CmdletsToExport', 'CompanyName', 'CompatiblePSEditions', 'Copyright', 'Description', 'FunctionsToExport', 'GUID', 'ModuleVersion', 'PowerShellVersion', 'PrivateData', 'RootModule', 'VariablesToExport')
         (@($manifest.Keys | Sort-Object) -join ',') | Should -BeExactly ($expected -join ',')
         (@($manifest.PrivateData.Keys) -join ',') | Should -BeExactly 'PSData'
-        (@($manifest.PrivateData.PSData.Keys | Sort-Object) -join ',') | Should -BeExactly 'LicenseUri,ProjectUri,Tags'
+        (@($manifest.PrivateData.PSData.Keys | Sort-Object) -join ',') | Should -BeExactly 'LicenseUri,ProjectUri,ReleaseNotes,Tags'
     }
     It 'loads the one module file, and exports functions only' {
         $manifest.RootModule | Should -BeExactly 'M365ChecklistReader.psm1'

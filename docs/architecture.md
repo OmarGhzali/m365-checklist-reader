@@ -32,6 +32,8 @@ This split has three uses.
 
 ## Data files
 
+`Examples/poor-tenant.json` is the made-up tenant that "See an Example" opens. It is the same file as the one in `tests/fixtures`, so that the module folder is complete on its own.
+
 `Data` holds what is not code.
 
 - `Checklist.psd1`: the 24 checks, their groups, their order of importance and their related CIS references.

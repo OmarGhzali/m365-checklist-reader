@@ -4658,14 +4658,16 @@ Describe 'App window: the example' {
         $raw = Get-TestXamlRawDocument
         $rawElements = @($raw.SelectNodes('//*'))
     }
-    It 'is the made-up poor tenant of the tests, which every release holds' {
+    It 'is the made-up poor tenant of the tests, in the module folder, which every release holds' {
         $path = & $module { Get-UiExamplePath }
-        $path | Should -BeExactly (Join-Path -Path $repository -ChildPath 'tests\fixtures\poor-tenant.json')
+        $path | Should -BeExactly (Join-Path -Path $repository -ChildPath 'src\M365ChecklistReader\Examples\poor-tenant.json')
         Test-Path -LiteralPath $path -PathType Leaf | Should -BeTrue
+        # A copy of the test data, byte for byte. Change both together.
+        (Get-FileHash -LiteralPath $path).Hash | Should -BeExactly (Get-FileHash -LiteralPath (Join-Path -Path $repository -ChildPath 'tests\fixtures\poor-tenant.json')).Hash
         # Nothing may take it out of the ZIP, and the script that makes the ZIP looks for it there.
         (Get-Content -LiteralPath (Join-Path -Path $repository -ChildPath '.gitattributes') -Raw) | Should -Not -Match 'export-ignore'
         $package = Get-Content -LiteralPath (Join-Path -Path $repository -ChildPath 'tools\New-ReleasePackage.ps1') -Raw
-        $package | Should -Match "tests/fixtures/poor-tenant\.json"
+        $package | Should -Match "src/M365ChecklistReader/Examples/poor-tenant\.json"
         $package | Should -Match 'throw "The example is not in the ZIP'
     }
     It 'is told apart from every other snapshot by its path' {
@@ -4779,7 +4781,7 @@ Describe 'App window: the example' {
             $one.Fixtures | Should -BeTrue
         }
     }
-    It 'is not offered when its file is not there, such as in a copy of the module alone' -Skip:$NoWpf {
+    It 'is offered in a copy of the module alone, and not when its file is not there' -Skip:$NoWpf {
         $script = {
             param($Manifest, $Folder)
             $ErrorActionPreference = 'Stop'
@@ -4795,7 +4797,10 @@ Describe 'App window: the example' {
         $alone = Join-Path -Path $TestDrive -ChildPath ('alone-' + [guid]::NewGuid().ToString('N'))
         Copy-Item -LiteralPath (Get-TestSourceFolder) -Destination (Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader') -Recurse
         $copy = Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader\M365ChecklistReader.psd1'
-        @(Invoke-TestStaScript -Script $script -ArgumentList @($copy, (Join-Path -Path $alone -ChildPath 'memory')))[0] | Should -Be 'Collapsed'
+        $arguments = @($copy, (Join-Path -Path $alone -ChildPath 'memory'))
+        @(Invoke-TestStaScript -Script $script -ArgumentList $arguments)[0] | Should -Be 'Visible'
+        Remove-Item -LiteralPath (Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader\Examples\poor-tenant.json')
+        @(Invoke-TestStaScript -Script $script -ArgumentList $arguments)[0] | Should -Be 'Collapsed'
     }
     It 'keeps both buttons, the example, the folder and Options in view in a window of the usual size, in <_>' -Skip:$NoWpf -ForEach @('en', 'fr', 'ar') {
         $script = {

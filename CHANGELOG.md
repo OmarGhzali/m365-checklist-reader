@@ -2,6 +2,12 @@
 
 All notable changes to this tool are listed here.
 
+## Not released yet
+
+- **"See an Example" works from a copy of the module alone.** The made-up tenant is now inside the module folder, with the licence. Before this, a copy without the rest of the download did not offer the example.
+- **The module's own description is complete,** so that it can be published in the PowerShell Gallery. It is not there yet.
+- **A test for new versions of Microsoft's two modules,** by hand and once a week. See [New versions of Microsoft's two modules](docs/module-versions.md). For people who work on the tool.
+
 ## 0.2.2 (24 December 2026)
 
 **If the sign-in to Exchange Online stopped with `Method not found`, this version is for you.** It is a fault between Microsoft's two modules, and it reaches anyone who installed the newest of both for Windows PowerShell 5.1.

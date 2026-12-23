@@ -366,18 +366,12 @@ function Get-UiSnapshotFilter {
 }
 
 function Get-UiExamplePath {
-    # The made-up tenant that 'See an Example' opens. It is the poor example of
-    # the tests, in the folder the app was extracted to. Returns '' when it is not
-    # there, such as in a copy of the module alone, and it is then not offered.
+    # The made-up tenant that 'See an Example' opens. It is a copy of the poor
+    # example of the tests, inside the module, so that a copy of the module alone
+    # has it too. Returns '' when it is not there, and it is then not offered.
     param()
 
-    $top = $script:ModuleRoot
-    $top = Split-Path -Path $top -Parent
-    $top = Split-Path -Path $top -Parent
-    if ([string]::IsNullOrWhiteSpace($top)) {
-        return ''
-    }
-    $path = Join-Path -Path $top -ChildPath 'tests\fixtures\poor-tenant.json'
+    $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Examples\poor-tenant.json'
     if (Test-Path -LiteralPath $path -PathType Leaf) {
         return $path
     }
