@@ -854,8 +854,8 @@ Describe 'What the reports say about each check' {
         $results = @(Test-M365Checklist -Snapshot $snapshot)
         $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
         $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html
-        $markdown | Should -Match '(?m)^- Read by: ada@example\.com\. This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough\.$'
-        $html | Should -Match '<dt>Read by</dt><dd>ada@example\.com<br />This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough\.</dd>'
+        $markdown | Should -Match '(?m)^- Read by: ada@example\.com\. This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough for everything except the inbox rules of check 16, as Microsoft documents\. We have not tested this\.$'
+        $html | Should -Match '<dt>Read by</dt><dd>ada@example\.com<br />This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough for everything except the inbox rules of check 16, as Microsoft documents\. We have not tested this\.</dd>'
         foreach ($text in @($markdown, $html)) {
             @([regex]::Matches($text, 'This account holds the Global Administrator role')).Count | Should -Be 1
             @([regex]::Matches($text, 'is one of these Global Administrators')).Count | Should -Be 1

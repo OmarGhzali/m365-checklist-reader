@@ -30,7 +30,7 @@ The pictures below show the app and the report with the made-up example data in 
 ### What you need
 
 - A Windows 10 or Windows 11 PC. Nothing needs to be installed to open a saved snapshot.
-- To read a tenant: two PowerShell modules from Microsoft, and an account in the tenant that may read its settings. The Global Reader role is the one we suggest. See [Permissions](#permissions).
+- To read a tenant: two PowerShell modules from Microsoft, and an account in the tenant that may read its settings. The Global Reader role is the one we suggest. It covers everything except the inbox rules of check 16. See [Permissions](#permissions).
 - For the first read of a tenant only: an administrator of that tenant, once. See [Step 3](#step-3-before-the-first-read).
 
 ### Step 1. Download
@@ -266,7 +266,7 @@ The tool signs in as you, with delegated permissions. It asks Microsoft Graph fo
 
 A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it. When the account that made the read holds Global Administrator, the report says so once, under "About this read" and on check 1.
 
-For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. If a read is refused, the check is reported as `NotAvailable` with the reason.
+For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. We have not tested this. If a read is refused, the check is reported as `NotAvailable` with the reason.
 
 Two things to know about sign-in:
 

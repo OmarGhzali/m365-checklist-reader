@@ -139,7 +139,7 @@ In that read the sign-in to Exchange Online ended with "User canceled authentica
 - New: `-OlderExchangeSignIn`, and the box "Use the older sign-in window for Exchange Online" in the app. It passes `-DisableWAM` to the Exchange Online sign-in when the installed module has that switch. It is something to try. The choice is recorded in the snapshot and shown under "About this read".
 - The app shows a lasting notice on the running screen as soon as the sign-in to Exchange Online does not finish, and the same next steps on the results screen. The note about the sign-in window says that there are two sign-ins.
 - The account name is no longer passed to the Exchange Online sign-in.
-- The report says once when the account that made the read is a Global Administrator. Global Reader is enough.
+- The report says once when the account that made the read is a Global Administrator. Global Reader is enough for everything except the inbox rules of check 16, as Microsoft documents. We have not tested this.
 - "Steps not read" is said once in the run facts. What is out of date has its own line.
 - Check 4 lists the cloud-only Global Administrators it counted, and how many sign in on the `onmicrosoft.com` domain.
 - Check 7 gives the fact its status rests on first.

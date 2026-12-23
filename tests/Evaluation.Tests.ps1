@@ -21,7 +21,7 @@ Describe 'Group A. Accounts and sign-in' {
             $result[0].Status | Should -Be 'Pass'
             $line = @($result[0].Evidence | Where-Object { $_ -match 'made this read' })
             $line | Should -HaveCount 1
-            $line[0] | Should -BeExactly 'The account that made this read, ADA@example.com, is one of these Global Administrators. The read needs only read access. The Global Reader role is enough.'
+            $line[0] | Should -BeExactly 'The account that made this read, ADA@example.com, is one of these Global Administrators. The read needs only read access. The Global Reader role is enough for everything except the inbox rules of check 16, as Microsoft documents. We have not tested this.'
         }
         It 'says nothing about the reading account when it is <Case>' -ForEach @(
             @{ Case = 'not a Global Administrator'; Reader = 'reader@example.com' }
@@ -1814,6 +1814,22 @@ Describe 'Wording: a next step that is followed word for word cuts nobody off' {
     }
 }
 
+Describe 'Wording: the role for a read' {
+    # Microsoft: Get-InboxRule does not work for an account with the Global Reader role.
+    # https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule
+    It 'names check 16 wherever it says how far Global Reader goes: <Id>, in <Language>' -ForEach @(
+        foreach ($id in @('report.readerNote', 'a1.reader', 'problem.Permission.remedy')) { foreach ($language in @('en', 'fr', 'ar')) { @{ Id = $id; Language = $language } } }
+    ) {
+        (& (Get-Module -Name M365ChecklistReader) { param($l) Get-StringTable -Language $l } $Language)[$Id] | Should -Match '16'
+    }
+    It 'says nowhere in the documents that Global Reader is enough for the whole read' {
+        $root = Get-TestRepositoryRoot
+        foreach ($file in @(Get-Item -LiteralPath (Join-Path -Path $root -ChildPath 'README.md')) + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md')) {
+            (Get-Content -LiteralPath $file.FullName -Raw) | Should -Not -Match 'Global Reader (role )?is enough\.' -Because $file.Name
+        }
+    }
+}
+
 Describe 'Wording: counts, dates and next steps for a part that was not read' {
     BeforeAll {
         $module = Get-Module -Name M365ChecklistReader
@@ -1840,6 +1856,7 @@ Describe 'Wording: counts, dates and next steps for a part that was not read' {
     It 'gives a next step for a read that was denied, in words that fit the app and the command line' {
         $problem = & $module { Get-SectionProblem -Section ([pscustomobject]@{ status = 'Unavailable'; reason = 'x'; code = 'Permission' }) }
         $problem.Remedy | Should -Match 'Global Reader role'
+        $problem.Remedy | Should -Match 'not enough for the inbox rules of check 16'
         $problem.Remedy | Should -Match 'approve the read permissions'
         $problem.Remedy | Should -Match 'run the read again\.$'
         $problem.Full | Should -Match ([regex]::Escape($problem.Remedy))
