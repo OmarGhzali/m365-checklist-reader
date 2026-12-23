@@ -52,6 +52,19 @@ function Get-FailureInfo {
     }
 }
 
+function Get-YesNoValue {
+    # True, false, or nothing when the service did not give a yes or a no.
+    # A comparison with $true would turn a value that is missing into no, and a
+    # check would then rest on something that was not read.
+    param($Value)
+
+    if ($Value -is [bool]) { return $Value }
+    $text = ([string]$Value).Trim()
+    if ($text -match '^(?i)true$') { return $true }
+    if ($text -match '^(?i)false$') { return $false }
+    return $null
+}
+
 function Get-FailureReason {
     # The plain reason only.
     param($ErrorRecord)

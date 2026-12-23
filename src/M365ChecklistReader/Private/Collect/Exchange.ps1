@@ -51,8 +51,8 @@ function Get-ExchangeSectionSet {
                 recipientTypeDetails       = [string]$_.RecipientTypeDetails
                 forwardingSmtpAddress      = [string]$_.ForwardingSmtpAddress
                 forwardingAddress          = [string]$_.ForwardingAddress
-                deliverToMailboxAndForward = ($_.DeliverToMailboxAndForward -eq $true)
-                auditEnabled               = ($_.AuditEnabled -eq $true)
+                deliverToMailboxAndForward = (Get-YesNoValue $_.DeliverToMailboxAndForward)
+                auditEnabled               = (Get-YesNoValue $_.AuditEnabled)
             }
         }
     }
@@ -106,7 +106,7 @@ function Get-ExchangeSectionSet {
                     $rules.Add([pscustomobject][ordered]@{
                             mailbox               = $address
                             name                  = [string]$rule.Name
-                            enabled               = ($rule.Enabled -eq $true)
+                            enabled               = (Get-YesNoValue $rule.Enabled)
                             forwardTo             = $forwardTo
                             forwardAsAttachmentTo = $forwardAsAttachmentTo
                             redirectTo            = $redirectTo
@@ -140,15 +140,19 @@ function Get-ExchangeSectionSet {
 
     Invoke-StepNote -Step MailboxAudit
     $sections.exoAuditBypass = Invoke-CollectorStep -AsList -ScriptBlock {
-        Get-MailboxAuditBypassAssociation -ResultSize Unlimited -ErrorAction Stop |
-            Where-Object { $_.AuditBypassEnabled -eq $true } |
-            ForEach-Object { [string]$_.Name }
+        # Exchange Online lists every account with a yes or a no. No list at all, or
+        # an account without either, is not "nobody bypasses auditing".
+        $accounts = @(Get-MailboxAuditBypassAssociation -ResultSize Unlimited -ErrorAction Stop)
+        if ($accounts.Count -eq 0 -or @($accounts | Where-Object { $null -eq (Get-YesNoValue $_.AuditBypassEnabled) }).Count -gt 0) {
+            throw 'Exchange Online did not say for every account whether it bypasses mailbox auditing.'
+        }
+        $accounts | Where-Object { Get-YesNoValue $_.AuditBypassEnabled } | ForEach-Object { [string]$_.Name }
     }
 
     Invoke-StepNote -Step MailProtection
     $sections.exoDkim = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-DkimSigningConfig -ErrorAction Stop | ForEach-Object {
-            [pscustomobject][ordered]@{ domain = [string]$_.Domain; enabled = ($_.Enabled -eq $true) }
+            [pscustomobject][ordered]@{ domain = [string]$_.Domain; enabled = (Get-YesNoValue $_.Enabled) }
         }
     }
 
@@ -156,10 +160,10 @@ function Get-ExchangeSectionSet {
         Get-AntiPhishPolicy -ErrorAction Stop | ForEach-Object {
             [pscustomobject][ordered]@{
                 name                      = [string]$_.Name
-                isDefault                 = ($_.IsDefault -eq $true)
-                enabled                   = ($_.Enabled -eq $true)
-                enableSpoofIntelligence   = ($_.EnableSpoofIntelligence -eq $true)
-                enableMailboxIntelligence = ($_.EnableMailboxIntelligence -eq $true)
+                isDefault                 = (Get-YesNoValue $_.IsDefault)
+                enabled                   = (Get-YesNoValue $_.Enabled)
+                enableSpoofIntelligence   = (Get-YesNoValue $_.EnableSpoofIntelligence)
+                enableMailboxIntelligence = (Get-YesNoValue $_.EnableMailboxIntelligence)
                 phishThresholdLevel       = [string]$_.PhishThresholdLevel
             }
         }
@@ -175,10 +179,10 @@ function Get-ExchangeSectionSet {
             policies  = @(Get-SafeLinksPolicy -ErrorAction Stop | ForEach-Object {
                     [pscustomobject][ordered]@{
                         name                    = [string]$_.Name
-                        enableSafeLinksForEmail = ($_.EnableSafeLinksForEmail -eq $true)
-                        enableSafeLinksForTeams = ($_.EnableSafeLinksForTeams -eq $true)
-                        enableSafeLinksForOffice = ($_.EnableSafeLinksForOffice -eq $true)
-                        allowClickThrough       = ($_.AllowClickThrough -eq $true)
+                        enableSafeLinksForEmail = (Get-YesNoValue $_.EnableSafeLinksForEmail)
+                        enableSafeLinksForTeams = (Get-YesNoValue $_.EnableSafeLinksForTeams)
+                        enableSafeLinksForOffice = (Get-YesNoValue $_.EnableSafeLinksForOffice)
+                        allowClickThrough       = (Get-YesNoValue $_.AllowClickThrough)
                     }
                 })
         }

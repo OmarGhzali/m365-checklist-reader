@@ -167,6 +167,7 @@ function Get-AppSignInData {
         }
         if ($null -eq $latest) { continue }
         $key = ([string]$entry.appId).ToLowerInvariant()
+        if ($key.Trim() -eq '') { continue }
         if (-not $data.LastSeen.ContainsKey($key) -or $latest -gt $data.LastSeen[$key]) { $data.LastSeen[$key] = $latest }
         if ($null -eq $data.Newest -or $latest -gt $data.Newest) { $data.Newest = $latest }
     }

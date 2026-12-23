@@ -377,7 +377,7 @@ function ConvertTo-CheckResult {
 # read. A snapshot is data and keeps them in English. Each has an entry in the
 # table of strings under 'problem.reason.', so that a report in another language
 # can say the same thing.
-$script:KnownReasons = @('failed', 'missingCommand', 'signInCancelled', 'signInNotFinished', 'licence', 'permission', 'exchangeSkipped', 'dnsSkipped')
+$script:KnownReasons = @('failed', 'missingCommand', 'signInCancelled', 'signInNotFinished', 'licence', 'permission', 'exchangeSkipped', 'dnsSkipped', 'defaultsNotSaid', 'bypassNotSaid')
 
 function Get-ReasonMessage {
     # The message for a reason read from a snapshot. A reason in words the tool
