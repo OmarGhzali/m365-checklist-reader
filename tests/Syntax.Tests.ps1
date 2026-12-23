@@ -179,7 +179,8 @@ Describe 'The documents link to each other' {
         @([regex]::Matches($log, '(?m)^## ')).Count | Should -Be 1
         $log | Should -Match '(?m)^## 0\.2\.0 \(\d{1,2} [A-Z][a-z]+ \d{4}\)$'
         $log | Should -Match 'It only reads\.'
-        $texts['docs/development-notes.md'] | Should -Match 'After an independent review of the code'
+        $texts['docs/development-notes.md'] | Should -Match 'After a review of the code before release'
+        $texts['docs/development-notes.md'] | Should -Match 'not a review from outside'
     }
     It 'uses plain characters only' {
         foreach ($file in $files) {

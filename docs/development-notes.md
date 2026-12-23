@@ -22,7 +22,9 @@ Nothing here changes what the tool reads, how it signs in or what a check report
 - The pictures in `docs/images` were drawn again from the window and from the report, with the example data. The folders they show are made up.
 - Not checked: a screen reader, real key presses, a dark high-contrast theme, and any display scaling other than 125%.
 
-### After an independent review of the code
+### After a review of the code before release
+
+This was the project's own review of its code, not a review from outside.
 
 A review of the code found places where a check could pass although the data it rests on was not read, or was read too kindly. A wrong pass is the worst thing this tool can say, so each of these now gives `NotAvailable`, `Manual` or `Warning`. README, "What a check needs before it can pass", lists the rules.
 
