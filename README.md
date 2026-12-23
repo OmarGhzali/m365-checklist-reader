@@ -277,13 +277,13 @@ Some data also depends on the licence of the tenant. See [Licences](docs/limitat
 
 ## Other tools, and when to use them instead
 
-These three free tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
+These three tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
 
 - **[Microsoft Secure Score](https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score)** is in the Microsoft Defender portal, so there is nothing to install. It follows your score over time and compares it with similar organisations. Use it if you want Microsoft's own list of what to do next.
-- **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. Use it if you want those services checked, or a published standard to answer to.
+- **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. It has an app of its own, which can run the assessment and show the report. Use it if you want those services checked, or a published standard to answer to.
 - **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several.
 
-This tool is for a smaller need: one look at a small business, by someone who would rather use buttons than commands. It has an app for the whole run, a report in plain sentences in English, French or Arabic, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the three.
+This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the three.
 
 ## Limits in brief
 
