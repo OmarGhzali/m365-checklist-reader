@@ -365,6 +365,33 @@ function Get-UiSnapshotFilter {
     return ($snapshots + '|snapshot*.json|' + $json + '|*.json')
 }
 
+function Get-UiExamplePath {
+    # The made-up tenant that 'See an Example' opens. It is the poor example of
+    # the tests, in the folder the app was extracted to. Returns '' when it is not
+    # there, such as in a copy of the module alone, and it is then not offered.
+    param()
+
+    $top = $script:ModuleRoot
+    $top = Split-Path -Path $top -Parent
+    $top = Split-Path -Path $top -Parent
+    if ([string]::IsNullOrWhiteSpace($top)) {
+        return ''
+    }
+    $path = Join-Path -Path $top -ChildPath 'tests\fixtures\poor-tenant.json'
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        return $path
+    }
+    return ''
+}
+
+function Test-UiExample {
+    # True when the path is that of the example, however it was opened.
+    param([AllowEmptyString()][string]$Path)
+
+    $example = Get-UiExamplePath
+    return ($example -ne '' -and $Path -eq $example)
+}
+
 function Get-UiSavedText {
     # The line at the foot of the results screen that says where the results are.
     param(
@@ -374,6 +401,9 @@ function Get-UiSavedText {
 
     if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
         return (Get-UiText -Id 'ui.result.savedTo' -Value (ConvertTo-LtrValue -Text $OutputPath))
+    }
+    if (Test-UiExample -Path $SnapshotPath) {
+        return (Get-UiText -Id 'ui.example.path')
     }
     return (Get-UiText -Id 'ui.result.openedFrom' -Value (ConvertTo-LtrValue -Text $SnapshotPath))
 }

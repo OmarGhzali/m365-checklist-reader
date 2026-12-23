@@ -11,6 +11,7 @@ All notable changes to this tool are listed here.
 - **A page for the administrator who approves:** [what is approved, for whom, how to limit it and how to remove it](docs/for-the-administrator.md). It passes on Microsoft's warning that a new approval may remove earlier ones for the same application.
 - **Small corrections to the instructions:** the folder inside the ZIP, a check of the download that answers `True` or `False`, and the labels of the issue forms.
 - **The README says when to use another tool:** Microsoft Secure Score, ScubaGear or Maester.
+- **See an Example.** The start screen opens the results of a made-up tenant, with no sign-in. The app says that they are made up, offers no report of them and writes nothing.
 
 If you ran 0.2.0 and check 6 failed or gave a warning, look at security defaults before you switch any sign-in method off.
 

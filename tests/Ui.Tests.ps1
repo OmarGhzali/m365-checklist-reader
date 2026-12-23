@@ -1857,7 +1857,9 @@ Describe 'App window: the window code' {
     }
     It 'opens a saved snapshot on the summary, lists the 24 results and filters them from the sidebar' -Skip:$NoWpf {
         $output = Join-Path -Path $TestDrive -ChildPath 'window-output'
-        $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
+        # A copy, as a person would have it. The file in the tests folder is the example.
+        $fixture = Join-Path -Path $TestDrive -ChildPath 'snapshot.json'
+        Copy-Item -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures\poor-tenant.json') -Destination $fixture
         $script = {
             param($Manifest, $Snapshot, $OutputFolder)
             $ErrorActionPreference = 'Stop'
@@ -3533,7 +3535,9 @@ Describe 'App window: the detail of a check says what the report says' {
 Describe 'App window: an earlier read is looked at without writing anything' {
     BeforeAll {
         $module = Get-Module -Name M365ChecklistReader
-        $fixture = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures') -ChildPath 'poor-tenant.json'
+        # A copy, as a person would have it. The file in the tests folder is the example.
+        $fixture = Join-Path -Path $TestDrive -ChildPath 'snapshot.json'
+        Copy-Item -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath 'fixtures\poor-tenant.json') -Destination $fixture
     }
     It 'evaluates a snapshot with -NoFiles and makes no folder and no file' {
         $before = @(Get-ChildItem -LiteralPath $TestDrive -Recurse -Force | ForEach-Object { $_.FullName })
@@ -4595,5 +4599,194 @@ Describe 'App window: the language changes at once, on every screen' {
     }
     It 'gives back the language that was in use when the window closes' -Skip:$NoWpf {
         $languageRun.LanguageAfter | Should -BeExactly $languageRun.LanguageBefore
+    }
+}
+
+Describe 'App window: the example' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $repository = Get-TestRepositoryRoot
+        $raw = Get-TestXamlRawDocument
+        $rawElements = @($raw.SelectNodes('//*'))
+    }
+    It 'is the made-up poor tenant of the tests, which every release holds' {
+        $path = & $module { Get-UiExamplePath }
+        $path | Should -BeExactly (Join-Path -Path $repository -ChildPath 'tests\fixtures\poor-tenant.json')
+        Test-Path -LiteralPath $path -PathType Leaf | Should -BeTrue
+        # Nothing may take it out of the ZIP, and the script that makes the ZIP looks for it there.
+        (Get-Content -LiteralPath (Join-Path -Path $repository -ChildPath '.gitattributes') -Raw) | Should -Not -Match 'export-ignore'
+        $package = Get-Content -LiteralPath (Join-Path -Path $repository -ChildPath 'tools\New-ReleasePackage.ps1') -Raw
+        $package | Should -Match "tests/fixtures/poor-tenant\.json"
+        $package | Should -Match 'throw "The example is not in the ZIP'
+    }
+    It 'is told apart from every other snapshot by its path' {
+        (& $module { Test-UiExample -Path (Get-UiExamplePath) }) | Should -BeTrue
+        foreach ($other in @('', 'C:\old\snapshot.json', (Join-Path -Path $repository -ChildPath 'tests\fixtures\good-tenant.json'))) {
+            (& $module { param($p) Test-UiExample -Path $p } $other) | Should -BeFalse
+        }
+    }
+    It 'has a quiet button of its own under the row for a saved snapshot, and no second main action' {
+        $button = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'ExampleButton' })
+        $button | Should -HaveCount 1
+        $button[0].GetAttribute('Style') | Should -Be '{StaticResource Button.Link}'
+        @($button[0].SelectNodes('ancestor::*') | Where-Object { (Get-TestXamlName -Element $_) -eq 'SnapshotCard' }) | Should -HaveCount 1
+        $note = @($rawElements | Where-Object { (Get-TestXamlName -Element $_) -eq 'ExampleNote' })
+        $note | Should -HaveCount 1
+        $note[0].GetAttribute('Visibility') | Should -Be 'Collapsed'
+        # Not by colour alone: the notice has a shape.
+        @($note[0].SelectNodes('.//*[local-name()="Path"]')) | Should -HaveCount 1
+    }
+    It 'opens from its button in three languages with 24 results, says that it is made up, offers no report and writes nothing' -Skip:$NoWpf {
+        $folder = Join-Path -Path $TestDrive -ChildPath ('example-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        $script = {
+            param($Manifest, $Folder, $Other)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder, $Other)
+                function Wait-TestRun {
+                    $state = $script:UiState
+                    $deadline = (Get-Date).AddSeconds(120)
+                    while ($null -ne $state.Run -and (Get-Date) -lt $deadline) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                }
+                $root = Split-Path -Path (Split-Path -Path $script:ModuleRoot -Parent) -Parent
+                $stamp = { (@(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'tests\fixtures') -Force | ForEach-Object { "$($_.Name):$($_.Length):$($_.LastWriteTimeUtc.Ticks)" }) -join '|') }
+                $before = & $stamp
+                foreach ($language in @('en', 'fr', 'ar')) {
+                    $window = Initialize-UiWindow -MemoryFolder (Join-Path -Path $Folder -ChildPath 'memory') -Language $language
+                    try {
+                        $state = $script:UiState
+                        $control = $state.Control
+                        $control.OutputFolderBox.Text = (Join-Path -Path $Folder -ChildPath 'output')
+                        $out = [ordered]@{ Language = [string]$state.Language; Offered = [string]$control.ExamplePanel.Visibility }
+                        $control.ExampleButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                        $out.Mode = [string]$state.Run.Mode
+                        $out.NoFiles = "$($state.Run.OutputPath)|$($state.Run.Html)"
+                        Wait-TestRun
+                        $out.Screen = [string]$state.Screen
+                        $out.Message = [string]$control.MessageTitle.Text
+                        $out.Note = [string]$control.ExampleNote.Visibility
+                        $out.NoteText = [string]$control.ExampleNoteText.Text
+                        $out.Expected = Get-UiText -Id 'ui.example.note'
+                        $out.Spoken = [string][System.Windows.Automation.AutomationProperties]::GetName($control.ResultSummary)
+                        $out.Foot = [string]$control.OutputPathText.Text
+                        $out.FootExpected = Get-UiText -Id 'ui.example.path'
+                        $out.Buttons = "$($control.SaveReportButton.Visibility),$($control.OpenReportButton.Visibility),$($control.OpenFolderButton.Visibility)"
+                        $out.Notes = "$($control.SaveTargetNote.Visibility),$($control.PrivateNote.Visibility)"
+                        Select-UiFilter -Status All
+                        $out.Rows = [int]$control.ResultList.Items.Count
+                        # The notice follows the language, and the line at the foot stays with the list.
+                        Show-UiLanguage -Language 'en'
+                        $out.FootAfter = [string]$control.OutputPathText.Text
+                        # Another snapshot after it is no example.
+                        Invoke-UiStartAgain
+                        Invoke-UiOpenSnapshot -Path $Other
+                        Wait-TestRun
+                        $out.OtherNote = [string]$control.ExampleNote.Visibility
+                        $out.OtherSpoken = [string][System.Windows.Automation.AutomationProperties]::GetName($control.ResultSummary)
+                        $out.OtherSave = "$($control.SaveReportButton.Visibility),$($control.SaveTargetNote.Visibility),$($control.PrivateNote.Visibility)"
+                        $out.Files = (@(Get-ChildItem -LiteralPath $Folder -Recurse -Force | ForEach-Object { $_.Name }) -join ',')
+                        $out.Fixtures = ((& $stamp) -ceq $before)
+                        [pscustomobject]$out
+                    }
+                    finally {
+                        $window.Close()
+                        Close-UiSession
+                    }
+                }
+            } $Folder $Other
+        }.ToString()
+        $result = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), $folder, (Join-Path -Path $repository -ChildPath 'tests\fixtures\good-tenant.json')))
+        (@($result | ForEach-Object { $_.Language }) -join ',') | Should -Be 'en,fr,ar'
+        @($result | ForEach-Object { $_.NoteText } | Sort-Object -Unique) | Should -HaveCount 3
+        $result[0].NoteText | Should -BeExactly 'This is an example. The tenant, the people and the results are made up.'
+        foreach ($one in $result) {
+            $one.Offered | Should -Be 'Visible'
+            $one.Mode | Should -Be 'View'
+            $one.NoFiles | Should -Be '|False'
+            $one.Message | Should -Be ''
+            $one.Screen | Should -Be 'Result'
+            $one.Rows | Should -Be 24
+            $one.Note | Should -Be 'Visible'
+            $one.NoteText | Should -BeExactly $one.Expected
+            # The focus starts on the summary, so a screen reader hears the notice first.
+            $one.Spoken.StartsWith($one.Expected, [System.StringComparison]::Ordinal) | Should -BeTrue
+            $one.Foot | Should -BeExactly $one.FootExpected
+            $one.FootAfter | Should -BeExactly 'Example with made-up data, not your tenant. Nothing has been written.'
+            $one.Buttons | Should -Be 'Collapsed,Collapsed,Collapsed'
+            $one.Notes | Should -Be 'Collapsed,Collapsed'
+            $one.OtherNote | Should -Be 'Collapsed'
+            $one.OtherSpoken | Should -Be ''
+            $one.OtherSave | Should -Be 'Visible,Visible,Visible'
+            $one.Files | Should -Be ''
+            $one.Fixtures | Should -BeTrue
+        }
+    }
+    It 'is not offered when its file is not there, such as in a copy of the module alone' -Skip:$NoWpf {
+        $script = {
+            param($Manifest, $Folder)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder)
+                $window = Initialize-UiWindow -MemoryFolder $Folder -Language 'en'
+                try { [string]$script:UiState.Control.ExamplePanel.Visibility }
+                finally { $window.Close(); Close-UiSession }
+            } $Folder
+        }.ToString()
+        $alone = Join-Path -Path $TestDrive -ChildPath ('alone-' + [guid]::NewGuid().ToString('N'))
+        Copy-Item -LiteralPath (Get-TestSourceFolder) -Destination (Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader') -Recurse
+        $copy = Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader\M365ChecklistReader.psd1'
+        @(Invoke-TestStaScript -Script $script -ArgumentList @($copy, (Join-Path -Path $alone -ChildPath 'memory')))[0] | Should -Be 'Collapsed'
+    }
+    It 'keeps both buttons, the example, the folder and Options in view in a window of the usual size, in <_>' -Skip:$NoWpf -ForEach @('en', 'fr', 'ar') {
+        $script = {
+            param($Manifest, $Folder, $Language)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder, $Language)
+                $window = Initialize-UiWindow -MemoryFolder $Folder -Language $Language
+                try {
+                    $control = $script:UiState.Control
+                    # As on a PC that is ready to read, with a path of the usual length.
+                    $control.SetupPanel.Visibility = 'Collapsed'
+                    $control.OutputFolderBox.Text = 'C:\Users\you\Documents\M365 Checklist Reader\2026-12-02 1430'
+                    # The room inside a window of 1000 by 680, and inside the smallest, 640 by 540.
+                    foreach ($size in @(@(986, 643), @(626, 503))) {
+                        $window.Content.Measure([System.Windows.Size]::new($size[0], $size[1]))
+                        $window.Content.Arrange([System.Windows.Rect]::new(0, 0, $size[0], $size[1]))
+                        $window.Content.UpdateLayout()
+                        $edge = { param($e) $e.TransformToAncestor($window.Content).Transform([System.Windows.Point]::new(0, $e.ActualHeight)).Y }
+                        [pscustomobject]@{
+                            Example = (& $edge $control.ExampleButton)
+                            Options = (& $edge $control.OptionsExpander)
+                            Room    = [double]$size[1]
+                            Wide    = [double]$control.StartPanel.ScrollableWidth
+                            Cut     = ([double]$control.ExampleButton.ActualWidth + 0.5 -lt [double]$control.ExampleButton.DesiredSize.Width - 8)
+                        }
+                    }
+                }
+                finally { $window.Close(); Close-UiSession }
+            } $Folder $Language
+        }.ToString()
+        $sizes = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), (Join-Path -Path $TestDrive -ChildPath ('fit-' + $_)), $_))
+        $sizes | Should -HaveCount 2
+        $sizes[0].Options | Should -BeLessOrEqual $sizes[0].Room
+        foreach ($size in $sizes) {
+            $size.Example | Should -BeLessOrEqual $size.Room
+            $size.Wide | Should -Be 0
+            $size.Cut | Should -BeFalse
+        }
     }
 }
