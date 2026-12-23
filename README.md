@@ -43,7 +43,7 @@ The pictures below show the app and the report with the made-up example data in 
 
 ### Step 2. Start the app
 
-1. Open the extracted folder.
+1. Open the extracted folder. Inside it is one more folder, named `m365-checklist-reader-<version>`. Open that one too.
 2. Double-click **Start-M365ChecklistReader.cmd**. Windows may show the name without `.cmd` at the end. Its type is "Windows Command Script".
 3. The app opens. A second window, named "Microsoft 365 Checklist Reader console", starts minimised on the taskbar. PowerShell runs in it, and the app needs it. Leave it alone. It closes when you close the app.
 

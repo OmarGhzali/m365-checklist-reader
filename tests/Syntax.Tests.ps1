@@ -188,6 +188,18 @@ Describe 'The documents link to each other' {
         $named = @([regex]::Matches($page, '`([A-Za-z]+\.(?:Read|ReadWrite)[A-Za-z.]*)`') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique | Sort-Object)
         $named | Should -Be @($scopes | Sort-Object)
     }
+    It 'puts a label on an issue that the repository has: <_>' -ForEach @('fault.md', 'request.md') {
+        # The labels of the repository on 23 December 2026. GitHub drops a label that does not exist.
+        $known = @('accessibility', 'bug', 'documentation', 'duplicate', 'enhancement', 'good first issue', 'help wanted', 'invalid', 'question', 'wontfix')
+        $form = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath ".github\ISSUE_TEMPLATE\$_") -Raw
+        $label = [regex]::Match($form, '(?m)^labels: *(.*?)\r?$').Groups[1].Value
+        $known | Should -Contain $label
+    }
+    It 'shows a check of the download that answers True or False, and says to delete the file of the signer' {
+        $text = $texts['docs/check-your-download.md']
+        $text | Should -Match "\.Hash -eq '"
+        $text | Should -Match 'Remove-Item \.\\nexa-signers'
+    }
     It 'has one entry in the changelog, for the first release, with its date' {
         $log = $texts['CHANGELOG.md']
         # Work that is not released yet stands above the releases, with no number and no date.

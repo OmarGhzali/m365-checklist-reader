@@ -9,6 +9,7 @@ All notable changes to this tool are listed here.
 - **Next steps that could cut someone off if followed word for word are corrected.** Check 5 now says to make sure that administrators can use multi-factor sign-in first, and to keep the emergency account out of a Conditional Access policy. Check 7 says to move what still uses an older method before closing the gap. Check 13 says to list every service that sends mail for the domain before the SPF record is published or tightened.
 - **Two limits of check 16 are corrected.** Exchange Online can list hidden inbox rules. The tool does not ask for them. Microsoft also documents that the Global Reader role is not enough to read inbox rules.
 - **A page for the administrator who approves:** [what is approved, for whom, how to limit it and how to remove it](docs/for-the-administrator.md). It passes on Microsoft's warning that a new approval may remove earlier ones for the same application.
+- **Small corrections to the instructions:** the folder inside the ZIP, a check of the download that answers `True` or `False`, and the labels of the issue forms.
 
 If you ran 0.2.0 and check 6 failed or gave a warning, look at security defaults before you switch any sign-in method off.
 
