@@ -34,7 +34,7 @@ Scripts in your organisation may use the same application. So first:
 
 1. Open the Microsoft Entra admin center, then **Entra ID**, **Enterprise apps**, "Microsoft Graph Command Line Tools", **Permissions**. If the application is not in the list, nothing was approved for it before.
 2. Write down every permission under **Admin consent**.
-3. After you approve, look at the list again. If something that a script needs has gone, approve it again.
+3. After you approve, look at the list again. If something that a script needs has gone, do not use the **Grant admin consent** button to bring it back. Microsoft [describes how to restore one permission with PowerShell](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/restore-permissions).
 
 ## How to approve
 
@@ -42,13 +42,13 @@ Microsoft names the Privileged Role Administrator role for any permission. Cloud
 
 [Step 3 of the README](../README.md#step-3-before-the-first-read) gives two ways: at sign-in, or by request. Prefer the first. The Maester project, whose tool uses the same application, [reports](https://maester.dev/docs/connect-maester) that approving a request in the admin center can fail with the error `AADSTS70011`.
 
-The admin center also has a button, **Grant admin consent**, on the page named above. We have not confirmed that it approves these four permissions for this application, so we do not rely on it. If you use it, check the list it shows before you accept.
+The admin center also has a button, **Grant admin consent**, on the page named above. **Do not use it for this.** Microsoft [says](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/restore-permissions) that it removes any permission outside the default set of the application. That can include permissions that your other scripts use.
 
 ## How to limit it to named people
 
 By default, an approval for the whole organisation lets every user use the application. To limit it:
 
-1. Find out who else uses "Microsoft Graph Command Line Tools", such as an administrator with scripts. **From step 3 on, anyone you did not assign can no longer sign in to it.**
+1. Find out who else uses "Microsoft Graph Command Line Tools", such as an administrator with scripts. **From step 3 on, anyone you did not assign can no longer sign in to it, except a Global Administrator. People can no longer approve permissions for themselves either: an administrator must do it.**
 2. On the page of the application, open **Users and groups** and assign the people who need it, yourself included if you use it. Assigning a group needs Microsoft Entra ID P1 or P2, and people in a group inside that group do not count.
 3. Open **Properties**, set **Assignment required** to **Yes** and save.
 

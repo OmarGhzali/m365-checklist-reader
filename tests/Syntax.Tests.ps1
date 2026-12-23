@@ -181,6 +181,9 @@ Describe 'The documents link to each other' {
         $page | Should -Match ([regex]::Escape('"Granting tenant-wide admin consent may revoke permissions that have already been granted tenant-wide for that application."'))
         $page | Should -Match 'Assignment required'
         $page | Should -Match 'Revoke permission'
+        $page | Should -Match '\*\*Do not use it for this\.\*\*'
+        $page | Should -Not -Match 'approve it again'
+        $page | Should -Match 'except a Global Administrator'
         # The page names the four permissions that the code asks for, and no other.
         $data = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'src\M365ChecklistReader\Data\GraphScopes.psd1') -Raw
         $scopes = @([regex]::Matches($data, "(?m)^\s*Scope\s*=\s*'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
