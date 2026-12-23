@@ -1,14 +1,17 @@
 # Roadmap
 
-What is planned for Microsoft 365 Checklist Reader, with dates, and what is not planned. Last updated 21 December 2026.
+What is planned for Microsoft 365 Checklist Reader, with dates, and what is not planned. Last updated 23 December 2026.
 
 The dates are targets, set by one maintainer. A date that slips is changed here, with the reason.
+
+## Done
+
+- **0.2.0, the first release**, 23 December 2026. The target was 15 January 2027. A signed tag, a ZIP with its SHA-256 and a list of what it contains. One more complete read of the live tenant was made before it.
 
 ## Planned
 
 | Target | Milestone | What it means |
 | --- | --- | --- |
-| 15 January 2027 | **0.2.0, the first release** | A signed tag, a ZIP with its SHA-256 and a list of what it contains. One more complete read of a live tenant before it, to try the latest fixes to the mail checks. |
 | 31 March 2027 | **Outside review** | A security practitioner from outside Nexa Core Security reviews the code, the read-only scan and the [threat model](docs/threat-model.md). The findings are published here, with what was done about each. |
 | 31 March 2027 | **A second native reader** for the French and the Arabic text | Neither has been reviewed by a second native reader yet. |
 | 30 April 2027 | **0.3.0** | The fixes from the review and from the first reports of faults. Tested with a screen reader, in a high-contrast theme, at 200% display scaling and in PowerShell 7. |

@@ -174,10 +174,10 @@ Describe 'The documents link to each other' {
         $readme | Should -Match '\*\*What to leave out:\*\*'
         $readme | Should -Not -Match '(?i)please report it'
     }
-    It 'has one entry in the changelog, for the first release, with the date left open' {
+    It 'has one entry in the changelog, for the first release, with its date' {
         $log = $texts['CHANGELOG.md']
         @([regex]::Matches($log, '(?m)^## ')).Count | Should -Be 1
-        $log | Should -Match '(?m)^## 0\.2\.0 \(date to be set on release day\)$'
+        $log | Should -Match '(?m)^## 0\.2\.0 \(\d{1,2} [A-Z][a-z]+ \d{4}\)$'
         $log | Should -Match 'It only reads\.'
         $texts['docs/development-notes.md'] | Should -Match 'After an independent review of the code'
     }
