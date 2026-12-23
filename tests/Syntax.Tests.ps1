@@ -23,7 +23,7 @@ Describe 'PowerShell syntax' {
     }
     It 'has a valid module manifest that exports the entry command' {
         $manifest = Test-ModuleManifest -Path (Get-TestModuleManifest)
-        $manifest.Version.ToString() | Should -Be '0.2.0'
+        $manifest.Version.ToString() | Should -Be '0.2.1'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Invoke-M365ChecklistReader'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Test-M365Checklist'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Show-M365ChecklistReader'
@@ -174,12 +174,59 @@ Describe 'The documents link to each other' {
         $readme | Should -Match '\*\*What to leave out:\*\*'
         $readme | Should -Not -Match '(?i)please report it'
     }
-    It 'has one entry in the changelog, for the first release, with its date' {
+    It 'has one page for the administrator who approves, which names the application, the permissions, the limit, the removal and the warning' {
+        $texts['README.md'] | Should -Match ([regex]::Escape('](docs/for-the-administrator.md)'))
+        $page = $texts['docs/for-the-administrator.md']
+        $page | Should -Match 'not tried by us'
+        $page | Should -Match ([regex]::Escape('"Granting tenant-wide admin consent may revoke permissions that have already been granted tenant-wide for that application."'))
+        $page | Should -Match 'Assignment required'
+        $page | Should -Match 'Revoke permission'
+        $page | Should -Match '\*\*Do not use it for this\.\*\*'
+        $page | Should -Not -Match 'approve it again'
+        $page | Should -Match 'except a Global Administrator'
+        # The page names the four permissions that the code asks for, and no other.
+        $data = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'src\M365ChecklistReader\Data\GraphScopes.psd1') -Raw
+        $scopes = @([regex]::Matches($data, "(?m)^\s*Scope\s*=\s*'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+        $scopes.Count | Should -Be 4
+        $named = @([regex]::Matches($page, '`([A-Za-z]+\.(?:Read|ReadWrite)[A-Za-z.]*)`') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique | Sort-Object)
+        $named | Should -Be @($scopes | Sort-Object)
+    }
+    It 'names the version of the module in the README, the check of the download and the threat model' {
+        $version = [string](Import-PowerShellDataFile -LiteralPath (Get-TestModuleManifest)).ModuleVersion
+        $texts['README.md'] | Should -Match ([regex]::Escape("Status: version $version, "))
+        $texts['docs/check-your-download.md'] | Should -Match ([regex]::Escape("m365-checklist-reader-$version.zip"))
+        $texts['docs/check-your-download.md'] | Should -Match ([regex]::Escape("verify-tag v$version"))
+        $texts['docs/threat-model.md'] | Should -Match ([regex]::Escape("Written for version $version."))
+    }
+    It 'puts a label on an issue that the repository has: <_>' -ForEach @('fault.md', 'request.md') {
+        # The labels of the repository on 23 December 2026. GitHub drops a label that does not exist.
+        $known = @('accessibility', 'bug', 'documentation', 'duplicate', 'enhancement', 'good first issue', 'help wanted', 'invalid', 'question', 'wontfix')
+        $form = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath ".github\ISSUE_TEMPLATE\$_") -Raw
+        $label = [regex]::Match($form, '(?m)^labels: *(.*?)\r?$').Groups[1].Value
+        $known | Should -Contain $label
+    }
+    It 'shows a check of the download that answers True or False, and says to delete the file of the signer' {
+        $text = $texts['docs/check-your-download.md']
+        $text | Should -Match "\.Hash -eq '"
+        $text | Should -Match 'Remove-Item \.\\nexa-signers'
+    }
+    It 'names the tools that do more, links each one, and says what this one lacks' {
+        $part = [regex]::Match($texts['README.md'], '(?s)\n## Other tools, and when to use them instead\n(.*?)\n## ').Groups[1].Value
+        foreach ($address in @('https://github.com/cisagov/ScubaGear', 'https://maester.dev', 'https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score')) {
+            $part | Should -Match ([regex]::Escape("]($address"))
+        }
+        $part | Should -Match 'one live tenant'
+        $part | Should -Match 'nobody from outside'
+    }
+    It 'has one entry in the changelog for each release, with its date, the newest first' {
         $log = $texts['CHANGELOG.md']
-        @([regex]::Matches($log, '(?m)^## ')).Count | Should -Be 1
-        $log | Should -Match '(?m)^## 0\.2\.0 \(\d{1,2} [A-Z][a-z]+ \d{4}\)$'
+        $headings = @([regex]::Matches($log, '(?m)^## (.+)$') | ForEach-Object { $_.Groups[1].Value })
+        ($headings -join '|') | Should -BeExactly '0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
+        # The fault that could lock someone out comes before everything else.
+        $log | Should -Match '(?m)^## 0\.2\.1 .*\n\n\*\*If you used 0\.2\.0, read this first\.\*\*'
         $log | Should -Match 'It only reads\.'
-        $texts['docs/development-notes.md'] | Should -Match 'After an independent review of the code'
+        $texts['docs/development-notes.md'] | Should -Match 'After a review of the code before release'
+        $texts['docs/development-notes.md'] | Should -Match 'not a review from outside'
     }
     It 'uses plain characters only' {
         foreach ($file in $files) {

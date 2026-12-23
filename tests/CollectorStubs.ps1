@@ -30,6 +30,9 @@ function Install-CollectorStub {
         # back without the part that says what users may approve.
         [switch]$NoOrganizationConfig,
         [switch]$NoConsentSetting,
+        # -NotSaid names yes or no values that the stand-ins leave out of their
+        # answers, as a service may do. The answer itself comes back.
+        [string[]]$NotSaid = @(),
         # -OpenThenFail makes the stand-in for that sign-in open its session and
         # then fail, as a sign-in does that completes after the read was stopped.
         [ValidateSet('', 'Graph', 'Exchange')][string]$OpenThenFail = '',
@@ -47,6 +50,7 @@ function Install-CollectorStub {
     $global:M365StubNoOrganizationConfig = [bool]$NoOrganizationConfig
     $global:M365StubNoConsentSetting = [bool]$NoConsentSetting
     $global:M365StubWithRegistration = [bool]$WithRegistration
+    $global:M365StubNotSaid = @($NotSaid)
     $global:M365StubSession = @{
         MayConnect     = [bool]$NotConnected
         Graph          = (-not $NotConnected)
@@ -195,6 +199,7 @@ function Install-CollectorStub {
             return [pscustomobject]@{ value = @([pscustomobject]@{ tenantId = '00000000-0000-0000-0000-00000000cccc'; isServiceProvider = $true }) }
         }
         if ($Uri -like '/v1.0/policies/identitySecurityDefaultsEnforcementPolicy*') {
+            if ($global:M365StubNotSaid -contains 'SecurityDefaults') { return [pscustomobject]@{ id = 'securityDefaults' } }
             return [pscustomobject]@{ isEnabled = $true }
         }
         if ($Uri -like '/v1.0/identity/conditionalAccess/policies*') {
@@ -216,6 +221,7 @@ function Install-CollectorStub {
             return [pscustomobject]@{ defaultUserRolePermissions = [pscustomobject]@{ permissionGrantPoliciesAssigned = @() } }
         }
         if ($Uri -like '/v1.0/policies/adminConsentRequestPolicy*') {
+            if ($global:M365StubNotSaid -contains 'ConsentWorkflow') { return [pscustomobject]@{ id = 'consent' } }
             return [pscustomobject]@{ isEnabled = $true }
         }
         if ($Uri -like '/v1.0/reports/authenticationMethods/userRegistrationDetails*' -and $global:M365StubWithRegistration) {
@@ -288,7 +294,7 @@ function Install-CollectorStub {
     function global:Get-Mailbox {
         param($ResultSize)
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-Mailbox' })
-        [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; DisplayName = 'Ada Example'; Name = 'Ada Example20250101101010'; Alias = 'ada'; Identity = 'Ada Example20250101101010'; Guid = [guid]'cccccccc-0000-0000-0000-000000000001'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000011'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000021'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=11111111111111111111111111111111-Ada'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = 'smtp:ada.home@example.net'; ForwardingAddress = $null; DeliverToMailboxAndForward = $true; AuditEnabled = $true }
+        [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; DisplayName = 'Ada Example'; Name = 'Ada Example20250101101010'; Alias = 'ada'; Identity = 'Ada Example20250101101010'; Guid = [guid]'cccccccc-0000-0000-0000-000000000001'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000011'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000021'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=11111111111111111111111111111111-Ada'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = 'smtp:ada.home@example.net'; ForwardingAddress = $null; DeliverToMailboxAndForward = $true; AuditEnabled = $(if ($global:M365StubNotSaid -contains 'MailboxAudit') { $null } else { $true }) }
         [pscustomobject]@{ PrimarySmtpAddress = 'ben@example.com'; DisplayName = 'Ben Example'; Name = 'Ben Example'; Alias = 'ben'; Identity = 'Ben Example'; Guid = [guid]'cccccccc-0000-0000-0000-000000000002'; ExchangeGuid = [guid]'cccccccc-0000-0000-0000-000000000012'; ExternalDirectoryObjectId = 'cccccccc-0000-0000-0000-000000000022'; LegacyExchangeDN = '/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=22222222222222222222222222222222-Ben'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = $null; ForwardingAddress = 'Ada Example20250101101010'; DeliverToMailboxAndForward = $false; AuditEnabled = $true }
     }
     function global:Get-Recipient {
@@ -308,14 +314,14 @@ function Install-CollectorStub {
         $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-InboxRule' })
         if ($Mailbox -eq 'ben@example.com') {
             [pscustomobject]@{ Name = 'Move newsletters'; Enabled = $true; ForwardTo = $null; ForwardAsAttachmentTo = $null; RedirectTo = $null }
-            [pscustomobject]@{ Name = 'Copy to accounts'; Enabled = $true; ForwardTo = @('"Accounts" [SMTP:accounts@example.com]'); ForwardAsAttachmentTo = $null; RedirectTo = $null }
+            [pscustomobject]@{ Name = 'Copy to accounts'; Enabled = $(if ($global:M365StubNotSaid -contains 'InboxRule') { $null } else { $true }); ForwardTo = @('"Accounts" [SMTP:accounts@example.com]'); ForwardAsAttachmentTo = $null; RedirectTo = $null }
         }
     }
     function global:Get-TransportRule { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-TransportRule' }) }
     function global:Get-HostedOutboundSpamFilterPolicy { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-HostedOutboundSpamFilterPolicy' }); [pscustomobject]@{ Name = 'Default'; AutoForwardingMode = 'Automatic' } }
-    function global:Get-MailboxAuditBypassAssociation { param($ResultSize) $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-MailboxAuditBypassAssociation' }); [pscustomobject]@{ Name = 'ada'; AuditBypassEnabled = $false } }
-    function global:Get-DkimSigningConfig { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-DkimSigningConfig' }); [pscustomobject]@{ Domain = 'example.com'; Enabled = $true } }
-    function global:Get-AntiPhishPolicy { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-AntiPhishPolicy' }); [pscustomobject]@{ Name = 'Office365 AntiPhish Default'; IsDefault = $true; Enabled = $true; EnableSpoofIntelligence = $true; EnableMailboxIntelligence = $true; PhishThresholdLevel = 1 } }
+    function global:Get-MailboxAuditBypassAssociation { param($ResultSize) $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-MailboxAuditBypassAssociation' }); if ($global:M365StubNotSaid -contains 'NoBypassRow') { return }; [pscustomobject]@{ Name = 'ada'; AuditBypassEnabled = $(if ($global:M365StubNotSaid -contains 'Bypass') { $null } else { $false }) } }
+    function global:Get-DkimSigningConfig { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-DkimSigningConfig' }); [pscustomobject]@{ Domain = 'example.com'; Enabled = $(if ($global:M365StubNotSaid -contains 'Dkim') { $null } else { $true }) } }
+    function global:Get-AntiPhishPolicy { $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Get-AntiPhishPolicy' }); [pscustomobject]@{ Name = 'Office365 AntiPhish Default'; IsDefault = $true; Enabled = $true; EnableSpoofIntelligence = $(if ($global:M365StubNotSaid -contains 'Spoof') { $null } else { $true }); EnableMailboxIntelligence = $true; PhishThresholdLevel = 1 } }
 
     function global:Resolve-DnsName {
         param($Name, $Type, [switch]$DnsOnly, $Server)
@@ -357,7 +363,7 @@ function Uninstall-CollectorStub {
     }
     Remove-Variable -Name M365StubCalls -Scope Global -ErrorAction SilentlyContinue
     Remove-Variable -Name M365StubSession -Scope Global -ErrorAction SilentlyContinue
-    foreach ($name in @('M365StubFailUri', 'M365StubNoOrganizationConfig', 'M365StubNoConsentSetting', 'M365StubWithRegistration', 'M365StubNoRecipients', 'M365StubNoGroups')) {
+    foreach ($name in @('M365StubFailUri', 'M365StubNoOrganizationConfig', 'M365StubNoConsentSetting', 'M365StubWithRegistration', 'M365StubNoRecipients', 'M365StubNoGroups', 'M365StubNotSaid')) {
         Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
     }
 }

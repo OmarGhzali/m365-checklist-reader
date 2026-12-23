@@ -105,6 +105,7 @@ function Add-UiHandler {
 
     $control.ReadButton.Add_Click({ try { Invoke-UiReadTenant } catch { Show-UiError -ErrorObject $_ -Context Read } })
     $control.SnapshotButton.Add_Click({ try { Invoke-UiOpenSnapshot } catch { Show-UiError -ErrorObject $_ -Context Snapshot } })
+    $control.ExampleButton.Add_Click({ try { Invoke-UiOpenExample } catch { Show-UiError -ErrorObject $_ -Context Snapshot } })
     $control.CheckAgainButton.Add_Click({ try { Show-UiPrerequisite -Announce } catch { Show-UiError -ErrorObject $_ } })
     $control.SkipExchangeButton.Add_Click({ try { Invoke-UiMessageAction -Name SkipMail } catch { Show-UiError -ErrorObject $_ } })
     $control.GraphCopyButton.Add_Click({ try { Copy-UiInstallCommand -Key Graph } catch { Show-UiError -ErrorObject $_ } })
@@ -153,6 +154,7 @@ function Add-UiHandler {
         $button.Add_Click({ try { Show-UiCheck -Id ([string]$args[0].DataContext.Id) } catch { Show-UiError -ErrorObject $_ } })
     }
     $control.ResultList.Add_SelectionChanged({ try { Show-UiResultDetail } catch { Show-UiError -ErrorObject $_ } })
+    $control.CopyCountsButton.Add_Click({ try { Copy-UiCount } catch { Show-UiError -ErrorObject $_ } })
     $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
     $control.OpenFolderButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item Folder } catch { Show-UiError -ErrorObject $_ -Context Open } })
@@ -445,6 +447,7 @@ function Show-UiStart {
 
     $control.CopyNote.Visibility = 'Collapsed'
     $state.Copied = ''
+    $control.ExamplePanel.Visibility = $(if ((Get-UiExamplePath) -ne '') { 'Visible' } else { 'Collapsed' })
     Show-UiOutputFolder
     $control.StartPanel.ScrollToTop()
     Show-UiScreen -Name Start
@@ -637,9 +640,9 @@ function Show-UiReadyState {
 
 function Copy-UiText {
     # Puts text on the clipboard, when the person presses a 'Copy' button. This is the
-    # only place where the app writes to the clipboard. It copies either an install
-    # command, which is fixed text, or the detail of one check, which is on the
-    # screen already. It never copies without a button press.
+    # only place where the app writes to the clipboard. It copies an install command,
+    # which is fixed text, or the detail of one check, which is on the screen
+    # already, or the statuses with nothing about the tenant. It never copies without a button press.
     param([Parameter(Mandatory = $true)][string]$Text)
 
     [System.Windows.Clipboard]::SetText($Text)
@@ -672,6 +675,17 @@ function Copy-UiDetail {
     }
     Copy-UiText -Text (Get-UiDetailCopyText -Row $row)
     # Said at the far end of the line at the foot, and to a screen reader.
+    $control.CopyDetailNote.Visibility = 'Visible'
+    Send-UiLiveNote -Element $control.CopyDetailNote
+}
+
+function Copy-UiCount {
+    # Copies the status of each check, with nothing about the tenant.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    Copy-UiText -Text (Get-UiCountsCopyText -Result $state.Result -Example:(Test-UiExample -Path ([string]$state.SnapshotPath)))
     $control.CopyDetailNote.Visibility = 'Visible'
     Send-UiLiveNote -Element $control.CopyDetailNote
 }
@@ -1078,6 +1092,18 @@ function Invoke-UiOpenSnapshot {
     Invoke-UiRun -Mode View -Parameter @{ SnapshotPath = $Path; NoFiles = $true }
 }
 
+function Invoke-UiOpenExample {
+    # The 'See an Example' button. Opens the made-up tenant as any saved snapshot
+    # is opened: nobody signs in, and nothing is written.
+    param()
+
+    $path = Get-UiExamplePath
+    if ($path -eq '') {
+        return
+    }
+    Invoke-UiOpenSnapshot -Path $path
+}
+
 function Invoke-UiSaveReport {
     # The 'Save a report' button, shown for a snapshot that was opened to look at.
     # This is the only way such a snapshot leads to files, and only when asked.
@@ -1246,6 +1272,8 @@ function Show-UiResult {
     $state = $script:UiState
     $control = $state.Control
     $viewOnly = ($null -ne $Document)
+    # The example is only looked at. A report of it could be taken for a real one.
+    $canSave = ($viewOnly -and -not (Test-UiExample -Path $SnapshotPath))
     if ($viewOnly) {
         # Through JSON and back, so that the screen shows what results.json would hold.
         $document = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $Document -Depth $script:ResultJsonDepth)
@@ -1270,8 +1298,8 @@ function Show-UiResult {
     $control.OpenReportButton.Visibility = $(if ($hasReport) { 'Visible' } else { 'Collapsed' })
     $control.OpenFolderButton.Style = $state.Window.FindResource($(if ($hasReport) { 'Button.Plain.Small' } else { 'Button.Prominent.Small' }))
     $control.OpenFolderButton.Visibility = $(if ($viewOnly) { 'Collapsed' } else { 'Visible' })
-    $control.SaveReportButton.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
-    $control.SaveTargetNote.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
+    $control.SaveReportButton.Visibility = $(if ($canSave) { 'Visible' } else { 'Collapsed' })
+    $control.SaveTargetNote.Visibility = $(if ($canSave) { 'Visible' } else { 'Collapsed' })
     # A lock for a snapshot that was only opened. A folder for results that were saved.
     $control.PathLock.Visibility = $(if ($viewOnly) { 'Visible' } else { 'Collapsed' })
     $control.PathFolder.Visibility = $(if ($viewOnly) { 'Collapsed' } else { 'Visible' })
@@ -1301,6 +1329,14 @@ function Show-UiResultWord {
     # The summary: the sentence, the number of checks for each status that has
     # any, and the checks to look at first, in the same order as the report.
     $control.ResultSummary.Text = Get-UiSummarySentence -Result $state.Result
+    # The example says that it is made up: above the summary, in the name of the
+    # summary, where the focus starts, and in the line at the foot of every view.
+    $example = Test-UiExample -Path ([string]$state.SnapshotPath)
+    $control.ExampleNote.Visibility = $(if ($example) { 'Visible' } else { 'Collapsed' })
+    $control.PrivateNote.Visibility = $(if ($example) { 'Collapsed' } else { 'Visible' })
+    $spoken = ''
+    if ($example) { $spoken = Get-UiText -Id 'text.join2' -Value (Get-UiText -Id 'ui.example.note'), ([string]$control.ResultSummary.Text) }
+    [System.Windows.Automation.AutomationProperties]::SetName($control.ResultSummary, $spoken)
     $sidebar = @(Get-UiSidebarRow -Result $state.Result)
     $control.SummaryCounts.ItemsSource = @($sidebar | Where-Object { [string]$_.Section -ne '' -and [string]$_.Status -ne 'All' -and [int]$_.Count -gt 0 })
     $firstRow = @(Get-UiListRow -Row $state.Row -Result $state.Result -Status All | Where-Object { $_.First })

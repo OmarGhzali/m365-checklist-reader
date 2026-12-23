@@ -21,7 +21,7 @@ Describe 'Group A. Accounts and sign-in' {
             $result[0].Status | Should -Be 'Pass'
             $line = @($result[0].Evidence | Where-Object { $_ -match 'made this read' })
             $line | Should -HaveCount 1
-            $line[0] | Should -BeExactly 'The account that made this read, ADA@example.com, is one of these Global Administrators. The read needs only read access. The Global Reader role is enough.'
+            $line[0] | Should -BeExactly 'The account that made this read, ADA@example.com, is one of these Global Administrators. The read needs only read access. The Global Reader role is enough for everything except the inbox rules of check 16, as Microsoft documents. We have not tested this.'
         }
         It 'says nothing about the reading account when it is <Case>' -ForEach @(
             @{ Case = 'not a Global Administrator'; Reader = 'reader@example.com' }
@@ -311,6 +311,70 @@ Describe 'Group A. Accounts and sign-in' {
             $result = Get-TestResult -Snapshot $snapshot -Id 'A6'
             $result[0].Status | Should -Be 'Pass'
             $result[0].Licence | Should -Match 'P1'
+        }
+
+        # Microsoft: "Don't disable methods for your organization if you're using
+        # security defaults. Disabling methods might lead to locking yourself out
+        # of your tenant."
+        # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+        It 'does not say to switch <Weak> off when security defaults are <Defaults>, in <Language>' -ForEach @(
+            foreach ($language in @('en', 'fr', 'ar')) {
+                foreach ($weak in @('Sms', 'Voice', 'the older settings')) {
+                    foreach ($defaults in @('on', 'not read', 'of no known state')) { @{ Weak = $weak; Defaults = $defaults; Language = $language } }
+                }
+            }
+        ) {
+            $snapshot = Get-TestSnapshot
+            if ($Weak -eq 'the older settings') { $snapshot.sections.authenticationMethodsPolicy.data.policyMigrationState = 'migrationInProgress' }
+            else { @($snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq $Weak })[0].state = 'enabled' }
+            switch ($Defaults) {
+                'on' { $snapshot.sections.securityDefaults.data.isEnabled = $true }
+                'not read' { Set-TestSectionUnavailable -Snapshot $snapshot -Name 'securityDefaults' }
+                default { $snapshot.sections.securityDefaults.data.isEnabled = $null }
+            }
+            $result = @(Test-M365Checklist -Snapshot $snapshot -Language $Language | Where-Object { $_.Id -eq 'A6' })[0]
+            $id = 'a6.next.defaultsNotRead'
+            if ($Defaults -eq 'on') { $id = 'a6.next.defaultsOn' }
+            $result.Status | Should -BeExactly 'Warning'
+            $result.Messages.NextStep.Id | Should -BeExactly $id
+            $result.NextStep | Should -BeExactly (& (Get-Module -Name M365ChecklistReader) { param($i, $l) Get-Text -Id $i -Language $l } $id $Language)
+            @($result.Messages.Finding | ForEach-Object { $_.Id }) | Should -Be @($id.Replace('.next.', '.warning.'))
+        }
+        It 'says in plain words to leave every method on while security defaults are on' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $snapshot.sections.securityDefaults.data.isEnabled = $true
+            $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+            $result.NextStep | Should -Match '^Do not switch any sign-in method off while security defaults are on\.'
+            $result.Finding | Should -Match 'lock you out'
+            $result.Evidence | Should -Contain 'Security defaults are on.'
+            "$($result.Finding) $($result.NextStep)" | Should -Not -Match 'then switch'
+        }
+        It 'moves people and tests the emergency account before anything is switched off, with security defaults off' {
+            $result = @(Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A6')[0]
+            $result.Status | Should -BeExactly 'Fail'
+            $result.Evidence | Should -Contain 'Security defaults are off.'
+            foreach ($text in @($result.Finding, $result.NextStep)) {
+                $text | Should -Match '(?s)Move people .*emergency account.*[Ss]witch text.*only if security defaults will stay off'
+            }
+        }
+        It 'says to switch a stronger method on first when there is none, whatever the state of security defaults' {
+            foreach ($enabled in @($true, $false)) {
+                $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+                $snapshot.sections.securityDefaults.data.isEnabled = $enabled
+                @($snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq 'MicrosoftAuthenticator' })[0].state = 'disabled'
+                $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+                $result.Status | Should -BeExactly 'Fail'
+                $result.NextStep | Should -Match '^Switch the authenticator app or passkeys on\.'
+                $result.NextStep | Should -Match 'Switch nothing off\.'
+                $result.NextStep | Should -Match 'If security defaults are on, choose the authenticator app'
+                "$($result.Finding) $($result.NextStep)" | Should -Not -Match 'until|before any other method is switched off'
+            }
+        }
+        It 'gives the dates on which Microsoft retires its own codes, only where such codes are on' {
+            $poor = @(Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A6')[0]
+            $poor.ToConfirm | Should -Match '1 February 2027'
+            $poor.ToConfirm | Should -Match '1 July 2027 for Global Administrators and external users'
+            @(Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A6')[0].ToConfirm | Should -BeExactly ''
         }
     }
 
@@ -1727,6 +1791,205 @@ Describe 'A snapshot from before the tool kept less still evaluates' {
     }
 }
 
+Describe 'Wording: a next step that is followed word for word cuts nobody off' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $english = & $module { Get-StringTable -Language 'en' }
+    }
+    It 'gives what must come first in <Id>' -ForEach @(
+        # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+        @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)every administrator can use multi-factor sign-in, and move anything that signs in with an older method.*Then require.*Leave the emergency account out' }
+        @{ Id = 'check.A5.next.Warning'; Pattern = 'keep the emergency account left out' }
+        @{ Id = 'check.A7.next.Warning'; Pattern = '(?s)move it to a newer one\..*Then close the gap' }
+        # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-spf-configure
+        @{ Id = 'check.C13.next.Fail'; Pattern = '(?s)^List every service that sends mail.*Then publish one SPF record' }
+        @{ Id = 'check.C13.next.Warning'; Pattern = '(?s)^Check that the SPF record names every service.*Then end it' }
+    ) {
+        $english[$Id] | Should -Match $Pattern
+    }
+    It 'says that the tool does not ask for hidden inbox rules, and does not blame Exchange Online' {
+        # https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule
+        $english['c16.closing'] | Should -Match '^The tool does not ask Exchange Online for hidden inbox rules'
+        $limits = Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Raw
+        $limits | Should -Not -Match 'not listed by Exchange Online'
+        $limits | Should -Match 'It does not ask for them'
+    }
+}
+
+Describe 'A value that was not read is never "off" and never a pass' {
+    BeforeAll {
+        function Set-TestMethodState {
+            param($Snapshot, [string]$Name, $State)
+            $policy = $Snapshot.sections.authenticationMethodsPolicy.data
+            if ($null -eq $State) { $policy.methods = @($policy.methods | Where-Object { $_.id -ne $Name }) }
+            else { @($policy.methods | Where-Object { $_.id -eq $Name })[0].state = $State }
+        }
+    }
+
+    It 'does not pass check 6 when <Name> is <Shown>' -ForEach @(
+        foreach ($name in @('Sms', 'Voice')) { foreach ($state in @($null, '', 'unknownFutureValue')) { @{ Name = $name; State = $state; Shown = $(if ($null -eq $state) { 'not listed' } elseif ($state -eq '') { 'empty' } else { $state }) } } }
+    ) {
+        $snapshot = Get-TestSnapshot
+        Set-TestMethodState -Snapshot $snapshot -Name $Name -State $State
+        $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+        $result.Status | Should -BeExactly 'NotAvailable'
+        $result.Finding | Should -Match 'Switch nothing off'
+    }
+    It 'does not fail check 6 for want of a stronger method when the state of <Name> is not known' -ForEach @(@{ Name = 'MicrosoftAuthenticator'; Other = 'Fido2' }, @{ Name = 'Fido2'; Other = 'MicrosoftAuthenticator' }) {
+        foreach ($state in @($null, 'unknownFutureValue')) {
+            $snapshot = Get-TestSnapshot
+            Set-TestMethodState -Snapshot $snapshot -Name $Other -State 'disabled'
+            Set-TestMethodState -Snapshot $snapshot -Name $Name -State $state
+            @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Status | Should -BeExactly 'NotAvailable'
+        }
+    }
+    It 'takes a move from the older settings that was not read as not complete' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.authenticationMethodsPolicy.data.policyMigrationState = ''
+        $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+        $result.Status | Should -BeExactly 'Warning'
+        ($result.Evidence -join ' ') | Should -Match 'does not know the state that was read'
+    }
+    It 'does not say in check <Id> that security defaults are off when they were <Defaults>' -ForEach @(
+        foreach ($id in @('A5', 'A7')) { foreach ($defaults in @('not read', 'of no known state')) { @{ Id = $id; Defaults = $defaults } } }
+    ) {
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        if ($Defaults -eq 'not read') { Set-TestSectionUnavailable -Snapshot $snapshot -Name 'securityDefaults' } else { $snapshot.sections.securityDefaults.data.isEnabled = $null }
+        $result = @(Get-TestResult -Snapshot $snapshot -Id $Id)[0]
+        $result.Status | Should -BeExactly 'NotAvailable'
+        "$($result.Finding) $($result.Evidence -join ' ')" | Should -Not -Match 'Security defaults are off'
+        ($result.Evidence -join ' ') | Should -Match 'Security defaults were not read'
+    }
+    It 'still passes checks 5 and 7 on a complete policy when security defaults were not read' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.securityDefaults.data.isEnabled = $null
+        foreach ($id in @('A5', 'A7')) { @(Get-TestResult -Snapshot $snapshot -Id $id)[0].Status | Should -BeExactly 'Pass' }
+    }
+    It 'does not fail check <Id> on a policy that came back with no state' -ForEach @(@{ Id = 'A5' }, @{ Id = 'A7' }) {
+        $snapshot = Get-TestSnapshot
+        foreach ($policy in $snapshot.sections.conditionalAccess.data.policies) { $policy.state = '' }
+        @(Get-TestResult -Snapshot $snapshot -Id $Id)[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'does not pass check 5 on a policy that came back without <Part>' -ForEach @(@{ Part = 'excludeUsers' }, @{ Part = 'excludeGroups' }, @{ Part = 'excludeRoles' }, @{ Part = 'excludeApplications' }, @{ Part = 'clientAppTypes' }) {
+        $snapshot = Get-TestSnapshot
+        $policy = Get-TestMfaPolicy -Snapshot $snapshot
+        $holder = switch ($Part) { 'excludeApplications' { $policy.conditions.applications } 'clientAppTypes' { $policy.conditions } default { $policy.conditions.users } }
+        $holder.$Part = $null
+        $result = @(Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
+        $result.Status | Should -BeExactly 'Warning'
+        ($result.Evidence -join ' ') | Should -Match $Part
+    }
+    It 'does not pass check 5 when a policy has another control and did not say how the two are joined' {
+        $snapshot = Get-TestSnapshot
+        $policy = Get-TestMfaPolicy -Snapshot $snapshot
+        $policy.grantControls.builtInControls = @('mfa', 'compliantDevice')
+        $policy.grantControls.operator = $null
+        @(Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -BeExactly 'Warning'
+    }
+    It 'does not pass check 1 when an administrator came back without <Part>' -ForEach @(@{ Part = 'accountEnabled'; Empty = $null }, @{ Part = 'userType'; Empty = '' }) {
+        $snapshot = Get-TestSnapshot
+        @(Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -BeExactly 'Pass'
+        $snapshot.sections.roleAssignments.data.assignments[0].$Part = $Empty
+        @(Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'passes check 1 without eligible assignments only when the licence does not have them: <Code>' -ForEach @(@{ Code = 'Licence'; Status = 'Pass' }, @{ Code = 'Permission'; Status = 'NotAvailable' }, @{ Code = 'Failed'; Status = 'NotAvailable' }) {
+        $snapshot = Get-TestSnapshot
+        $data = $snapshot.sections.roleAssignments.data
+        $data.eligibleRead = $false
+        $data | Add-Member -NotePropertyName eligibleCode -NotePropertyValue $Code -Force
+        $data.eligibleReason = 'The read failed.'
+        @(Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -BeExactly $Status
+    }
+    It 'does not say that no emergency account is left out when an excluded group was not read' {
+        $snapshot = Get-TestSnapshot
+        $policy = Get-TestMfaPolicy -Snapshot $snapshot
+        $policy.conditions.users.excludeUsers = @()
+        $policy.conditions.users.excludeGroups = @('88888888-0000-0000-0000-000000000001')
+        $result = @(Get-TestResult -Snapshot $snapshot -Id 'A4')[0]
+        $result.Status | Should -BeExactly 'Warning'
+        ($result.Evidence -join ' ') | Should -Not -Match 'No cloud-only Global Administrator is excluded'
+        ($result.Evidence -join ' ') | Should -Match 'excluded group were not read'
+    }
+    It 'says apart how many sign-ins did not say whether they succeeded' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.signIns.data.items = @([pscustomobject]@{ clientAppUsed = 'IMAP4'; country = 'GB'; errorCode = '' })
+        foreach ($id in @('A7', 'A8')) { (@(Get-TestResult -Snapshot $snapshot -Id $id)[0].Evidence -join ' ') | Should -Match 'did not say whether they succeeded: 1\.' }
+        (@(Get-TestResult -Snapshot $snapshot -Id 'A8')[0].Evidence -join ' ') | Should -Match 'Failed: 0\.'
+    }
+    It 'does not match an application with no ID to the sign-ins of another entry with no ID' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.servicePrincipalSignInActivity.data = @($snapshot.sections.servicePrincipalSignInActivity.data) + [pscustomobject]@{ appId = ''; lastSignInDateTime = $snapshot.collectedAt }
+        $data = & (Get-Module -Name M365ChecklistReader) { param($s) Get-AppSignInData -Snapshot $s } $snapshot
+        $data.LastSeen.ContainsKey('') | Should -BeFalse
+    }
+    It 'gives check <Id> as not available when Exchange Online returned no mailbox' -ForEach @(@{ Id = 'C16' }, @{ Id = 'C17' }) {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.exoMailboxes.data = @()
+        $snapshot.sections.exoInboxRules.data.rules = @()
+        $snapshot.sections.exoTransportRules.data = @()
+        @(Get-TestResult -Snapshot $snapshot -Id $Id)[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'does not pass check 17 when a mailbox did not say whether it is audited, and names how many' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.exoMailboxes.data[0].auditEnabled = $null
+        $result = @(Get-TestResult -Snapshot $snapshot -Id 'C17')[0]
+        $result.Status | Should -BeExactly 'NotAvailable'
+        $result.Finding | Should -Match '\b1\b'
+    }
+    It 'does not say that one DKIM selector is missing when its lookup failed' {
+        $snapshot = Get-TestSnapshot
+        $selector = $snapshot.sections.dns.data[0].dkim[1]
+        $selector.records = @()
+        $selector.error = 'timeout'
+        @(Get-TestResult -Snapshot $snapshot -Id 'C14')[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'does not say in check <Id> that a record is missing when the domain has no answer for it' -ForEach @(@{ Id = 'C13'; Part = 'spf' }, @{ Id = 'C15'; Part = 'dmarc' }) {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.dns.data[0].$Part = $null
+        @(Get-TestResult -Snapshot $snapshot -Id $Id)[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'does not say that no Safe Links policy covers email when one did not say' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.exoSafeLinks.data.policies[0].enableSafeLinksForEmail = $null
+        @(Get-TestResult -Snapshot $snapshot -Id 'C18')[0].Status | Should -BeExactly 'Manual'
+    }
+}
+
+Describe 'Wording: next steps that go together' {
+    # Check 5 may lead to security defaults being switched on, and Microsoft says
+    # to switch no method off while they are on.
+    # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+    It 'ties every advice of check 6 to switch a method off to security defaults: <Status>' -ForEach @(@{ Status = 'Fail' }, @{ Status = 'Warning' }) {
+        $text = & (Get-Module -Name M365ChecklistReader) { param($i) Get-Text -Id $i -Language 'en' } "check.A6.next.$Status"
+        $text | Should -Match 'only if security defaults will stay off\. If you switch security defaults on, leave every method on\.$'
+    }
+    It 'says in check 5 that security defaults also block older methods' {
+        & (Get-Module -Name M365ChecklistReader) { Get-Text -Id 'check.A5.next.Fail' -Language 'en' } | Should -Match 'Security defaults also block older methods'
+    }
+    It 'names the limit of 10 DNS lookups in check 13: <Status>' -ForEach @(@{ Status = 'Fail' }, @{ Status = 'Warning' }) {
+        # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-spf-configure
+        foreach ($language in @('en', 'fr', 'ar')) {
+            & (Get-Module -Name M365ChecklistReader) { param($i, $l) Get-Text -Id $i -Language $l } "check.C13.next.$Status" $language | Should -Match '10'
+        }
+    }
+}
+
+Describe 'Wording: the role for a read' {
+    # Microsoft: Get-InboxRule does not work for an account with the Global Reader role.
+    # https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule
+    It 'names check 16 wherever it says how far Global Reader goes: <Id>, in <Language>' -ForEach @(
+        foreach ($id in @('report.readerNote', 'a1.reader', 'problem.Permission.remedy')) { foreach ($language in @('en', 'fr', 'ar')) { @{ Id = $id; Language = $language } } }
+    ) {
+        (& (Get-Module -Name M365ChecklistReader) { param($l) Get-StringTable -Language $l } $Language)[$Id] | Should -Match '16'
+    }
+    It 'says nowhere in the documents that Global Reader is enough for the whole read' {
+        $root = Get-TestRepositoryRoot
+        foreach ($file in @(Get-Item -LiteralPath (Join-Path -Path $root -ChildPath 'README.md')) + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md')) {
+            (Get-Content -LiteralPath $file.FullName -Raw) | Should -Not -Match 'Global Reader (role )?is enough\.' -Because $file.Name
+        }
+    }
+}
+
 Describe 'Wording: counts, dates and next steps for a part that was not read' {
     BeforeAll {
         $module = Get-Module -Name M365ChecklistReader
@@ -1753,6 +2016,7 @@ Describe 'Wording: counts, dates and next steps for a part that was not read' {
     It 'gives a next step for a read that was denied, in words that fit the app and the command line' {
         $problem = & $module { Get-SectionProblem -Section ([pscustomobject]@{ status = 'Unavailable'; reason = 'x'; code = 'Permission' }) }
         $problem.Remedy | Should -Match 'Global Reader role'
+        $problem.Remedy | Should -Match 'not enough for the inbox rules of check 16'
         $problem.Remedy | Should -Match 'approve the read permissions'
         $problem.Remedy | Should -Match 'run the read again\.$'
         $problem.Full | Should -Match ([regex]::Escape($problem.Remedy))

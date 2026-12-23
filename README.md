@@ -6,7 +6,7 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.0, the first release, 23 December 2026. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.1, 23 December 2026. If you used 0.2.0, read the [changelog](CHANGELOG.md) first: check 6 gave unsafe advice. The tool has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it yet. See [Limits in brief](#limits-in-brief).
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -30,7 +30,7 @@ The pictures below show the app and the report with the made-up example data in 
 ### What you need
 
 - A Windows 10 or Windows 11 PC. Nothing needs to be installed to open a saved snapshot.
-- To read a tenant: two PowerShell modules from Microsoft, and an account in the tenant that may read its settings. The Global Reader role is the one we suggest. See [Permissions](#permissions).
+- To read a tenant: two PowerShell modules from Microsoft, and an account in the tenant that may read its settings. The Global Reader role is the one we suggest. It covers everything except the inbox rules of check 16. See [Permissions](#permissions).
 - For the first read of a tenant only: an administrator of that tenant, once. See [Step 3](#step-3-before-the-first-read).
 
 ### Step 1. Download
@@ -43,7 +43,7 @@ The pictures below show the app and the report with the made-up example data in 
 
 ### Step 2. Start the app
 
-1. Open the extracted folder.
+1. Open the extracted folder. Inside it is one more folder, named `m365-checklist-reader-<version>`. Open that one too.
 2. Double-click **Start-M365ChecklistReader.cmd**. Windows may show the name without `.cmd` at the end. Its type is "Windows Command Script".
 3. The app opens. A second window, named "Microsoft 365 Checklist Reader console", starts minimised on the taskbar. PowerShell runs in it, and the app needs it. Leave it alone. It closes when you close the app.
 
@@ -60,7 +60,7 @@ Which PowerShell is used: the launcher uses Windows PowerShell 5.1, which is par
 
 ### Step 3. Before the first read
 
-This step is needed once for each tenant. Skip it to open a saved snapshot.
+This step is needed once for each tenant. Skip it to open a saved snapshot. If someone else is the administrator, send them [For the administrator who approves](docs/for-the-administrator.md). It says what they approve, how to limit it to named people and how to remove it.
 
 The app signs in through an application of Microsoft's own, "Microsoft Graph Command Line Tools", and asks it for four read permissions: `Directory.Read.All`, `Policy.Read.All`, `RoleManagement.Read.Directory` and `AuditLog.Read.All`. In a tenant where nobody has approved these yet, an administrator must approve them once, for the whole organisation. An account that holds only the Global Reader role cannot approve them. If you try, Microsoft's sign-in window says that approval is needed and to ask an administrator, and the app says that the account does not have permission.
 
@@ -69,15 +69,11 @@ The app signs in through an application of Microsoft's own, "Microsoft Graph Com
 **Two ways to do it.**
 
 1. **At sign-in.** The administrator starts the app once, chooses **Read** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
-2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it.
+2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it. **Before you approve,** look at what the application already has. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and other scripts may rely on them. The page for the administrator says where to look.
 
-The admin center also has a button for this: **Entra ID**, **Enterprise apps**, the application "Microsoft Graph Command Line Tools", **Permissions**, **Grant admin consent**. We have not confirmed that this button approves these four permissions for that application, so we do not rely on it here. If you use it, check the list of permissions it shows before you accept.
+**After that.** Later reads work with an account that holds only Global Reader, apart from the inbox rules that check 16 uses (see [Permissions](#permissions)). Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
 
-**After that.** Later reads work with an account that holds only Global Reader. Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
-
-The approval is a record in the tenant, made by Microsoft's sign-in and not by this tool. It appears in the tool's own list for check 9. An administrator can remove it afterwards under **Enterprise apps**, and the next read will then need approval again.
-
-None of this has been tried by us on a tenant where nothing was approved before. It is taken from Microsoft's documentation as it stood in December 2026.
+The approval is a record in the tenant, made by Microsoft's sign-in and not by this tool. It appears in the tool's own list for check 9. An administrator can remove it afterwards, and the next read will then need approval again. None of this has been tried by us on a tenant where nothing was approved before. It is taken from Microsoft's documentation as it stood in December 2026.
 
 ### Step 4. Read a tenant, or open a saved snapshot
 
@@ -94,7 +90,7 @@ The start screen is one column. Its first group has two rows, "Read a tenant" an
 7. The app lists the steps and marks each one as it finishes. A step that could not read everything says why in a few words. If the sign-in to Exchange Online does not finish, a notice above the steps says so at once. You can let the read finish without the mail checks, or cancel and read again. **Cancel** stops the read. Once a sign-in has finished, the app asks first, so that a sign-in is not thrown away by one key. The question offers **Keep Reading** and **Stop Read**, and Enter keeps reading. If a sign-in window is open, you must close that window yourself.
 8. If you close the app during a read, it asks first. If you choose to stop, it stops the read, signs out and closes.
 
-**Open...** works offline. Nobody signs in and nothing is read from a tenant. The file picker starts in the folder where your reports are kept and shows the snapshot files. Choose a `snapshot.json` file from an earlier output folder. A `results.json` file cannot be opened this way, and the app says so. The app evaluates the snapshot again with the version you have now and shows the results. It writes nothing. If you want a report of what you see, choose **Save a Report...** on the results screen. The report then goes to a new folder, which the Summary names, and the earlier report is left as it was.
+**See an Example,** under the row for a saved snapshot, opens the results of a made-up tenant, so that you can look round before you sign in anywhere. The app says that they are made up, and writes nothing. **Open...** works offline. Nobody signs in and nothing is read from a tenant. The file picker starts in the folder where your reports are kept and shows the snapshot files. Choose a `snapshot.json` file from an earlier output folder. A `results.json` file cannot be opened this way, and the app says so. The app evaluates the snapshot again with the version you have now and shows the results. It writes nothing. If you want a report of what you see, choose **Save a Report...** on the results screen. The report then goes to a new folder, which the Summary names, and the earlier report is left as it was.
 
 ### Where the report is saved
 
@@ -118,6 +114,7 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 - The list shows the checks: under **All**, the ones to look at first and then the four parts of the checklist. Each check has the shape of its status, and its number and status under its title. Choose a check to see what was found, the next step, what a person must still confirm, the evidence, how it is checked, the related CIS reference and any licence note. **Copy**, in the toolbar, copies the detail of that check as text. The status is worded as in the report, so a pass on a partly automated check reads "Pass: the part the tool can measure".
 - **Open the Report**, in the toolbar, opens the HTML report in your browser. The report is a file on your PC. After **Open...** there is no report yet, and the button is **Save a Report...**.
 - **Open the Folder** shows the files in File Explorer.
+- **Copy the Counts**, at the end of the Summary, copies the status of each check and the versions of the app and of PowerShell. It holds no name, domain or ID of the tenant, so you can send it with a question or a fault report. Read it before you send it.
 - **Start**, at the top of the sidebar, goes back to the start screen. The report stays saved, and what you chose on the start screen is kept, so you can read again without closing the app. A new folder is suggested for the next report.
 - The line at the foot of the window says where the results were saved, or which snapshot was opened.
 
@@ -269,7 +266,7 @@ The tool signs in as you, with delegated permissions. It asks Microsoft Graph fo
 
 A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it. When the account that made the read holds Global Administrator, the report says so once, under "About this read" and on check 1.
 
-For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them. If a read is refused, the check is reported as `NotAvailable` with the reason.
+For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. We have not tested this. If a read is refused, the check is reported as `NotAvailable` with the reason.
 
 Two things to know about sign-in:
 
@@ -277,6 +274,16 @@ Two things to know about sign-in:
 - If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
 
 Some data also depends on the licence of the tenant. See [Licences](docs/limitations.md#licences).
+
+## Other tools, and when to use them instead
+
+These three tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
+
+- **[Microsoft Secure Score](https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score)** is in the Microsoft Defender portal, so there is nothing to install. It follows your score over time and compares it with similar organisations. Use it if you want Microsoft's own list of what to do next.
+- **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. It has an app of its own, which can run the assessment and show the report. Use it if you want those services checked, or a published standard to answer to.
+- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several.
+
+This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the three.
 
 ## Limits in brief
 
@@ -308,7 +315,6 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 ## Getting help and reporting a fault
 
 The tool is given as it is, with no support promise. Faults are still worth reporting, and we read every report.
-
 - **Where:** open an issue at <https://github.com/OmarGhzali/m365-checklist-reader/issues>. Issues are public.
 - **A security problem:** do not open an issue. See [SECURITY.md](SECURITY.md).
 - **How we behave here:** see the [code of conduct](CODE_OF_CONDUCT.md).

@@ -2,7 +2,7 @@
 name: Report a fault
 about: Something went wrong, or a result looks wrong
 title: ''
-labels: fault
+labels: bug
 assignees: ''
 ---
 

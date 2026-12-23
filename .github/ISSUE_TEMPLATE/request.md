@@ -2,7 +2,7 @@
 name: Ask for a change
 about: A new check, a clearer sentence, or something the tool should do differently
 title: ''
-labels: request
+labels: enhancement
 assignees: ''
 ---
 

@@ -333,7 +333,7 @@ ToConfirm: Fix genuine senders before asking receivers to reject. DMARC does not
 
 AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Pass: the part the tool can measure.
 CisReference: CIS 6.2.1
-Detail: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+Detail: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
 Evidence: Mailboxes read: 4. || Forwarding to an address outside the business: 0. || Forwarding to a recipient the tool could not place: 0. || Forwarding inside the business: 0. || Outbound spam policy 'Default': automatic forwarding to outside addresses is blocked by this policy (mode Off).
 Finding: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.
 Group: C
@@ -351,7 +351,7 @@ ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass: the part the tool can measure
 Title: Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
-ToConfirm: Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+ToConfirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
 
 AccessibleName: Check 17. A record is kept of who opens each mailbox. Status: Pass.
 CisReference: CIS 6.1

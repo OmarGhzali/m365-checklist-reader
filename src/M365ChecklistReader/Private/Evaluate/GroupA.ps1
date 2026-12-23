@@ -259,17 +259,28 @@ function Get-CaPolicySummary {
     $excludedUserIds = @(Get-ItemList $users.excludeUsers | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' -and $_ -ne 'GuestsOrExternalUsers' })
     $guestEntry = (@(Get-ItemList $users.excludeUsers) -contains 'GuestsOrExternalUsers')
 
+    # Microsoft Graph gives an empty list where nothing is left out. A list that is
+    # not there was not read, so it does not show that nothing is left out.
+    $notReported = @(
+        if ($null -eq $users.excludeUsers) { 'excludeUsers' }
+        if ($null -eq $users.excludeGroups) { 'excludeGroups' }
+        if ($null -eq $users.excludeRoles) { 'excludeRoles' }
+        if ($null -eq $apps.excludeApplications) { 'excludeApplications' }
+        if ($null -eq $Policy.conditions.clientAppTypes) { 'clientAppTypes' }
+    )
+
     return [pscustomobject]@{
         Name            = [string]$Policy.displayName
         State           = [string]$Policy.state
         AllUsers        = (@(Get-ItemList $users.includeUsers) -contains 'All')
         AllApps         = (@(Get-ItemList $apps.includeApplications) -contains 'All')
         RequiresMfa     = $requiresMfa
-        MfaOrOther      = ($requiresMfa -and $operator -eq 'OR' -and $otherControls.Count -gt 0)
+        MfaOrOther      = ($requiresMfa -and $operator -ne 'AND' -and $otherControls.Count -gt 0)
         Blocks          = ($controls -contains 'block')
         ClientAppTypes  = @(Get-ItemList $Policy.conditions.clientAppTypes)
         Scoped          = $scoped
         UnknownConditions = $unknownConditions
+        NotReported     = $notReported
         WeakStrength    = $weakStrength
         StrengthName    = [string]$Policy.grantControls.authenticationStrength.displayName
         ExcludedUsers   = $excludedUserIds.Count
@@ -296,7 +307,7 @@ function Get-PolicyExclusion {
     $unread = 0
     foreach ($groupId in @(Get-ItemList $users.excludeGroups)) {
         $entry = @(Get-ItemList $GroupMember | Where-Object { [string]$_.groupId -eq [string]$groupId }) | Select-Object -First 1
-        if ($null -eq $entry -or $entry.read -eq $false) {
+        if ($null -eq $entry -or $entry.read -ne $true) {
             $unread++
             continue
         }
@@ -324,6 +335,10 @@ function Get-PolicyGapLine {
     if (@(Get-ItemList $Summary.UnknownConditions).Count -gt 0) {
         $conditions = ConvertTo-ListValue -Item @(Get-ItemList $Summary.UnknownConditions | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
         Get-Message -Id 'a.gap.unknownCondition' -Value $name, $conditions
+    }
+    if (@(Get-ItemList $Summary.NotReported).Count -gt 0) {
+        $missing = ConvertTo-ListValue -Item @(Get-ItemList $Summary.NotReported | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
+        Get-Message -Id 'a.gap.notReported' -Value $name, $missing
     }
     if ($Summary.WeakStrength -eq $true) {
         $strength = ([string]$Summary.StrengthName).Trim()
@@ -379,6 +394,29 @@ function Test-UserExcludedFromPolicy {
         }
     }
     return $false
+}
+
+function Get-SecurityDefaultsState {
+    # On, Off or NotRead, and the line of evidence that says so. An answer that
+    # does not say whether they are on counts as not read. It is never "off".
+    param($Snapshot)
+
+    $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'securityDefaults'
+    if (-not (Test-SectionOk $section)) {
+        return [pscustomobject]@{ State = 'NotRead'; Message = (Get-Message -Id 'a5.defaultsNotRead' -Value (Get-SectionProblem -Section $section).Message) }
+    }
+    if ($section.data.isEnabled -isnot [bool]) {
+        return [pscustomobject]@{ State = 'NotRead'; Message = (Get-Message -Id 'a5.defaultsNotRead' -Value (Get-Message -Id 'problem.reason.defaultsNotSaid')) }
+    }
+    if ($section.data.isEnabled) { return [pscustomobject]@{ State = 'On'; Message = (Get-Message -Id 'a.defaults.on') } }
+    return [pscustomobject]@{ State = 'Off'; Message = (Get-Message -Id 'a.defaults.off') }
+}
+
+function Test-PolicyStateKnown {
+    # True when a policy came back as on, off or report-only.
+    param($Summary)
+
+    return (@('enabled', 'disabled', 'enabledForReportingButNotEnforced') -contains [string]$Summary.State)
 }
 
 function Get-LegacySignIn {
@@ -453,6 +491,17 @@ function Test-CheckA1 {
     elseif ($blocked.Count -gt 0) {
         $status = 'Warning'
         $detail = Get-Message -Id 'a1.warning.blocked' -Value $range
+    }
+    elseif (@($userRows | Where-Object { $_.accountEnabled -isnot [bool] -or [string]::IsNullOrWhiteSpace([string]$_.userType) }).Count -gt 0) {
+        # Not known to be able to sign in, or not known to be a guest or not.
+        $status = 'NotAvailable'
+        $detail = Get-Message -Id 'a1.notComplete.accounts' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
+    }
+    elseif ($section.data.eligibleRead -ne $true -and @('Licence', 'NotRecorded') -notcontains [string](Get-EligibleProblem $section.data).Code) {
+        # Without the licence there are no eligible assignments. After any other
+        # failure there may be some, and they count towards the upper limit.
+        $status = 'NotAvailable'
+        $detail = Get-Message -Id 'a1.notComplete.eligible' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
     }
     else {
         $status = 'Pass'
@@ -606,7 +655,14 @@ function Test-CheckA4 {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'a4.candidates.detail') -ToConfirm $closing
     }
 
-    $evidence += Get-Message -Id 'a4.none'
+    # An excluded group that was not read may hold such an account.
+    $unread = @(
+        foreach ($summary in $mfaPolicies) {
+            $exclusion = Get-PolicyExclusion -Policy $summary.Policy -GroupMember $caSection.data.excludedGroupMembers
+            if ($exclusion.UnreadGroups -ge 1) { Get-Message -Id 'a.gap.unreadGroups' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)), $exclusion.UnreadGroups -Count $exclusion.UnreadGroups }
+        }
+    )
+    if ($unread.Count -gt 0) { $evidence += $unread } else { $evidence += Get-Message -Id 'a4.none' }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Detail (Get-Message -Id 'a4.none.detail') -ToConfirm $closing
 }
 function Test-CheckA5 {
@@ -622,15 +678,10 @@ function Test-CheckA5 {
     $note = Get-Message -Id 'a5.note'
     $evidence = @()
 
-    if (Test-SectionOk $defaultsSection) {
-        if ($defaultsSection.data.isEnabled -eq $true) {
-            $evidence += Get-Message -Id 'a.defaults.on'
-            return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.defaults.detail') -ToConfirm $note
-        }
-        $evidence += Get-Message -Id 'a.defaults.off'
-    }
-    else {
-        $evidence += Get-Message -Id 'a5.defaultsNotRead' -Value (Get-SectionProblem -Section $defaultsSection).Message
+    $defaults = Get-SecurityDefaultsState -Snapshot $Snapshot
+    $evidence += $defaults.Message
+    if ($defaults.State -eq 'On') {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.defaults.detail') -ToConfirm $note
     }
     if (-not (Test-SectionOk $caSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.conditionalAccess' -Licence $licence
@@ -659,6 +710,12 @@ function Test-CheckA5 {
     if ($enabledFull.Count -gt 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.warning.detail' -Value $script:PolicyExclusionMaximum) -ToConfirm $note
     }
+    if ($defaults.State -eq 'NotRead') {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.notComplete') -ToConfirm $note
+    }
+    if (@($full | Where-Object { -not (Test-PolicyStateKnown $_) }).Count -gt 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a.policyStateNotKnown') -ToConfirm $note
+    }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.fail.detail') -ToConfirm $note
 }
 function Test-CheckA6 {
@@ -676,6 +733,8 @@ function Test-CheckA6 {
 
     $state = @{}
     foreach ($method in $methods) { $state[[string]$method.id] = [string]$method.state }
+    # The names of the methods whose state came back as neither on nor off.
+    $notKnown = @(@('Sms', 'Voice', 'MicrosoftAuthenticator', 'Fido2') | Where-Object { @('enabled', 'disabled') -notcontains $state[$_] })
     $smsOn = ($state['Sms'] -eq 'enabled')
     $voiceOn = ($state['Voice'] -eq 'enabled')
     $authenticatorOn = ($state['MicrosoftAuthenticator'] -eq 'enabled')
@@ -698,7 +757,6 @@ function Test-CheckA6 {
         'preMigration' { $evidence += Get-Message -Id 'a6.move.notStarted' }
         'migrationInProgress' { $evidence += Get-Message -Id 'a6.move.inProgress' }
         'migrationComplete' { $evidence += Get-Message -Id 'a6.move.complete' }
-        '' { }
         default { $evidence += Get-Message -Id 'a6.move.unknown' }
     }
 
@@ -718,25 +776,60 @@ function Test-CheckA6 {
         $evidence += Get-Message -Id 'a6.registrationNotRead' -Value (Get-SectionProblem -Section $registration).Message
     }
 
-    $migrationOpen = (-not [string]::IsNullOrWhiteSpace($migration) -and $migration -ne 'migrationComplete')
-    if ($smsOn) {
-        $status = 'Fail'
-        $detail = Get-Message -Id 'a6.fail.sms'
+    # Only the word for "complete" shows that the older settings no longer count.
+    $migrationOpen = ($migration -ne 'migrationComplete')
+    $nextStep = $null
+    $confirm = $null
+    if (-not $authenticatorOn -and -not $passkeyOn -and ($notKnown -contains 'MicrosoftAuthenticator' -or $notKnown -contains 'Fido2')) {
+        $status = 'NotAvailable'
+        $detail = Get-Message -Id 'a6.stateNotKnown'
     }
     elseif (-not $authenticatorOn -and -not $passkeyOn) {
         $status = 'Fail'
         $detail = Get-Message -Id 'a6.fail.none'
+        $nextStep = Get-Message -Id 'a6.next.none'
     }
-    elseif ($voiceOn -or $migrationOpen) {
-        $status = 'Warning'
-        $detail = Get-Message -Id 'a6.warning'
+    elseif ($smsOn -or $voiceOn -or $migrationOpen) {
+        # Microsoft warns against switching a method off while security defaults are
+        # on, because that can lock everyone out of the tenant. Finishing the move
+        # from the older settings can switch methods off too. So the advice to do
+        # either is given only when security defaults were read and are off.
+        # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+        $defaults = Get-SecurityDefaultsState -Snapshot $Snapshot
+        $evidence += $defaults.Message
+        if ($defaults.State -eq 'NotRead') {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.defaultsNotRead'
+            $nextStep = Get-Message -Id 'a6.next.defaultsNotRead'
+        }
+        elseif ($defaults.State -eq 'On') {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.defaultsOn'
+            $nextStep = Get-Message -Id 'a6.next.defaultsOn'
+        }
+        else {
+            if ($smsOn) {
+                $status = 'Fail'
+                $detail = Get-Message -Id 'a6.fail.sms'
+            }
+            else {
+                $status = 'Warning'
+                $detail = Get-Message -Id 'a6.warning'
+            }
+        }
+    }
+    elseif ($notKnown -contains 'Sms' -or $notKnown -contains 'Voice') {
+        $status = 'NotAvailable'
+        $detail = Get-Message -Id 'a6.stateNotKnown'
     }
     else {
         $status = 'Pass'
         $detail = Get-Message -Id 'a6.pass'
     }
+    # https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement
+    if ($smsOn -or $voiceOn) { $confirm = Get-Message -Id 'a6.retirement' }
 
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -Licence $licence
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm -OtherNextStep $nextStep -Licence $licence
 }
 function Test-CheckA7 {
     param($Snapshot, $Definition)
@@ -762,6 +855,8 @@ function Test-CheckA7 {
         else {
             $logLine = Get-Message -Id 'a7.log' -Value $legacy.Count, $successfulLegacy
         }
+        $noOutcome = @($legacy | Where-Object { [string]::IsNullOrWhiteSpace([string]$_.errorCode) }).Count
+        if ($noOutcome -gt 0) { $logLine = @($logLine, (Get-Message -Id 'a.signIn.noOutcome' -Value $noOutcome)) }
     }
     else {
         $logLine = Get-Message -Id 'a7.logNotRead' -Value (Get-SectionProblem -Section $signInSection).Message
@@ -770,15 +865,16 @@ function Test-CheckA7 {
     $status = $null
     $detail = $null
     $confirm = $null
-    if ((Test-SectionOk $defaultsSection) -and $defaultsSection.data.isEnabled -eq $true) {
-        $evidence += Get-Message -Id 'a.defaults.on'
+    $defaults = Get-SecurityDefaultsState -Snapshot $Snapshot
+    if ($defaults.State -eq 'On') {
+        $evidence += $defaults.Message
         $status = 'Pass'
         $detail = Get-Message -Id 'a7.defaults.detail'
     }    elseif (-not (Test-SectionOk $caSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $caSection -WhatId 'notAvailable.conditionalAccess' -Licence $licence
     }
     else {
-        if (Test-SectionOk $defaultsSection) { $evidence += Get-Message -Id 'a.defaults.off' }
+        $evidence += $defaults.Message
         $summaries = @(Get-ItemList $caSection.data.policies | ForEach-Object { Get-CaPolicySummary $_ })
         $blocking = @($summaries | Where-Object {
                 $_.Blocks -and $_.AllUsers -and $_.AllApps -and (($_.ClientAppTypes -contains 'exchangeActiveSync') -or ($_.ClientAppTypes -contains 'other'))
@@ -809,6 +905,14 @@ function Test-CheckA7 {
                 $confirm = Get-Message -Id 'a7.pass.confirm'
             }
         }
+        elseif ($defaults.State -eq 'NotRead') {
+            $status = 'NotAvailable'
+            $detail = Get-Message -Id 'a7.notComplete'
+        }
+        elseif (@($blocking | Where-Object { -not (Test-PolicyStateKnown $_) }).Count -gt 0) {
+            $status = 'NotAvailable'
+            $detail = Get-Message -Id 'a.policyStateNotKnown'
+        }
         else {
             $status = 'Fail'
             $detail = Get-Message -Id 'a7.fail.detail'
@@ -832,13 +936,15 @@ function Test-CheckA8 {
     }
 
     $items = @(Get-ItemList $section.data.items)
-    $failed = @($items | Where-Object { [string]$_.errorCode -ne '0' })
+    $noOutcome = @($items | Where-Object { [string]::IsNullOrWhiteSpace([string]$_.errorCode) })
+    $failed = @($items | Where-Object { [string]$_.errorCode -ne '0' -and -not [string]::IsNullOrWhiteSpace([string]$_.errorCode) })
     $countries = @($items | ForEach-Object { [string]$_.country } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Group-Object | Sort-Object -Property Count -Descending)
     $legacy = @(Get-LegacySignIn $section.data)
 
     $evidence = @()
     $evidence += Get-Message -Id 'a8.period' -Value (ConvertTo-LtrValue -Text ([string](ConvertTo-IsoText $section.data.from))), (ConvertTo-LtrValue -Text ([string](ConvertTo-IsoText $section.data.to)))
     $evidence += Get-Message -Id 'a8.read' -Value $items.Count, $failed.Count
+    if ($noOutcome.Count -gt 0) { $evidence += Get-Message -Id 'a.signIn.noOutcome' -Value $noOutcome.Count }
     if ($section.data.truncated -eq $true) {
         $evidence += Get-Message -Id 'a8.truncated'
     }

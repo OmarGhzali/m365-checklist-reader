@@ -365,6 +365,33 @@ function Get-UiSnapshotFilter {
     return ($snapshots + '|snapshot*.json|' + $json + '|*.json')
 }
 
+function Get-UiExamplePath {
+    # The made-up tenant that 'See an Example' opens. It is the poor example of
+    # the tests, in the folder the app was extracted to. Returns '' when it is not
+    # there, such as in a copy of the module alone, and it is then not offered.
+    param()
+
+    $top = $script:ModuleRoot
+    $top = Split-Path -Path $top -Parent
+    $top = Split-Path -Path $top -Parent
+    if ([string]::IsNullOrWhiteSpace($top)) {
+        return ''
+    }
+    $path = Join-Path -Path $top -ChildPath 'tests\fixtures\poor-tenant.json'
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        return $path
+    }
+    return ''
+}
+
+function Test-UiExample {
+    # True when the path is that of the example, however it was opened.
+    param([AllowEmptyString()][string]$Path)
+
+    $example = Get-UiExamplePath
+    return ($example -ne '' -and $Path -eq $example)
+}
+
 function Get-UiSavedText {
     # The line at the foot of the results screen that says where the results are.
     param(
@@ -374,6 +401,9 @@ function Get-UiSavedText {
 
     if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
         return (Get-UiText -Id 'ui.result.savedTo' -Value (ConvertTo-LtrValue -Text $OutputPath))
+    }
+    if (Test-UiExample -Path $SnapshotPath) {
+        return (Get-UiText -Id 'ui.example.path')
     }
     return (Get-UiText -Id 'ui.result.openedFrom' -Value (ConvertTo-LtrValue -Text $SnapshotPath))
 }
@@ -737,6 +767,34 @@ function Get-UiOptionSummary {
         return (Get-UiText -Id 'ui.summary.standard')
     }
     return (Get-TextJoin -Item $part.ToArray() -Id 'ui.summary.join')
+}
+
+function Get-UiCountsCopyText {
+    # What 'Copy the Counts' puts on the clipboard: the version of the tool and of
+    # PowerShell, the number of checks for each status, and the status of each check.
+    # It is made to be sent to someone else. So it takes the number and the status of
+    # a result and no other field, and only a status that the tool knows: nothing that
+    # was read from the tenant can reach it.
+    param(
+        [object[]]$Result,
+        [switch]$Example
+    )
+
+    $known = @(Get-ItemList $Result | Where-Object { $script:StatusOrder -ccontains [string]$_.Status } | Sort-Object -Property { [int]$_.Number })
+    $line = New-Object 'System.Collections.Generic.List[string]'
+    $line.Add("$($script:ProductName) $($script:ToolVersion)")
+    $line.Add("$(Get-UiShellName) $([string]$PSVersionTable.PSVersion)")
+    if ($Example) { $line.Add((Get-UiText -Id 'ui.counts.example')) }
+    $line.Add('')
+    foreach ($status in $script:StatusOrder) {
+        $count = @($known | Where-Object { [string]$_.Status -ceq $status }).Count
+        if ($count -gt 0) { $line.Add((Get-UiText -Id 'ui.counts.status' -Value (Get-StatusLabel -Status $status), $count)) }
+    }
+    $line.Add('')
+    foreach ($item in $known) {
+        $line.Add((Get-UiText -Id 'ui.counts.check' -Value ([int]$item.Number), (Get-StatusLabel -Status ([string]$item.Status))))
+    }
+    return ($line.ToArray() -join "`r`n")
 }
 
 function Get-UiStatusStyle {

@@ -110,7 +110,7 @@ function Get-GraphSectionSet {
             displayName   = [string]$organization.displayName
             defaultDomain = [string]$default.name
             domains       = @(Get-ItemList $organization.verifiedDomains | ForEach-Object {
-                    [pscustomobject][ordered]@{ id = [string]$_.name; isDefault = ($_.isDefault -eq $true); isInitial = ($_.isInitial -eq $true) }
+                    [pscustomobject][ordered]@{ id = [string]$_.name; isDefault = (Get-YesNoValue $_.isDefault); isInitial = (Get-YesNoValue $_.isInitial) }
                 })
         }
     }
@@ -219,7 +219,10 @@ function Get-GraphSectionSet {
     Invoke-StepNote -Step SignInPolicies
     $sections.securityDefaults = Invoke-CollectorStep -ScriptBlock {
         $policy = Get-GraphObject -Uri '/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'
-        [pscustomobject][ordered]@{ isEnabled = ($policy.isEnabled -eq $true) }
+        # An answer that does not say is a failed read. Checks 5, 6 and 7 rest on it.
+        $enabled = Get-YesNoValue $policy.isEnabled
+        if ($null -eq $enabled) { throw 'Security defaults were read, but the answer did not say whether they are on.' }
+        [pscustomobject][ordered]@{ isEnabled = $enabled }
     }
 
     $sections.conditionalAccess = Invoke-CollectorStep -ScriptBlock {
@@ -268,7 +271,7 @@ function Get-GraphSectionSet {
         $workflow = $null
         try {
             $consentPolicy = Get-GraphObject -Uri '/v1.0/policies/adminConsentRequestPolicy'
-            $workflow = ($consentPolicy.isEnabled -eq $true)
+            $workflow = Get-YesNoValue $consentPolicy.isEnabled
         }
         catch {
             Write-Verbose 'The admin consent request policy could not be read.'

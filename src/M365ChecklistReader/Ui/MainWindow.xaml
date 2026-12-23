@@ -1779,7 +1779,7 @@
                                     Content="{DynamicResource ui.start.read}" AutomationProperties.Name="{DynamicResource ui.start.read.name}"/>
 
                             <!-- The tenant that was read last. Shown only when the person asked the app to remember it. -->
-                            <Grid x:Name="MemoryPanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,-7,-4">
+                            <Grid x:Name="MemoryPanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,0,-4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1800,6 +1800,10 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource IconTile}">
                                 <Path Style="{StaticResource Icon}" HorizontalAlignment="Center" Data="{StaticResource Icon.Document}"
                                       Stroke="{DynamicResource Brush.Content}"/>
@@ -1810,6 +1814,17 @@
                             </StackPanel>
                             <Button x:Name="SnapshotButton" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                                     Content="{DynamicResource ui.start.open}" AutomationProperties.Name="{DynamicResource ui.start.open.name}"/>
+
+                            <!-- For someone with nothing to open yet: a made-up tenant. Shown when its file is there. -->
+                            <Grid x:Name="ExamplePanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,0,-4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Style="{StaticResource Text.Sub}" VerticalAlignment="Center" Text="{DynamicResource ui.start.example.text}"/>
+                                <Button x:Name="ExampleButton" Grid.Column="1" UseLayoutRounding="False" Style="{StaticResource Button.Link}" Margin="8,0,0,0" VerticalAlignment="Center" Content="{DynamicResource ui.start.example}"
+                                        AutomationProperties.Name="{DynamicResource ui.start.example.name}"/>
+                            </Grid>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -2297,6 +2312,15 @@
                  what a passing report does not mean, and the checks to look at first. -->
             <ScrollViewer x:Name="SummaryView" Grid.Row="0" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel Margin="28,22,28,24" MaxWidth="600" HorizontalAlignment="Left">
+                    <!-- For the example only: these results are made up. Said before the results. -->
+                    <Grid x:Name="ExampleNote" Visibility="Collapsed" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Style="{StaticResource Shape}" Margin="0,1,8,0" Data="{StaticResource Glyph.Info}" Fill="{DynamicResource Brush.Accent}"/>
+                        <TextBlock x:Name="ExampleNoteText" Grid.Column="1" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Text="{DynamicResource ui.example.note}"/>
+                    </Grid>
                     <!-- The focus starts here, so that a screen reader reads the summary first. -->
                     <TextBlock x:Name="ResultSummary" Style="{StaticResource Text.Title}" Focusable="True"
                                FocusVisualStyle="{StaticResource FocusRing}"/>
@@ -2347,11 +2371,18 @@
                         </Border>
                     </StackPanel>
 
+                    <!-- For a fault report or a question: statuses and versions, nothing about the tenant. -->
+                    <StackPanel Margin="0,22,0,0">
+                        <Button x:Name="CopyCountsButton" Style="{StaticResource Button.Plain.Small}" HorizontalAlignment="Left" Content="{DynamicResource ui.counts.copy}"
+                                AutomationProperties.Name="{DynamicResource ui.counts.copy.name}"/>
+                        <TextBlock x:Name="CopyCountsNote" Style="{StaticResource Text.GroupFooter}" Text="{DynamicResource ui.counts.note}"/>
+                    </StackPanel>
+
                     <!-- What else to know about these results: where a report would be written,
                          that it should be kept private, and which sessions the app has ended. -->
                     <StackPanel Margin="14,20,14,0">
                         <TextBlock x:Name="SaveTargetNote" Style="{StaticResource Text.Foot}" Visibility="Collapsed" Margin="0,0,0,2"/>
-                        <TextBlock Style="{StaticResource Text.Foot}" Text="{DynamicResource ui.private}"/>
+                        <TextBlock x:Name="PrivateNote" Style="{StaticResource Text.Foot}" Text="{DynamicResource ui.private}"/>
                         <TextBlock x:Name="SignedOutNote" Style="{StaticResource Text.Foot}" Visibility="Collapsed" Margin="0,2,0,0"/>
                     </StackPanel>
                 </StackPanel>

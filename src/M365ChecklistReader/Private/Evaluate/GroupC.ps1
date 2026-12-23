@@ -69,7 +69,7 @@ function Get-SpfDomainResult {
     param($Domain)
 
     $name = ConvertTo-LtrValue -Text ([string]$Domain.domain)
-    if (-not [string]::IsNullOrWhiteSpace([string]$Domain.spf.error)) {
+    if ($null -eq $Domain.spf -or -not [string]::IsNullOrWhiteSpace([string]$Domain.spf.error)) {
         return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
     }
     $records = @(Get-ItemList $Domain.spf.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=spf1(\s|$)' })
@@ -171,7 +171,8 @@ function Get-DkimDomainResult {
         }
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c14.unknown' -Value $name))
     }
-    if ($published.Count -eq 1) {
+    # With one key found and a failed lookup, the other key is not known to be missing.
+    if ($published.Count -eq 1 -and $errors.Count -eq 0) {
         $id = 'c14.one'
         if ($signingOn) { $id = 'c14.one.on' }
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id $id -Value $name, (ConvertTo-LtrValue -Text $published[0])))
@@ -215,7 +216,7 @@ function Get-DmarcDomainResult {
     param($Domain)
 
     $name = ConvertTo-LtrValue -Text ([string]$Domain.domain)
-    if (-not [string]::IsNullOrWhiteSpace([string]$Domain.dmarc.error)) {
+    if ($null -eq $Domain.dmarc -or -not [string]::IsNullOrWhiteSpace([string]$Domain.dmarc.error)) {
         return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
     }
     $records = @(Get-ItemList $Domain.dmarc.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=DMARC1(\s*;|\s*$)' })
@@ -656,6 +657,9 @@ function Test-CheckC16 {
     if (-not $transportRead) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail (Get-Message -Id 'c16.notComplete.transport') -ToConfirm $closing
     }
+    if ($mailboxes.Count -eq 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail (Get-Message -Id 'c.noMailbox') -ToConfirm $closing
+    }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Detail (Get-Message -Id 'c16.pass') -ToConfirm $closing
 }
 
@@ -705,6 +709,8 @@ function Test-CheckC17 {
     }
 
     $notAudited = @()
+    $notSaid = @()
+    $mailboxes = @()
     $systemNotAudited = @()
     $mailboxSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoMailboxes'
     if (Test-SectionOk $mailboxSection) {
@@ -712,6 +718,7 @@ function Test-CheckC17 {
         $system = @($mailboxes | Where-Object { (Get-SystemMailboxKind $_) -ne '' })
         $own = @($mailboxes | Where-Object { (Get-SystemMailboxKind $_) -eq '' })
         $notAudited = @($own | Where-Object { $_.auditEnabled -eq $false })
+        $notSaid = @($own | Where-Object { $_.auditEnabled -isnot [bool] })
         $systemNotAudited = @($system | Where-Object { $_.auditEnabled -eq $false })
         $evidence += Get-Message -Id 'c17.read' -Value $mailboxes.Count, $own.Count, $system.Count
         $evidence += Get-Message -Id 'c17.off' -Value $notAudited.Count, $own.Count
@@ -753,6 +760,12 @@ function Test-CheckC17 {
     }
     if (-not $bypassRead) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.bypass')
+    }
+    if ($mailboxes.Count -eq 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c.noMailbox')
+    }
+    if ($notSaid.Count -gt 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.notSaid' -Value $notSaid.Count)
     }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.pass') -ToConfirm (Get-Message -Id 'c17.pass.confirm')
 }
@@ -852,7 +865,8 @@ function Test-CheckC18 {
                 $evidence += Get-Message -Id 'c18.link' -Value (ConvertTo-NameValue -Text ([string]$policy.name)), (ConvertTo-ListValue -Item $parts -Join comma)
             }
             $forEmail = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -eq $true })
-            if ($forEmail.Count -eq 0) {
+            $emailNotSaid = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -isnot [bool] })
+            if ($forEmail.Count -eq 0 -and $emailNotSaid.Count -eq 0) {
                 $weak += Get-Message -Id 'c18.weak.links'
             }
         }

@@ -901,6 +901,64 @@ Describe 'A read that was only partly made must not look complete' {
     }
 }
 
+Describe 'A yes or no that the service left out is not stored as no' {
+    BeforeAll {
+        # The snapshot and the results of a read in which one value was left out.
+        function Get-TestReadWithout {
+            param([string]$What)
+            Install-CollectorStub -NotSaid $What
+            $folder = Join-Path -Path $TestDrive -ChildPath "without-$What"
+            Invoke-M365ChecklistReader -OutputPath $folder -SkipDns -WarningAction SilentlyContinue | Out-Null
+            return [pscustomobject]@{
+                Sections = (Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'snapshot.json') -Raw | ConvertFrom-Json).sections
+                Results  = @((Get-Content -LiteralPath (Join-Path -Path $folder -ChildPath 'results.json') -Raw | ConvertFrom-Json).results)
+            }
+        }
+    }
+    AfterEach {
+        Uninstall-CollectorStub
+    }
+
+    It 'takes security defaults as not read, and checks 5, 6 and 7 do not call them off' {
+        $read = Get-TestReadWithout -What 'SecurityDefaults'
+        $read.Sections.securityDefaults.status | Should -BeExactly 'Unavailable'
+        $read.Sections.securityDefaults.reason | Should -BeExactly 'Security defaults were read, but the answer did not say whether they are on.'
+        foreach ($id in @('A5', 'A6', 'A7')) {
+            $result = @($read.Results | Where-Object { $_.Id -eq $id })[0]
+            "$($result.Finding) $($result.Evidence -join ' ')" | Should -Not -Match 'Security defaults are off'
+        }
+        foreach ($id in @('A5', 'A7')) { @($read.Results | Where-Object { $_.Id -eq $id })[0].Status | Should -BeExactly 'NotAvailable' }
+    }
+    It 'takes the audit bypass list as not read when <What>' -ForEach @(@{ What = 'Bypass' }, @{ What = 'NoBypassRow' }) {
+        $read = Get-TestReadWithout -What $What
+        $read.Sections.exoAuditBypass.status | Should -BeExactly 'Unavailable'
+        @($read.Results | Where-Object { $_.Id -eq 'C17' })[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'does not pass check 17 when a mailbox did not say whether it is audited' {
+        $read = Get-TestReadWithout -What 'MailboxAudit'
+        $read.Sections.exoMailboxes.data[0].auditEnabled | Should -BeNullOrEmpty
+        $read.Sections.exoMailboxes.data[0].auditEnabled | Should -Not -BeOfType [bool]
+        $read.Sections.exoMailboxes.data[1].auditEnabled | Should -BeExactly $true
+        @($read.Results | Where-Object { $_.Id -eq 'C17' })[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'stores nothing in place of no for <What>' -ForEach @(
+        @{ What = 'ConsentWorkflow'; Value = { param($s) $s.authorizationPolicy.data.adminConsentWorkflowEnabled } }
+        @{ What = 'InboxRule'; Value = { param($s) $s.exoInboxRules.data.rules[0].enabled } }
+        @{ What = 'Dkim'; Value = { param($s) $s.exoDkim.data[0].enabled } }
+        @{ What = 'Spoof'; Value = { param($s) $s.exoAntiPhish.data[0].enableSpoofIntelligence } }
+    ) {
+        $value = & $Value (Get-TestReadWithout -What $What).Sections
+        ($null -eq $value) | Should -BeTrue
+    }
+    It 'has no comparison with $true or $false that stores its answer in a snapshot' {
+        # "-eq $true" turns a value that is missing into no. Get-YesNoValue keeps the difference.
+        foreach ($name in @('Exchange.ps1', 'Graph.ps1')) {
+            $text = Get-Content -LiteralPath (Join-Path -Path (Get-TestSourceFolder) -ChildPath "Private\Collect\$name") -Raw
+            @([regex]::Matches($text, '(?m)=\s*\(\$[^()]*-(eq|ne) \$(true|false)\)') | ForEach-Object { $_.Value }) | Should -BeNullOrEmpty
+        }
+    }
+}
+
 Describe 'The snapshot keeps only what the checks use' {
     BeforeAll {
         Install-CollectorStub -WithRegistration

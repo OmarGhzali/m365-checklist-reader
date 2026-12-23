@@ -217,7 +217,9 @@ function ConvertTo-CheckResult {
     # Builds the one result object that every check returns.
     # -Detail is what the tool found. -ToConfirm is what a person must still confirm.
     # Each is a message or a list of messages, see Get-Message. A line of
-    # -Evidence is one message. The result holds the words of each in the
+    # -Evidence is one message. -OtherNextStep is a message that takes the place of the
+    # next step the check has for its status, for a case where that one is not safe.
+    # The result holds the words of each in the
     # language in use, and under Messages the messages themselves, so that the
     # same result can be put into words in another language.
     # The Detail field of the result holds finding and what is to confirm, as it
@@ -231,6 +233,7 @@ function ConvertTo-CheckResult {
         [AllowNull()]$Detail = $null,
         [AllowNull()]$Licence = $null,
         [AllowNull()]$ToConfirm = $null,
+        [AllowNull()]$OtherNextStep = $null,
         [string]$ReasonCode = '',
         $Data = $null
     )
@@ -268,6 +271,10 @@ function ConvertTo-CheckResult {
     if ($null -ne $Definition.NextStep -and $Definition.NextStep.ContainsKey($Status)) {
         $nextStep = [string]$Definition.NextStep[$Status]
         $nextMessage = Get-Message -Id "check.$($Definition.Id).next.$Status"
+    }
+    if ($null -ne $OtherNextStep) {
+        $nextStep = ConvertTo-MessageText -Message $OtherNextStep
+        $nextMessage = $OtherNextStep
     }
 
     return [pscustomobject][ordered]@{
@@ -370,7 +377,7 @@ function ConvertTo-CheckResult {
 # read. A snapshot is data and keeps them in English. Each has an entry in the
 # table of strings under 'problem.reason.', so that a report in another language
 # can say the same thing.
-$script:KnownReasons = @('failed', 'missingCommand', 'signInCancelled', 'signInNotFinished', 'licence', 'permission', 'exchangeSkipped', 'dnsSkipped')
+$script:KnownReasons = @('failed', 'missingCommand', 'signInCancelled', 'signInNotFinished', 'licence', 'permission', 'exchangeSkipped', 'dnsSkipped', 'defaultsNotSaid', 'bypassNotSaid')
 
 function Get-ReasonMessage {
     # The message for a reason read from a snapshot. A reason in words the tool

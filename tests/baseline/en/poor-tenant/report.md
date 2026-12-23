@@ -6,7 +6,7 @@ Example Supplies Ltd. Read on 30 November 2026, 09:00 UTC.
 
 9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.
 
-First, check 5: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.
+First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
 
 Then, check 1: Bring the number of Global Administrators to between 2 and 4.
 
@@ -25,7 +25,7 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 - Tenant ID: 00000000-0000-0000-0000-00000000bbbb
 - Data read on: 30 November 2026, 09:00 UTC
 - Read by: not recorded
-- Tool: Microsoft 365 Checklist Reader. Read with version 0.1.0. Evaluated with version 0.2.0 on DATE.
+- Tool: Microsoft 365 Checklist Reader. Read with version 0.1.0. Evaluated with version 0.2.1 on DATE.
 - Options: Sign-in logs: the last 30 days, up to 5000 entries. Exchange Online: included. DNS lookups: included.
 - Steps not read: the report of registered sign-in methods and sign-in logs; eligible (just in time) role assignments.
 
@@ -44,7 +44,7 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 
 ## What to look at first
 
-- **Check 5 failed: multi-factor sign-in is not required for everyone.** Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.
+- **Check 5 failed: multi-factor sign-in is not required for everyone.** Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
 - **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4.
 - **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Block older sign-in methods, after checking what still uses them.
 - **Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.** Confirm with the owner of each mailbox that the forwarding is wanted.
@@ -183,7 +183,7 @@ Evidence:
 
 Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.
 
-Next step: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.
+Next step: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
 
 Evidence:
 
@@ -198,10 +198,11 @@ Evidence:
 ### 6. Text-message codes are off, and an authenticator app or passkey is on.
 
 - Status: **Fail**
+- Still to confirm: Microsoft says that it stops sending its own text-message and voice codes on 1 February 2027, and on 1 July 2027 for Global Administrators and external users. Help people to register another method before then. Dates as published in December 2026: check them with Microsoft.
 
-Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, so that nobody is locked out, then switch text messages off.
+Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off.
 
-Next step: Move people to an authenticator app or a passkey, then switch text-message codes off.
+Next step: Move people to an authenticator app or a passkey, and test that the emergency account can sign in. Only then switch text-message codes off, and only if security defaults will stay off. If you switch security defaults on, leave every method on.
 
 Evidence:
 
@@ -211,6 +212,7 @@ Evidence:
 - Passkeys (FIDO2 security keys): disabled.
 - Move from the older method settings: not started. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there.
 - The registration report was not read. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.
+- Security defaults are off.
 
 - How it is checked: Automated. Microsoft Graph: authentication methods policy and the user registration report.
 - Related CIS reference: CIS 5.2.3
@@ -353,7 +355,7 @@ Evidence:
 
 SPF is missing, or allows any server, for: example.org.
 
-Next step: Publish one SPF record for each domain, ending in -all or \~all.
+Next step: List every service that sends mail for the domain. Then publish one SPF record that names them all and ends in -all or \~all. Keep the record to 10 DNS lookups or fewer: above that, mail can be rejected.
 
 Evidence:
 
@@ -394,7 +396,7 @@ Evidence:
 ### 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
 
 - Status: **Warning**
-- Still to confirm: Hidden inbox rules are not listed by Exchange Online, so the tool cannot see them. Record a suspicious rule as evidence before removing it.
+- Still to confirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
 
 Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.
 

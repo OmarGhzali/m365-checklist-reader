@@ -527,9 +527,9 @@ Describe 'What the reports say near the top' {
         $poorMarkdown | Should -Match '(?s)## What to look at first\n\n(- \*\*Check \d+ [^\n]+\n){5}\n### Also needs attention\n\n(- Check \d+ [^\n]+\n){10}'
     }
     It 'words each entry by its result, not by the title of the check' {
-        $poorHtml | Should -Match '<a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone\.</a><p>Require multi-factor sign-in for everyone'
+        $poorHtml | Should -Match '<a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone\.</a><p>Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner'
         $poorHtml | Should -Match '<a href="#check-16">Check 16 needs a look: mail is forwarded outside the business'
-        $poorMarkdown | Should -Match '(?m)^- \*\*Check 5 failed: multi-factor sign-in is not required for everyone\.\*\* Require multi-factor sign-in for everyone'
+        $poorMarkdown | Should -Match '(?m)^- \*\*Check 5 failed: multi-factor sign-in is not required for everyone\.\*\* Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner'
         $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
         # The title of check 5 says that the goal is met. It is not put beside a failure.
         $first | Should -Not -Match 'Multi-factor sign-in is required for everyone\.'
@@ -559,7 +559,7 @@ Describe 'What the reports say near the top' {
         $lines = @(& $module { param($r) Get-ReportPlainText -Result $r -Attention @(Get-AttentionList -Result $r) -MissedCount 2 } $poorResults)
         $lines | Should -HaveCount 5
         $lines[0] | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
-        $lines[1] | Should -BeExactly 'First, check 5: Require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy.'
+        $lines[1] | Should -BeExactly 'First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.'
         $lines[2] | Should -BeExactly 'Then, check 1: Bring the number of Global Administrators to between 2 and 4.'
         $lines[3] | Should -BeExactly '13 more checks need attention. They are listed under "What to look at first".'
         $lines[4] | Should -BeExactly 'Parts of the read were missed, so this report is not complete.'
@@ -568,7 +568,7 @@ Describe 'What the reports say near the top' {
         $poorHtml.IndexOf('id="plain-title"') | Should -BeLessThan $poorHtml.IndexOf('id="facts-title"')
         $poorHtml.IndexOf('id="plain-title"') | Should -BeLessThan $poorHtml.IndexOf('Store it privately')
         $poorMarkdown.IndexOf('## In plain words') | Should -BeLessThan $poorMarkdown.IndexOf('## About this read')
-        $poorMarkdown | Should -Match '(?m)^First, check 5: Require multi-factor sign-in for everyone'
+        $poorMarkdown | Should -Match '(?m)^First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner'
     }
     It 'lists what is still to do by hand when nothing failed and nothing needs a look' {
         $snapshot = Get-TestSnapshot
@@ -854,8 +854,8 @@ Describe 'What the reports say about each check' {
         $results = @(Test-M365Checklist -Snapshot $snapshot)
         $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
         $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html
-        $markdown | Should -Match '(?m)^- Read by: ada@example\.com\. This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough\.$'
-        $html | Should -Match '<dt>Read by</dt><dd>ada@example\.com<br />This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough\.</dd>'
+        $markdown | Should -Match '(?m)^- Read by: ada@example\.com\. This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough for everything except the inbox rules of check 16, as Microsoft documents\. We have not tested this\.$'
+        $html | Should -Match '<dt>Read by</dt><dd>ada@example\.com<br />This account holds the Global Administrator role\. The read needs only read access\. The Global Reader role is enough for everything except the inbox rules of check 16, as Microsoft documents\. We have not tested this\.</dd>'
         foreach ($text in @($markdown, $html)) {
             @([regex]::Matches($text, 'This account holds the Global Administrator role')).Count | Should -Be 1
             @([regex]::Matches($text, 'is one of these Global Administrators')).Count | Should -Be 1

@@ -2,6 +2,28 @@
 
 All notable changes to this tool are listed here.
 
+## 0.2.1 (23 December 2026)
+
+**If you used 0.2.0, read this first.** Check 6 in that version could give advice that locks an administrator out of the tenant.
+
+- **What was wrong.** Check 6 said to switch text-message codes or voice calls off, or to finish the move from the older method settings. It did not look at Microsoft's security defaults. While they are on, Microsoft [warns against switching methods off](https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults), because that may lock you out of your tenant.
+- **Who is affected.** Anyone who has a report or a results screen from 0.2.0 in which check 6 is `Fail` or `Warning`. The tool itself changed nothing in the tenant.
+- **What to do.** Do not follow that next step. Look first whether security defaults are on: in the Microsoft Entra admin center, **Entra ID**, **Overview**, **Properties**. If they are on, leave every sign-in method on. If you already switched a method off, make sure that every administrator can still sign in, before anyone signs out. Then make a new read with this version. A snapshot that 0.2.0 saved may say that security defaults are off when they were not read.
+- **What check 6 says now.** When security defaults are on, or were not read, it says to leave every method on, and the status is `Warning` where it could be `Fail` before. When they are off, it says to move people first and to test the emergency account, and only then to switch a method off, and only if security defaults will stay off. When the state of a method was not read, the check is `NotAvailable`. When no stronger method is on, the first step is to switch one on.
+
+Also changed:
+
+- **A value that was not read is never taken as "off", and never gives a pass.** In 0.2.0 an answer from Microsoft without its yes or no was stored as no. Security defaults could so be called off when nobody had read them. Checks 1, 4 to 8, 12, 14 and 16 to 18 now keep the difference. Where it matters, they give `NotAvailable` or `Warning`. We have not seen such an answer in a real read. A snapshot saved by 0.2.0 may hold a wrong no, so read the tenant again. [The rules](docs/limitations.md#what-a-check-needs-before-it-can-pass) are written down.
+- **Check 1 no longer passes when eligible assignments could not be read,** unless the reason is that the licence does not include them.
+- **Check 6 gives the dates on which Microsoft stops sending its own text-message and voice codes,** [as Microsoft published them](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement) in December 2026.
+- **Next steps that could cut someone off if followed word for word are corrected.** Check 5 now says to make sure first that administrators can use multi-factor sign-in, and to move what signs in with an older method, because security defaults block that too. It says to keep the emergency account out of a Conditional Access policy. Check 7 says to move what still uses an older method before closing the gap. Check 13 says to list every service that sends mail for the domain before the SPF record is published or tightened, and to stay within 10 DNS lookups.
+- **Two limits of check 16 are corrected.** Exchange Online can list hidden inbox rules. The tool does not ask for them. Microsoft also documents that the Global Reader role is not enough to read inbox rules. The app, the reports and the documents used to say that the role is enough. We have not tested it.
+- **A page for the administrator who approves:** [what is approved, for whom, how to limit it and how to remove it](docs/for-the-administrator.md). It passes on Microsoft's warning that a new approval may remove earlier ones for the same application.
+- **Small corrections to the instructions:** the folder inside the ZIP, a check of the download that answers `True` or `False`, and the labels of the issue forms.
+- **The README says when to use another tool:** Microsoft Secure Score, ScubaGear or Maester.
+- **See an Example.** The start screen opens the results of a made-up tenant, with no sign-in. The app says that they are made up, offers no report of them and writes nothing.
+- **Copy the Counts.** The Summary copies the status of each check and the versions of the app and of PowerShell, to send with a question. It holds nothing about the tenant.
+
 ## 0.2.0 (23 December 2026)
 
 The first release.
