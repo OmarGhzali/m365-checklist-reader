@@ -1,5 +1,36 @@
 # If the sign-in to Exchange Online does not finish
 
+There are two different faults. Look at the message first. If it says `Method not found`, read the next part. If it says that the sign-in was cancelled, go to [the part after it](#if-the-message-says-that-the-sign-in-was-cancelled).
+
+## If the message says Method not found
+
+In Windows PowerShell 5.1, two of Microsoft's modules do not work together in these versions: `Microsoft.Graph.Authentication` 2.42.0 and `ExchangeOnlineManagement` 3.11.1. On 23 December 2026 they were the newest. The sign-in to Microsoft Graph comes first. The one to Exchange Online then stops with `Method not found`, and a name that ends in `WithBroker`. Checks 16 to 18 are `NotAvailable`.
+
+- **What we tested,** by loading, not by a live sign-in: with 2.42.0 loaded first, the part of the Exchange Online module that signs in cannot start. With 2.41.2 it can. In PowerShell 7.6 it can with both.
+- **What others report:** the same message at a real sign-in, in [Microsoft's issue 3576](https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576). It was open on 23 December 2026.
+- **The older sign-in window does not help here.** The fault comes before any window.
+
+What to do:
+
+1. Close the app and every PowerShell window.
+2. Open Windows PowerShell and see which versions you have:
+
+   ```powershell
+   Get-Module Microsoft.Graph.Authentication, ExchangeOnlineManagement -ListAvailable
+   ```
+
+3. If 2.42.0 is in the list, remove it, because PowerShell takes the newest version that it finds. Then install 2.41.2:
+
+   ```powershell
+   Uninstall-Module Microsoft.Graph.Authentication -RequiredVersion 2.42.0
+   Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force
+   ```
+
+   Removing it changes this PC only, not the tenant. If other scripts on the PC need 2.42.0, or PowerShell says that another module depends on it, leave it. Tick the option to skip Exchange Online instead, and read the rest.
+4. Start the app and read again.
+
+## If the message says that the sign-in was cancelled
+
 The PowerShell console may show `Error Acquiring Token: User canceled authentication.` although you did not cancel. Microsoft's sign-in window reports the same thing when you close it and when it closes by itself. The read carries on without Exchange Online. Checks 16 to 18 are then `NotAvailable`, and check 14 looks at DNS only.
 
 This is what was seen on one PC. It is not a rule, and the cause is not known.
