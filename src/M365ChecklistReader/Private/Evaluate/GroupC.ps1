@@ -285,7 +285,14 @@ function Test-CheckC15 {
     $evidence = @($perDomain | ForEach-Object { Get-DomainLine -Result $_ })
 
     $detail = Get-DomainFinding -Domain $inputData.Domains -PerDomain $perDomain -Status $status -Prefix 'c15.finding.'
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c15.confirm')
+    # "Publish a record" is right only for a domain that has none. Receivers
+    # ignore DMARC when a domain has two records.
+    $nextStep = $null
+    $failed = @($perDomain | Where-Object { $_.Status -eq 'Fail' } | ForEach-Object { [string]$_.Message.Id } | Select-Object -Unique)
+    if ($failed.Count -gt 1) { $nextStep = Get-Message -Id 'c15.next.mixed' }
+    elseif ($failed -contains 'c15.many') { $nextStep = Get-Message -Id 'c15.next.many' }
+    elseif ($failed -contains 'c15.noPolicy') { $nextStep = Get-Message -Id 'c15.next.noPolicy' }
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c15.confirm') -OtherNextStep $nextStep
 }
 
 function Get-MailboxLookup {

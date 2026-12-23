@@ -28,6 +28,7 @@ What the snapshot keeps, and the reports show:
 - The tenant: its ID, name and verified domains, and the name of the account that made the read.
 - Each holder of an admin role: display name, sign-in name, kind of account, whether sign-in is blocked, and the group that gives the role, if any.
 - Conditional Access policies: name, state, conditions and controls, and the IDs of the members of excluded groups. The reports show the names of the policies and counts, not those IDs.
+- Sign-in methods: the state of each in the policy, whether it is on for everyone, and how many groups are included and left out. Not which groups.
 - Applications: name, IDs, publisher, permissions, and the sign-in name of a user who gave a permission for themselves. For a secret or a certificate, only its name, kind and end date.
 - Mailboxes: address, display name, alias, Exchange IDs, kind, forwarding and the auditing setting. Inbox rules and transport rules that forward mail, with their targets.
 - Mail contacts, mail users and groups: display name, Exchange IDs, address, kind and, for a contact, the outside address that its mail goes to.

@@ -260,7 +260,23 @@ function Get-GraphSectionSet {
         [pscustomobject][ordered]@{
             policyMigrationState = [string]$policy.policyMigrationState
             methods              = @(Get-ItemList $policy.authenticationMethodConfigurations | ForEach-Object {
-                    [pscustomobject][ordered]@{ id = [string]$_.id; state = [string]$_.state }
+                    # Whether the method is on for everyone, and how many groups the
+                    # policy names. Not which groups. An answer without the two lists
+                    # leaves all three empty, because that is not "no groups".
+                    # https://learn.microsoft.com/en-us/graph/api/authenticationmethodspolicy-get
+                    $everyone = $null
+                    $included = $null
+                    $excluded = $null
+                    if ($null -ne $_.includeTargets -and $null -ne $_.excludeTargets) {
+                        $targets = @(Get-ItemList $_.includeTargets | ForEach-Object { [string]$_.id })
+                        $everyone = ($targets -contains 'all_users')
+                        $included = @($targets | Where-Object { $_ -ne 'all_users' }).Count
+                        $excluded = @(Get-ItemList $_.excludeTargets).Count
+                    }
+                    [pscustomobject][ordered]@{
+                        id = [string]$_.id; state = [string]$_.state
+                        allUsers = $everyone; includedGroups = $included; excludedGroups = $excluded
+                    }
                 })
         }
     }

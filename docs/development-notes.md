@@ -3,9 +3,10 @@
 This is the history of the work before the first release, moved here from the changelog. It is kept for people who work on the tool. It names faults that were found and fixed along the way, so it reads as a list of problems. The [changelog](../CHANGELOG.md) says what the released tool does.
 
 Where these notes point to a section of the README, that section may since have moved to a file in this folder.
+
 ## Before the first release
 
-Version 0.2.0 is the first release, with the app window. It has been run against one live tenant. The latest read was made on 23 December 2026, with Exchange Online, after all the changes below. The newest changes are listed first.
+Version 0.2.0 was the first release, with the app window. It was run against one live tenant. That read was made on 23 December 2026, with Exchange Online, after all the changes below. No later version has been run against a live tenant. The [changelog](../CHANGELOG.md) lists what changed after 0.2.0. The newest changes are listed first.
 
 ### The window and the report in one design language
 

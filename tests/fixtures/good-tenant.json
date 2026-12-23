@@ -75,12 +75,12 @@
       "data": {
         "policyMigrationState": "migrationComplete",
         "methods": [
-          { "id": "Fido2", "state": "enabled" },
-          { "id": "MicrosoftAuthenticator", "state": "enabled" },
-          { "id": "Sms", "state": "disabled" },
-          { "id": "Voice", "state": "disabled" },
-          { "id": "Email", "state": "disabled" },
-          { "id": "TemporaryAccessPass", "state": "enabled" }
+          { "id": "Fido2", "state": "enabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "MicrosoftAuthenticator", "state": "enabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "Sms", "state": "disabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "Voice", "state": "disabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "Email", "state": "disabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "TemporaryAccessPass", "state": "enabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 }
         ]
       }
     },

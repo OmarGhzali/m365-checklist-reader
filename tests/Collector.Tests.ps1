@@ -996,6 +996,14 @@ Describe 'The snapshot keeps only what the checks use' {
         $section.data.mobilePhoneCount | Should -Be 1
         (ConvertTo-Json -InputObject $section -Depth 8) | Should -Not -Match '@example\.com|fido2|isAdmin'
     }
+    It 'keeps for each sign-in method whether it is on for everyone and how many groups, not which' {
+        $methods = @($privacySnapshot.sections.authenticationMethodsPolicy.data.methods)
+        foreach ($method in $methods) { (@($method.PSObject.Properties.Name) -join ',') | Should -BeExactly 'id,state,allUsers,includedGroups,excludedGroups' }
+        $shown = @($methods | ForEach-Object { "$($_.id):$($_.allUsers):$($_.includedGroups):$($_.excludedGroups)" }) -join ' '
+        # Voice came back without its targets, which is not the same as "no groups".
+        $shown | Should -BeExactly 'Sms:False:0:0 Voice::: MicrosoftAuthenticator:True:0:0 Fido2:False:2:1'
+        (ConvertTo-Json -InputObject $methods -Depth 8) | Should -Not -Match 'group-'
+    }
     It 'gives the same evidence from the smaller snapshot' {
         $six = @($privacyResults | Where-Object { $_.Id -eq 'A6' })[0]
         ($six.Evidence -join "`n") | Should -Match 'Users with a mobile phone registered as a sign-in method: 1 of 3\.'
