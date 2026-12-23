@@ -69,7 +69,7 @@ This split has three uses.
 - For the window: WPF, which is part of Windows.
 - Nothing else. The repository has no package file and bundles no code from others.
 
-For the checks of the code itself, `tools/Invoke-LocalCheck.ps1` uses Pester 5 and PSScriptAnalyzer. They are not needed to run the tool.
+For the checks of the code itself, `tools/Invoke-LocalCheck.ps1` uses Pester 5 and PSScriptAnalyzer. They are not needed to run the tool. `tools/Test-ModulePair.ps1` tests two versions of Microsoft's modules together, without a sign-in. See [New versions of Microsoft's two modules](module-versions.md).
 
 ## The tests
 

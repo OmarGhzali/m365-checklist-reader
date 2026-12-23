@@ -1889,7 +1889,13 @@ Describe 'App window: the window code' {
             $tokens = $null
             $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
-            $names = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
+            $commands = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))
+            if ($file.Name -eq 'Test-ModulePair.ps1') {
+                # The one exception: a tool for people who work on this one. It saves
+                # the two modules into its own temporary folder, in this exact form.
+                $commands = @($commands | Where-Object { $_.Extent.Text -cnotmatch "^Save-Module -Name '(Microsoft\.Graph\.Authentication|ExchangeOnlineManagement)' -RequiredVersion \`$(graph|exchange) -Repository PSGallery -Path \`$folder`$" })
+            }
+            $names = @($commands | ForEach-Object { $_.GetCommandName() })
             @($names | Where-Object { $_ -match '^(Install|Update|Save|Uninstall)-(Module|Script|Package|PSResource)$|^Set-ExecutionPolicy$|^Set-PSRepository$' }) | Should -HaveCount 0
         }
     }

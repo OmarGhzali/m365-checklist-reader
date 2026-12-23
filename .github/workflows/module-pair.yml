@@ -1,0 +1,70 @@
+name: Microsoft module versions
+
+# Looks once a week whether the newest versions of Microsoft's two modules still
+# load together. It signs in to nothing, changes nothing and opens no issue. A new
+# pair that breaks makes the run fail. What it shows: docs/module-versions.md.
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: module-pair
+  cancel-in-progress: false
+
+jobs:
+  pair:
+    name: ${{ matrix.version }} pair (${{ matrix.shell }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The people who use the tool have either. The answers can differ.
+        shell: [powershell, pwsh]
+        # Tested is the pair the tool names. If it fails, look at the test first.
+        version: [Tested, Newest]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      # actions/checkout v7.0.1, pinned to the commit of that tag.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Load the two modules and compile the sign-in method
+        env:
+          PAIR_VERSION: ${{ matrix.version }}
+        run: |
+          # The gallery sometimes fails once. Only an unfinished test is tried again.
+          $lines = @()
+          $code = 2
+          foreach ($try in 1..3) {
+            try {
+              if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue)) { [void](Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force) }
+              if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default -ErrorAction Stop }
+              $lines = @(& ./tools/Test-ModulePair.ps1 -GraphVersion $env:PAIR_VERSION -ExchangeVersion $env:PAIR_VERSION)
+              $code = $LASTEXITCODE
+            }
+            catch {
+              $lines = @("Result: not finished. $($_.Exception.Message)")
+              $code = 2
+            }
+            $lines | ForEach-Object { Write-Host $_ }
+            if ($code -ne 2) { break }
+            if ($try -lt 3) { Start-Sleep -Seconds 20 }
+          }
+          ($lines -join "`n`n") | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $text = @($lines | Where-Object { $_ -like 'Result:*' }) -join ' '
+          if ($code -eq 0) { exit 0 }
+          if ($code -eq 3) {
+            Write-Host "::warning title=Known pair::$text"
+            exit 0
+          }
+          Write-Host "::error title=Microsoft module versions::$text"
+          exit 1
