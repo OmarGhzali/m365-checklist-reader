@@ -205,6 +205,34 @@ Describe 'The documents link to each other' {
         $label = [regex]::Match($form, '(?m)^labels: *(.*?)\r?$').Groups[1].Value
         $known | Should -Contain $label
     }
+    It 'has a short form for people who tried the app, which keeps tenant details out, and the README links it' {
+        # https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema
+        $form = (Get-Content -LiteralPath (Join-Path -Path $root -ChildPath '.github\ISSUE_TEMPLATE\feedback.yml') -Raw) -replace "`r", ''
+        $form | Should -Match '(?m)^name: Tester feedback$'
+        # Two minutes: no more than four things to fill in, of which two must be.
+        @([regex]::Matches($form, '(?m)^  - type: (input|textarea|dropdown)$')).Count | Should -BeLessOrEqual 4
+        @([regex]::Matches($form, '(?m)^      required: true$')).Count | Should -BeLessOrEqual 2
+        $form | Should -Match 'two minutes'
+        $form | Should -Match 'Copy the Counts'
+        # The warning comes before the first field, and a box must be ticked.
+        $form | Should -Match '(?s)Issues are public.*names your tenant or a person.*- type: input'
+        $form | Should -Match '(?s)- type: checkboxes.*no name, domain, ID, picture or report file.*\n          required: true'
+        # A code block takes no attached file.
+        $form | Should -Match '(?s)id: counts.*render: text'
+        $form | Should -Match 'not a permission'
+        $texts['README.md'] | Should -Match ([regex]::Escape('](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml)'))
+    }
+    It 'gives the exact versions of the two modules to install, and says how they were tested' {
+        # https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576
+        foreach ($name in @('README.md', 'docs/command-line.md')) {
+            $texts[$name] | Should -Match ([regex]::Escape('Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser'))
+            $texts[$name] | Should -Match ([regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser'))
+            $texts[$name] | Should -Match 'tested by loading, not by a live sign-in'
+            $texts[$name] | Should -Not -Match 'Install-Module [A-Za-z.]+ -Scope'
+        }
+        $texts['README.md'] | Should -Match 'msgraph-sdk-powershell/issues/3576'
+        $texts['docs/exchange-sign-in.md'] | Should -Match '(?m)^## If the message says Method not found\r?$'
+    }
     It 'shows a check of the download that answers True or False, and says to delete the file of the signer' {
         $text = $texts['docs/check-your-download.md']
         $text | Should -Match "\.Hash -eq '"

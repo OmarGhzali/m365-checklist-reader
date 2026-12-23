@@ -75,9 +75,11 @@ Disconnect-ExchangeOnline -Confirm:$false
 The tool does not install anything. Install the modules yourself if you need them:
 
 ```powershell
-Install-Module Microsoft.Graph.Authentication -Scope CurrentUser
-Install-Module ExchangeOnlineManagement -Scope CurrentUser
+Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser
+Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser
 ```
+
+Use these exact versions in Windows PowerShell 5.1. They were tested by loading, not by a live sign-in. The newest Microsoft Graph module on 23 December 2026, 2.42.0, breaks the sign-in to Exchange Online there. See [Method not found](exchange-sign-in.md#if-the-message-says-method-not-found).
 
 ## Output
 

@@ -1,0 +1,44 @@
+name: Tester feedback
+description: You ran the app, or only its example. Tell us what was wrong or unclear. It takes about two minutes.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying the app. This takes about two minutes. A few words are enough.
+
+        **Issues are public.** Leave out anything that names your tenant or a person: tenant name and ID, domain names, account names, email addresses and names of your own applications. Do not attach a snapshot, a report or a picture of either.
+
+        A security problem does not belong here. Report it privately, as [SECURITY.md](https://github.com/OmarGhzali/m365-checklist-reader/blob/main/SECURITY.md) says.
+  - type: input
+    id: version
+    attributes:
+      label: Version of the tool
+      description: From About in the app. It is also in the first line of Copy the Counts.
+    validations:
+      required: true
+  - type: textarea
+    id: unclear
+    attributes:
+      label: What was wrong or unclear?
+      description: The number of the check, or the step where you stopped, and what you expected. "Nothing" is a useful answer too.
+    validations:
+      required: true
+  - type: textarea
+    id: counts
+    attributes:
+      label: The counts, if you want to share them
+      description: In the app, Copy the Counts is at the end of the Summary. It holds the status of each check and the versions, and no name, domain or ID. Read it before you paste it. If your GitHub profile shows where you work, people can link the counts to that organisation. Then leave this empty.
+      render: text
+  - type: textarea
+    id: changed
+    attributes:
+      label: What did you change because of the report?
+      description: You can leave this empty and add it as a comment a week later. Say what kind of setting it was, not where.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      description: What you write here is not a permission to use your numbers or your name anywhere else. We would ask you for that separately.
+      options:
+        - label: This holds no name, domain, ID, picture or report file of a tenant.
+          required: true
