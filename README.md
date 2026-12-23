@@ -69,15 +69,11 @@ The app signs in through an application of Microsoft's own, "Microsoft Graph Com
 **Two ways to do it.**
 
 1. **At sign-in.** The administrator starts the app once, chooses **Read** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
-2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it.
-
-**Before you approve,** look at what the application already has. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and other scripts may rely on them. The page for the administrator says where to look.
+2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it. **Before you approve,** look at what the application already has. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and other scripts may rely on them. The page for the administrator says where to look.
 
 **After that.** Later reads work with an account that holds only Global Reader, apart from the inbox rules that check 16 uses (see [Permissions](#permissions)). Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
 
-The approval is a record in the tenant, made by Microsoft's sign-in and not by this tool. It appears in the tool's own list for check 9. An administrator can remove it afterwards, and the next read will then need approval again.
-
-None of this has been tried by us on a tenant where nothing was approved before. It is taken from Microsoft's documentation as it stood in December 2026.
+The approval is a record in the tenant, made by Microsoft's sign-in and not by this tool. It appears in the tool's own list for check 9. An administrator can remove it afterwards, and the next read will then need approval again. None of this has been tried by us on a tenant where nothing was approved before. It is taken from Microsoft's documentation as it stood in December 2026.
 
 ### Step 4. Read a tenant, or open a saved snapshot
 
@@ -277,6 +273,16 @@ Two things to know about sign-in:
 - If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
 
 Some data also depends on the licence of the tenant. See [Licences](docs/limitations.md#licences).
+
+## Other tools, and when to use them instead
+
+These three free tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
+
+- **[Microsoft Secure Score](https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score)** is in the Microsoft Defender portal, so there is nothing to install. It follows your score over time and compares it with similar organisations. Use it if you want Microsoft's own list of what to do next.
+- **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. Use it if you want those services checked, or a published standard to answer to.
+- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several.
+
+This tool is for a smaller need: one look at a small business, by someone who would rather use buttons than commands. It has an app for the whole run, a report in plain sentences in English, French or Arabic, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the three.
 
 ## Limits in brief
 

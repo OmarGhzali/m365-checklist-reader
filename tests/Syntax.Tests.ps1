@@ -200,6 +200,14 @@ Describe 'The documents link to each other' {
         $text | Should -Match "\.Hash -eq '"
         $text | Should -Match 'Remove-Item \.\\nexa-signers'
     }
+    It 'names the tools that do more, links each one, and says what this one lacks' {
+        $part = [regex]::Match($texts['README.md'], '(?s)\n## Other tools, and when to use them instead\n(.*?)\n## ').Groups[1].Value
+        foreach ($address in @('https://github.com/cisagov/ScubaGear', 'https://maester.dev', 'https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score')) {
+            $part | Should -Match ([regex]::Escape("]($address"))
+        }
+        $part | Should -Match 'one live tenant'
+        $part | Should -Match 'nobody from outside'
+    }
     It 'has one entry in the changelog, for the first release, with its date' {
         $log = $texts['CHANGELOG.md']
         # Work that is not released yet stands above the releases, with no number and no date.
