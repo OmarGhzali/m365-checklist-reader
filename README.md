@@ -6,7 +6,7 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.1, 23 December 2026. If you used 0.2.0, read the [changelog](CHANGELOG.md) first: check 6 gave unsafe advice. The tool has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.2, 23 December 2026. If you used 0.2.0, read the [changelog](CHANGELOG.md) first: check 6 gave unsafe advice. The tool has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it yet. See [Limits in brief](#limits-in-brief).
 
 There are two ways to use it. Both do the same work and write the same files.
 

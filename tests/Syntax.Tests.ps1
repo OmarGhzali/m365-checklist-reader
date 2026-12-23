@@ -23,7 +23,7 @@ Describe 'PowerShell syntax' {
     }
     It 'has a valid module manifest that exports the entry command' {
         $manifest = Test-ModuleManifest -Path (Get-TestModuleManifest)
-        $manifest.Version.ToString() | Should -Be '0.2.1'
+        $manifest.Version.ToString() | Should -Be '0.2.2'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Invoke-M365ChecklistReader'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Test-M365Checklist'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Show-M365ChecklistReader'
@@ -249,7 +249,7 @@ Describe 'The documents link to each other' {
     It 'has one entry in the changelog for each release, with its date, the newest first' {
         $log = $texts['CHANGELOG.md']
         $headings = @([regex]::Matches($log, '(?m)^## (.+)$') | ForEach-Object { $_.Groups[1].Value })
-        ($headings -join '|') | Should -BeExactly '0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
+        ($headings -join '|') | Should -BeExactly '0.2.2 (23 December 2026)|0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
         # The fault that could lock someone out comes before everything else.
         $log | Should -Match '(?m)^## 0\.2\.1 .*\n\n\*\*If you used 0\.2\.0, read this first\.\*\*'
         $log | Should -Match 'It only reads\.'

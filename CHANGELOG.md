@@ -2,6 +2,20 @@
 
 All notable changes to this tool are listed here.
 
+## 0.2.2 (23 December 2026)
+
+**If the sign-in to Exchange Online stopped with `Method not found`, this version is for you.** It is a fault between Microsoft's two modules, and it reaches anyone who installed the newest of both for Windows PowerShell 5.1.
+
+- **What was wrong.** The app gave install commands without a version, so PowerShell took the newest: `Microsoft.Graph.Authentication` 2.42.0 and `ExchangeOnlineManagement` 3.11.1. In Windows PowerShell 5.1 the second cannot sign in once the first is loaded. Checks 16 to 18 were then not read. Others report the same in [Microsoft's issue 3576](https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576).
+- **What the app does now.** The install commands name exact versions, 2.41.2 and 3.11.1. The app uses those when they are installed, also beside newer ones. Nothing has to be removed. It names a pair that is known to fail before any sign-in, and offers to skip the mail checks. With versions that nobody has tried it says so and goes on.
+- **How this was tested.** By loading the modules, not by a live sign-in. See [Method not found](docs/exchange-sign-in.md#if-the-message-says-method-not-found).
+
+Also changed:
+
+- **Check 6 no longer passes when the authenticator app and passkeys are on for some groups only.** It counts the groups and does not say which. A snapshot from an earlier version does not hold the counts, so check 6 can be `NotAvailable` where it passed before. Read the tenant again for an answer.
+- **Next steps are safer to follow word for word.** Check 1 says to keep the emergency account. Check 7 says to move people before the older methods are blocked, and to leave the emergency account out of the policy. Check 10 says to switch the sign-in of an application off and wait before it is removed. Check 15 goes through `p=quarantine`, and says to keep one record when a domain has several. Check 6 says to switch the authenticator app on for everyone before people are asked to register it.
+- **A form for people who tried the app:** [tester feedback](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml), about two minutes.
+
 ## 0.2.1 (23 December 2026)
 
 **If you used 0.2.0, read this first.** Check 6 in that version could give advice that locks an administrator out of the tenant.

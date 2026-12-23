@@ -6,7 +6,7 @@ $script:ModuleRoot = $PSScriptRoot
 $script:ToolName = 'm365-checklist-reader'
 # The name people know the tool by. The reports and the app window show this one.
 $script:ProductName = 'Microsoft 365 Checklist Reader'
-$script:ToolVersion = '0.2.1'
+$script:ToolVersion = '0.2.2'
 $script:SnapshotSchemaVersion = 1
 # How deep results.json is written. A message can hold a list of messages that
 # hold values, so the results are deeper than they look.

@@ -6,6 +6,7 @@ The dates are targets, set by one maintainer. A date that slips is changed here,
 
 ## Done
 
+- **0.2.2**, 23 December 2026. Not planned: the newest versions of Microsoft's two modules break the sign-in to Exchange Online in Windows PowerShell 5.1. The app now uses versions that were tested together. It also corrects more next steps.
 - **0.2.1**, 23 December 2026. Not planned: it corrects advice in check 6 that could lock an administrator out. It also adds an example to open, a way to copy the counts and a page for the administrator who approves.
 - **0.2.0, the first release**, 23 December 2026. The target was 15 January 2027. A signed tag, a ZIP with its SHA-256 and a list of what it contains. One more complete read of the live tenant was made before it.
 
