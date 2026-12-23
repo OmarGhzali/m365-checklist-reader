@@ -1,6 +1,6 @@
 # Threat model
 
-What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.0.
+What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.1.
 
 **No outside practitioner has reviewed this tool or this page yet.** That review is planned: see the [roadmap](../ROADMAP.md). Until then, read this as the maker's own account.
 
@@ -93,7 +93,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** someone gives the person a ZIP that is not the published one, or the download is changed on the way.
 - **Controls:** a release has a signed tag, and the ZIP of a release has a published SHA-256. The launcher starts PowerShell by its full path, never asks for an administrator password, and does not change the script setting of the PC. The module manifest loads one module file and nothing else, and the source folder may hold only scripts, data files and the window markup.
-- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. Accepted for 0.2.0.
+- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. Accepted for 0.2.1.
 
 ### T11. Microsoft's modules, or the PC, are compromised
 

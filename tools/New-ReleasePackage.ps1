@@ -21,7 +21,7 @@ The tool bundles no code from others. The SBOM names the two modules of
 Microsoft that a read needs. They are not in the ZIP: the person installs them.
 
 .PARAMETER Ref
-The commit or tag to pack, such as v0.2.0. The default is HEAD.
+The commit or tag to pack, such as v0.2.1. The default is HEAD.
 
 .PARAMETER OutputFolder
 Where the four files go. It must be outside the repository.
@@ -30,7 +30,7 @@ Where the four files go. It must be outside the repository.
 The full path of git.exe, when git is not on the path.
 
 .EXAMPLE
-.\tools\New-ReleasePackage.ps1 -Ref v0.2.0 -OutputFolder C:\Temp\release
+.\tools\New-ReleasePackage.ps1 -Ref v0.2.1 -OutputFolder C:\Temp\release
 #>
 [CmdletBinding()]
 param(
