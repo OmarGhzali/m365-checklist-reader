@@ -27,6 +27,7 @@
 - Check 5 and check 7: the tool reads the main conditions of a Conditional Access policy. It does not model every combination of conditions. An unusual policy may be read wrongly. A condition that the tool does not read gives a `Warning`, not a pass.
 - Check 5 and check 7: the limit of 2 accounts left out of a policy is the tool's own choice. A business with good reason to leave out more gets a `Warning` and must judge it. Excluded roles, applications and guests give a `Warning` whatever their number.
 - Check 5: whether Microsoft Graph returns the methods of a custom authentication strength with the policy has not been tried on a live tenant. If it does not, such a policy gives a `Warning`.
+- Check 6: the tool does not know which method each person uses, or whether the emergency account can sign in. Test both before a method is switched off. When security defaults are on, or their state was not read, a weaker method gives a `Warning` and not a `Fail`, because Microsoft warns against switching methods off while they are on.
 - Check 7: only interactive sign-ins are read from the logs. A sign-in with an older method that was not interactive does not show. The status rests on the policy, not on the logs.
 - Check 8: only interactive user sign-ins are read, and only a summary is given. A person must read the logs.
 - Check 10: sign-in activity comes from a beta Microsoft Graph endpoint, which can change without notice. Some applications work without signing in.

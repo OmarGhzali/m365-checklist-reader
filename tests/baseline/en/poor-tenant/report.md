@@ -198,10 +198,11 @@ Evidence:
 ### 6. Text-message codes are off, and an authenticator app or passkey is on.
 
 - Status: **Fail**
+- Still to confirm: Microsoft says that it stops sending its own text-message and voice codes on 1 February 2027, and on 1 July 2027 for Global Administrators and external users. Help people to register another method before then. Dates as published in December 2026: check them with Microsoft.
 
-Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, so that nobody is locked out, then switch text messages off.
+Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Then switch text messages off.
 
-Next step: Move people to an authenticator app or a passkey, then switch text-message codes off.
+Next step: Move people to an authenticator app or a passkey, and test that the emergency account can sign in. Only then switch text-message codes off.
 
 Evidence:
 
@@ -211,6 +212,7 @@ Evidence:
 - Passkeys (FIDO2 security keys): disabled.
 - Move from the older method settings: not started. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there.
 - The registration report was not read. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed.
+- Security defaults are off.
 
 - How it is checked: Automated. Microsoft Graph: authentication methods policy and the user registration report.
 - Related CIS reference: CIS 5.2.3

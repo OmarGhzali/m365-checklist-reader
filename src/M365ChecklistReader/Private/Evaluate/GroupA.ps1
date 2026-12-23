@@ -719,24 +719,52 @@ function Test-CheckA6 {
     }
 
     $migrationOpen = (-not [string]::IsNullOrWhiteSpace($migration) -and $migration -ne 'migrationComplete')
-    if ($smsOn) {
-        $status = 'Fail'
-        $detail = Get-Message -Id 'a6.fail.sms'
-    }
-    elseif (-not $authenticatorOn -and -not $passkeyOn) {
+    $nextStep = $null
+    $confirm = $null
+    if (-not $authenticatorOn -and -not $passkeyOn) {
         $status = 'Fail'
         $detail = Get-Message -Id 'a6.fail.none'
+        $nextStep = Get-Message -Id 'a6.next.none'
     }
-    elseif ($voiceOn -or $migrationOpen) {
-        $status = 'Warning'
-        $detail = Get-Message -Id 'a6.warning'
+    elseif ($smsOn -or $voiceOn -or $migrationOpen) {
+        # Microsoft warns against switching a method off while security defaults are
+        # on, because that can lock everyone out of the tenant. Finishing the move
+        # from the older settings can switch methods off too. So the advice to do
+        # either is given only when security defaults were read and are off.
+        # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+        $defaultsSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'securityDefaults'
+        $defaultsRead = ((Test-SectionOk $defaultsSection) -and $defaultsSection.data.isEnabled -is [bool])
+        if (-not $defaultsRead) {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.defaultsNotRead'
+            $nextStep = Get-Message -Id 'a6.next.defaultsNotRead'
+        }
+        elseif ($defaultsSection.data.isEnabled) {
+            $evidence += Get-Message -Id 'a.defaults.on'
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.defaultsOn'
+            $nextStep = Get-Message -Id 'a6.next.defaultsOn'
+        }
+        else {
+            $evidence += Get-Message -Id 'a.defaults.off'
+            if ($smsOn) {
+                $status = 'Fail'
+                $detail = Get-Message -Id 'a6.fail.sms'
+            }
+            else {
+                $status = 'Warning'
+                $detail = Get-Message -Id 'a6.warning'
+            }
+        }
     }
     else {
         $status = 'Pass'
         $detail = Get-Message -Id 'a6.pass'
     }
+    # https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement
+    if ($smsOn -or $voiceOn) { $confirm = Get-Message -Id 'a6.retirement' }
 
-    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -Licence $licence
+    return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm $confirm -OtherNextStep $nextStep -Licence $licence
 }
 function Test-CheckA7 {
     param($Snapshot, $Definition)

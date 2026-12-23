@@ -312,6 +312,68 @@ Describe 'Group A. Accounts and sign-in' {
             $result[0].Status | Should -Be 'Pass'
             $result[0].Licence | Should -Match 'P1'
         }
+
+        # Microsoft: "Don't disable methods for your organization if you're using
+        # security defaults. Disabling methods might lead to locking yourself out
+        # of your tenant."
+        # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+        It 'does not say to switch <Weak> off when security defaults are <Defaults>, in <Language>' -ForEach @(
+            foreach ($language in @('en', 'fr', 'ar')) {
+                foreach ($weak in @('Sms', 'Voice', 'the older settings')) {
+                    foreach ($defaults in @('on', 'not read', 'of no known state')) { @{ Weak = $weak; Defaults = $defaults; Language = $language } }
+                }
+            }
+        ) {
+            $snapshot = Get-TestSnapshot
+            if ($Weak -eq 'the older settings') { $snapshot.sections.authenticationMethodsPolicy.data.policyMigrationState = 'migrationInProgress' }
+            else { @($snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq $Weak })[0].state = 'enabled' }
+            switch ($Defaults) {
+                'on' { $snapshot.sections.securityDefaults.data.isEnabled = $true }
+                'not read' { Set-TestSectionUnavailable -Snapshot $snapshot -Name 'securityDefaults' }
+                default { $snapshot.sections.securityDefaults.data.isEnabled = $null }
+            }
+            $result = @(Test-M365Checklist -Snapshot $snapshot -Language $Language | Where-Object { $_.Id -eq 'A6' })[0]
+            $id = 'a6.next.defaultsNotRead'
+            if ($Defaults -eq 'on') { $id = 'a6.next.defaultsOn' }
+            $result.Status | Should -BeExactly 'Warning'
+            $result.Messages.NextStep.Id | Should -BeExactly $id
+            $result.NextStep | Should -BeExactly (& (Get-Module -Name M365ChecklistReader) { param($i, $l) Get-Text -Id $i -Language $l } $id $Language)
+            @($result.Messages.Finding | ForEach-Object { $_.Id }) | Should -Be @($id.Replace('.next.', '.warning.'))
+        }
+        It 'says in plain words to leave every method on while security defaults are on' {
+            $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+            $snapshot.sections.securityDefaults.data.isEnabled = $true
+            $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+            $result.NextStep | Should -Match '^Do not switch any sign-in method off while security defaults are on\.'
+            $result.Finding | Should -Match 'lock you out'
+            $result.Evidence | Should -Contain 'Security defaults are on.'
+            "$($result.Finding) $($result.NextStep)" | Should -Not -Match 'then switch'
+        }
+        It 'moves people and tests the emergency account before anything is switched off, with security defaults off' {
+            $result = @(Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A6')[0]
+            $result.Status | Should -BeExactly 'Fail'
+            $result.Evidence | Should -Contain 'Security defaults are off.'
+            foreach ($text in @($result.Finding, $result.NextStep)) {
+                $text | Should -Match '(?s)Move people .*emergency account.*switch text'
+            }
+        }
+        It 'says to switch a stronger method on first when there is none, whatever the state of security defaults' {
+            foreach ($enabled in @($true, $false)) {
+                $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+                $snapshot.sections.securityDefaults.data.isEnabled = $enabled
+                @($snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq 'MicrosoftAuthenticator' })[0].state = 'disabled'
+                $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+                $result.Status | Should -BeExactly 'Fail'
+                $result.NextStep | Should -Match '^Switch the authenticator app or passkeys on\.'
+                $result.NextStep | Should -Match 'Switch nothing off'
+            }
+        }
+        It 'gives the dates on which Microsoft retires its own codes, only where such codes are on' {
+            $poor = @(Get-TestResult -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Id 'A6')[0]
+            $poor.ToConfirm | Should -Match '1 February 2027'
+            $poor.ToConfirm | Should -Match '1 July 2027 for Global Administrators and external users'
+            @(Get-TestResult -Snapshot (Get-TestSnapshot) -Id 'A6')[0].ToConfirm | Should -BeExactly ''
+        }
     }
 
     Context 'Check 7. Older sign-in methods' {

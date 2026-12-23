@@ -176,7 +176,9 @@ Describe 'The documents link to each other' {
     }
     It 'has one entry in the changelog, for the first release, with its date' {
         $log = $texts['CHANGELOG.md']
-        @([regex]::Matches($log, '(?m)^## ')).Count | Should -Be 1
+        # Work that is not released yet stands above the releases, with no number and no date.
+        @([regex]::Matches($log, '(?m)^## (?!Unreleased$)')).Count | Should -Be 1
+        @([regex]::Matches($log, '(?m)^## '))[0].Index | Should -Be $log.IndexOf('## Unreleased')
         $log | Should -Match '(?m)^## 0\.2\.0 \(\d{1,2} [A-Z][a-z]+ \d{4}\)$'
         $log | Should -Match 'It only reads\.'
         $texts['docs/development-notes.md'] | Should -Match 'After a review of the code before release'

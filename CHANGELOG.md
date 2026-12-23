@@ -2,6 +2,13 @@
 
 All notable changes to this tool are listed here.
 
+## Unreleased
+
+- **Check 6 no longer gives advice that can lock an administrator out.** It used to say to switch text-message codes or voice calls off, or to finish the move from the older settings, whatever the state of security defaults. Microsoft [warns against switching methods off](https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults) while security defaults are on. The check now says to leave every method on when they are on, or when their state was not read, and the status is then a `Warning` in place of a `Fail`. When they are off, the advice stays, but people are moved first and the emergency account is tested. When no stronger method is on, the first step is to switch one on.
+- **Check 6 gives the dates on which Microsoft stops sending its own text-message and voice codes,** [as Microsoft published them](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement) in December 2026.
+
+If you ran 0.2.0 and check 6 failed or gave a warning, look at security defaults before you switch any sign-in method off.
+
 ## 0.2.0 (23 December 2026)
 
 The first release.
