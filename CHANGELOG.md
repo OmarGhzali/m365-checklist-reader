@@ -12,6 +12,7 @@ All notable changes to this tool are listed here.
 - **Small corrections to the instructions:** the folder inside the ZIP, a check of the download that answers `True` or `False`, and the labels of the issue forms.
 - **The README says when to use another tool:** Microsoft Secure Score, ScubaGear or Maester.
 - **See an Example.** The start screen opens the results of a made-up tenant, with no sign-in. The app says that they are made up, offers no report of them and writes nothing.
+- **Copy the Counts.** The Summary copies the status of each check and the versions of the app and of PowerShell, to send with a question. It holds nothing about the tenant.
 
 If you ran 0.2.0 and check 6 failed or gave a warning, look at security defaults before you switch any sign-in method off.
 

@@ -154,6 +154,7 @@ function Add-UiHandler {
         $button.Add_Click({ try { Show-UiCheck -Id ([string]$args[0].DataContext.Id) } catch { Show-UiError -ErrorObject $_ } })
     }
     $control.ResultList.Add_SelectionChanged({ try { Show-UiResultDetail } catch { Show-UiError -ErrorObject $_ } })
+    $control.CopyCountsButton.Add_Click({ try { Copy-UiCount } catch { Show-UiError -ErrorObject $_ } })
     $control.CopyDetailButton.Add_Click({ try { Copy-UiDetail } catch { Show-UiError -ErrorObject $_ } })
     $control.OpenReportButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item HtmlReport } catch { Show-UiError -ErrorObject $_ -Context Open } })
     $control.OpenFolderButton.Add_Click({ try { Open-UiLocalPath -OutputFolder $script:UiState.OutputPath -Item Folder } catch { Show-UiError -ErrorObject $_ -Context Open } })
@@ -639,9 +640,9 @@ function Show-UiReadyState {
 
 function Copy-UiText {
     # Puts text on the clipboard, when the person presses a 'Copy' button. This is the
-    # only place where the app writes to the clipboard. It copies either an install
-    # command, which is fixed text, or the detail of one check, which is on the
-    # screen already. It never copies without a button press.
+    # only place where the app writes to the clipboard. It copies an install command,
+    # which is fixed text, or the detail of one check, which is on the screen
+    # already, or the statuses with nothing about the tenant. It never copies without a button press.
     param([Parameter(Mandatory = $true)][string]$Text)
 
     [System.Windows.Clipboard]::SetText($Text)
@@ -674,6 +675,17 @@ function Copy-UiDetail {
     }
     Copy-UiText -Text (Get-UiDetailCopyText -Row $row)
     # Said at the far end of the line at the foot, and to a screen reader.
+    $control.CopyDetailNote.Visibility = 'Visible'
+    Send-UiLiveNote -Element $control.CopyDetailNote
+}
+
+function Copy-UiCount {
+    # Copies the status of each check, with nothing about the tenant.
+    param()
+
+    $state = $script:UiState
+    $control = $state.Control
+    Copy-UiText -Text (Get-UiCountsCopyText -Result $state.Result -Example:(Test-UiExample -Path ([string]$state.SnapshotPath)))
     $control.CopyDetailNote.Visibility = 'Visible'
     Send-UiLiveNote -Element $control.CopyDetailNote
 }

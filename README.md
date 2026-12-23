@@ -114,6 +114,7 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 - The list shows the checks: under **All**, the ones to look at first and then the four parts of the checklist. Each check has the shape of its status, and its number and status under its title. Choose a check to see what was found, the next step, what a person must still confirm, the evidence, how it is checked, the related CIS reference and any licence note. **Copy**, in the toolbar, copies the detail of that check as text. The status is worded as in the report, so a pass on a partly automated check reads "Pass: the part the tool can measure".
 - **Open the Report**, in the toolbar, opens the HTML report in your browser. The report is a file on your PC. After **Open...** there is no report yet, and the button is **Save a Report...**.
 - **Open the Folder** shows the files in File Explorer.
+- **Copy the Counts**, at the end of the Summary, copies the status of each check and the versions of the app and of PowerShell. It holds no name, domain or ID of the tenant, so you can send it with a question or a fault report. Read it before you send it.
 - **Start**, at the top of the sidebar, goes back to the start screen. The report stays saved, and what you chose on the start screen is kept, so you can read again without closing the app. A new folder is suggested for the next report.
 - The line at the foot of the window says where the results were saved, or which snapshot was opened.
 
@@ -314,7 +315,6 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 ## Getting help and reporting a fault
 
 The tool is given as it is, with no support promise. Faults are still worth reporting, and we read every report.
-
 - **Where:** open an issue at <https://github.com/OmarGhzali/m365-checklist-reader/issues>. Issues are public.
 - **A security problem:** do not open an issue. See [SECURITY.md](SECURITY.md).
 - **How we behave here:** see the [code of conduct](CODE_OF_CONDUCT.md).

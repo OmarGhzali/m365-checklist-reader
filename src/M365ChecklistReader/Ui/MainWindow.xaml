@@ -1779,7 +1779,7 @@
                                     Content="{DynamicResource ui.start.read}" AutomationProperties.Name="{DynamicResource ui.start.read.name}"/>
 
                             <!-- The tenant that was read last. Shown only when the person asked the app to remember it. -->
-                            <Grid x:Name="MemoryPanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,-7,-4">
+                            <Grid x:Name="MemoryPanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,0,-4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1816,13 +1816,13 @@
                                     Content="{DynamicResource ui.start.open}" AutomationProperties.Name="{DynamicResource ui.start.open.name}"/>
 
                             <!-- For someone with nothing to open yet: a made-up tenant. Shown when its file is there. -->
-                            <Grid x:Name="ExamplePanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,-7,-4">
+                            <Grid x:Name="ExamplePanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,5,0,-4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Style="{StaticResource Text.Sub}" VerticalAlignment="Center" Text="{DynamicResource ui.start.example.text}"/>
-                                <Button x:Name="ExampleButton" Grid.Column="1" Style="{StaticResource Button.Link}" Margin="8,0,0,0" VerticalAlignment="Center" Content="{DynamicResource ui.start.example}"
+                                <Button x:Name="ExampleButton" Grid.Column="1" UseLayoutRounding="False" Style="{StaticResource Button.Link}" Margin="8,0,0,0" VerticalAlignment="Center" Content="{DynamicResource ui.start.example}"
                                         AutomationProperties.Name="{DynamicResource ui.start.example.name}"/>
                             </Grid>
                         </Grid>
@@ -2369,6 +2369,13 @@
                                 <Button x:Name="FirstLook5" Style="{StaticResource Button.Row}" AutomationProperties.Name="{Binding AccessibleName}"/>
                             </StackPanel>
                         </Border>
+                    </StackPanel>
+
+                    <!-- For a fault report or a question: statuses and versions, nothing about the tenant. -->
+                    <StackPanel Margin="0,22,0,0">
+                        <Button x:Name="CopyCountsButton" Style="{StaticResource Button.Plain.Small}" HorizontalAlignment="Left" Content="{DynamicResource ui.counts.copy}"
+                                AutomationProperties.Name="{DynamicResource ui.counts.copy.name}"/>
+                        <TextBlock x:Name="CopyCountsNote" Style="{StaticResource Text.GroupFooter}" Text="{DynamicResource ui.counts.note}"/>
                     </StackPanel>
 
                     <!-- What else to know about these results: where a report would be written,

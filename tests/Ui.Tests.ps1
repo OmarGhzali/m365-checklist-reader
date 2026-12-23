@@ -1505,14 +1505,14 @@ Describe 'App window: opening the output' {
         $copies | Should -HaveCount 1
         $copies[0].Line.Trim() | Should -BeExactly '[System.Windows.Clipboard]::SetText($Text)'
         $copies[0].Path | Should -Match 'UiWindow\.ps1$'
-        # The one line is inside Copy-UiText. Only two functions call that, each for a 'Copy' button.
+        # The one line is inside Copy-UiText. Only three functions call that, each for a 'Copy' button.
         $tokens = $null
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($copies[0].Path, [ref]$tokens, [ref]$errors)
         $functions = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
         (@($functions | Where-Object { $_.Extent.Text -match '\[System\.Windows\.Clipboard\]' } | ForEach-Object { $_.Name }) -join ',') | Should -Be 'Copy-UiText'
         $callers = @($functions | Where-Object { $_.Name -ne 'Copy-UiText' -and $_.Extent.Text -match '\bCopy-UiText\b' } | ForEach-Object { $_.Name } | Sort-Object)
-        ($callers -join ',') | Should -Be 'Copy-UiDetail,Copy-UiInstallCommand'
+        ($callers -join ',') | Should -Be 'Copy-UiCount,Copy-UiDetail,Copy-UiInstallCommand'
     }
 }
 
@@ -1607,7 +1607,7 @@ Describe 'App window: the window file' {
             'RunPanel', 'RunColumn', 'RunTitle', 'RunHelp', 'SignInCard', 'SignInCardText', 'RunNotice', 'RunNoticeTitle', 'RunNoticeText', 'RunNoticeMore', 'CancelNote', 'RunStepCount', 'RunStepText', 'RunProgress', 'RunElapsedText', 'CancelButton', 'RunStepList'
             'Sidebar', 'StartAgainButton', 'TenantName', 'TenantDomain', 'TenantWhen', 'FilterBox', 'HeaderContext', 'SidebarList'
             'ResultTitle', 'ResultCount', 'CopyDetailButton', 'OpenFolderButton', 'OpenReportButton', 'SaveReportButton'
-            'ResultPanel', 'SummaryView', 'ResultSummary', 'ResultFirstLook', 'SummaryCounts', 'FirstLookSection', 'FirstLook1', 'FirstLook2', 'FirstLook3', 'FirstLook4', 'FirstLook5', 'SaveTargetNote', 'SignedOutNote'
+            'ResultPanel', 'SummaryView', 'ResultSummary', 'ResultFirstLook', 'SummaryCounts', 'FirstLookSection', 'FirstLook1', 'FirstLook2', 'FirstLook3', 'FirstLook4', 'FirstLook5', 'CopyCountsButton', 'SaveTargetNote', 'SignedOutNote'
             'ListArea', 'ResultList', 'EmptyListNote', 'DetailScroll', 'DetailPanel', 'DetailContext', 'DetailTitle', 'DetailStatus', 'DetailText', 'DetailNextSection', 'DetailNext', 'DetailConfirmSection', 'DetailConfirm', 'DetailEvidenceSection', 'DetailEvidenceList', 'DetailMethod', 'DetailCis', 'DetailLicence'
             'PathBar', 'PathLock', 'PathFolder', 'OutputPathText', 'CopyDetailNote'
         )
@@ -4788,5 +4788,121 @@ Describe 'App window: the example' {
             $size.Wide | Should -Be 0
             $size.Cut | Should -BeFalse
         }
+    }
+}
+
+Describe 'App window: the copied counts' {
+    BeforeAll {
+        $module = Get-Module -Name M365ChecklistReader
+        $repository = Get-TestRepositoryRoot
+        function Get-TestLeafText {
+            # Every piece of text in a snapshot, to look for in what was copied.
+            param($Node)
+
+            if ($null -eq $Node) { return }
+            if ($Node -is [string]) { $Node; return }
+            if ($Node -is [System.Collections.IEnumerable]) { foreach ($item in $Node) { Get-TestLeafText -Node $item }; return }
+            if ($Node -is [pscustomobject]) { foreach ($property in $Node.PSObject.Properties) { Get-TestLeafText -Node $property.Value } }
+        }
+    }
+    It 'holds the version, the PowerShell, the counts and the status of each check for <Name>, and nothing else' -ForEach @(
+        @{ Name = 'good-tenant' }
+        @{ Name = 'poor-tenant' }
+    ) {
+        $results = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name $Name) -Language 'en')
+        $text = & $module { param($r) Get-UiCountsCopyText -Result $r } $results
+        $lines = @($text -split "`r`n")
+        $lines[0] | Should -Match '^Microsoft 365 Checklist Reader \d+\.\d+\.\d+$'
+        $lines[1] | Should -BeExactly "$(& $module { Get-UiShellName }) $($PSVersionTable.PSVersion)"
+        $label = '(Pass|Fail|Warning|Manual check|Not available|Error)'
+        $counts = @($lines | Where-Object { $_ -cmatch "^${label}: \d+$" })
+        $checks = @($lines | Where-Object { $_ -cmatch "^Check \d+: $label$" })
+        $counts.Count | Should -Be @($results | Group-Object -Property Status).Count
+        $checks | Should -HaveCount 24
+        # The heading of two lines, two empty lines, the counts and the checks. No other line.
+        $lines.Count | Should -Be (4 + $counts.Count + 24)
+        (@($counts | ForEach-Object { [int]($_ -split ': ')[1] }) | Measure-Object -Sum).Sum | Should -Be 24
+        foreach ($result in $results) { $lines | Should -Contain "Check $($result.Number): $(& $module { param($s) Get-StatusLabel -Status $s } $result.Status)" }
+    }
+    It 'holds no text of the tenant, in <Language>' -ForEach @(@{ Language = 'en' }, @{ Language = 'fr' }, @{ Language = 'ar' }) {
+        foreach ($name in @('good-tenant', 'poor-tenant')) {
+            $snapshot = Get-TestSnapshot -Name $name
+            $results = @(Test-M365Checklist -Snapshot $snapshot -Language $Language)
+            $text = & $module {
+                param($r, $l)
+                $before = $script:Language
+                try { $script:Language = $l; Get-UiCountsCopyText -Result $r } finally { $script:Language = $before }
+            } $results $Language
+            # Short words such as 'on' or 'None' say nothing about a tenant.
+            $values = @(Get-TestLeafText -Node $snapshot | Where-Object { $_.Trim().Length -ge 6 } | Sort-Object -Unique)
+            $values.Count | Should -BeGreaterThan 60
+            $shell = [string]$PSVersionTable.PSVersion
+            foreach ($value in $values) {
+                if ($shell.Contains($value)) { continue }
+                $text.IndexOf($value, [System.StringComparison]::OrdinalIgnoreCase) | Should -Be -1 -Because "'$value' is from the tenant"
+            }
+            $text | Should -Not -Match '@'
+            $text | Should -Not -Match '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}'
+        }
+    }
+    It 'takes only the number and the status of a result, whatever else it holds' {
+        $results = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Language 'en')
+        $clean = & $module { param($r) Get-UiCountsCopyText -Result $r } $results
+        foreach ($result in $results) {
+            foreach ($name in @($result.PSObject.Properties | ForEach-Object { $_.Name } | Where-Object { @('Number', 'Status') -notcontains $_ })) { $result.$name = 'MARKER contoso.example' }
+        }
+        (& $module { param($r) Get-UiCountsCopyText -Result $r } $results) | Should -BeExactly $clean
+        # A status that the tool does not know could be any text, so it is not copied.
+        $results[0].Status = 'MARKER contoso.example'
+        (& $module { param($r) Get-UiCountsCopyText -Result $r } $results) | Should -Not -Match 'MARKER|contoso'
+    }
+    It 'says so when the counts are those of the example' {
+        $results = @(Test-M365Checklist -Snapshot (Get-TestSnapshot -Name 'poor-tenant') -Language 'en')
+        @((& $module { param($r) Get-UiCountsCopyText -Result $r -Example } $results) -split "`r`n")[2] | Should -BeExactly 'Example with made-up data, not a real tenant.'
+    }
+    It 'is copied by its button, which says what it copies, and a note says that it was done, in <_>' -Skip:$NoWpf -ForEach @('en', 'fr', 'ar') {
+        $script = {
+            param($Manifest, $Folder, $Language)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
+            Import-Module $Manifest -Force
+            & (Get-Module -Name M365ChecklistReader) {
+                param($Folder, $Language)
+                # The clipboard of the person at this PC is left alone.
+                $script:TestCopied = @()
+                function script:Copy-UiText { param([string]$Text) $script:TestCopied += $Text }
+                $window = Initialize-UiWindow -MemoryFolder $Folder -Language $Language
+                try {
+                    $state = $script:UiState
+                    $control = $state.Control
+                    Invoke-UiOpenExample
+                    $deadline = (Get-Date).AddSeconds(120)
+                    while ($null -ne $state.Run -and (Get-Date) -lt $deadline) {
+                        $frame = [System.Windows.Threading.DispatcherFrame]::new()
+                        $stop = [System.Windows.Threading.DispatcherOperationCallback] { param($f) $f.Continue = $false; $null }
+                        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, $stop, $frame)
+                        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+                        Start-Sleep -Milliseconds 50
+                    }
+                    $before = [string]$control.CopyDetailNote.Visibility
+                    $control.CopyCountsButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+                    [pscustomobject]@{
+                        Times    = $script:TestCopied.Count
+                        Same     = ($script:TestCopied[0] -ceq (Get-UiCountsCopyText -Result $state.Result -Example))
+                        Before   = $before
+                        After    = [string]$control.CopyDetailNote.Visibility
+                        Note     = [string]$control.CopyCountsNote.Text
+                        Expected = (Get-UiText -Id 'ui.counts.note')
+                    }
+                }
+                finally { $window.Close(); Close-UiSession }
+            } $Folder $Language
+        }.ToString()
+        $one = @(Invoke-TestStaScript -Script $script -ArgumentList @((Get-TestModuleManifest), (Join-Path -Path $TestDrive -ChildPath ('counts-' + [guid]::NewGuid().ToString('N'))), $_))[0]
+        $one.Times | Should -Be 1
+        $one.Same | Should -BeTrue
+        $one.Before | Should -Be 'Collapsed'
+        $one.After | Should -Be 'Visible'
+        $one.Note | Should -BeExactly $one.Expected
     }
 }

@@ -769,6 +769,34 @@ function Get-UiOptionSummary {
     return (Get-TextJoin -Item $part.ToArray() -Id 'ui.summary.join')
 }
 
+function Get-UiCountsCopyText {
+    # What 'Copy the Counts' puts on the clipboard: the version of the tool and of
+    # PowerShell, the number of checks for each status, and the status of each check.
+    # It is made to be sent to someone else. So it takes the number and the status of
+    # a result and no other field, and only a status that the tool knows: nothing that
+    # was read from the tenant can reach it.
+    param(
+        [object[]]$Result,
+        [switch]$Example
+    )
+
+    $known = @(Get-ItemList $Result | Where-Object { $script:StatusOrder -ccontains [string]$_.Status } | Sort-Object -Property { [int]$_.Number })
+    $line = New-Object 'System.Collections.Generic.List[string]'
+    $line.Add("$($script:ProductName) $($script:ToolVersion)")
+    $line.Add("$(Get-UiShellName) $([string]$PSVersionTable.PSVersion)")
+    if ($Example) { $line.Add((Get-UiText -Id 'ui.counts.example')) }
+    $line.Add('')
+    foreach ($status in $script:StatusOrder) {
+        $count = @($known | Where-Object { [string]$_.Status -ceq $status }).Count
+        if ($count -gt 0) { $line.Add((Get-UiText -Id 'ui.counts.status' -Value (Get-StatusLabel -Status $status), $count)) }
+    }
+    $line.Add('')
+    foreach ($item in $known) {
+        $line.Add((Get-UiText -Id 'ui.counts.check' -Value ([int]$item.Number), (Get-StatusLabel -Status ([string]$item.Status))))
+    }
+    return ($line.ToArray() -join "`r`n")
+}
+
 function Get-UiStatusStyle {
     # How one status is shown: words, a shape and a colour. The shape and the words
     # carry the meaning. The colour only repeats it, and comes from the palette.
