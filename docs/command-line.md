@@ -81,6 +81,8 @@ Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUs
 
 Use these exact versions in Windows PowerShell 5.1. They were tested by loading, not by a live sign-in. The newest Microsoft Graph module on 23 December 2026, 2.42.0, breaks the sign-in to Exchange Online there. See [Method not found](exchange-sign-in.md#if-the-message-says-method-not-found).
 
+If another version is installed already, add `-Force`. The version is then installed beside it, and nothing is removed. The tool loads these versions when they are installed, unless the PowerShell window has loaded another one already. With versions that nobody has tried, it says so in a warning and goes on.
+
 ## Output
 
 | File | Content |

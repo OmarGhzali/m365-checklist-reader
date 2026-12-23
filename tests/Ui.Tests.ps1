@@ -434,9 +434,9 @@ Describe 'App window: output folder' {
 Describe 'App window: prerequisites' {
     BeforeAll {
         $both = @(
-            [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.25.0' }
+            [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.41.2' }
             [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.3.0' }
-            [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' }
+            [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' }
         )
         $graphOnly = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.25.0' })
         $exchangeOnly = @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' })
@@ -451,8 +451,8 @@ Describe 'App window: prerequisites' {
         $rows | Should -HaveCount 2
         @($rows | Where-Object { $_.Ready }) | Should -HaveCount 2
         $rows[0].Name | Should -Be 'Microsoft.Graph.Authentication'
-        $rows[0].Version | Should -Be '2.25.0'
-        $rows[0].StatusText | Should -Match '^Found, version 2\.25\.0\.'
+        $rows[0].Version | Should -Be '2.41.2'
+        $rows[0].StatusText | Should -Match '^Found, version 2\.41\.2\.'
         $rows[1].Name | Should -Be 'ExchangeOnlineManagement'
     }
     It 'reports both modules as missing when none is installed' {
@@ -462,19 +462,62 @@ Describe 'App window: prerequisites' {
         $rows[0].StatusText | Should -Match '^Not found\.'
     }
     It 'shows the exact install command for <Name>' -ForEach @(
-        @{ Name = 'Microsoft.Graph.Authentication' }
-        @{ Name = 'ExchangeOnlineManagement' }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.41.2' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.11.1' }
     ) {
         $rows = @(& $module { Get-UiPrerequisite -AvailableModule @() })
         $row = @($rows | Where-Object { $_.Name -eq $Name })[0]
-        $row.InstallCommand | Should -BeExactly "Install-Module $Name -Scope CurrentUser"
+        $row.InstallCommand | Should -BeExactly "Install-Module $Name -RequiredVersion $Version -Scope CurrentUser"
+        # The documents and the app give the same command.
+        foreach ($file in @('README.md', 'docs\command-line.md')) {
+            Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath $file) -Raw | Should -Match ([regex]::Escape($row.InstallCommand))
+        }
+    }
+    It 'names two versions that do not work together, before a read, and offers a way on: <Case>' -ForEach @(
+        @{ Case = 'the newest Graph'; Graph = '2.42.0'; Exchange = '3.11.1'; Missing = 'Graph'; Command = 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force' }
+        @{ Case = 'an older Exchange'; Graph = '2.41.2'; Exchange = '3.9.2'; Missing = 'Exchange'; Command = 'Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser -Force' }
+    ) {
+        $list = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]$Graph }, [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]$Exchange })
+        $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Desktop } $list)
+        $row = @($rows | Where-Object { $_.Key -eq $Missing })[0]
+        $row.InstallCommand | Should -BeExactly $Command
+        $row.StatusText | Should -Match 'does not work with'
+        $row.StatusText | Should -Match 'beside it'
+        $ready = & $module { param($rows) Get-UiReadyState -Prerequisite $rows } $rows
+        $ready.State | Should -Be 'SetupNeeded'
+        (@($ready.Missing) -join ',') | Should -Be $Missing
+        $ready.OfferSkip | Should -BeTrue
+        $ready.Intro | Should -Match 'Nothing is removed'
+        $message = & $module { param($rows) Get-UiMissingModuleMessage -Missing @(Get-UiMissingPrerequisite -Prerequisite $rows) } $rows
+        $message.Title | Should -Match 'do not work together'
+        $message.Advice | Should -Not -Match '^Missing'
+        (@($message.Action) -join ',') | Should -Be 'CheckAgain,SkipMail'
+        # Without the mail checks the pair does no harm.
+        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows -SkipExchange } $rows).State | Should -Be 'Ready'
+        # In PowerShell 7 the pair is not known to fail.
+        $seven = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Core } $list)
+        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows } $seven).State | Should -Be 'Ready'
+    }
+    It 'is ready when the tested versions are installed beside newer ones' {
+        $list = @(foreach ($version in @('2.42.0', '2.41.2')) { [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]$version } }) + @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' })
+        $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Desktop } $list)
+        $rows[0].Version | Should -BeExactly '2.41.2'
+        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows } $rows).Text | Should -Be 'Ready to read. Both Microsoft modules are installed.'
+    }
+    It 'goes on with versions that nobody has tried, and says so' {
+        $list = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.43.0' }, [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.12.0' })
+        $ready = & $module { param($list) Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule $list -Edition Desktop) } $list
+        $ready.State | Should -Be 'Ready'
+        $ready.Text | Should -Match '^Ready to read\. Not tried with these versions'
+        $ready.Detail | Should -Match '2\.41\.2.*3\.11\.1'
+        $ready.Detail | Should -Match 'by loading and not by a live sign-in'
     }
     It 'asks for a newer version when the installed one is too old' {
         $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list } $oldGraph)
         $rows[0].Found | Should -BeTrue
         $rows[0].Ready | Should -BeFalse
         $rows[0].StatusText | Should -Match 'Version 2\.0\.0 or later is needed'
-        $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -Scope CurrentUser -Force'
+        $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force'
         $rows[1].Ready | Should -BeTrue
     }
     It 'stops a read when Microsoft.Graph.Authentication is missing, even if Exchange Online is skipped' {

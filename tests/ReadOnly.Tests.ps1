@@ -176,6 +176,25 @@ Describe 'The scanner catches what it should' {
             @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Exchange.ps1').Count | Should -BeGreaterThan 0
         }
     }
+    It 'loads a module of Microsoft only by its fixed name, in the tested version, in one file' {
+        $good = @(
+            'Import-Module -Name ''Microsoft.Graph.Authentication'' -RequiredVersion $script:TestedModule.Graph -Global -ErrorAction Stop'
+            'Import-Module -Name ''ExchangeOnlineManagement'' -RequiredVersion $script:TestedModule.Exchange -Global -ErrorAction Stop'
+        )
+        foreach ($code in $good) {
+            (@(Get-ReadOnlyViolation -ScriptText $code -FileName 'Connect.ps1') -join "`n") | Should -BeNullOrEmpty
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Graph.ps1').Count | Should -BeGreaterThan 0
+        }
+        foreach ($code in @(
+                'Import-Module -Name $name -RequiredVersion $script:TestedModule.Graph -Global -ErrorAction Stop'
+                'Import-Module -Name ''Microsoft.Graph.Authentication'''
+                'Import-Module -Name ''Microsoft.Graph.Users'' -RequiredVersion $script:TestedModule.Graph -Global -ErrorAction Stop'
+                'Import-Module -Name ''Microsoft.Graph.Authentication'' -RequiredVersion $script:TestedModule.Graph -Global -Force -ErrorAction Stop'
+                'Import-Module -Name C:\Temp\other.psm1'
+            )) {
+            @(Get-ReadOnlyViolation -ScriptText $code -FileName 'Connect.ps1').Count | Should -BeGreaterThan 0
+        }
+    }
     It 'has no rule for a whole family of command names' {
         $rules = Get-ReadOnlyCommandRule
         foreach ($name in $rules.Keys) { $name | Should -Match '^[A-Za-z]+-[A-Za-z]+$' }

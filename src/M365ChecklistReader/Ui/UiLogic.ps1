@@ -492,7 +492,10 @@ function Get-UiShellName {
 function Get-UiPrerequisite {
     # Says whether the two Microsoft modules are installed. The app never installs them.
     # It only shows the command to copy.
-    param([object[]]$AvailableModule)
+    param(
+        [object[]]$AvailableModule,
+        [string]$Edition = (Get-PowerShellEdition)
+    )
 
     $wanted = @(
         @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = '2.0.0' }
@@ -502,24 +505,38 @@ function Get-UiPrerequisite {
         $AvailableModule = @(Get-Module -ListAvailable -Name @($wanted | ForEach-Object { $_.Name }) -ErrorAction SilentlyContinue)
     }
 
+    # The version of each module that a read would use: the tested one when it is
+    # installed, see Invoke-TestedModuleImport, and otherwise the newest.
+    $used = @{}
     foreach ($entry in $wanted) {
         $newest = $null
         foreach ($module in @(Get-ItemList $AvailableModule)) {
             if ([string]$module.Name -ne $entry.Name) { continue }
             $version = $null
             try { $version = [version]([string]$module.Version) } catch { $version = [version]'0.0' }
+            if ([string]$version -eq $script:TestedModule[$entry.Key]) { $newest = $version; break }
             if ($null -eq $newest -or $version -gt $newest) { $newest = $version }
         }
+        $used[$entry.Key] = $newest
+    }
+    $pair = Get-ModulePairState -GraphVersion ([string]$used.Graph) -ExchangeVersion ([string]$used.Exchange) -Edition $Edition
 
+    foreach ($entry in $wanted) {
+        $newest = $used[$entry.Key]
         $found = ($null -ne $newest)
         $ready = ($found -and $newest -ge [version]$entry.MinimumVersion)
-        $command = "Install-Module $($entry.Name) -Scope CurrentUser"
-        if ($found -and -not $ready) {
+        # Two versions that fail together. The one that was not tested is to blame.
+        $conflict = ($pair -eq 'Fails' -and [string]$newest -ne $script:TestedModule[$entry.Key])
+        $command = "Install-Module $($entry.Name) -RequiredVersion $($script:TestedModule[$entry.Key]) -Scope CurrentUser"
+        if ($found -and ($conflict -or -not $ready)) {
+            # With -Force the version is installed beside the one that is there.
             $command = "$command -Force"
         }
 
         $version = $(if ($found) { [string]$newest } else { '' })
-        $statusText = Get-UiModuleStatusText -Row ([pscustomobject]@{ Key = [string]$entry.Key; Found = $found; Ready = $ready; Version = $version; MinimumVersion = [string]$entry.MinimumVersion })
+        $other = @($wanted | Where-Object { $_.Key -ne $entry.Key })[0]
+        $otherText = "$($other.Name) $([string]$used[$other.Key])"
+        $statusText = Get-UiModuleStatusText -Row ([pscustomobject]@{ Key = [string]$entry.Key; Found = $found; Ready = $ready; Version = $version; MinimumVersion = [string]$entry.MinimumVersion; Conflict = $conflict; Other = $otherText })
         [pscustomobject][ordered]@{
             Key            = [string]$entry.Key
             Name           = [string]$entry.Name
@@ -527,6 +544,9 @@ function Get-UiPrerequisite {
             Ready          = $ready
             Version        = $version
             MinimumVersion = [string]$entry.MinimumVersion
+            Conflict       = $conflict
+            Other          = $otherText
+            NotTried       = ($pair -eq 'NotTried')
             StatusText     = $statusText
             InstallCommand = $command
         }
@@ -541,7 +561,8 @@ function Get-UiMissingPrerequisite {
     )
 
     foreach ($row in @(Get-ItemList $Prerequisite)) {
-        if ($row.Ready) { continue }
+        # Without the mail checks a pair that fails together does no harm.
+        if ($row.Ready -and (-not $row.Conflict -or $SkipExchange)) { continue }
         if ($row.Key -eq 'Exchange' -and $SkipExchange) { continue }
         $row
     }
@@ -576,7 +597,11 @@ function Get-UiReadyState {
     if ($missing.Count -gt 0) {
         $state = 'SetupNeeded'
         $text = Get-UiText -Id 'ui.ready.setup'
-        if ($graphReady) {
+        if ($graphReady -and @($missing | Where-Object { $_.Conflict }).Count -gt 0) {
+            $intro = Get-UiText -Id 'ui.ready.intro.conflict'
+            $offerSkip = $true
+        }
+        elseif ($graphReady) {
             $intro = Get-UiText -Id 'ui.ready.intro.mail'
             $offerSkip = $true
         }
@@ -591,6 +616,10 @@ function Get-UiReadyState {
     }
     elseif ($SkipExchange -and -not $exchangeReady) {
         $text = Get-UiText -Id 'ui.ready.readySkip'
+    }
+    elseif (-not $SkipExchange -and @($all | Where-Object { $_.NotTried }).Count -gt 0) {
+        $text = Get-UiText -Id 'ui.ready.readyNotTried'
+        $detail.Add((Get-UiText -Id 'ui.ready.detail.tested' -Value (ConvertTo-LtrValue -Text "Microsoft.Graph.Authentication $($script:TestedModule.Graph)"), (ConvertTo-LtrValue -Text "ExchangeOnlineManagement $($script:TestedModule.Exchange)")))
     }
 
     return [pscustomobject][ordered]@{
@@ -611,6 +640,9 @@ function Get-UiMissingModuleMessage {
         [string]$ShellName = (Get-UiShellName)
     )
 
+    if (@(Get-ItemList $Missing | Where-Object { $_.Conflict }).Count -gt 0 -and @(Get-ItemList $Missing | Where-Object { -not $_.Ready }).Count -eq 0) {
+        return (Get-UiNote -Kind MissingModule -Level Warning -Title (Get-Message -Id 'ui.missing.title.conflict') -Advice (Get-Message -Id 'ui.ready.intro.conflict') -Action @('CheckAgain', 'SkipMail'))
+    }
     $names = @(Get-ItemList $Missing | ForEach-Object { $_.Name })
     $list = ConvertTo-ListValue -Item @($names | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
     $shell = ConvertTo-LtrValue -Text $ShellName
@@ -1590,6 +1622,9 @@ function Get-UiModuleStatusText {
         return ''
     }
     $version = ConvertTo-LtrValue -Text ([string]$Row.Version)
+    if ($Row.Conflict) {
+        return (Get-UiText -Id 'ui.module.conflict' -Value $version, (ConvertTo-LtrValue -Text ([string]$Row.Other)), (ConvertTo-LtrValue -Text ([string]$script:TestedModule[$key])))
+    }
     if ($Row.Ready) {
         return (Get-UiText -Id "ui.module.found.$key" -Value $version)
     }
