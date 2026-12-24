@@ -36,6 +36,29 @@ Describe 'The words and exit codes of the module test' {
     }
 }
 
+Describe 'The list of the pairs that were tested' {
+    It 'is the same in the tool, in the development notes and in the limitations' {
+        $root = Get-TestRepositoryRoot
+        . (Join-Path -Path $root -ChildPath 'src\M365ChecklistReader\Private\Collect\Connect.ps1')
+        $notes = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'docs\development-notes.md') -Raw
+        $exchange = @('3.9.2', '3.10.1', '3.11.1')
+        $notes | Should -Match '\| Microsoft\.Graph\.Authentication \| Exchange 3\.9\.2 \| Exchange 3\.10\.1 \| Exchange 3\.11\.1 \|'
+        $tested = 0
+        $failed = @(foreach ($row in [regex]::Matches($notes, '(?m)^\| (\d+\.\d+\.\d+) \| ([a-z ]+) \| ([a-z ]+) \| ([a-z ]+) \|')) {
+                foreach ($i in 0..2) {
+                    $word = $row.Groups[$i + 2].Value
+                    $word | Should -BeIn @('fails', 'compiles', 'not tested')
+                    if ($word -ne 'not tested') { $tested++ }
+                    if ($word -eq 'fails') { "$($row.Groups[1].Value)|$($exchange[$i])" }
+                }
+            })
+        ((@($failed) | Sort-Object) -join ', ') | Should -BeExactly ((@($script:FailingModulePair) | Sort-Object) -join ', ')
+        $limits = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'docs\limitations.md') -Raw
+        $limits | Should -Match ([regex]::Escape("We tested $tested pairs, by loading and not by a live sign-in. $($failed.Count) failed, and the tool names them."))
+        $limits | Should -Match ([regex]::Escape("list all $tested."))
+    }
+}
+
 Describe 'The probe, with made-up modules' {
     BeforeAll {
         # Two builds of one small library, and a made-up Exchange library that was

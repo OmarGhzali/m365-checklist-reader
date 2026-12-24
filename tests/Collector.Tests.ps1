@@ -1139,6 +1139,9 @@ Describe 'Two Microsoft modules that do not work together' {
         @{ Graph = '2.41.2'; Exchange = '3.11.1'; Edition = 'Core'; State = 'Tested' }
         @{ Graph = '2.42.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
         @{ Graph = '2.40.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.36.1'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.38.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.38.0'; Exchange = '3.11.1'; Edition = 'Core'; State = 'NotTried' }
         @{ Graph = '2.41.2'; Exchange = '3.9.2'; Edition = 'Desktop'; State = 'Fails' }
         @{ Graph = '2.42.0'; Exchange = '3.11.1'; Edition = 'Core'; State = 'NotTried' }
         @{ Graph = '2.43.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'NotTried' }

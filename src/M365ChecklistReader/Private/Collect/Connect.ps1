@@ -27,7 +27,7 @@ $script:TestedModule = @{ Graph = '2.41.2'; Exchange = '3.11.1' }
 # version loaded first, .NET cannot compile the method that signs in.
 # https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576
 $script:FailingModulePair = @(
-    '2.35.1|3.11.1', '2.40.0|3.11.1', '2.42.0|3.11.1'
+    '2.35.1|3.11.1', '2.36.1|3.11.1', '2.38.0|3.11.1', '2.40.0|3.11.1', '2.42.0|3.11.1'
     '2.35.1|3.9.2', '2.40.0|3.9.2', '2.41.1|3.9.2', '2.41.2|3.9.2', '2.42.0|3.9.2'
 )
 
