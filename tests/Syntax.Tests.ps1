@@ -222,11 +222,31 @@ Describe 'The documents link to each other' {
         $form | Should -Match 'not a permission'
         $texts['README.md'] | Should -Match ([regex]::Escape('](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml)'))
     }
+    It 'names the PowerShell Gallery in every command that installs or saves a module' {
+        # Without it, a PC with a repository of its own can take the module from there.
+        # https://learn.microsoft.com/en-us/powershell/module/powershellget/install-module
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force -Include '*.md', '*.json', '*.ps1', '*.psm1', '*.psd1', '*.yml', '*.cmd' |
+                Where-Object { $_.FullName.Substring($root.Length) -notmatch '^[\\/](tests|\.git)[\\/]' })
+        $found = 0
+        foreach ($file in $files) {
+            foreach ($match in [regex]::Matches((Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8), '(?i)\b(Install|Save|Update)-(Module|PSResource) +[^`"\r\n]+')) {
+                $found++
+                $match.Value | Should -Match ' -Repository PSGallery( |$)' -Because $file.Name
+            }
+        }
+        $found | Should -BeGreaterThan 7
+    }
+    It 'says what to do when PowerShell asks about the Gallery, or does not find it, where a command stands' {
+        foreach ($name in @('README.md', 'docs/command-line.md', 'docs/exchange-sign-in.md')) {
+            $texts[$name] | Should -Match 'PSGallery is untrusted'
+            $texts[$name] | Should -Match "cannot find the repository PSGallery.{0,80}``Register-PSRepository -Default``"
+        }
+    }
     It 'gives the exact versions of the two modules to install, and says how they were tested' {
         # https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576
         foreach ($name in @('README.md', 'docs/command-line.md')) {
-            $texts[$name] | Should -Match ([regex]::Escape('Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser'))
-            $texts[$name] | Should -Match ([regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser'))
+            $texts[$name] | Should -Match ([regex]::Escape('Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser'))
+            $texts[$name] | Should -Match ([regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser'))
             $texts[$name] | Should -Match 'tested by loading, not by a live sign-in'
             $texts[$name] | Should -Not -Match 'Install-Module [A-Za-z.]+ -Scope'
             # Without -Force the command stops when another version is installed.

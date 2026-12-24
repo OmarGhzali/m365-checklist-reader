@@ -1087,13 +1087,13 @@ Describe 'The versions of the two Microsoft modules' {
         & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum | Should -BeNullOrEmpty
     }
     It 'refuses <Name> <Version> in plain words' -ForEach @(
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = 2 }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = 3 }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = 2; Tested = '2.41.2' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = 3; Tested = '3.11.1' }
     ) {
         $problem = & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum
         $problem | Should -Match ([regex]::Escape("The $Name module is version $Version."))
         $problem | Should -Match "This tool needs version $Minimum or later"
-        $problem | Should -Match ([regex]::Escape("Update-Module $Name"))
+        $problem | Should -Match ([regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser -Force"))
     }
     It 'does not refuse a version that is not known' {
         & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null -MinimumMajor 3 } | Should -BeNullOrEmpty

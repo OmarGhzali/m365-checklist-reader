@@ -104,7 +104,10 @@ function Get-ModuleVersionProblem {
     if ([int]$Version.Major -ge $MinimumMajor) {
         return ''
     }
-    return (Get-Text -Id 'failure.moduleVersion' -Value (ConvertTo-LtrValue -Text $ModuleName), ([string]$Version), ([string]$MinimumMajor))
+    # The tested version and not the newest one, which may fail with the other module.
+    $tested = $script:TestedModule[$(if ($ModuleName -eq 'ExchangeOnlineManagement') { 'Exchange' } else { 'Graph' })]
+    $command = "Install-Module $ModuleName -RequiredVersion $tested -Repository PSGallery -Scope CurrentUser -Force"
+    return (Get-Text -Id 'failure.moduleVersion' -Value (ConvertTo-LtrValue -Text $ModuleName), ([string]$Version), ([string]$MinimumMajor), (ConvertTo-LtrValue -Text $command))
 }
 
 function Test-GraphSessionOpen {

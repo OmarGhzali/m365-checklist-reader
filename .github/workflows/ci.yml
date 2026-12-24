@@ -45,7 +45,7 @@ jobs:
             try {
               if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default -ErrorAction Stop }
               Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop
-              Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force -ErrorAction Stop
+              Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
               $done = $true
               break
             }

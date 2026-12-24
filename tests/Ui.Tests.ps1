@@ -467,15 +467,15 @@ Describe 'App window: prerequisites' {
     ) {
         $rows = @(& $module { Get-UiPrerequisite -AvailableModule @() })
         $row = @($rows | Where-Object { $_.Name -eq $Name })[0]
-        $row.InstallCommand | Should -BeExactly "Install-Module $Name -RequiredVersion $Version -Scope CurrentUser"
+        $row.InstallCommand | Should -BeExactly "Install-Module $Name -RequiredVersion $Version -Repository PSGallery -Scope CurrentUser"
         # The documents and the app give the same command.
         foreach ($file in @('README.md', 'docs\command-line.md')) {
             Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath $file) -Raw | Should -Match ([regex]::Escape($row.InstallCommand))
         }
     }
     It 'names two versions that do not work together, before a read, and offers a way on: <Case>' -ForEach @(
-        @{ Case = 'the newest Graph'; Graph = '2.42.0'; Exchange = '3.11.1'; Missing = 'Graph'; Command = 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force' }
-        @{ Case = 'an older Exchange'; Graph = '2.41.2'; Exchange = '3.9.2'; Missing = 'Exchange'; Command = 'Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser -Force' }
+        @{ Case = 'the newest Graph'; Graph = '2.42.0'; Exchange = '3.11.1'; Missing = 'Graph'; Command = 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser -Force' }
+        @{ Case = 'an older Exchange'; Graph = '2.41.2'; Exchange = '3.9.2'; Missing = 'Exchange'; Command = 'Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser -Force' }
     ) {
         $list = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]$Graph }, [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]$Exchange })
         $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Desktop } $list)
@@ -517,7 +517,7 @@ Describe 'App window: prerequisites' {
         $rows[0].Found | Should -BeTrue
         $rows[0].Ready | Should -BeFalse
         $rows[0].StatusText | Should -Match 'Version 2\.0\.0 or later is needed'
-        $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force'
+        $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser -Force'
         $rows[1].Ready | Should -BeTrue
     }
     It 'stops a read when Microsoft.Graph.Authentication is missing, even if Exchange Online is skipped' {
@@ -3942,6 +3942,7 @@ Describe 'App window: what the first read of a tenant needs' {
         $missing = & $module { Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule @()) -ShellName 'Windows PowerShell' -ShellVersion '5.1' }
         $missing.Intro | Should -Match 'NuGet provider'
         $missing.Intro | Should -Match 'PSGallery is untrusted'
+        $missing.Intro | Should -Match 'Register-PSRepository -Default'
         $missing.Intro | Should -Match 'Answer Yes to both'
     }
 }
