@@ -18,7 +18,9 @@ It proves one thing: whether that method can be compiled with that pair, in this
 kind of PowerShell. It does not prove that a sign-in works. Nobody signs in, no
 tenant is reached, and no other command of the modules is tried.
 
-It installs nothing on this PC. It needs the internet, for the PowerShell Gallery.
+It installs nothing on this PC. It does download Microsoft's code and run it, with
+the rights of the person who starts the script. It does not check the signature. Do
+not run it as administrator. It needs the internet, for the PowerShell Gallery.
 Run it in Windows PowerShell 5.1 and in PowerShell 7: the answers can differ.
 
 Exit codes:

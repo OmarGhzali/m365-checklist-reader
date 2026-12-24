@@ -151,7 +151,7 @@ $sbom = [ordered]@{
             licenseConcluded = 'NOASSERTION'
             licenseDeclared  = 'NOASSERTION'
             copyrightText    = 'NOASSERTION'
-            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The version is not pinned.'
+            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The README names the exact version that was tested.'
         }
         [ordered]@{
             SPDXID           = 'SPDXRef-Package-ExchangeOnlineManagement'
@@ -163,7 +163,7 @@ $sbom = [ordered]@{
             licenseConcluded = 'NOASSERTION'
             licenseDeclared  = 'NOASSERTION'
             copyrightText    = 'NOASSERTION'
-            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The version is not pinned.'
+            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The README names the exact version that was tested.'
         }
     )
     relationships     = @(

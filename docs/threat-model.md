@@ -29,7 +29,7 @@ To report a problem that this page misses, see [SECURITY.md](../SECURITY.md).
 - From a saved snapshot file back into the tool.
 - From the internet to the PC: the download of the tool, and of Microsoft's modules from the PowerShell Gallery.
 
-The tool makes no other connection. It has no update check and sends no usage data.
+The tool makes no other connection. It has no update check and sends no usage data. The script `tools/Test-ModulePair.ps1`, for maintainers, connects to the PowerShell Gallery when a person starts it.
 
 ## Threats
 
@@ -100,6 +100,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 - **How:** a bad version of `Microsoft.Graph.Authentication` or `ExchangeOnlineManagement` is installed, or the PC already runs hostile code.
 - **Controls:** the tool installs and updates nothing. It loads the version of each module that was tested, when it is installed. Otherwise it takes the version that PowerShell finds, and says so if its major version is too old.
 - **Left over:** the tool chooses a module by its name and version. It does not check that the files are Microsoft's, and cannot defend a PC that is already lost. Install the modules from the PowerShell Gallery on a PC you trust. Accepted.
+- **One script for maintainers downloads code:** `tools/Test-ModulePair.ps1` downloads the two modules from the PowerShell Gallery into a temporary folder and runs them, without checking their signature. The app never calls it. It trusts the source that this PC has registered under the name PSGallery. Accepted.
 - **The cost of an exact version:** while the tested version is installed, a newer one is not used, even if it holds a security fix. So a fix from Microsoft can reach a read later than it should. What we do about it: a [weekly run](module-versions.md) loads the newest versions together, so that the tested version can move soon after a fix. It does not look for security fixes, and a person must move the version. What you can do: load the newer version in the PowerShell window before you call the tool, or remove the tested one. The tool then uses the newer version, says that it was not tried, and goes on, unless the pair is known to fail.
 
 ### T12. The account that runs the tool can do more than read
