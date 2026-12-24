@@ -58,7 +58,7 @@ Microsoft's pages: [Manage users and groups assignment](https://learn.microsoft.
 
 1. Open the same page: **Entra ID**, **Enterprise apps**, "Microsoft Graph Command Line Tools", **Permissions**.
 2. Under **Admin consent**, find each of the four permissions, choose **...** and then **Revoke permission**. Leave a permission that your list from before the approval already held.
-3. A permission that one person approved for themselves is under **User consent**. Microsoft says that the portal cannot remove those, and [gives the commands](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions).
+3. A permission that one person approved for themselves is under **User consent**. Microsoft says that the portal cannot remove those, and [gives the commands](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions). **Do not run the full script on that page as it stands.** It removes every permission of the application, for everyone, and other scripts may need them. It also signs in with permissions that can make changes.
 
 Do not delete the application to remove the approval: other scripts may use it. The next read by the tool will need approval again. Removing the approval does not delete reports that were already saved.
 
