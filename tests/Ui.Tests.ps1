@@ -1884,19 +1884,29 @@ Describe 'App window: the window code' {
         }
     }
     It 'never installs a module, and never changes the script setting of the computer' {
-        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -in @('.ps1', '.psm1') }) + @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools') -File -Filter '*.ps1')
+        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -in @('.ps1', '.psm1') }) + @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools') -Recurse -File -Filter '*.ps1')
         foreach ($file in $files) {
-            $tokens = $null
-            $errors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
-            $commands = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))
-            if ($file.Name -eq 'Test-ModulePair.ps1') {
-                # The one exception: a tool for people who work on this one. It saves
-                # the two modules into its own temporary folder, in this exact form.
-                $commands = @($commands | Where-Object { $_.Extent.Text -cnotmatch "^Save-Module -Name '(Microsoft\.Graph\.Authentication|ExchangeOnlineManagement)' -RequiredVersion \`$(graph|exchange) -Repository PSGallery -Path \`$folder`$" })
-            }
-            $names = @($commands | ForEach-Object { $_.GetCommandName() })
-            @($names | Where-Object { $_ -match '^(Install|Update|Save|Uninstall)-(Module|Script|Package|PSResource)$|^Set-ExecutionPolicy$|^Set-PSRepository$' }) | Should -HaveCount 0
+            Get-TestInstallCall -Path $file.FullName | Should -BeNullOrEmpty -Because $file.FullName
+        }
+    }
+    It 'allows the one script that tests two modules to save them, in two exact calls, and refuses <Case>' -ForEach @(
+        @{ Case = 'nothing else in that script'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 0 }
+        @{ Case = 'the same name in the app'; File = 'src\M365ChecklistReader\Private\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'the same name in a folder under tools'; File = 'tools\other\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'the same name in another repository'; File = '..\elsewhere\tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'another script in tools'; File = 'tools\Invoke-LocalCheck.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'another module'; File = 'tools\Test-ModulePair.ps1'; Name = "'Another.Module'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'a module name from a variable'; File = 'tools\Test-ModulePair.ps1'; Name = '$name'; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'the version of the other module'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $graph -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'another repository of modules'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository Other -Path $folder'; Refused = 1 }
+        @{ Case = 'another path'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $HOME'; Refused = 1 }
+        @{ Case = 'one more switch'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder -Force'; Refused = 1 }
+    ) {
+        # The text is only read. Nothing here is run or written to the path.
+        $path = Join-Path -Path (Get-TestRepositoryRoot) -ChildPath $File
+        @(Get-TestInstallCall -Path $path -Text "Save-Module -Name $Name $Rest") | Should -HaveCount $Refused
+        foreach ($command in @('Install-Module', 'Update-Module', 'Save-PSResource', 'PowerShellGet\Save-Module', 'inmo', 'Set-ExecutionPolicy', 'Set-PSRepository')) {
+            @(Get-TestInstallCall -Path $path -Text "$command -Name $Name $Rest") | Should -HaveCount 1 -Because $command
         }
     }
     It 'signs out only through the tool, never in the window code' {
