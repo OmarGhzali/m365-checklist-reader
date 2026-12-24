@@ -7,6 +7,7 @@ All notable changes to this tool are listed here.
 - **Two more pairs of Microsoft's modules are named as failing** in Windows PowerShell 5.1: `Microsoft.Graph.Authentication` 2.36.1 and 2.38.0, each with `ExchangeOnlineManagement` 3.11.1. With 0.2.2 the app says that they were not tried, and goes on. Tested by loading, not by a live sign-in.
 - **"See an Example" works from a copy of the module alone.** The made-up tenant is now inside the module folder, with the licence. Before this, a copy without the rest of the download did not offer the example.
 - **The module's own description is complete,** so that it can be published in the PowerShell Gallery. It is not there yet.
+- **Steps to remove the approval of one person,** and of nobody else: [Remove the approval of one person](docs/remove-one-approval.md). For an administrator, to run by hand. The tool does not hold these commands. Not tried on a tenant yet.
 - **A test for new versions of Microsoft's two modules,** by hand and once a week. See [New versions of Microsoft's two modules](docs/module-versions.md). For people who work on the tool.
 
 ## 0.2.2 (24 December 2026)

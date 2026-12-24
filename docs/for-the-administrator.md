@@ -60,6 +60,8 @@ Microsoft's pages: [Manage users and groups assignment](https://learn.microsoft.
 2. Under **Admin consent**, find each of the four permissions, choose **...** and then **Revoke permission**. Leave a permission that your list from before the approval already held.
 3. A permission that one person approved for themselves is under **User consent**. Microsoft says that the portal cannot remove those, and [gives the commands](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions). **Do not run the full script on that page as it stands.** It removes every permission of the application, for everyone, and other scripts may need them. It also signs in with permissions that can make changes.
 
+For an approval that one person gave for themselves, [Remove the approval of one person](remove-one-approval.md) has the commands that remove that approval and no other. We have not tried them on a tenant.
+
 Do not delete the application to remove the approval: other scripts may use it. The next read by the tool will need approval again. Removing the approval does not delete reports that were already saved.
 
 To see the result, run the tool again before you remove the approval: the application and its permissions are in its own list for check 9.
