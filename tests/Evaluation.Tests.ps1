@@ -2107,6 +2107,10 @@ Describe 'Wording: counts, dates and next steps for a part that was not read' {
         $problem.Remedy | Should -Not -Match 'Close this PowerShell window|start a new PowerShell window'
         $problem.Remedy | Should -Match 'lose the app, or the PowerShell window the read ran in'
     }
+    It 'gives the command for the tested version when the tenant of the Exchange Online session is not known: <_>' -ForEach @('en', 'fr', 'ar') {
+        $problem = & $module { param($language) Get-SectionProblem -Section ([pscustomobject]@{ status = 'Unavailable'; reason = 'x'; code = 'ExchangeTenantUnknown' }) -Language $language } $_
+        ($problem.Remedy -replace '[\u2066\u2069]', '') | Should -Match (': ' + [regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser -Force') + '$')
+    }
     It 'puts the next step into the result of a check that could not be read for lack of permission' {
         $snapshot = Get-TestSnapshot -Name 'good-tenant'
         $snapshot.sections.conditionalAccess = [pscustomobject]@{ status = 'Unavailable'; reason = 'Permission was denied. The signed-in account or the granted scopes do not allow this read.'; data = $null; code = 'Permission' }

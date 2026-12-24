@@ -89,6 +89,23 @@ function Get-CommandVersion {
     return $Command.Version
 }
 
+function Get-ModuleInstallCommand {
+    # The command that installs the tested version of a module, as text to show.
+    # The tool never runs it. Every message and the window take it from here.
+    # The tested version and not the newest one, which may fail with the other module.
+    # -Beside is for a PC that has another version already: without -Force the
+    # command would stop there.
+    param(
+        [Parameter(Mandatory = $true)][ValidateSet('Graph', 'Exchange')][string]$Name,
+        [switch]$Beside
+    )
+
+    $moduleName = $(if ($Name -eq 'Exchange') { 'ExchangeOnlineManagement' } else { 'Microsoft.Graph.Authentication' })
+    $command = "Install-Module $moduleName -RequiredVersion $($script:TestedModule[$Name]) -Repository PSGallery -Scope CurrentUser"
+    if ($Beside) { return "$command -Force" }
+    return $command
+}
+
 function Get-ModuleVersionProblem {
     # Says, in plain words, that a module is older than the README asks for.
     # Returns '' when the version is new enough, or is not known.
@@ -104,9 +121,7 @@ function Get-ModuleVersionProblem {
     if ([int]$Version.Major -ge $MinimumMajor) {
         return ''
     }
-    # The tested version and not the newest one, which may fail with the other module.
-    $tested = $script:TestedModule[$(if ($ModuleName -eq 'ExchangeOnlineManagement') { 'Exchange' } else { 'Graph' })]
-    $command = "Install-Module $ModuleName -RequiredVersion $tested -Repository PSGallery -Scope CurrentUser -Force"
+    $command = Get-ModuleInstallCommand -Name $(if ($ModuleName -eq 'ExchangeOnlineManagement') { 'Exchange' } else { 'Graph' }) -Beside
     return (Get-Text -Id 'failure.moduleVersion' -Value (ConvertTo-LtrValue -Text $ModuleName), ([string]$Version), ([string]$MinimumMajor), (ConvertTo-LtrValue -Text $command))
 }
 
@@ -145,7 +160,7 @@ function Connect-GraphReadOnly {
     # Before anything else can load a version of the module.
     Invoke-TestedModuleImport -Name Graph
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
-        throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.graphModuleMissing'))
+        throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.graphModuleMissing' -Value (ConvertTo-LtrValue -Text (Get-ModuleInstallCommand -Name Graph))))
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'Microsoft.Graph.Authentication' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue)) -MinimumMajor 2
     if ($versionProblem -ne '') {
@@ -263,7 +278,7 @@ function Connect-ExchangeReadOnly {
 
     Invoke-TestedModuleImport -Name Exchange
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
-        throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.exchangeModuleMissing'))
+        throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.exchangeModuleMissing' -Value (ConvertTo-LtrValue -Text (Get-ModuleInstallCommand -Name Exchange))))
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) -MinimumMajor 3
     if ($versionProblem -ne '') {

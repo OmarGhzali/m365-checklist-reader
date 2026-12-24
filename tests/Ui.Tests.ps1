@@ -1322,8 +1322,8 @@ Describe 'App window: results as rows' {
 
 Describe 'App window: messages in plain words' {
     It 'explains <Kind> for: <Message>' -ForEach @(
-        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
-        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant.' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks.' }
         @{ Kind = 'SignInCancelled'; Message = 'InteractiveBrowserCredential authentication failed: User canceled authentication.' }
         @{ Kind = 'SignInCancelled'; Message = 'A task was canceled.' }
         @{ Kind = 'SignInCancelled'; Message = 'authentication_canceled: User cancelled the sign-in.' }
@@ -1353,7 +1353,7 @@ Describe 'App window: messages in plain words' {
         @{ Code = 'SnapshotNotJson'; Action = 'ChooseFile'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
         @{ Action = 'ChangeFolder'; Message = "Access to the path 'C:\Windows\output' is denied." }
         @{ Code = 'FileExists'; Action = 'ChangeFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
-        @{ Code = 'ModuleMissing'; Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
+        @{ Code = 'ModuleMissing'; Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant.' }
         @{ Action = ''; Message = 'A task was canceled.' }
         @{ Action = ''; Message = 'Object reference not set to an instance of an object.' }
     ) {

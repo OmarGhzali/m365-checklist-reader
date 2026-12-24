@@ -521,11 +521,7 @@ function Get-UiPrerequisite {
         $ready = ($found -and $newest -ge [version]$entry.MinimumVersion)
         # Two versions that fail together. The one that was not tested is to blame.
         $conflict = ($pair -eq 'Fails' -and [string]$newest -ne $script:TestedModule[$entry.Key])
-        $command = "Install-Module $($entry.Name) -RequiredVersion $($script:TestedModule[$entry.Key]) -Repository PSGallery -Scope CurrentUser"
-        if ($found -and ($conflict -or -not $ready)) {
-            # With -Force the version is installed beside the one that is there.
-            $command = "$command -Force"
-        }
+        $command = Get-ModuleInstallCommand -Name $entry.Key -Beside:($found -and ($conflict -or -not $ready))
 
         $version = $(if ($found) { [string]$newest } else { '' })
         $other = @($wanted | Where-Object { $_.Key -ne $entry.Key })[0]

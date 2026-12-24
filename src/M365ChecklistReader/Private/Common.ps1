@@ -350,7 +350,7 @@ function ConvertTo-CheckResult {
         }
         'ExchangeTenantUnknown' {
             $text = Get-Message -Id 'problem.ExchangeTenantUnknown.text'
-            $remedy = Get-Message -Id 'problem.ExchangeTenantUnknown.remedy'
+            $remedy = Get-Message -Id 'problem.ExchangeTenantUnknown.remedy' -Value (ConvertTo-LtrValue -Text (Get-ModuleInstallCommand -Name Exchange -Beside))
         }
         'Permission' { $remedy = Get-Message -Id 'problem.Permission.remedy' }
         'MissingCommand' { $remedy = Get-Message -Id 'problem.MissingCommand.remedy' }

@@ -1093,7 +1093,28 @@ Describe 'The versions of the two Microsoft modules' {
         $problem = & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum
         $problem | Should -Match ([regex]::Escape("The $Name module is version $Version."))
         $problem | Should -Match "This tool needs version $Minimum or later"
-        $problem | Should -Match ([regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser -Force"))
+        # A window that has loaded the old module keeps it.
+        $problem | Should -Match 'open a new PowerShell window'
+        $problem | Should -Match (': ' + [regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser -Force") + '$')
+    }
+    It 'gives the command for the tested version when a module is missing: <Name>, <Language>' -ForEach @(
+        foreach ($code in @('en', 'fr', 'ar')) {
+            @{ Language = $code; Name = 'Microsoft.Graph.Authentication'; Step = 'Connect-GraphReadOnly'; Gone = 'Invoke-MgGraphRequest'; Tested = '2.41.2'; Other = '-SnapshotPath' }
+            @{ Language = $code; Name = 'ExchangeOnlineManagement'; Step = 'Connect-ExchangeReadOnly'; Gone = 'Connect-ExchangeOnline'; Tested = '3.11.1'; Other = '-SkipExchange' }
+        }
+    ) {
+        $message = & $module {
+            param($step, $gone, $code)
+            # Only inside this block: one command is not there, and nothing is loaded.
+            function Get-Command { param($Name, [switch]$ListImported, $ErrorAction) if ($Name -ne $gone) { [pscustomobject]@{ Name = $Name; Version = [version]'9.0' } } }
+            function Invoke-TestedModuleImport { param($Name) }
+            $before = $script:Language
+            $script:Language = $code
+            try { & $step | Out-Null; '' } catch { [string]$_.Exception.Message } finally { $script:Language = $before }
+        } $Step $Gone $Language
+        $message | Should -Match ([regex]::Escape($Other))
+        $plain = $message -replace '[\u2066\u2069]', ''
+        $plain | Should -Match (': ' + [regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser") + '$')
     }
     It 'does not refuse a version that is not known' {
         & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null -MinimumMajor 3 } | Should -BeNullOrEmpty

@@ -31,6 +31,8 @@ Did the person hold one of the four before, for another script? Then take it out
 
 ## 2. Sign in
 
+This needs the `Microsoft.Graph.Authentication` module. The command to install it is in [Command line](command-line.md).
+
 ```powershell
 Connect-MgGraph -Scopes 'DelegatedPermissionGrant.ReadWrite.All' -ContextScope Process
 ```
