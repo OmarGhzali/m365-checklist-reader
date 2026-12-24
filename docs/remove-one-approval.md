@@ -55,10 +55,13 @@ $approvals = @($answer.value | Where-Object { $_.consentType -eq 'Principal' -an
     }
 })
 $approvals | Format-List
+if ($answer.'@odata.nextLink') { $approvals = @(); 'Microsoft sent only a part of the list. Stop here.' }
 ```
 
-- **Nothing is shown:** this person has no approval of their own for this application, or an ID is wrong. Stop.
+- **Nothing is shown, and no red error:** this person has no approval of their own for this application, or an ID is wrong. Stop.
 - **Compare it with your list.** Everything that another script needs must be after `Stay`. If something is wrong, change the line that starts with `$remove` and run this step again.
+- **Look for a name too many after `Stay`.** The change writes the whole list after `Stay`. Microsoft can send an old answer, and then a permission that was taken away a moment ago would be given back. The commands cannot see that, but you can: every name after `Stay` must be under **User consent** in the portal at this moment. Reload that page first. If a name is not there, do not run step 4. Wait a few minutes and run this step again. `openid`, `profile` and `offline_access` do not count here.
+- **If the person is you,** `DelegatedPermissionGrant.ReadWrite.All` is after `Stay` too. That is expected. Step 6 removes it.
 - `openid`, `profile`, `offline_access` and `User.Read` belong to the sign-in itself. They stay.
 
 ## 4. Remove
@@ -81,20 +84,23 @@ if ($chosen.Count -ne 1) {
 
 Run step 3 again. Nothing must be after `Remove`, and `Stay` must be the same as before. Microsoft says that a change can take a while to show. If the old answer comes back, wait a few minutes and look again.
 
+This does not stop the person from approving again.
+
 A sign-in that is open already keeps its access until it runs out, often after an hour or more. Reports that were saved stay where they are.
 
 ## 6. Remove your own extra approval
 
 Skip this if your list says that your account held `DelegatedPermissionGrant.ReadWrite.All` before. Otherwise stay in the same window, because this sign-in still has the permission:
 
-1. Put your own **Object ID** in and run these two lines. If you removed your own approval above, it is the same ID.
+1. Put your own **Object ID** in and run these three lines. If you removed your own approval above, it is the same ID, and the four stay on the list of what to remove.
 
    ```powershell
-   $person = 'YOUR OWN OBJECT ID'
-   $remove = @('DelegatedPermissionGrant.ReadWrite.All')
+   $own = 'YOUR OWN OBJECT ID'
+   if ($own -eq $person) { $remove = @($remove) + 'DelegatedPermissionGrant.ReadWrite.All' } else { $remove = @('DelegatedPermissionGrant.ReadWrite.All') }
+   $person = $own
    ```
 
-2. Run steps 3, 4 and 5 again, in that order.
+2. Run steps 3, 4 and 5 again, in that order. Compare `Stay` with the list for your own account this time.
 3. Sign out:
 
    ```powershell
@@ -104,6 +110,12 @@ Skip this if your list says that your account held `DelegatedPermissionGrant.Rea
 4. In the portal, look at **User consent** once more. Do not sign in as in step 2 to check: that would ask for the approval again.
 
 If you ticked the box for the whole organisation in step 2, the extra approval is under **Admin consent**. Remove it there, in the portal.
+
+## If something goes wrong
+
+- **A red error in step 3:** the list is empty because the question failed. It does not mean that there is no approval. Solve the error and run step 3 again.
+- **A red error in step 4:** it sends one request, so nothing is half done. Run step 3 to see whether the change was made.
+- **The window closed, or step 6 failed:** the extra permission may still be approved for you. Look under **User consent**. If it is there, run steps 1 and 2 again in a new window, with the same two IDs and the same change to the last line if you made one. Then run step 6.
 
 ## Microsoft's pages
 

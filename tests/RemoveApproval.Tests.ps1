@@ -24,17 +24,42 @@ BeforeAll {
     }
     function Invoke-TestPage {
         # Runs steps 1, 3, 4 and 3 again for one person, as the page says.
-        param([string]$Person, [switch]$OwnExtra)
+        param([string]$Person)
         # Only the stand-in may answer. Without it nothing is run.
         (Get-Command -Name Invoke-MgGraphRequest).CommandType | Should -Be 'Function'
         $first = $blocks[0].Replace('OBJECT ID OF THE APPLICATION', $app).Replace('OBJECT ID OF THE PERSON', $Person)
-        if ($OwnExtra) { $first += "`n" + ($blocks[4] -replace 'YOUR OWN OBJECT ID', $Person) }
         . ([scriptblock]::Create($first))
         . ([scriptblock]::Create($blocks[2])) | Out-Null
         $before = @($approvals)
         $said = @(. ([scriptblock]::Create($blocks[3])))
         . ([scriptblock]::Create($blocks[2])) | Out-Null
         return [pscustomobject]@{ Before = $before; Said = ($said -join ' '); After = @($approvals) }
+    }
+    function Invoke-TestOwnStep {
+        # Runs step 1 for one person, then step 6 for the administrator, as in one window.
+        # With -Removed, steps 3 and 4 run for the person first. Without it, this is a new
+        # window. -Late gives the approvals as they were before the removal when step 6 looks.
+        param([string]$Person, [string]$Own, [switch]$Removed, [switch]$Late, [int]$Times = 1)
+        (Get-Command -Name Invoke-MgGraphRequest).CommandType | Should -Be 'Function'
+        . ([scriptblock]::Create($blocks[0].Replace('OBJECT ID OF THE APPLICATION', $app).Replace('OBJECT ID OF THE PERSON', $Person)))
+        if ($Late) { $global:TestLate = @($global:TestGrant | ForEach-Object { $_ | Select-Object -Property * }) }
+        if ($Removed) {
+            $old = $global:TestLate
+            $global:TestLate = $null
+            . ([scriptblock]::Create($blocks[2])) | Out-Null
+            . ([scriptblock]::Create($blocks[3])) | Out-Null
+            $global:TestLate = $old
+        }
+        $global:TestRequest.Clear()
+        foreach ($turn in 1..$Times) {
+            . ([scriptblock]::Create($blocks[4].Replace('YOUR OWN OBJECT ID', $Own)))
+            . ([scriptblock]::Create($blocks[2])) | Out-Null
+            . ([scriptblock]::Create($blocks[3])) | Out-Null
+        }
+    }
+    function Get-TestScope {
+        param([string]$Id)
+        return [string]@($global:TestGrant | Where-Object { $_.id -eq $Id })[0].scope
     }
 }
 
@@ -47,13 +72,19 @@ Describe 'The page on removing the approval of one person' {
             (Get-TestApproval 'other-app' $otherApp $reader 'Principal' $four)
         )
         $global:TestRequest = New-Object 'System.Collections.Generic.List[object]'
+        $global:TestLate = $null
+        $global:TestPart = $false
         # The stand-in ignores the filter on purpose, so that the page's own check is tested.
         function global:Invoke-MgGraphRequest {
             param($Method, $Uri, $Body, $ContentType, $OutputType)
             $global:TestRequest.Add([pscustomobject]@{ Method = [string]$Method; Uri = [string]$Uri; Body = [string]$Body })
             $id = ([string]$Uri -split '/')[-1]
             switch ([string]$Method) {
-                'GET' { return [pscustomobject]@{ value = @($global:TestGrant) } }
+                'GET' {
+                    if ($null -ne $global:TestLate) { return [pscustomobject]@{ value = @($global:TestLate) } }
+                    if ($global:TestPart) { return [pscustomobject]@{ value = @($global:TestGrant); '@odata.nextLink' = 'https://graph.microsoft.com/v1.0/next' } }
+                    return [pscustomobject]@{ value = @($global:TestGrant) }
+                }
                 'PATCH' { @($global:TestGrant | Where-Object { $_.id -eq $id })[0].scope = (ConvertFrom-Json $Body).scope }
                 'DELETE' { $global:TestGrant = @($global:TestGrant | Where-Object { $_.id -ne $id }) }
                 default { throw "Not expected: $Method" }
@@ -62,7 +93,7 @@ Describe 'The page on removing the approval of one person' {
     }
     AfterEach {
         Remove-Item -Path 'Function:\Invoke-MgGraphRequest' -ErrorAction SilentlyContinue
-        Remove-Variable -Name TestGrant, TestRequest -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name TestGrant, TestRequest, TestLate, TestPart -Scope Global -ErrorAction SilentlyContinue
     }
 
     It 'has the six blocks of commands in the order of its steps, and each one can be read by PowerShell' {
@@ -99,11 +130,58 @@ Describe 'The page on removing the approval of one person' {
         @($global:TestRequest | Where-Object { $_.Method -ne 'GET' }) | Should -HaveCount 0
         $global:TestGrant | Should -HaveCount 5
     }
-    It 'takes out the extra permission of the administrator and nothing else' {
-        $global:TestGrant[0].scope = 'openid User.Read DelegatedPermissionGrant.ReadWrite.All Mail.Read'
-        $run = Invoke-TestPage -Person $reader -OwnExtra
-        $run.Before[0].Remove | Should -BeExactly 'DelegatedPermissionGrant.ReadWrite.All'
-        $global:TestGrant[0].scope | Should -BeExactly 'openid User.Read Mail.Read'
+    It 'step 6, the same person: does not give the four back when Microsoft sends a late old answer' {
+        $global:TestGrant[0].scope = "openid User.Read $four Mail.Read DelegatedPermissionGrant.ReadWrite.All"
+        Invoke-TestOwnStep -Person $reader -Own $reader -Removed -Late
+        # The old answer still held the four. What is written back must not.
+        @($global:TestLate | Where-Object { $_.id -eq 'reader' })[0].scope | Should -Match 'Policy\.Read\.All'
+        @($global:TestRequest | Where-Object { $_.Method -eq 'PATCH' }) | Should -HaveCount 1
+        Get-TestScope -Id 'reader' | Should -BeExactly 'openid User.Read Mail.Read'
+    }
+    It 'step 6, another person: takes out the extra permission only, and the administrator keeps the four' {
+        $global:TestGrant[0].scope = "openid User.Read $four Mail.Read DelegatedPermissionGrant.ReadWrite.All"
+        Invoke-TestOwnStep -Person $colleague -Own $reader -Removed
+        Get-TestScope -Id 'reader' | Should -BeExactly "openid User.Read $four Mail.Read"
+        (@($global:TestGrant | ForEach-Object { $_.id }) -join ',') | Should -Be 'reader,everyone,other-app'
+    }
+    It 'step 6 twice changes nothing more: <Case>' -ForEach @(
+        @{ Case = 'the same person'; Same = $true; Left = 'openid User.Read Mail.Read' }
+        @{ Case = 'another person'; Same = $false; Left = 'openid User.Read Directory.Read.All Policy.Read.All RoleManagement.Read.Directory AuditLog.Read.All Mail.Read' }
+    ) {
+        $global:TestGrant[0].scope = "openid User.Read $four Mail.Read DelegatedPermissionGrant.ReadWrite.All"
+        Invoke-TestOwnStep -Person $(if ($Same) { $reader } else { $colleague }) -Own $reader -Removed -Times 2
+        Get-TestScope -Id 'reader' | Should -BeExactly $Left
+        @($global:TestRequest | Where-Object { $_.Method -ne 'GET' }) | Should -HaveCount 1
+    }
+    It 'steps 1, 2 and 6 in a new window: <Case>' -ForEach @(
+        @{ Case = 'the same person, with a late old answer'; Same = $true; Left = 'openid User.Read Mail.Read' }
+        @{ Case = 'another person'; Same = $false; Left = 'openid User.Read Directory.Read.All Policy.Read.All RoleManagement.Read.Directory AuditLog.Read.All Mail.Read' }
+    ) {
+        $global:TestGrant[0].scope = "openid User.Read $four Mail.Read DelegatedPermissionGrant.ReadWrite.All"
+        Invoke-TestOwnStep -Person $(if ($Same) { $reader } else { $colleague }) -Own $reader -Late:$Same
+        Get-TestScope -Id 'reader' | Should -BeExactly $Left
+        Get-TestScope -Id 'colleague' | Should -BeExactly $four
+    }
+    It 'cannot see a late old answer by itself in every case, so the page tells the reader how to' {
+        # Another administrator took Mail.Read away a moment ago, and the answer is old.
+        Invoke-TestOwnStep -Person $reader -Own $reader -Late
+        $global:TestLate[0].scope = "openid User.Read $four Mail.Read"
+        $global:TestGrant[0].scope = "openid User.Read $four"
+        Invoke-TestPage -Person $reader | Out-Null
+        Get-TestScope -Id 'reader' | Should -Match 'Mail\.Read'
+        $page | Should -Match 'must be under \*\*User consent\*\* in the portal at this moment'
+        $page | Should -Match 'The change writes the whole list after `Stay`'
+    }
+    It 'stops when Microsoft sends only a part of the list' {
+        $global:TestPart = $true
+        (Invoke-TestPage -Person $reader).Said | Should -Match '^Nothing was changed\.'
+        @($global:TestRequest | Where-Object { $_.Method -ne 'GET' }) | Should -HaveCount 0
+    }
+    It 'has the warning beside every link to the page with the script that removes everything' {
+        $files = @(Get-ChildItem -LiteralPath $root -Filter '*.md' -File) + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md' -File)
+        $lines = @($files | ForEach-Object { Get-Content -LiteralPath $_.FullName -Encoding UTF8 } | Where-Object { $_ -match 'manage-application-permissions' })
+        $lines.Count | Should -BeGreaterOrEqual 2
+        foreach ($line in $lines) { $line | Should -Match '\*\*Do not run the (PowerShell )?script on that page for this\.\*\* It removes every permission of the application, for everyone\.' }
     }
     It 'asks Microsoft Graph with the filter for one person and one application' {
         Invoke-TestPage -Person $reader | Out-Null
