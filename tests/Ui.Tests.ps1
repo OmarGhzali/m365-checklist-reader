@@ -3616,7 +3616,9 @@ Describe 'App window: an earlier read is looked at without writing anything' {
         (ConvertTo-Json -InputObject $viewed.results -Depth 30) | Should -BeExactly (ConvertTo-Json -InputObject $written.results -Depth 30)
     }
     It 'does not take -NoFiles without a snapshot, or together with a folder to write to' {
-        { Invoke-M365ChecklistReader -NoFiles } | Should -Throw
+        # Read from the command and not run: in a window that a person opened, PowerShell
+        # would ask for the snapshot and the tests would wait for an answer.
+        (Get-Command -Name Invoke-M365ChecklistReader).Parameters['SnapshotPath'].ParameterSets['View'].IsMandatory | Should -BeTrue
         { Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -OutputPath (Join-Path -Path $TestDrive -ChildPath 'never') } | Should -Throw
         { Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -Html } | Should -Throw
         Test-Path -LiteralPath (Join-Path -Path $TestDrive -ChildPath 'never') | Should -BeFalse
