@@ -209,10 +209,10 @@ function Install-CollectorStub {
             return [pscustomobject]@{
                 policyMigrationState = 'migrationComplete'
                 authenticationMethodConfigurations = @(
-                    [pscustomobject]@{ id = 'Sms'; state = 'disabled' }
+                    [pscustomobject]@{ id = 'Sms'; state = 'disabled'; includeTargets = @(); excludeTargets = @() }
                     [pscustomobject]@{ id = 'Voice'; state = 'disabled' }
-                    [pscustomobject]@{ id = 'MicrosoftAuthenticator'; state = 'enabled' }
-                    [pscustomobject]@{ id = 'Fido2'; state = 'enabled' }
+                    [pscustomobject]@{ id = 'MicrosoftAuthenticator'; state = 'enabled'; includeTargets = @([pscustomobject]@{ targetType = 'group'; id = 'all_users' }); excludeTargets = @() }
+                    [pscustomobject]@{ id = 'Fido2'; state = 'enabled'; includeTargets = @([pscustomobject]@{ targetType = 'group'; id = 'group-two' }, [pscustomobject]@{ targetType = 'group'; id = 'group-three' }); excludeTargets = @([pscustomobject]@{ targetType = 'group'; id = 'group-one' }) }
                 )
             }
         }

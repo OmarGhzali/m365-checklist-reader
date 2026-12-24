@@ -10,24 +10,20 @@ In Windows PowerShell 5.1, two of Microsoft's modules do not work together in th
 - **What others report:** the same message at a real sign-in, in [Microsoft's issue 3576](https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576). It was open on 23 December 2026.
 - **The older sign-in window does not help here.** The fault comes before any window.
 
+From version 0.2.2 the app and the command line look at the versions before the sign-in to Exchange Online. They use 2.41.2 when it is installed, also when a newer version is there. They name a pair that is known to fail. With versions that nobody has tried they say so and go on.
+
 What to do:
 
-1. Close the app and every PowerShell window.
-2. Open Windows PowerShell and see which versions you have:
+1. Open Windows PowerShell and install 2.41.2 beside the version you have. Nothing is removed, and your other scripts still find the newer version:
 
    ```powershell
-   Get-Module Microsoft.Graph.Authentication, ExchangeOnlineManagement -ListAvailable
-   ```
-
-3. If 2.42.0 is in the list, remove it, because PowerShell takes the newest version that it finds. Then install 2.41.2:
-
-   ```powershell
-   Uninstall-Module Microsoft.Graph.Authentication -RequiredVersion 2.42.0
    Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force
    ```
 
-   Removing it changes this PC only, not the tenant. If other scripts on the PC need 2.42.0, or PowerShell says that another module depends on it, leave it. Tick the option to skip Exchange Online instead, and read the rest.
-4. Start the app and read again.
+2. Close the app and start it again. A PowerShell that has loaded one version keeps it until it is closed.
+3. Read again.
+
+With version 0.2.1 or earlier this is not enough, because those take the newest version. Use a later version of the app. Or tick the option to skip Exchange Online, and read the rest.
 
 ## If the message says that the sign-in was cancelled
 

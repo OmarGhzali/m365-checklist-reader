@@ -13,7 +13,7 @@ The SHA-256 is a number made from the content of a file. If one byte of the file
 3. Run this, with your version in the name of the file and the number you copied between the quotes:
 
 ```powershell
-(Get-FileHash .\m365-checklist-reader-0.2.1.zip -Algorithm SHA256).Hash -eq 'PASTE THE NUMBER HERE'
+(Get-FileHash .\m365-checklist-reader-0.2.2.zip -Algorithm SHA256).Hash -eq 'PASTE THE NUMBER HERE'
 ```
 
 If the answer is `True`, your copy is the file on the Releases page. Capital and small letters do not matter.
@@ -28,7 +28,7 @@ On GitHub, the tag is marked **Verified**. To check it yourself, you need Git 2.
 
 ```powershell
 Set-Content -Path .\nexa-signers -Encoding ascii -Value 'omar.ghzali@nexa-coresolutions.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE3jw/ajC0Yis4iHXr57WNgH2CZBHd1Hr/+qDa/9WPBx'
-git -c gpg.ssh.allowedSignersFile=./nexa-signers verify-tag v0.2.1
+git -c gpg.ssh.allowedSignersFile=./nexa-signers verify-tag v0.2.2
 ```
 
 Git answers `Good "git" signature` and names this key:

@@ -996,6 +996,14 @@ Describe 'The snapshot keeps only what the checks use' {
         $section.data.mobilePhoneCount | Should -Be 1
         (ConvertTo-Json -InputObject $section -Depth 8) | Should -Not -Match '@example\.com|fido2|isAdmin'
     }
+    It 'keeps for each sign-in method whether it is on for everyone and how many groups, not which' {
+        $methods = @($privacySnapshot.sections.authenticationMethodsPolicy.data.methods)
+        foreach ($method in $methods) { (@($method.PSObject.Properties.Name) -join ',') | Should -BeExactly 'id,state,allUsers,includedGroups,excludedGroups' }
+        $shown = @($methods | ForEach-Object { "$($_.id):$($_.allUsers):$($_.includedGroups):$($_.excludedGroups)" }) -join ' '
+        # Voice came back without its targets, which is not the same as "no groups".
+        $shown | Should -BeExactly 'Sms:False:0:0 Voice::: MicrosoftAuthenticator:True:0:0 Fido2:False:2:1'
+        (ConvertTo-Json -InputObject $methods -Depth 8) | Should -Not -Match 'group-'
+    }
     It 'gives the same evidence from the smaller snapshot' {
         $six = @($privacyResults | Where-Object { $_.Id -eq 'A6' })[0]
         ($six.Evidence -join "`n") | Should -Match 'Users with a mobile phone registered as a sign-in method: 1 of 3\.'
@@ -1118,6 +1126,79 @@ Describe 'The versions of the two Microsoft modules' {
             Uninstall-CollectorStub
             Import-Module (Get-TestModuleManifest) -Force
         }
+    }
+}
+
+# https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576
+Describe 'Two Microsoft modules that do not work together' {
+    BeforeEach {
+        $module = Get-Module -Name M365ChecklistReader
+    }
+    It 'says <State> for Graph <Graph> with Exchange <Exchange> in <Edition>' -ForEach @(
+        @{ Graph = '2.41.2'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Tested' }
+        @{ Graph = '2.41.2'; Exchange = '3.11.1'; Edition = 'Core'; State = 'Tested' }
+        @{ Graph = '2.42.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.40.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.41.2'; Exchange = '3.9.2'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.42.0'; Exchange = '3.11.1'; Edition = 'Core'; State = 'NotTried' }
+        @{ Graph = '2.43.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'NotTried' }
+        @{ Graph = '3.0.0'; Exchange = '4.0.0'; Edition = 'Desktop'; State = 'NotTried' }
+        @{ Graph = ''; Exchange = '3.11.1'; Edition = 'Desktop'; State = '' }
+        @{ Graph = '0.0'; Exchange = '0.0'; Edition = 'Desktop'; State = '' }
+    ) {
+        & $module { param($g, $e, $d) Get-ModulePairState -GraphVersion $g -ExchangeVersion $e -Edition $d } $Graph $Exchange $Edition | Should -BeExactly $State
+    }
+    It 'asks for no Exchange Online sign-in with a pair that fails, and goes on with one that nobody tried' -ForEach @(
+        @{ Graph = '2.42.0'; Edition = 'Desktop'; SignIns = 0 }
+        @{ Graph = '99.0.0'; Edition = 'Desktop'; SignIns = 1 }
+    ) {
+        Install-CollectorStub -NotConnected
+        try {
+            & $module { param($g) $script:PairTestGraph = $g; function script:Get-CommandVersion { param($Command) if ([string]$Command.Name -eq 'Connect-MgGraph') { return [version]$script:PairTestGraph }; return [version]'3.11.1' }; function script:Get-PowerShellEdition { 'Desktop' } } $Graph
+            $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue -WarningVariable said
+            @($global:M365StubCalls.ToArray() | Where-Object { $_.Command -eq 'Connect-ExchangeOnline' }) | Should -HaveCount $SignIns
+            if ($SignIns -eq 0) {
+                $snapshot.sections.exoMailboxes.status | Should -Not -Be 'Ok'
+                $snapshot.sections.exoMailboxes.reason | Should -Match '2\.42\.0.*3\.11\.1.*do not work together'
+                $snapshot.sections.exoMailboxes.reason | Should -Match 'Nothing has to be removed'
+            }
+            else {
+                $snapshot.sections.exoMailboxes.status | Should -Be 'Ok'
+                (@($said) -join ' ') | Should -Match 'not tried with'
+            }
+        }
+        finally {
+            # Loading the module again puts its own functions back.
+            Uninstall-CollectorStub
+            Import-Module (Get-TestModuleManifest) -Force
+        }
+    }
+    It '<Case>' -ForEach @(
+        @{ Case = 'loads the tested versions when newer ones are installed beside them'; Graph = @('2.41.2', '9.9.9'); Exchange = @('3.11.1', '9.9.9'); Loaded = $false; Expected = '2.41.2|3.11.1' }
+        @{ Case = 'takes the versions that are there when the tested ones are not'; Graph = @('9.9.9'); Exchange = @('9.9.8'); Loaded = $false; Expected = '9.9.9|9.9.8' }
+        @{ Case = 'leaves a module alone that this PowerShell has loaded already'; Graph = @('2.41.2', '9.9.9'); Exchange = @('3.11.1'); Loaded = $true; Expected = '9.9.9|3.11.1' }
+    ) {
+        # In a PowerShell of its own, with made-up modules that only carry the names.
+        $folder = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+        foreach ($kind in @(@{ Name = 'Microsoft.Graph.Authentication'; Versions = $Graph; Command = 'Connect-MgGraph' }, @{ Name = 'ExchangeOnlineManagement'; Versions = $Exchange; Command = 'Connect-ExchangeOnline' })) {
+            foreach ($version in $kind.Versions) {
+                $place = (New-Item -ItemType Directory -Force -Path (Join-Path -Path $folder -ChildPath "$($kind.Name)\$version")).FullName
+                Set-Content -LiteralPath "$place\$($kind.Name).psm1" -Value "function $($kind.Command) { throw 'This test never signs in.' }" -Encoding ASCII
+                New-ModuleManifest -Path "$place\$($kind.Name).psd1" -RootModule "$($kind.Name).psm1" -ModuleVersion $version -FunctionsToExport $kind.Command
+            }
+        }
+        $script = Join-Path -Path $folder -ChildPath 'run.ps1'
+        Set-Content -LiteralPath $script -Encoding ASCII -Value @'
+param($Folder, $Manifest, $Loaded)
+$env:PSModulePath = "$Folder;$PSHOME\Modules"
+if ($Loaded -eq 'True') { Import-Module -Name Microsoft.Graph.Authentication -RequiredVersion 9.9.9 }
+Import-Module -Name $Manifest
+& (Get-Module -Name M365ChecklistReader) { Invoke-TestedModuleImport -Name Graph; Invoke-TestedModuleImport -Name Exchange }
+"$((Get-Command -Name Connect-MgGraph).Version)|$((Get-Command -Name Connect-ExchangeOnline).Version)"
+'@
+        $shell = (Get-Process -Id $PID).Path
+        $answer = @(& $shell -NoProfile -ExecutionPolicy Bypass -File $script $folder (Get-TestModuleManifest) ([string]$Loaded))
+        $answer[-1] | Should -BeExactly $Expected
     }
 }
 

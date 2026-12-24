@@ -1,6 +1,6 @@
 # Threat model
 
-What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.1.
+What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.2.
 
 **No outside practitioner has reviewed this tool or this page yet.** That review is planned: see the [roadmap](../ROADMAP.md). Until then, read this as the maker's own account.
 
@@ -93,13 +93,14 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** someone gives the person a ZIP that is not the published one, or the download is changed on the way.
 - **Controls:** a release has a signed tag, and the ZIP of a release has a published SHA-256. The launcher starts PowerShell by its full path, never asks for an administrator password, and does not change the script setting of the PC. The module manifest loads one module file and nothing else, and the source folder may hold only scripts, data files and the window markup.
-- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. Accepted for 0.2.1.
+- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. Accepted for 0.2.2.
 
 ### T11. Microsoft's modules, or the PC, are compromised
 
 - **How:** a bad version of `Microsoft.Graph.Authentication` or `ExchangeOnlineManagement` is installed, or the PC already runs hostile code.
-- **Controls:** the tool installs and updates nothing. It asks for a major version of each module that is new enough, and says so if it is not.
-- **Left over:** the tool does not pin or verify the modules, and cannot defend a PC that is already lost. Install the modules from the PowerShell Gallery on a PC you trust. Accepted.
+- **Controls:** the tool installs and updates nothing. It loads the version of each module that was tested, when it is installed. Otherwise it takes the version that PowerShell finds, and says so if its major version is too old.
+- **Left over:** the tool chooses a module by its name and version. It does not check that the files are Microsoft's, and cannot defend a PC that is already lost. Install the modules from the PowerShell Gallery on a PC you trust. Accepted.
+- **The cost of an exact version:** while the tested version is installed, a newer one is not used, even if it holds a security fix. So a fix from Microsoft can reach a read later than it should. What we do about it: we plan to test the newest versions each week, by loading them, so that the tested version can move soon after a fix. That test is not part of 0.2.2. What you can do: load the newer version in the PowerShell window before you call the tool, or remove the tested one. The tool then uses the newer version, says that it was not tried, and goes on, unless the pair is known to fail.
 
 ### T12. The account that runs the tool can do more than read
 

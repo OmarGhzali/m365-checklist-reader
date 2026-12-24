@@ -828,6 +828,29 @@ Describe 'Group C. Mail' {
             $result = Get-TestResult -Snapshot $snapshot -Id 'C15'
             $result[0].Status | Should -Be 'Fail'
         }
+        # A second record makes receivers ignore both, so "publish a record" is
+        # right only for a domain that has none.
+        It 'says what to do for <Case>' -ForEach @(
+            @{ Case = 'no record'; First = @(); Second = $null; Next = 'check.C15.next.Fail' }
+            @{ Case = 'two records'; First = @('v=DMARC1; p=reject', 'v=DMARC1; p=none'); Second = $null; Next = 'c15.next.many' }
+            @{ Case = 'a record with no policy'; First = @('v=DMARC1; rua=mailto:dmarc@example.com'); Second = $null; Next = 'c15.next.noPolicy' }
+            @{ Case = 'two records on one domain and none on another'; First = @('v=DMARC1; p=reject', 'v=DMARC1; p=none'); Second = @(); Next = 'c15.next.mixed' }
+            @{ Case = 'two records on one domain and a weak policy on another'; First = @('v=DMARC1; p=reject', 'v=DMARC1; p=none'); Second = @('v=DMARC1; p=none'); Next = 'c15.next.many' }
+        ) {
+            $snapshot = Get-TestSnapshot
+            $domain = $snapshot.sections.dns.data[0]
+            $domain.dmarc.records = $First
+            if ($null -ne $Second) {
+                $other = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $domain -Depth 10)
+                $other.domain = 'example.org'
+                $other.dmarc.records = $Second
+                $snapshot.sections.dns.data = @($domain, $other)
+            }
+            $result = @(Get-TestResult -Snapshot $snapshot -Id 'C15')[0]
+            $result.Status | Should -BeExactly 'Fail'
+            $result.Messages.NextStep.Id | Should -BeExactly $Next
+            if ($Next -ne 'check.C15.next.Fail') { $result.NextStep | Should -Not -Match '^Publish' }
+        }
     }
 
     Context 'Check 16. Forwarding' {
@@ -1800,7 +1823,20 @@ Describe 'Wording: a next step that is followed word for word cuts nobody off' {
         # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
         @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)every administrator can use multi-factor sign-in, and move anything that signs in with an older method.*Then require.*Leave the emergency account out' }
         @{ Id = 'check.A5.next.Warning'; Pattern = 'keep the emergency account left out' }
-        @{ Id = 'check.A7.next.Warning'; Pattern = '(?s)move it to a newer one\..*Then close the gap' }
+        @{ Id = 'check.A1.next.Fail'; Pattern = '(?s)between 2 and 4, and keep the emergency account\..*Before you remove anyone, test that the emergency account can sign in' }
+        @{ Id = 'a6.next.defaultsOn'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person, administrators first, has registered it' }
+        @{ Id = 'a6.next.defaultsNotRead'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person has registered it' }
+        # https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-block-legacy-authentication
+        @{ Id = 'check.A7.next.Fail'; Pattern = '(?s)^Move what still uses.*then block.*Leave the emergency account out of a Conditional Access policy' }
+        @{ Id = 'c15.next.many'; Pattern = '(?s)starts to count when the others are gone.*Set it to p=none.*first.*Then remove the others' }
+        @{ Id = 'c15.next.mixed'; Pattern = '(?s)keep one, set it to p=none first.*then remove the others' }
+        @{ Id = 'failure.modulePair'; Pattern = '(?s)if they are not there yet.*close this window, open a new one' }
+        @{ Id = 'check.A7.next.Warning'; Pattern = '(?s)move it to a newer one\..*with a Conditional Access policy, close its gaps and keep the emergency account left out' }
+        # https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/disable-user-sign-in-portal
+        @{ Id = 'check.B10.next.Warning'; Pattern = '(?s)nothing depends on.*[Ss]witch its sign-in off first.*wait at least a month.*Then remove it' }
+        @{ Id = 'b10.warning.confirm'; Pattern = '(?s)switch its sign-in off first and wait' }
+        # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-dmarc-configure
+        @{ Id = 'check.C15.next.Warning'; Pattern = '(?s)p=none to p=quarantine and then to p=reject.*once genuine senders pass' }
         # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-spf-configure
         @{ Id = 'check.C13.next.Fail'; Pattern = '(?s)^List every service that sends mail.*Then publish one SPF record' }
         @{ Id = 'check.C13.next.Warning'; Pattern = '(?s)^Check that the SPF record names every service.*Then end it' }
@@ -1824,6 +1860,14 @@ Describe 'A value that was not read is never "off" and never a pass' {
             if ($null -eq $State) { $policy.methods = @($policy.methods | Where-Object { $_.id -ne $Name }) }
             else { @($policy.methods | Where-Object { $_.id -eq $Name })[0].state = $State }
         }
+        function Set-TestMethodTarget {
+            # -All 'none' takes the three values away, as in a snapshot of 0.2.1.
+            param($Snapshot, [string]$Name, $All, $In, $Out)
+            $method = @($Snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq $Name })[0]
+            foreach ($key in @('allUsers', 'includedGroups', 'excludedGroups')) { $method.PSObject.Properties.Remove($key) }
+            if ($All -is [string]) { return }
+            $method | Add-Member -NotePropertyMembers @{ allUsers = $All; includedGroups = $In; excludedGroups = $Out }
+        }
     }
 
     It 'does not pass check 6 when <Name> is <Shown>' -ForEach @(
@@ -1841,6 +1885,41 @@ Describe 'A value that was not read is never "off" and never a pass' {
             Set-TestMethodState -Snapshot $snapshot -Name $Other -State 'disabled'
             Set-TestMethodState -Snapshot $snapshot -Name $Name -State $state
             @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Status | Should -BeExactly 'NotAvailable'
+        }
+    }
+    # A method can be on for some groups only.
+    # https://learn.microsoft.com/en-us/graph/api/authenticationmethodspolicy-get
+    It 'does not pass check 6 when the stronger methods are <Case>' -ForEach @(
+        @{ Case = 'on for some groups only'; All = $false; In = 2; Out = 0; Status = 'Warning'; Finding = 'a6.warning.groups'; Line = 'on for some groups only' }
+        @{ Case = 'on for everyone but a group'; All = $true; In = 0; Out = 1; Status = 'Warning'; Finding = 'a6.warning.groups'; Line = 'on for everyone except' }
+        @{ Case = 'on, and the groups were not read'; All = $null; In = $null; Out = $null; Status = 'NotAvailable'; Finding = 'a6.groupsNotRead'; Line = 'was not read' }
+        @{ Case = 'on, in a snapshot of an earlier version'; All = 'none'; In = 0; Out = 0; Status = 'NotAvailable'; Finding = 'a6.groupsNotRead'; Line = 'was not read' }
+    ) {
+        $snapshot = Get-TestSnapshot
+        foreach ($name in @('MicrosoftAuthenticator', 'Fido2')) { Set-TestMethodTarget -Snapshot $snapshot -Name $name -All $All -In $In -Out $Out }
+        $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+        $result.Status | Should -BeExactly $Status
+        $result.Messages.Finding.Id | Should -Be $Finding
+        @($result.Evidence | Where-Object { $_ -match $Line }).Count | Should -Be 2
+        $result.NextStep | Should -Not -Match '[Ss]witch (text|voice)'
+    }
+    It 'passes check 6 when one stronger method is on for everyone, whatever the other one is' {
+        foreach ($other in @($false, $null)) {
+            $snapshot = Get-TestSnapshot
+            Set-TestMethodTarget -Snapshot $snapshot -Name 'Fido2' -All $other -In 1 -Out 0
+            @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Status | Should -BeExactly 'Pass'
+        }
+    }
+    It 'says to switch a stronger method on for everyone first, before <Weak> is switched off' -ForEach @(@{ Weak = 'Sms'; Status = 'Fail' }, @{ Weak = 'Voice'; Status = 'Warning' }) {
+        foreach ($all in @($false, 'none')) {
+            $snapshot = Get-TestSnapshot
+            Set-TestMethodState -Snapshot $snapshot -Name $Weak -State 'enabled'
+            foreach ($name in @('MicrosoftAuthenticator', 'Fido2')) { Set-TestMethodTarget -Snapshot $snapshot -Name $name -All $all -In 1 -Out 0 }
+            $result = @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+            $result.Status | Should -BeExactly $Status
+            $result.Messages.NextStep.Id | Should -BeExactly 'a6.next.groups'
+            $result.NextStep | Should -Match 'for everyone'
+            $result.NextStep | Should -Match 'Switch nothing off'
         }
     }
     It 'takes a move from the older settings that was not read as not complete' {

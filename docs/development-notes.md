@@ -3,9 +3,24 @@
 This is the history of the work before the first release, moved here from the changelog. It is kept for people who work on the tool. It names faults that were found and fixed along the way, so it reads as a list of problems. The [changelog](../CHANGELOG.md) says what the released tool does.
 
 Where these notes point to a section of the README, that section may since have moved to a file in this folder.
+
+## Which versions of Microsoft's modules were loaded together
+
+Tested on 23 December 2026 in Windows PowerShell 5.1.26100, each pair in a new PowerShell, with `Microsoft.Graph.Authentication` loaded first. The test asks .NET to compile the method of `ExchangeOnlineManagement` that starts the sign-in, `GetPublicClientInstance`. It does not run it. Nobody signed in, so "compiles" does not mean that a sign-in works.
+
+| Microsoft.Graph.Authentication | Exchange 3.9.2 | Exchange 3.10.1 | Exchange 3.11.1 |
+| --- | --- | --- | --- |
+| 2.35.1 | fails | compiles | fails |
+| 2.40.0 | fails | compiles | fails |
+| 2.41.1 | fails | compiles | compiles |
+| 2.41.2 | fails | compiles | compiles |
+| 2.42.0 | fails | compiles | fails |
+
+Each failure was `Method not found`. In PowerShell 7.6.11 two pairs were tested, 2.41.2 and 2.42.0 with 3.11.1, and both compile. No other version was tried.
+
 ## Before the first release
 
-Version 0.2.0 is the first release, with the app window. It has been run against one live tenant. The latest read was made on 23 December 2026, with Exchange Online, after all the changes below. The newest changes are listed first.
+Version 0.2.0 was the first release, with the app window. It was run against one live tenant. That read was made on 23 December 2026, with Exchange Online, after all the changes below. No later version has been run against a live tenant. The [changelog](../CHANGELOG.md) lists what changed after 0.2.0. The newest changes are listed first.
 
 ### The window and the report in one design language
 

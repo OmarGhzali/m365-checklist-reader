@@ -19,7 +19,7 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 - Tenant ID: 00000000-0000-0000-0000-00000000aaaa
 - Data read on: 30 November 2026, 09:00 UTC
 - Read by: not recorded
-- Tool: Microsoft 365 Checklist Reader. Read with version 0.1.0. Evaluated with version 0.2.1 on DATE.
+- Tool: Microsoft 365 Checklist Reader. Read with version 0.1.0. Evaluated with version 0.2.2 on DATE.
 - Options: Sign-in logs: the last 30 days, up to 5000 entries. Exchange Online: included. DNS lookups: included.
 - Steps not read: None. Every step was read.
 

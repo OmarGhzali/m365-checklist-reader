@@ -39,8 +39,12 @@ function Get-ReadOnlyCommandRule {
         'Get-Recipient'                      = @{ File = @('Exchange.ps1'); Pattern = '^Get-Recipient -RecipientTypeDetails (MailContact, MailUser, GuestMailUser, MailUniversalDistributionGroup, MailUniversalSecurityGroup, MailNonUniversalGroup, DynamicDistributionGroup, RoomList|GroupMailbox) -ResultSize Unlimited -ErrorAction Stop$' }
         'Get-SafeLinksPolicy'                = $exchange
         'Get-TransportRule'                  = $exchange
-        # Asks whether a command exists, by a fixed name.
-        'Get-Command'                        = @{ File = @(); Pattern = "^Get-Command -Name ('[A-Za-z]+-[A-Za-z]+' -ErrorAction SilentlyContinue|\('Test-Check' \+ \`$definition\.Id\) -CommandType Function -ErrorAction Stop)`$" }
+        # Loads one of Microsoft's two modules in the exact version that was tested,
+        # when that version is installed. By fixed names, in one file. It installs nothing.
+        'Import-Module'                      = @{ File = @('Connect.ps1'); Pattern = "^Import-Module -Name ('Microsoft\.Graph\.Authentication' -RequiredVersion \`$script:TestedModule\.Graph|'ExchangeOnlineManagement' -RequiredVersion \`$script:TestedModule\.Exchange) -Global -ErrorAction Stop`$" }
+        # Asks whether a command exists, by a fixed name. The two patterns with
+        # -ListImported ask only about what is loaded already, and load nothing.
+        'Get-Command'                        = @{ File = @(); Pattern = "^Get-Command -Name ('[A-Za-z]+-[A-Za-z]+' -ErrorAction SilentlyContinue|'(Connect-MgGrap\[h\]|Connect-ExchangeOnlin\[e\])' -ListImported -ErrorAction SilentlyContinue|\('Test-Check' \+ \`$definition\.Id\) -CommandType Function -ErrorAction Stop)`$" }
         # Local files: the module's own function files, and a file the person named.
         'Get-ChildItem'                      = @{ File = @('M365ChecklistReader.psm1'); Pattern = "^Get-ChildItem -Path \`$folderPath -Filter '\*\.ps1' -Recurse`$" }
         'Get-Content'                        = @{ File = @('Save-TextFile.ps1', 'Strings.ps1'); Pattern = '^Get-Content -LiteralPath \$Path -Raw -Encoding UTF8$' }

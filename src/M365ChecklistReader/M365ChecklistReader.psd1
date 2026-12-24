@@ -1,6 +1,6 @@
 @{
     RootModule        = 'M365ChecklistReader.psm1'
-    ModuleVersion     = '0.2.1'
+    ModuleVersion     = '0.2.2'
     GUID              = '6f0f6f4e-7d0b-4a52-9d1c-3b6f1f6f2a41'
     Author            = 'Nexa Core Security'
     CompanyName       = 'Nexa Core Security'

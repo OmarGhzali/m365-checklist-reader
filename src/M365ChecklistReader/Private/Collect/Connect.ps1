@@ -18,6 +18,67 @@ function Get-GraphHostName {
     return 'graph.microsoft.com'
 }
 
+# The versions of Microsoft's two modules that were tested together, by loading them
+# and not by a live sign-in. The app and the documents give these to install.
+$script:TestedModule = @{ Graph = '2.41.2'; Exchange = '3.11.1' }
+
+# Pairs, Graph then Exchange Online, that cannot sign in to Exchange Online in
+# Windows PowerShell 5.1. Each was tested on 23 December 2026: with that Graph
+# version loaded first, .NET cannot compile the method that signs in.
+# https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576
+$script:FailingModulePair = @(
+    '2.35.1|3.11.1', '2.40.0|3.11.1', '2.42.0|3.11.1'
+    '2.35.1|3.9.2', '2.40.0|3.9.2', '2.41.1|3.9.2', '2.41.2|3.9.2', '2.42.0|3.9.2'
+)
+
+function Get-PowerShellEdition {
+    # Desktop is Windows PowerShell 5.1. Core is PowerShell 7.
+    param()
+
+    return [string]$PSVersionTable.PSEdition
+}
+
+function Get-ModulePairState {
+    # What is known about two versions together: Tested, Fails or NotTried. Returns ''
+    # when a version is not known. A pair that nobody tried is never stopped.
+    param(
+        [string]$GraphVersion,
+        [string]$ExchangeVersion,
+        [string]$Edition = (Get-PowerShellEdition)
+    )
+
+    foreach ($version in @($GraphVersion, $ExchangeVersion)) {
+        if ([string]::IsNullOrWhiteSpace($version) -or $version -match '^0(\.0)*$') { return '' }
+    }
+    if ($GraphVersion -eq $script:TestedModule.Graph -and $ExchangeVersion -eq $script:TestedModule.Exchange) { return 'Tested' }
+    if ($Edition -ne 'Core' -and $script:FailingModulePair -contains "$GraphVersion|$ExchangeVersion") { return 'Fails' }
+    return 'NotTried'
+}
+
+function Invoke-TestedModuleImport {
+    # Loads the tested version of one of the two modules, when it is installed.
+    # Without this, PowerShell takes the newest version it finds. A module that this
+    # PowerShell has loaded already is left alone, and so is its session. When the
+    # tested version is not there, PowerShell chooses as usual.
+    # The letter in brackets matters. Asked for a full name, Get-Command loads the
+    # newest module that has it, even with -ListImported. A pattern loads nothing.
+    param([Parameter(Mandatory = $true)][ValidateSet('Graph', 'Exchange')][string]$Name)
+
+    try {
+        if ($Name -eq 'Graph') {
+            if ($null -eq (Get-Command -Name 'Connect-MgGrap[h]' -ListImported -ErrorAction SilentlyContinue)) {
+                Import-Module -Name 'Microsoft.Graph.Authentication' -RequiredVersion $script:TestedModule.Graph -Global -ErrorAction Stop
+            }
+        }
+        elseif ($null -eq (Get-Command -Name 'Connect-ExchangeOnlin[e]' -ListImported -ErrorAction SilentlyContinue)) {
+            Import-Module -Name 'ExchangeOnlineManagement' -RequiredVersion $script:TestedModule.Exchange -Global -ErrorAction Stop
+        }
+    }
+    catch {
+        Write-Verbose "The tested version of the $Name module was not loaded. PowerShell chooses the version."
+    }
+}
+
 function Get-CommandVersion {
     # The version of the module that a command comes from, or nothing.
     param($Command)
@@ -78,6 +139,8 @@ function Connect-GraphReadOnly {
     # A sign-in that an earlier run started is no longer followed.
     $script:SessionOpened.GraphStarted = $false
     $script:SessionOpened.ExchangeStarted = $false
+    # Before anything else can load a version of the module.
+    Invoke-TestedModuleImport -Name Graph
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
         throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.graphModuleMissing'))
     }
@@ -195,12 +258,22 @@ function Connect-ExchangeReadOnly {
     # try when the usual sign-in window closes by itself. Nothing shows that it helps.
     param([switch]$OlderSignIn)
 
+    Invoke-TestedModuleImport -Name Exchange
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
         throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.exchangeModuleMissing'))
     }
     $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) -MinimumMajor 3
     if ($versionProblem -ne '') {
         throw (Get-ToolFailure -Code ModuleVersion -Message $versionProblem)
+    }
+    $graphVersion = [string](Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue))
+    $exchangeVersion = [string](Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue))
+    $pair = Get-ModulePairState -GraphVersion $graphVersion -ExchangeVersion $exchangeVersion
+    if ($pair -eq 'Fails') {
+        throw (Get-ToolFailure -Code ModuleVersion -Message (Get-Text -Id 'failure.modulePair' -Value (ConvertTo-LtrValue -Text "Microsoft.Graph.Authentication $graphVersion"), (ConvertTo-LtrValue -Text "ExchangeOnlineManagement $exchangeVersion")))
+    }
+    if ($pair -eq 'NotTried') {
+        Write-Warning "The tool was not tried with Microsoft.Graph.Authentication $graphVersion and ExchangeOnlineManagement $exchangeVersion together. It goes on. If the sign-in to Exchange Online fails, install the versions that the README names."
     }
     $graphTenantId = ''
     $context = Get-MgContext

@@ -718,6 +718,16 @@ function Test-CheckA5 {
     }
     return ConvertTo-CheckResult -Definition $Definition -Status 'Fail' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'a5.fail.detail') -ToConfirm $note
 }
+function Get-MethodReach {
+    # For whom a sign-in method that is on is on: Everyone, Part or NotRead. An
+    # older snapshot does not hold it. It is then NotRead, never "everyone".
+    param($Method)
+
+    if ($Method.allUsers -isnot [bool] -or $null -eq $Method.includedGroups -or $null -eq $Method.excludedGroups) { return 'NotRead' }
+    if ($Method.allUsers -and [int]$Method.excludedGroups -eq 0) { return 'Everyone' }
+    return 'Part'
+}
+
 function Test-CheckA6 {
     param($Snapshot, $Definition)
 
@@ -752,6 +762,17 @@ function Test-CheckA6 {
         elseif ($value -ceq 'disabled') { $evidence += Get-Message -Id "a6.method.$name.disabled" }
         else { $evidence += Get-Message -Id "a6.method.$name.other" -Value (ConvertTo-LtrValue -Text $value) }
     }
+    # A stronger method helps only the people it is on for.
+    $reach = @()
+    foreach ($method in @($methods | Where-Object { @('MicrosoftAuthenticator', 'Fido2') -contains [string]$_.id -and [string]$_.state -eq 'enabled' })) {
+        $name = [string]$method.id
+        $one = Get-MethodReach -Method $method
+        $reach += $one
+        if ($one -eq 'NotRead') { $evidence += Get-Message -Id "a6.who.$name.notRead" }
+        elseif ($one -eq 'Part' -and $method.allUsers) { $evidence += Get-Message -Id "a6.who.$name.except" -Value ([int]$method.excludedGroups) }
+        elseif ($one -eq 'Part') { $evidence += Get-Message -Id "a6.who.$name.groups" -Value ([int]$method.includedGroups), ([int]$method.excludedGroups) }
+    }
+    $forEveryone = ($reach -contains 'Everyone')
     # Microsoft is moving the method settings from two older places into this policy.
     switch ($migration) {
         'preMigration' { $evidence += Get-Message -Id 'a6.move.notStarted' }
@@ -816,11 +837,22 @@ function Test-CheckA6 {
                 $status = 'Warning'
                 $detail = Get-Message -Id 'a6.warning'
             }
+            # Someone the stronger method is not on for would be cut off.
+            if (-not $forEveryone) { $nextStep = Get-Message -Id 'a6.next.groups' }
         }
     }
     elseif ($notKnown -contains 'Sms' -or $notKnown -contains 'Voice') {
         $status = 'NotAvailable'
         $detail = Get-Message -Id 'a6.stateNotKnown'
+    }
+    elseif (-not $forEveryone -and $reach -contains 'NotRead') {
+        $status = 'NotAvailable'
+        $detail = Get-Message -Id 'a6.groupsNotRead'
+    }
+    elseif (-not $forEveryone) {
+        $status = 'Warning'
+        $detail = Get-Message -Id 'a6.warning.groups'
+        $nextStep = Get-Message -Id 'a6.next.groups'
     }
     else {
         $status = 'Pass'

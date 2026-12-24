@@ -505,7 +505,7 @@ Describe 'What the reports say near the top' {
     It 'lists the failed checks and the warnings first, each with its next step' {
         foreach ($text in @($poorHtml, $poorMarkdown)) {
             $text | Should -Match 'What to look at first'
-            $text | Should -Match 'Bring the number of Global Administrators to between 2 and 4\.'
+            $text | Should -Match 'Bring the number of Global Administrators to between 2 and 4, and keep the emergency account\.'
             $text | Should -Match 'Stop users approving applications on their own'
         }
         $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
@@ -560,7 +560,7 @@ Describe 'What the reports say near the top' {
         $lines | Should -HaveCount 5
         $lines[0] | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
         $lines[1] | Should -BeExactly 'First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.'
-        $lines[2] | Should -BeExactly 'Then, check 1: Bring the number of Global Administrators to between 2 and 4.'
+        $lines[2] | Should -BeExactly 'Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.'
         $lines[3] | Should -BeExactly '13 more checks need attention. They are listed under "What to look at first".'
         $lines[4] | Should -BeExactly 'Parts of the read were missed, so this report is not complete.'
         # It is the first thing after the title, before the facts of the read.

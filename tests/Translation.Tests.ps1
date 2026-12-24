@@ -253,7 +253,7 @@ Describe 'No sentence is made in the code' {
         # The same for the window code: names that are the same in every language.
         # The folder of the app, the name of the shell, an example of a path, and
         # what is left of the install command when its values are taken out.
-        $data += @('M365 Checklist Reader', 'Windows PowerShell', 'C:\Users\you\Documents\M365 Checklist Reader', 'Install-Module   -Scope CurrentUser')
+        $data += @('M365 Checklist Reader', 'Windows PowerShell', 'C:\Users\you\Documents\M365 Checklist Reader', 'Install-Module   -RequiredVersion   -Scope CurrentUser')
         $found = New-Object 'System.Collections.Generic.List[string]'
         foreach ($file in $files) {
             $ast = Get-TestSourceAst -Path $file.FullName

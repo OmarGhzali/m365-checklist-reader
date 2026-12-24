@@ -55,10 +55,10 @@
       "data": {
         "policyMigrationState": "preMigration",
         "methods": [
-          { "id": "Fido2", "state": "disabled" },
-          { "id": "MicrosoftAuthenticator", "state": "enabled" },
-          { "id": "Sms", "state": "enabled" },
-          { "id": "Voice", "state": "enabled" }
+          { "id": "Fido2", "state": "disabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "MicrosoftAuthenticator", "state": "enabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "Sms", "state": "enabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 },
+          { "id": "Voice", "state": "enabled", "allUsers": true, "includedGroups": 0, "excludedGroups": 0 }
         ]
       }
     },
