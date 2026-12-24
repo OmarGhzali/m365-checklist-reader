@@ -2,7 +2,7 @@
 
 All notable changes to this tool are listed here.
 
-## 0.2.2 (23 December 2026)
+## 0.2.2 (24 December 2026)
 
 **If the sign-in to Exchange Online stopped with `Method not found`, this version is for you.** It is a fault between Microsoft's two modules, and it reaches anyone who installed the newest of both for Windows PowerShell 5.1.
 
