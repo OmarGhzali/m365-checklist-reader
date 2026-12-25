@@ -1308,3 +1308,31 @@ Describe 'A Microsoft Graph session that may do more than read' {
         Get-TestScopeWarning -Scope $_ | Should -BeExactly ''
     }
 }
+
+Describe 'The saved snapshot holds no token that stands in a name' {
+    It 'takes a token out of the text before it is saved, and leaves the rest of the name' {
+        $module = Get-Module -Name M365ChecklistReader
+        $token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXBhcnQ'
+        $made = [pscustomobject]@{ schemaVersion = 1; tool = 'x'; sections = [pscustomobject]@{ servicePrincipals = [pscustomobject]@{ status = 'Ok'; data = @(
+                        [pscustomobject]@{ displayName = "Sync $token tool" }
+                        [pscustomobject]@{ displayName = 'Job Bearer abcdefghijkl0123456789' }
+                        [pscustomobject]@{ displayName = "Two lines Bearer`r`nabcdefghijkl0123456789" }
+                        [pscustomobject]@{ displayName = 'Password: reset portal' }
+                    ) } } }
+        $global:M365TestSnapshot = $made
+        $folder = Join-Path -Path $TestDrive -ChildPath 'token-in-name'
+        try {
+            Mock -ModuleName M365ChecklistReader Get-M365ChecklistSnapshot { return $global:M365TestSnapshot }
+            Invoke-M365ChecklistReader -OutputPath $folder | Out-Null
+        }
+        finally { Remove-Variable -Name M365TestSnapshot -Scope Global }
+        $text = [System.IO.File]::ReadAllText((Join-Path -Path $folder -ChildPath 'snapshot.json'))
+        $text | Should -Not -Match 'eyJ'
+        $text | Should -Not -Match 'abcdefghijkl'
+        $names = @((ConvertFrom-Json -InputObject $text).sections.servicePrincipals.data | ForEach-Object { $_.displayName })
+        $names[0] | Should -BeExactly 'Sync [removed] tool'
+        $names[1] | Should -BeExactly 'Job [removed]'
+        $names[2] | Should -BeExactly 'Two lines [removed]'
+        $names[3] | Should -BeExactly 'Password: reset portal'
+    }
+}

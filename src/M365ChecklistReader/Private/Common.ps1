@@ -97,6 +97,16 @@ function Test-SectionOk {
     return ($null -ne $Section -and $Section.status -eq 'Ok')
 }
 
+function ConvertTo-TokenFreeText {
+    # Takes out the two shapes that only a real token has: a JSON Web Token, and
+    # the word Bearer followed by a long value. The text may be JSON, where a line
+    # break is written as a backslash and a letter. What is left is still JSON.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+
+    $clean = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?', '[removed]'
+    return ($clean -replace '(?i)bearer(\s|\\[nrt])+[A-Za-z0-9._~+/=-]{8,}', '[removed]')
+}
+
 function ConvertTo-SafeText {
     # For names and facts read from the tenant, such as the name of an application.
     # Removes the two shapes that only a real token has: a JSON Web Token, and the
@@ -125,8 +135,7 @@ function ConvertTo-SafeText {
     if ([string]::IsNullOrEmpty($Text)) {
         return ''
     }
-    $clean = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*)?', '[removed]'
-    $clean = $clean -replace '(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}', '[removed]'
+    $clean = ConvertTo-TokenFreeText -Text $Text
     $clean = $clean -replace '[\r\n\t\x0B\x0C\x85\u2028\u2029]+', ' '
     # A name from the tenant is put between U+2068 and U+2069, in a language
     # that runs right to left and, when the name holds a right-to-left letter,
