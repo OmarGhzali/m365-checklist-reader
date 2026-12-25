@@ -277,13 +277,14 @@ Some data also depends on the licence of the tenant. See [Licences](docs/limitat
 
 ## Other tools, and when to use them instead
 
-These three tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
+These four tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
 
 - **[Microsoft Secure Score](https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score)** is in the Microsoft Defender portal, so there is nothing to install. It follows your score over time and compares it with similar organisations. Use it if you want Microsoft's own list of what to do next.
 - **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. It has an app of its own, which can run the assessment and show the report. Use it if you want those services checked, or a published standard to answer to.
-- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several.
+- **[M365-Assess](https://github.com/Galvnyz/M365-Assess)** is the closest to this tool, and it covers much more: 333 checks, with Teams, SharePoint, Intune and Power BI among them. It looks for emergency accounts, for signs of a break-in if you ask for that, and writes a two-page summary for a client. It runs in PowerShell 7.6 or later, with more modules to install and more permissions to approve. Use it if you are at ease with a console and want the fuller picture, for one business or for many.
+- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several. It sends usage data to its makers unless you [switch that off](https://maester.dev/docs/faq), and for now that includes the ID of the tenant.
 
-This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the three.
+This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the four.
 
 ## Limits in brief
 
@@ -333,6 +334,4 @@ To report a security problem in this tool privately, see [SECURITY.md](SECURITY.
 
 MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Nexa Core Security.
 
-Microsoft 365 Checklist Reader is made and owned by Nexa Core Security. It is not made, endorsed or supported by Microsoft.
-
-Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.
+Microsoft 365 Checklist Reader is made and owned by Nexa Core Security. It is not made, endorsed or supported by Microsoft. Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.

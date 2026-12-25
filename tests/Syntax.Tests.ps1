@@ -243,7 +243,7 @@ Describe 'The documents link to each other' {
     }
     It 'names the tools that do more, links each one, and says what this one lacks' {
         $part = [regex]::Match($texts['README.md'], '(?s)\n## Other tools, and when to use them instead\n(.*?)\n## ').Groups[1].Value
-        foreach ($address in @('https://github.com/cisagov/ScubaGear', 'https://maester.dev', 'https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score')) {
+        foreach ($address in @('https://github.com/cisagov/ScubaGear', 'https://github.com/Galvnyz/M365-Assess', 'https://maester.dev', 'https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score')) {
             $part | Should -Match ([regex]::Escape("]($address"))
         }
         $part | Should -Match 'one live tenant'
