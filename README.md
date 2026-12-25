@@ -6,7 +6,7 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.3, not released yet. If you used an earlier version, read the [changelog](CHANGELOG.md) first: three checks could pass when they should not, and in 0.2.0 check 6 gave unsafe advice. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.3, not released yet. If you used an earlier version, read the [changelog](CHANGELOG.md) first: four checks could show a wrong `Pass`, and in 0.2.0 check 6 gave unsafe advice. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -251,7 +251,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
 
-A check does not pass on data that was not read. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
+A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 6 and 10 could. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
 
 ## Permissions
 
@@ -277,12 +277,12 @@ Some data also depends on the licence of the tenant. See [Licences](docs/limitat
 
 ## Other tools, and when to use them instead
 
-These four tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
+These four tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them. We have not run them side by side. What we say here comes from their own pages.
 
 - **[Microsoft Secure Score](https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score)** is in the Microsoft Defender portal, so there is nothing to install. It follows your score over time and compares it with similar organisations. Use it if you want Microsoft's own list of what to do next.
 - **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. It has an app of its own, which can run the assessment and show the report. Use it if you want those services checked, or a published standard to answer to.
-- **[M365-Assess](https://github.com/Galvnyz/M365-Assess)** is the closest to this tool, and it covers much more: 333 checks, with Teams, SharePoint, Intune and Power BI among them. It looks for emergency accounts, for signs of a break-in if you ask for that, and writes a two-page summary for a client. It runs in PowerShell 7.6 or later, with more modules to install and more permissions to approve. Use it if you are at ease with a console and want the fuller picture, for one business or for many.
-- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several. It sends usage data to its makers unless you [switch that off](https://maester.dev/docs/faq), and for now that includes the ID of the tenant.
+- **[M365-Assess](https://github.com/Galvnyz/M365-Assess)** is the closest to this tool, and it covers much more: 333 checks on 25 December 2026, with Teams, SharePoint, Intune and Power BI among them. It can look for signs of a break-in if you ask for that, and it makes a summary for a client. It does not change settings, its Microsoft Graph permissions are for reading only, and it sends no usage data. It runs in PowerShell 7.6 or later, with more modules to install and more permissions to approve. Use it if you are at ease with a console and want the fuller picture.
+- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several. It sends usage data unless you [switch that off](https://maester.dev/docs/faq). For now that includes the ID of the tenant. It does not include test results or what is in the tenant.
 
 This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the four.
 

@@ -71,7 +71,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T2. A token, password or secret ends up in the output
 
 - **How:** a value read from the tenant, or an error message from a service, holds a secret.
-- **Controls:** the tool never asks for, selects or stores a token, password or application secret. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value, in all four files. The words that a service or a Microsoft module sends with a failure stay in the snapshot and are not shown in a report. Error text is cleaned further, by a list of names such as `password` and `access_token`.
+- **Controls:** the tool never asks for a token, password or application secret, and stores none of its own. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value, in all four files. The words that a service or a Microsoft module sends with a failure stay in the snapshot and are not shown in a report. Error text is cleaned further, by a list of names such as `password` and `access_token`.
 - **Left over:** this is pattern matching and cannot know every shape of a secret. A password in the name of an application stays. A snapshot from version 0.2.2 or earlier did not lose the two shapes. `Get-M365ChecklistSnapshot`, used by itself, returns what was read. Read a snapshot before sharing it. Accepted.
 
 ### T3. The output reaches someone it should not
@@ -89,7 +89,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T5. A check passes when it should not
 
 - **How:** part of the data was not read, or was read in a way that flatters the tenant, and the check passes on what is left.
-- **Controls:** a check does not pass on data that was not read. A missing part gives `NotAvailable`, `Manual` or `Warning`, with the reason. Several checks never pass by themselves. The README, [Limitations](limitations.md) and each report say that a passing report does not mean that a tenant is secure.
+- **Controls:** a check is written not to pass on data that was not read. In versions 0.2.0 to 0.2.2 that failed in checks 6 and 10, and checks 12 and 13 could pass on something that was read wrongly: see [Wrong results](limitations.md#wrong-results-in-versions-020-to-022). Otherwise a missing part gives `NotAvailable`, `Manual` or `Warning`, with the reason. Several checks never pass by themselves. The README, [Limitations](limitations.md) and each report say that a passing report does not mean that a tenant is secure.
 - **Left over:** the tool has been run against one live tenant. The checks were tested with made-up data and stand-ins. Expect faults. This is the largest open risk in this version, and the reason for the outside review.
 
 ### T6. A snapshot or a settings file made by someone else
@@ -133,7 +133,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T12. The account that runs the tool can do more than read
 
 - **How:** the person signs in as a Global Administrator, and the session is then worth more to an attacker than a reader's.
-- **Controls:** the tool asks for read scopes only, with delegated permissions, so it can do no more than the scopes allow. The README suggests the Global Reader role.
+- **Controls:** in Microsoft Graph the tool asks for read scopes only, with delegated permissions, so a session that it opens can do no more than those scopes allow. Exchange Online has no scopes: that session can do whatever the roles of the account allow, and only our code keeps it to reading. The README suggests the Global Reader role.
 - **Left over:** the first read of a tenant needs an administrator once, to approve the four scopes for Microsoft's application "Microsoft Graph Command Line Tools". That approval is recorded in the tenant, and it is the administrator's act, not the tool's. It is the one lasting thing in a tenant that follows from using the tool. The README says so.
 
 ## What this page does not cover

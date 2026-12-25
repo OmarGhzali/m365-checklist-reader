@@ -4,15 +4,16 @@ All notable changes to this tool are listed here.
 
 ## 0.2.3 (Not released yet)
 
-**If you used 0.2.2 or earlier, read this first.** Three checks could show `Pass` when they should not. We found this ourselves, with made-up data, while we made the code ready for an outside review. Nobody has reported a case.
+**If you used 0.2.2 or earlier, read this first.** Four checks could show a wrong `Pass` in versions 0.2.0 to 0.2.2. We found this ourselves, with made-up data, while we made the code ready for an outside review. We do not know whether it has happened in a real tenant.
 
-- **Check 13 (SPF)** passed a record that holds `?all` before its end, such as `v=spf1 include:example.net ?all -all`. A receiver stops at the first `all`, so that record blocks nothing. It is now a `Warning`.
-- **Check 12 (users approving applications)** passed when the only consent policy was of a form that the tool does not know. It now warns and shows the policy.
+- **Check 6 (sign-in methods)** passed when passkeys were on for everyone, the authenticator app was not, and security defaults were on or were not read. Microsoft warns that switching methods off while they are on may lock you out of your tenant. It is now a `Warning`.
 - **Check 10 (unused applications)** passed when the read brought back no list of applications. It is now `NotAvailable`.
+- **Check 12 (users approving applications)** passed when the only consent policy was of a form that the tool does not know. It now warns and shows the policy.
+- **Check 13 (SPF)** passed a record that holds `?all` before its end, such as `v=spf1 include:example.net ?all -all`. A receiver stops at the first `all`, so that record blocks nothing. It is now a `Warning`.
 
 Open your old `snapshot.json` with this version to see whether one of these changes for you. No new read is needed.
 
-**If you shared a `snapshot.json` or a `results.json`, look for a token in it.** The privacy page said that a token standing in a name, such as the name of an application, is taken out before anything is stored. For `snapshot.json` that was not true, and for one part of `results.json` neither. It is now. The tool never stored a token of its own: this is about a token that someone typed into a name. [How to look, and what to do](docs/output-and-privacy.md#files-from-version-022-or-earlier).
+**If you shared a `snapshot.json` or a `results.json`, look for a token in it.** The privacy page said that a token standing in a name, such as the name of an application, is taken out before anything is stored. In versions 0.2.0 to 0.2.2 that was not true of `snapshot.json`, nor of one part of `results.json`. It is now. The tool never stored a token of its own: this is about a token that someone typed into a name. [How to look, and what to do](docs/limitations.md#wrong-results-in-versions-020-to-022).
 
 Also corrected:
 

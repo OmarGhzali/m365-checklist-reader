@@ -42,24 +42,16 @@ What the snapshot does not keep:
 
 A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care, or delete it and read again.
 
-The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
+The tool never asks for a token, password or application secret, and stores none of its own. **But a token, password or secret that someone typed into a name in the tenant is read with that name, and can stand in the saved files.** The file for the remembered tenant holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 
 - Names and facts read from the tenant, such as the name of an application, lose only two shapes: a JSON Web Token, and the word `Bearer` followed by a long value. Each is replaced by `[removed]`. Nothing else in a name is changed, so an application called "Password: reset portal" is shown under that name.
 - Error text and messages from a service are cleaned further. The value after an `Authorization` header is removed. So is the value after `password`, `pwd`, `secret`, `client_secret`, `client_assertion`, `access_token`, `refresh_token`, `id_token` or `api_key`, when it is followed by `=` or `:`. In an address, the values of `sig=` and `code=` are removed.
 
 This is pattern matching. It cannot know every shape a secret may take. Read a snapshot before you share it.
 
-### Files from version 0.2.2 or earlier
+### Files from versions 0.2.0 to 0.2.2
 
-**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. If someone had typed a token into the name of an application, for example, it stood there as it was. Version 0.2.3 takes it out of all four files.
-
-If you shared one of these files, look for a token in it. Run this in the folder that holds them. It changes nothing and shows no content:
-
-```powershell
-Select-String -Path .\snapshot.json, .\results.json -Pattern 'eyJ[A-Za-z0-9_-]{10,}', 'Bearer\s+\S{20,}' -Quiet
-```
-
-If the answer is `True`, open the file and look at the place. If it is a real token or key, treat it as known to others: end it or replace it where it was made, take it out of the name, and ask for the shared file to be deleted. An empty answer or `False` means that neither shape was found. It does not mean that the file holds no secret of another kind.
+**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the two reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. Version 0.2.3 takes it out of all four files. If you shared a file from an earlier version, see [how to look for a token](limitations.md#wrong-results-in-versions-020-to-022).
 
 ### How names are shown
 

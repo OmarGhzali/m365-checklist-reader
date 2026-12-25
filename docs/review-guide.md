@@ -4,11 +4,13 @@ For a security practitioner from outside who reads this tool. It says what to lo
 
 **No outside practitioner has reviewed this tool yet.** The tool has read one live tenant, and that was with version 0.2.0. The list of weak points on this page is our own. Please doubt that it is complete.
 
-Name the commit you read in your findings. The public code is on the [releases page](https://github.com/OmarGhzali/m365-checklist-reader/releases). Paths on this page start at the top of the repository, and `src/` stands for `src/M365ChecklistReader/`.
+This page belongs to version 0.2.3, tag `v0.2.3`. Name the commit you read in your findings: `git rev-parse "v0.2.3^{commit}"` shows it. The public code is on the [releases page](https://github.com/OmarGhzali/m365-checklist-reader/releases). Paths on this page start at the top of the repository, and `src/` stands for `src/M365ChecklistReader/`.
 
 ## The small part
 
 Two questions. If that is too much, take the first one only.
+
+If you have only a few hours, read in this order: `Invoke-GraphGetRequest.ps1`, `Connect.ps1`, `Exchange.ps1`, then `tests/ReadOnlyScan.ps1`. Then change a copy of the good fixture and try to get a wrong `Pass` from check 5, 6 or 12. We do not know how long this takes. Nobody outside has followed this page yet.
 
 **1. Is the tool truly read-only?** Can any path through the code change something in the tenant, or send what was read anywhere but the output folder?
 
@@ -28,9 +30,11 @@ Two questions. If that is too much, take the first one only.
 | --- | --- | --- |
 | 1. Number of Global Administrators | `Test-CheckA1` in `src/Private/Evaluate/GroupA.ps1` | Groups, eligible assignments, blocked and guest accounts |
 | 5. Multi-factor sign-in for everyone | `Test-CheckA5`, same file | Exclusions, locations, `OR` between controls, report-only policies, authentication strengths |
-| 6. Stronger methods | `Test-CheckA6`, same file | Methods that are on for some groups only, the move from the older settings |
+| 6. Stronger methods | `Test-CheckA6`, same file | Methods that are on for some groups only, the move from the older settings, security defaults |
 | 7. Older sign-in blocked | `Test-CheckA7`, same file | Client types, exclusions, security defaults |
 | 12. Users cannot approve applications | `Test-CheckB12` in `src/Private/Evaluate/GroupB.ps1` | An empty list that was not really returned, a policy of a kind we do not know |
+
+Checks 10 and 13 are not in the small part, but both gave a wrong `Pass` in 0.2.2. If you have time for one more, take 13.
 
 What each check needs before it can pass is in [Limitations](limitations.md#what-a-check-needs-before-it-can-pass). These five checks read Microsoft Graph only, so `-SkipExchange` leaves out the second sign-in.
 
@@ -101,6 +105,7 @@ Each was read in the code or tried by us. A finding that goes further than one o
 - An unusual Conditional Access policy may be read wrongly. We treat a condition that we do not know as a gap.
 - If a snapshot does not say why eligible assignments were not read, check 1 takes the licence as the reason. A read by this version always records the reason.
 - Check 10 rests on a beta endpoint of Microsoft Graph.
+- Version 0.2.0 gave advice in check 6 that could lock an administrator out. It was corrected in 0.2.1. Look for other next steps that do harm when followed word for word.
 
 **Files and the PC**
 
@@ -118,7 +123,18 @@ Each was read in the code or tried by us. A finding that goes further than one o
 
 ## Faults that we found while we wrote this page
 
-Seven, all corrected in the same version as this page. The [changelog](../CHANGELOG.md) describes them. Two may help you choose where to dig: a warning that went by a list of bad names and missed some, and a `Pass` on an SPF record that a receiver reads differently. After that we took out or changed each field of the two made-up snapshots in turn, and looked for a check that turned to `Pass`. Checks 10 and 12 did.
+Eight. **Public version 0.2.2 has all of them.** They are corrected in the version that holds this page, except one part of number 4.
+
+1. The warning about a session that may do more than read missed some scopes, such as `Directory.AccessAsUser.All`.
+2. A token that stood in a name was kept in `snapshot.json`. Our privacy page said that it was not.
+3. Text from a Microsoft module could be shown in a report as if it were ours.
+4. In a folder with square brackets in its name, the tool could load the scripts of another folder. The module is corrected, and the app does not start from such a folder. What is left is the case under "Files and the PC".
+5. The short facts of check 10 in `results.json` were not cleaned.
+6. **Wrong `Pass`:** check 13, on an SPF record with `?all` before its end.
+7. **Wrong `Pass`:** check 12, on a consent policy of an unknown form, and check 10, when no list of applications came back.
+8. **Wrong `Pass`:** check 6, with passkeys alone on for everyone while security defaults were on or were not read.
+
+We found number 7 by taking out or changing each field of the two made-up snapshots in turn. We did not try fields in combination. Number 8 is such a combination, and that test did not find it.
 
 ## Tell us what you found
 
