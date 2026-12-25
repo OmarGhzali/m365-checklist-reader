@@ -13,6 +13,16 @@ $script:PolicyExclusionMaximum = 2
 # that carries any other condition applies in fewer cases than the tool can
 # tell, so it is treated as one with a gap.
 $script:KnownPolicyConditions = @('users', 'applications', 'clientAppTypes', 'locations', 'platforms', 'devices', 'signInRiskLevels', 'userRiskLevels')
+# The fields of who and what a policy covers that the tool reads. Any other field
+# that is set may leave someone or something out.
+$script:KnownPolicyFields = @{
+    users        = @('includeUsers', 'excludeUsers', 'includeGroups', 'excludeGroups', 'includeRoles', 'excludeRoles', 'includeGuestsOrExternalUsers', 'excludeGuestsOrExternalUsers')
+    applications = @('includeApplications', 'excludeApplications', 'applicationFilter')
+}
+# From this day Microsoft ends its own text-message codes, in stages, and keeps the
+# setting on, so that people who have only a phone number can register a passkey.
+# https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement-experience
+$script:SmsChangeDate = New-Object -TypeName System.DateTime -ArgumentList 2027, 2, 1, 0, 0, 0, ([System.DateTimeKind]::Utc)
 # The authentication strengths that Microsoft ships. Each one asks for more
 # than one step, or for a method that is strong by itself.
 $script:BuiltInStrengthIds = @(
@@ -212,6 +222,21 @@ function Test-IsStrongStrength {
     return $true
 }
 
+function Get-SetFieldName {
+    # The names of the fields of an object that are set and are not in -Known. An
+    # empty list and an empty text are not set.
+    param([AllowNull()]$InputObject, [string[]]$Known)
+
+    if ($null -eq $InputObject) { return }
+    foreach ($property in @($InputObject.PSObject.Properties)) {
+        $name = [string]$property.Name
+        if ($name.StartsWith('@') -or $Known -contains $name) { continue }
+        if ($null -eq $property.Value) { continue }
+        if (@(Get-ItemList $property.Value | Where-Object { -not ($_ -is [string]) -or $_.Trim() -ne '' }).Count -eq 0) { continue }
+        $name
+    }
+}
+
 function Get-CaPolicySummary {
     # Reduces a Conditional Access policy to the facts the checks need.
     param($Policy)
@@ -224,8 +249,17 @@ function Get-CaPolicySummary {
     # A strength that allows one weak step, or that cannot be read, still marks
     # the policy as one about multi-factor sign-in. It does not let it pass.
     $weakStrength = ($hasStrength -and ($controls -notcontains 'mfa') -and -not (Test-IsStrongStrength $Policy.grantControls.authenticationStrength))
-    $otherControls = @($controls | Where-Object { $_ -ne 'mfa' })
     $operator = [string]$Policy.grantControls.operator
+    # Everything else that the policy accepts: another built-in control, terms of
+    # use, a custom control, or a kind that Microsoft adds later. Unless the policy
+    # asks for all of them, each is a way round what the check looks for.
+    $wanted = $(if ($controls -contains 'block') { 'block' } else { 'mfa' })
+    $otherControls = @(
+        $controls | Where-Object { $_ -ne $wanted }
+        Get-SetFieldName -InputObject $Policy.grantControls -Known @('operator', 'builtInControls', 'authenticationStrength')
+        if ($hasStrength -and ($controls -contains 'mfa') -and -not (Test-IsStrongStrength $Policy.grantControls.authenticationStrength)) { 'authenticationStrength' }
+    )
+    if ($operator -eq 'AND') { $otherControls = @() }
 
     $scoped = $false
     $locations = $Policy.conditions.locations
@@ -241,18 +275,11 @@ function Get-CaPolicySummary {
     if (@(Get-ItemList $Policy.conditions.userRiskLevels).Count -gt 0) { $scoped = $true }
     if ($null -ne $apps.applicationFilter) { $scoped = $true }
     # Any other condition that is set. An empty list is not a condition.
-    $unknownConditions = @()
-    if ($null -ne $Policy.conditions) {
-        foreach ($property in @($Policy.conditions.PSObject.Properties)) {
-            $conditionName = [string]$property.Name
-            if ($conditionName.StartsWith('@') -or $script:KnownPolicyConditions -contains $conditionName) { continue }
-            $value = $property.Value
-            if ($null -eq $value) { continue }
-            # An empty list and an empty text both leave nothing here.
-            if (@(Get-ItemList $value | Where-Object { -not ($_ -is [string]) -or $_.Trim() -ne '' }).Count -eq 0) { continue }
-            $unknownConditions += $conditionName
-        }
-    }
+    $unknownConditions = @(
+        Get-SetFieldName -InputObject $Policy.conditions -Known $script:KnownPolicyConditions
+        Get-SetFieldName -InputObject $users -Known $script:KnownPolicyFields.users | ForEach-Object { "users.$_" }
+        Get-SetFieldName -InputObject $apps -Known $script:KnownPolicyFields.applications | ForEach-Object { "applications.$_" }
+    )
     if ($unknownConditions.Count -gt 0) { $scoped = $true }
 
     # The list of excluded users can hold the entry for guests in place of an ID.
@@ -275,7 +302,8 @@ function Get-CaPolicySummary {
         AllUsers        = (@(Get-ItemList $users.includeUsers) -contains 'All')
         AllApps         = (@(Get-ItemList $apps.includeApplications) -contains 'All')
         RequiresMfa     = $requiresMfa
-        MfaOrOther      = ($requiresMfa -and $operator -ne 'AND' -and $otherControls.Count -gt 0)
+        MfaOrOther      = ($requiresMfa -and $otherControls.Count -gt 0)
+        OtherControls   = $otherControls
         Blocks          = ($controls -contains 'block')
         ClientAppTypes  = @(Get-ItemList $Policy.conditions.clientAppTypes)
         Scoped          = $scoped
@@ -335,6 +363,10 @@ function Get-PolicyGapLine {
     if (@(Get-ItemList $Summary.UnknownConditions).Count -gt 0) {
         $conditions = ConvertTo-ListValue -Item @(Get-ItemList $Summary.UnknownConditions | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
         Get-Message -Id 'a.gap.unknownCondition' -Value $name, $conditions
+    }
+    if (@(Get-ItemList $Summary.OtherControls).Count -gt 0) {
+        $others = ConvertTo-ListValue -Item @(Get-ItemList $Summary.OtherControls | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
+        Get-Message -Id 'a.gap.otherControl' -Value $name, $others
     }
     if (@(Get-ItemList $Summary.NotReported).Count -gt 0) {
         $missing = ConvertTo-ListValue -Item @(Get-ItemList $Summary.NotReported | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
@@ -502,6 +534,15 @@ function Test-CheckA1 {
         # failure there may be some, and they count towards the upper limit.
         $status = 'NotAvailable'
         $detail = Get-Message -Id 'a1.notComplete.eligible' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
+    }
+    elseif (@($rows | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.viaGroup) }).Count -gt 0 -and ($section.data.eligibleRead -eq $true -or [string](Get-EligibleProblem $section.data).Code -ne 'Licence')) {
+        # People who may make themselves a member of that group are not read. It
+        # needs a permission that the tool does not ask for, and the same licence
+        # as eligible assignments, so without the licence there are none.
+        # https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-assign-member-owner
+        $status = 'Manual'
+        $detail = Get-Message -Id 'a1.manual.group' -Value $range
+        $confirm = Get-Message -Id 'a1.manual.group.confirm'
     }
     else {
         $status = 'Pass'
@@ -831,7 +872,14 @@ function Test-CheckA6 {
             $nextStep = Get-Message -Id 'a6.next.defaultsOn'
         }
         else {
-            if ($smsOn) {
+            $readOn = ConvertTo-UtcDate $Snapshot.collectedAt
+            if ($smsOn -and $null -ne $readOn -and $readOn -ge $script:SmsChangeDate) {
+                # The day of the read decides, not the version of the tool.
+                $status = 'Warning'
+                $detail = Get-Message -Id 'a6.warning.smsAfterChange'
+                $nextStep = Get-Message -Id 'check.A6.next.Fail'
+            }
+            elseif ($smsOn) {
                 $status = 'Fail'
                 $detail = Get-Message -Id 'a6.fail.sms'
             }

@@ -57,6 +57,18 @@ function Get-FailureInfo {
     }
 }
 
+function Test-HasProperty {
+    # True when an object that a service returned has every field in -Name. A field
+    # that is there and empty means "none". One that is not there was not read.
+    param([AllowNull()]$InputObject, [string[]]$Name)
+
+    if ($null -eq $InputObject) { return $false }
+    foreach ($field in $Name) {
+        if ($null -eq $InputObject.PSObject.Properties[$field]) { return $false }
+    }
+    return $true
+}
+
 function Get-YesNoValue {
     # True, false, or nothing when the service did not give a yes or a no.
     # A comparison with $true would turn a value that is missing into no, and a

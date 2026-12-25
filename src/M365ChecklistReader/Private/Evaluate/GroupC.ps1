@@ -65,6 +65,40 @@ function Get-DomainFinding {
     return (Get-Message -Id "$Prefix$Status" -Value (ConvertTo-ListValue -Item $names -Join comma))
 }
 
+function Test-IsSpfTerm {
+    # True when one part of an SPF record is written as the standard asks. A receiver
+    # treats a record with any other part as an error, wherever the part stands. A
+    # name with an equals sign that is not known is allowed, and is ignored.
+    # https://www.rfc-editor.org/rfc/rfc7208.txt, sections 4.6, 5, 6 and 12
+    param([string]$Term)
+
+    # A name has a dot in it, or a macro, which starts with a per cent sign.
+    $name = '(?=\S*(\.[^\s.,;]|%))[^\s,;]+'
+    if ($Term -match '^(?i)(redirect|exp)=') { return ($Term -match "^(?i)(redirect|exp)=$name$") }
+    if ($Term -match '^[A-Za-z][A-Za-z0-9._-]*=') { return $true }
+    if ($Term -match '^(?i)[-+?~]?all$') { return $true }
+    if ($Term -match "^(?i)[-+?~]?(include|exists):$name$") { return $true }
+    if ($Term -match "^(?i)[-+?~]?ptr(:$name)?$") { return $true }
+    if ($Term -match '^(?i)[-+?~]?(a|mx)(?<name>:[^/]+)?(/(?<four>\d{1,3}))?(//(?<six>\d{1,3}))?$') {
+        $four = [string]$Matches['four']; $six = [string]$Matches['six']; $host_ = [string]$Matches['name']
+        if ($four -ne '' -and [int]$four -gt 32) { return $false }
+        if ($six -ne '' -and [int]$six -gt 128) { return $false }
+        return ($host_ -eq '' -or $host_ -match "^:$name$")
+    }
+    if ($Term -match '^(?i)[-+?~]?ip(?<kind>[46]):(?<address>[0-9A-Fa-f:.]+)(/(?<bits>\d{1,3}))?$') {
+        $kind = [string]$Matches['kind']; $address = [string]$Matches['address']; $bits = [string]$Matches['bits']
+        if ($kind -eq '4') {
+            if ($address -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { return $false }
+            if (@($address.Split('.') | Where-Object { [int]$_ -gt 255 }).Count -gt 0) { return $false }
+            return ($bits -eq '' -or [int]$bits -le 32)
+        }
+        $parsed = $null
+        if (-not $address.Contains(':') -or -not [System.Net.IPAddress]::TryParse($address, [ref]$parsed)) { return $false }
+        return ($bits -eq '' -or [int]$bits -le 128)
+    }
+    return $false
+}
+
 function Get-SpfDomainResult {
     param($Domain)
 
@@ -81,6 +115,17 @@ function Get-SpfDomainResult {
     }
     $record = $records[0]
     $shown = ConvertTo-LtrValue -Text $record
+    # One part that is written wrongly makes the whole record an error.
+    $terms = @($record -split '\s+' | Select-Object -Skip 1 | Where-Object { $_ -ne '' })
+    $wrong = @($terms | Where-Object { -not (Test-IsSpfTerm -Term $_) })
+    foreach ($once in @('redirect', 'exp')) {
+        $same = @($terms | Where-Object { $_ -match "^(?i)$once=" })
+        if ($same.Count -gt 1) { $wrong += $same[1] }
+    }
+    if ($wrong.Count -gt 0) {
+        $list = ConvertTo-ListValue -Item @($wrong | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.mistake' -Value $name, $list, $shown))
+    }
     if ($record -match '(?i)\s\+?all\s*$') {
         return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.plusAll' -Value $name, $shown))
     }
@@ -102,6 +147,12 @@ function Get-SpfDomainResult {
     if ($wide.Count -gt 0) {
         $ranges = ConvertTo-ListValue -Item @($wide | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wide' -Value $name, $ranges, $shown))
+    }
+    # The lookups that the record itself asks for. The records that it includes can
+    # ask for more, which the tool does not count.
+    $lookups = @($terms | Where-Object { $_ -match '^(?i)([-+?~]?(include:|exists:|(a|mx|ptr)([:/]|$))|redirect=)' }).Count
+    if ($lookups -gt 10) {
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.lookups' -Value $name, $lookups, $shown))
     }
     # The same for ?all, which says nothing about any server that is not listed.
     if ($record -match '(?i)\s\?all\s') {
@@ -132,6 +183,43 @@ function Test-CheckC13 {
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c13.confirm')
 }
 
+function Get-TagList {
+    # The tags of a DKIM or DMARC record, in order. Names keep their case, because
+    # the standard makes it count.
+    # https://www.rfc-editor.org/rfc/rfc6376.txt, section 3.2
+    param([string]$Record)
+
+    foreach ($part in $Record.Split(';')) {
+        if ($part.Trim() -eq '') { continue }
+        $pair = $part.Split('=', 2)
+        $value = ''
+        if ($pair.Count -eq 2) { $value = $pair[1].Trim() }
+        [pscustomobject]@{ Name = $pair[0].Trim(); Value = $value }
+    }
+}
+
+function Test-IsUsedDkimKey {
+    # True when a receiver uses the key as it stands. One in test mode does not
+    # count: mail signed with it is treated as mail that is not signed.
+    # https://www.rfc-editor.org/rfc/rfc6376.txt, section 3.6.1
+    param([string]$Record)
+
+    $tags = @(Get-TagList -Record $Record)
+    $value = @{}
+    foreach ($tag in $tags) {
+        if ($value.ContainsKey($tag.Name)) { return $false }
+        $value[$tag.Name] = $tag.Value
+    }
+    if ($value.ContainsKey('v') -and ($tags[0].Name -cne 'v' -or $value['v'] -cne 'DKIM1')) { return $false }
+    if ($value.ContainsKey('k') -and @('rsa', 'ed25519') -cnotcontains $value['k']) { return $false }
+    $list = @{}
+    foreach ($name in @('h', 's', 't')) { $list[$name] = @(([string]$value[$name]).Split(':') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }) }
+    if ($value.ContainsKey('h') -and $list['h'] -notcontains 'sha256') { return $false }
+    if ($value.ContainsKey('s') -and $list['s'] -notcontains '*' -and $list['s'] -notcontains 'email') { return $false }
+    if ($list['t'] -contains 'y') { return $false }
+    return ((([string]$value['p']) -replace '\s', '') -match '^[A-Za-z0-9+/]+={0,2}$')
+}
+
 function Get-DkimDomainResult {
     # -ConfigRead says whether the signing configuration of Exchange Online was
     # read. Keys in DNS show that the domain is prepared. Only Exchange Online
@@ -142,12 +230,15 @@ function Get-DkimDomainResult {
     $name = ConvertTo-LtrValue -Text $domainName
     $selectors = @(Get-ItemList $Domain.dkim)
     $published = @()
+    $notUsed = @()
     $pointerOnly = @()
     $errors = @()
     foreach ($selector in $selectors) {
-        $hasKey = (@(Get-ItemList $selector.records | Where-Object { [string]$_ -match 'p=[A-Za-z0-9+/]{20,}' }).Count -gt 0)
-        if ($hasKey) {
+        $keys = @(Get-ItemList $selector.records | Where-Object { [string]$_ -match 'p=[A-Za-z0-9+/]{20,}' })
+        if ($keys.Count -gt 0) {
             $published += [string]$selector.selector
+            # With two keys at one place the standard does not say which one counts.
+            if ($keys.Count -gt 1 -or -not (Test-IsUsedDkimKey -Record ([string]$keys[0]))) { $notUsed += [string]$selector.selector }
         }
         elseif (-not [string]::IsNullOrWhiteSpace([string]$selector.error)) {
             $errors += [string]$selector.selector
@@ -162,6 +253,10 @@ function Get-DkimDomainResult {
         return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c14.off' -Value $name, $published.Count))
     }
     $signingOn = ($null -ne $config -and $config.enabled -eq $true)
+    if ($notUsed.Count -gt 0) {
+        $list = ConvertTo-ListValue -Item @($notUsed | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c14.notUsed' -Value $name, $list))
+    }
 
     if ($published.Count -ge 2) {
         if ($signingOn) {
@@ -223,8 +318,15 @@ function Get-DmarcDomainResult {
     if ($null -eq $Domain.dmarc -or -not [string]::IsNullOrWhiteSpace([string]$Domain.dmarc.error)) {
         return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
     }
-    $records = @(Get-ItemList $Domain.dmarc.records | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^(?i)v=DMARC1(\s*;|\s*$)' })
+    # Receivers ignore a record that does not start with this, in these letters.
+    # https://www.rfc-editor.org/rfc/rfc9989.txt, section 4.7
+    $all = @(Get-ItemList $Domain.dmarc.records | ForEach-Object { ([string]$_).Trim() })
+    $records = @($all | Where-Object { $_ -cmatch '^v\s*=\s*DMARC1\s*(;|$)' })
     if ($records.Count -eq 0) {
+        $close = @($all | Where-Object { $_ -match '^(?i)v\s*=\s*DMARC' -or $_ -match '(?i)(^|;)\s*v\s*=\s*DMARC1' })
+        if ($close.Count -gt 0) {
+            return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.version' -Value $name, (ConvertTo-LtrValue -Text $close[0])))
+        }
         return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.none' -Value $name))
     }
     if ($records.Count -gt 1) {
@@ -233,15 +335,24 @@ function Get-DmarcDomainResult {
 
     $record = $records[0]
     $shown = ConvertTo-LtrValue -Text $record
-    $tags = @{}
-    foreach ($part in $record.Split(';')) {
-        $pair = $part.Split('=', 2)
-        if ($pair.Count -eq 2) {
-            $tags[$pair[0].Trim().ToLowerInvariant()] = $pair[1].Trim()
-        }
+    $tags = New-Object -TypeName System.Collections.Hashtable -ArgumentList ([System.StringComparer]::Ordinal)
+    # Tags that a receiver cannot use: one that stands twice, which the standard
+    # for this form of record does not allow, and a policy that is not a policy.
+    $wrong = @()
+    foreach ($tag in @(Get-TagList -Record $record)) {
+        if ($tags.ContainsKey($tag.Name)) { $wrong += $tag.Name }
+        $tags[$tag.Name] = $tag.Value
+    }
+    foreach ($tagName in @('sp', 'np')) {
+        if ($tags.ContainsKey($tagName) -and @('reject', 'quarantine', 'none') -notcontains $tags[$tagName]) { $wrong += $tagName }
     }
     $policy = ([string]$tags['p']).ToLowerInvariant()
     $subPolicy = ([string]$tags['sp']).ToLowerInvariant()
+    $missingPolicy = ([string]$tags['np']).ToLowerInvariant()
+    if (@('reject', 'quarantine', 'none') -contains $policy -and $wrong.Count -gt 0) {
+        $list = ConvertTo-ListValue -Item @($wrong | Select-Object -Unique | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.wrongTag' -Value $name, $list, $shown))
+    }
     $percent = 100
     if ($tags.ContainsKey('pct')) {
         $parsedPercent = 0
@@ -259,6 +370,16 @@ function Get-DmarcDomainResult {
             if ($subPolicy -eq 'none' -or $subPolicy -eq 'quarantine') {
                 if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectSub' -Value $name, (ConvertTo-LtrValue -Text $subPolicy), $shown)) }
                 return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectSub.noReports' -Value $name, (ConvertTo-LtrValue -Text $subPolicy), $shown))
+            }
+            # For names under the domain that do not exist, which fake mail likes to use.
+            if ($missingPolicy -eq 'none' -or $missingPolicy -eq 'quarantine') {
+                if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectMissing' -Value $name, (ConvertTo-LtrValue -Text $missingPolicy), $shown)) }
+                return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectMissing.noReports' -Value $name, (ConvertTo-LtrValue -Text $missingPolicy), $shown))
+            }
+            # Test mode asks receivers not to act on the policy.
+            if ($tags.ContainsKey('t') -and [string]$tags['t'] -ne 'n') {
+                if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectTest' -Value $name, (ConvertTo-LtrValue -Text ([string]$tags['t'])), $shown)) }
+                return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectTest.noReports' -Value $name, (ConvertTo-LtrValue -Text ([string]$tags['t'])), $shown))
             }
             if ($reports) { return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c15.reject' -Value $name, $shown)) }
             return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c15.reject.noReports' -Value $name, $shown))
@@ -292,10 +413,11 @@ function Test-CheckC15 {
     # "Publish a record" is right only for a domain that has none. Receivers
     # ignore DMARC when a domain has two records.
     $nextStep = $null
-    $failed = @($perDomain | Where-Object { $_.Status -eq 'Fail' } | ForEach-Object { [string]$_.Message.Id } | Select-Object -Unique)
+    $failed = @($perDomain | Where-Object { $_.Status -eq 'Fail' } | ForEach-Object { if ([string]$_.Message.Id -eq 'c15.version') { 'c15.wrongTag' } else { [string]$_.Message.Id } } | Select-Object -Unique)
     if ($failed.Count -gt 1) { $nextStep = Get-Message -Id 'c15.next.mixed' }
     elseif ($failed -contains 'c15.many') { $nextStep = Get-Message -Id 'c15.next.many' }
     elseif ($failed -contains 'c15.noPolicy') { $nextStep = Get-Message -Id 'c15.next.noPolicy' }
+    elseif ($failed -contains 'c15.wrongTag') { $nextStep = Get-Message -Id 'c15.next.wrongTag' }
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c15.confirm') -OtherNextStep $nextStep
 }
 
@@ -552,6 +674,10 @@ function Test-CheckC16 {
     $lookup = Get-MailboxLookup -Mailbox $mailboxes -Recipient $recipients
     $groupTargets = 0
 
+    # Mailboxes that came back without a forwarding field. That is not "no
+    # forwarding". A snapshot from before does not say, and counts as read.
+    $notSaid = @($mailboxes | Where-Object { $_.forwardingRead -eq $false }).Count
+
     foreach ($mailbox in $mailboxes) {
         $targets = @()
         if (-not [string]::IsNullOrWhiteSpace([string]$mailbox.forwardingSmtpAddress)) { $targets += [string]$mailbox.forwardingSmtpAddress }
@@ -587,8 +713,10 @@ function Test-CheckC16 {
 
     $transportSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoTransportRules'
     $transportRead = Test-SectionOk $transportSection
+    $transportWhole = $transportRead
     if ($transportRead) {
         foreach ($rule in @(Get-ItemList $transportSection.data)) {
+            if ($rule.targetsRead -eq $false) { $transportWhole = $false }
             # The state is Microsoft's own word for it, as Exchange Online gives it.
             $state = ConvertTo-LtrValue -Text ([string]$rule.state).Trim()
             $id = 'c16.transport.state'
@@ -662,16 +790,20 @@ function Test-CheckC16 {
     }
     if (-not $rulesRead -or $ruleFailures -gt 0) {
         $detail = Get-Message -Id 'c16.notComplete.rules'
-        if (-not $transportRead) { $detail = Get-Message -Id 'c16.notComplete.rulesTransport' }
+        if (-not $transportWhole) { $detail = Get-Message -Id 'c16.notComplete.rulesTransport' }
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail $detail -ToConfirm $closing
     }
-    if (-not $transportRead) {
+    if (-not $transportWhole) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail (Get-Message -Id 'c16.notComplete.transport') -ToConfirm $closing
     }
-    if ($mailboxes.Count -eq 0) {
+    if ($notSaid -gt 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail (Get-Message -Id 'c16.notComplete.notSaid' -Value $notSaid) -ToConfirm $closing
+    }
+    if (@($mailboxes | Where-Object { (Get-SystemMailboxKind $_) -eq '' }).Count -eq 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Detail (Get-Message -Id 'c.noMailbox') -ToConfirm $closing
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Pass' -Evidence $evidence -Detail (Get-Message -Id 'c16.pass') -ToConfirm $closing
+    # Nothing was found, but hidden inbox rules were not read, so this is never a pass.
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Detail (Get-Message -Id 'c16.manual.none') -ToConfirm $closing
 }
 
 function Get-SystemMailboxKind {
@@ -721,7 +853,7 @@ function Test-CheckC17 {
 
     $notAudited = @()
     $notSaid = @()
-    $mailboxes = @()
+    $own = @()
     $systemNotAudited = @()
     $mailboxSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoMailboxes'
     if (Test-SectionOk $mailboxSection) {
@@ -772,7 +904,7 @@ function Test-CheckC17 {
     if (-not $bypassRead) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.bypass')
     }
-    if ($mailboxes.Count -eq 0) {
+    if ($own.Count -eq 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c.noMailbox')
     }
     if ($notSaid.Count -gt 0) {
