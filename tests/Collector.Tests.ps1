@@ -202,7 +202,8 @@ Describe 'Reading a tenant through stand-ins' {
     It 'evaluates the data it read' {
         $status = @{}
         foreach ($result in @($resultDocument.results)) { $status[$result.Id] = $result.Status }
-        $status['A1'] | Should -Be 'Pass'
+        # The role is held through a group, and the licence has no eligible assignments.
+        $status['A1'] | Should -Be 'Manual'
         $status['A3'] | Should -Be 'Warning'
         $status['A5'] | Should -Be 'Pass'
         $status['A6'] | Should -Be 'Pass'
