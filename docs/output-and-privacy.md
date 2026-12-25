@@ -32,7 +32,7 @@ What the snapshot keeps, and the reports show:
 - Applications: name, IDs, publisher, permissions, and the sign-in name of a user who gave a permission for themselves. For a secret or a certificate, only its name, kind and end date.
 - Mailboxes: address, display name, alias, Exchange IDs, kind, forwarding and the auditing setting. Inbox rules and transport rules that forward mail, with their targets.
 - Mail contacts, mail users and groups: display name, Exchange IDs, address, kind and, for a contact, the outside address that its mail goes to.
-- The mail protection settings, and the DNS records of the tenant's domains.
+- The mail protection settings, and the DNS records of the tenant's domains. For a domain without a DMARC record of its own, also the DMARC records of the names above it.
 
 What the snapshot does not keep:
 
@@ -51,7 +51,7 @@ This is pattern matching. It cannot know every shape a secret may take. Read a s
 
 ### Files from versions 0.2.0 to 0.2.2
 
-**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the two reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. Version 0.2.3 takes it out of all four files. If you shared a file from an earlier version, see [how to look for a token](limitations.md#wrong-results-in-versions-020-to-022).
+**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the two reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. Version 0.2.3 takes it out of all four files. If you shared a file from an earlier version, see [how to look for a token](limitations.md#a-token-can-stay-in-a-saved-file).
 
 ### How names are shown
 

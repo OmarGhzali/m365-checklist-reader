@@ -34,7 +34,7 @@ If you have only a few hours, read in this order: `Invoke-GraphGetRequest.ps1`, 
 | 7. Older sign-in blocked | `Test-CheckA7`, same file | Client types, exclusions, security defaults |
 | 12. Users cannot approve applications | `Test-CheckB12` in `src/Private/Evaluate/GroupB.ps1` | An empty list that was not really returned, a policy of a kind we do not know |
 
-Checks 10 and 13 are not in the small part, but both gave a wrong `Pass` in 0.2.2. If you have time for one more, take 13.
+Ten checks could give a wrong or incomplete `Pass` in 0.2.2: see [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022). `tests/Pass.Tests.ps1` starts from a pass and adds one value at a time. A value that is missing there is the best thing you can find. If you have time for one check more, take 13 or 15.
 
 What each check needs before it can pass is in [Limitations](limitations.md#what-a-check-needs-before-it-can-pass). These five checks read Microsoft Graph only, so `-SkipExchange` leaves out the second sign-in.
 

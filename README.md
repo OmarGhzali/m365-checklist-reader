@@ -6,7 +6,9 @@ The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.3, not released yet. If you used an earlier version, read the [changelog](CHANGELOG.md) first: four checks could show a wrong `Pass`, and in 0.2.0 check 6 gave unsafe advice. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.3, not released yet. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+
+**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5, 13, 15 and 24 word for word, and do not rely on every `Pass`. A saved file can also keep a token that stands in a name. In 0.2.0 and 0.2.1, the next steps of checks 1, 7 and 10 leave out a safety step too. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -15,7 +17,7 @@ There are two ways to use it. Both do the same work and write the same files.
 
 ## Use the app
 
-The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
+The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains, and for a domain without a DMARC record the names above it. You can skip the DNS lookups in the options.
 
 The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
 
@@ -224,7 +226,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 | Check | Title | How it is checked | Data source | Related CIS reference |
 | --- | --- | --- | --- | --- |
-| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users, of whom at least 2 can sign in. | Graph: role assignments | CIS 1.1.3 |
+| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users, of whom at least 2 can sign in, and never when a group holds the role. | Graph: role assignments | CIS 1.1.3 |
 | A2 | Every other admin role is listed and cut to need. | Partly automated. Lists roles. Never passes. | Graph: role assignments | |
 | A3 | Standing access held by an IT provider or reseller is listed, and removed where unjustified. | Partly automated. Looks for signs of provider access. Never passes. | Graph: cross-tenant partners, role assignments | |
 | A4 | An emergency account is created and handed to the business. | Partly automated. Inferred only. Never passes. | Graph: role assignments, Conditional Access | CIS 1.1.2 |
@@ -236,10 +238,10 @@ These are the values in `results.json`. The reports and the app window show them
 | B10 | Unused applications are removed. | Partly automated. Warns about applications with no recent sign-in. | Graph: application sign-in activity (beta) | CIS 5.1.5 (related section) |
 | B11 | Permissions are cut to what each app uses. | Partly automated. Warns about broad permissions, for all users or for single users. Never passes. | Graph: application permissions, grants | CIS 5.1.5 (related section) |
 | B12 | User consent to new apps is restricted. | Automated | Graph: authorization policy | CIS 5.1.5 (related section) |
-| C13 | The domain lists which servers may send its mail (SPF). | Automated. A record that hands the decision to another domain is `Manual`. | DNS | |
-| C14 | Outgoing mail is signed (DKIM). | Automated. Passes only when both keys are in DNS and Exchange Online says that signing is on. | DNS, Exchange Online | |
-| C15 | Fake email in the business's name is rejected, switched on in stages (DMARC). | Automated. Passes only for `p=reject`. | DNS | |
-| C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Passes only when no forwarding is found. | Exchange Online | CIS 6.2.1 |
+| C13 | The domain lists which servers may send its mail (SPF). | Automated. A mistake in the record is a `Fail`. A record that hands the decision to another domain is `Manual`. | DNS | |
+| C14 | Outgoing mail is signed (DKIM). | Automated. Passes only when both keys are in DNS and usable, and Exchange Online says that signing is on. | DNS, Exchange Online | |
+| C15 | Fake email in the business's name is rejected, switched on in stages (DMARC). | Automated. Passes only for `p=reject`, for subdomains too. A subdomain without a record is judged by the main domain's. | DNS | |
+| C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Lists forwarding. Never passes, because hidden rules are not read. | Exchange Online | CIS 6.2.1 |
 | C17 | A record is kept of who opens each mailbox. | Automated | Exchange Online | CIS 6.1 |
 | C18 | Anti-phishing and link protection are reviewed. | Partly automated. Lists settings. Never passes. | Exchange Online | CIS 2.1 |
 | D19 | Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual | None | |
@@ -251,7 +253,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
 
-A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 6 and 10 could. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
+A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 1, 6, 10, 16 and 17 could. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
 
 ## Permissions
 

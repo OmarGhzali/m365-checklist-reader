@@ -160,6 +160,7 @@ Describe 'The documents link to each other' {
     It 'keeps the heading "<Heading>", because the release pages and the website link to it' -ForEach @(
         @{ Heading = '## Wrong advice and wrong results in versions 0.2.0 to 0.2.2'; Holds = 'Check 13|Check 5|Check 6|Check 24' }
         @{ Heading = '### Do not follow four next steps word for word'; Holds = 'Check 13|Check 5|Check 15|Check 24' }
+        @{ Heading = '### If you have already followed one of them'; Holds = 'checks 5, 6 and 7|check 13|check 24|checks 1 and 10|check 15' }
         @{ Heading = '### A `Pass` that can be wrong'; Holds = 'Check 5|Check 6|Check 10|Check 12|Check 13|Check 14|Check 15|Check 1 |Check 16|Checks 16 and 17|Check 9|Check 11' }
         @{ Heading = '### A token can stay in a saved file'; Holds = 'snapshot\.json' }
     ) {

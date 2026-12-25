@@ -4,16 +4,36 @@ All notable changes to this tool are listed here.
 
 ## 0.2.3 (Not released yet)
 
-**If you used 0.2.2 or earlier, read this first.** Four checks could show a wrong `Pass` in versions 0.2.0 to 0.2.2. We found this ourselves, with made-up data, while we made the code ready for an outside review. We do not know whether it has happened in a real tenant.
+**If you used 0.2.2 or earlier, read this first.** Four next steps were unsafe to follow word for word, and ten checks could show a `Pass` that is wrong or incomplete. We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. **Read the tenant again with this version.** An old `snapshot.json` opens, but it does not hold everything that this version reads. [What to look at in an old report](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one of its next steps.
 
-- **Check 6 (sign-in methods)** passed when passkeys were on for everyone, the authenticator app was not, and security defaults were on or were not read. Microsoft warns that switching methods off while they are on may lock you out of your tenant. It is now a `Warning`.
-- **Check 10 (unused applications)** passed when the read brought back no list of applications. It is now `NotAvailable`.
-- **Check 12 (users approving applications)** passed when the only consent policy was of a form that the tool does not know. It now warns and shows the policy.
-- **Check 13 (SPF)** passed a record that holds `?all` before its end, such as `v=spf1 include:example.net ?all -all`. A receiver stops at the first `all`, so that record blocks nothing. It is now a `Warning`.
+**Next steps that were unsafe:**
 
-Open your old `snapshot.json` with this version to see whether one of these changes for you. No new read is needed.
+- **Check 5 (multi-factor sign-in)** now says to test every administrator and the emergency account first, to have the authenticator app on for everyone before security defaults are switched on, and to try a policy in report-only mode.
+- **Check 13 (SPF)** now says to change the record that is there, and never to add a second one.
+- **Check 15 (DMARC)** now looks at the main domain when a subdomain has no record of its own. Before, it gave a `Fail` and could lead you to publish a weaker record.
+- **Check 24 (restore test)** now says to restore to a separate place, never over the live mailbox.
+- **Checks 1, 4, 6, 7, 12, 14 and 16** are clearer about what comes first. Check 16 says what to do when the forwarding is not wanted.
 
-**If you shared a `snapshot.json` or a `results.json`, look for a token in it.** The privacy page said that a token standing in a name, such as the name of an application, is taken out before anything is stored. In versions 0.2.0 to 0.2.2 that was not true of `snapshot.json`, nor of one part of `results.json`. It is now. The tool never stored a token of its own: this is about a token that someone typed into a name. [How to look, and what to do](docs/limitations.md#wrong-results-in-versions-020-to-022).
+**Results that change:**
+
+- **Check 1 (full admin rights)** is `Manual`, not `Pass`, when someone holds the role through a group. Accounts from outside that were changed to members count as guests. Not corrected: the tool still does not read who may make themselves a member of that group.
+- **Checks 5 and 7 (multi-factor sign-in, older methods)** no longer pass on a policy with a control, a condition or a value that the tool does not know, or that accepts terms of use or a custom control in place of a second step. They now accept a policy that leaves out the role of Microsoft's directory synchronisation, and count the people in an excluded group without the groups inside it.
+- **Check 6 (sign-in methods)** no longer passes when passkeys were on for everyone, the authenticator app was not, and security defaults were on or were not read. With security defaults on and the app on for everyone, a weaker method gives `Manual`: there is nothing to switch off. From 1 February 2027, text messages and voice calls give `Manual` too, because Microsoft ends its own codes and leaves the setting on for people who still have to register a passkey.
+- **Check 10 (unused applications)** is `NotAvailable` when the read brought back no list of applications.
+- **Check 12 (users approving applications)** warns when the only consent policy is of a form that the tool does not know, and shows it.
+- **Check 13 (SPF)** gives a `Fail` on a record with a mistake that makes receivers ignore all of it, such as `ipv4:`, or a part of it, such as `include=`. It warns on `?all` before the end, on more than 10 DNS lookups in the record itself, on very large ranges together, and on `exists:` with a fixed name. Not corrected: the tool does not open the records that this one includes.
+- **Check 14 (DKIM)** warns on a key in test mode and on a record with a mistake. Not corrected: a damaged or too short key can still pass.
+- **Check 15 (DMARC)** no longer passes on a record that does not start with `v=DMARC1`, that is in test mode, or that is weaker for subdomains or for names that do not exist.
+- **Check 16 (forwarding)** never passes now. The tool does not read hidden inbox rules, so it is `Manual` when nothing was found, and `NotAvailable` when Exchange Online did not say whether a mailbox forwards. Reading hidden rules is planned for 0.3.0.
+- **Check 17 (mailbox records)** no longer passes when no mailbox of the business came back. Not corrected: the tool does not read which actions are recorded.
+- **Checks 9 and 11 (applications)** say "Not read", not "None", for the application permissions of Microsoft's own applications. They are still not read.
+- **Check 18 (link protection)** says how many of its two settings were read.
+
+We found and fixed these. Others may remain. Nobody outside has reviewed the tool, and it has read one real tenant, with version 0.2.0. The cases that we know and left open are listed under [Known gaps](docs/limitations.md#known-gaps).
+
+**If you shared a `snapshot.json` or a `results.json`, look for a token in it.** The privacy page said that a token standing in a name, such as the name of an application, is taken out before anything is stored. In versions 0.2.0 to 0.2.2 that was not true of `snapshot.json`, nor of one part of `results.json`. It is now. The tool never stored a token of its own: this is about a token that someone typed into a name. [How to look, and what to do](docs/limitations.md#a-token-can-stay-in-a-saved-file).
+
+**Older versions of Microsoft's modules are no longer accepted.** The tool now asks for `Microsoft.Graph.Authentication` 2.37.0 and `ExchangeOnlineManagement` 3.10.1, or later. Microsoft says that Graph PowerShell 2.36.0 and older [cannot sign in through a browser](https://devblogs.microsoft.com/microsoft365dev/upcoming-security-change-to-microsoft-graph-powershell-interactive-sign-in/) from 23 February 2027, and that Exchange Online [needs 3.10.1](https://techcommunity.microsoft.com/blog/exchange/action-required-upgrade-exchangeonlinemanagement-powershell-module-to-version-3-/4561418) from 31 March 2027. The message gives the exact command. The versions to install are still 2.41.2 and 3.11.1.
 
 Also corrected:
 

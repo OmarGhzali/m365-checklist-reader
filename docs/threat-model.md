@@ -89,8 +89,8 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T5. A check passes when it should not
 
 - **How:** part of the data was not read, or was read in a way that flatters the tenant, and the check passes on what is left.
-- **Controls:** a check is written not to pass on data that was not read. In versions 0.2.0 to 0.2.2 that failed in checks 6 and 10, and checks 12 and 13 could pass on something that was read wrongly: see [Wrong results](limitations.md#wrong-results-in-versions-020-to-022). Otherwise a missing part gives `NotAvailable`, `Manual` or `Warning`, with the reason. Several checks never pass by themselves. The README, [Limitations](limitations.md) and each report say that a passing report does not mean that a tenant is secure.
-- **Left over:** the tool has been run against one live tenant. The checks were tested with made-up data and stand-ins. Expect faults. This is the largest open risk in this version, and the reason for the outside review.
+- **Controls:** a check is written not to pass on data that was not read. In versions 0.2.0 to 0.2.2 that failed in checks 1, 6, 10, 16 and 17, and checks 5, 12, 13, 14 and 15 could pass on something that was read wrongly: see [Wrong advice and wrong results](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022). A test now starts from a pass of each check, adds each value that Microsoft or the standard allows, and looks at the result. A missing part gives `NotAvailable`, `Manual` or `Warning`, with the reason. Several checks never pass by themselves. The README, [Limitations](limitations.md) and each report say that a passing report does not mean that a tenant is secure.
+- **Left over:** others may remain. The cases that we know are under [Known gaps](limitations.md#known-gaps). The tool has been run against one live tenant. The checks were tested with made-up data and stand-ins. Expect faults. This is the largest open risk in this version, and the reason for the outside review.
 
 ### T6. A snapshot or a settings file made by someone else
 
