@@ -30,7 +30,7 @@ $script:GraphHost = 'graph.microsoft.com'
 # The Ui folder holds the desktop window. It is loaded last and has its own rules in the read-only scan.
 foreach ($folder in @('Private', 'Public', 'Ui')) {
     $folderPath = Join-Path -Path $PSScriptRoot -ChildPath $folder
-    $files = Get-ChildItem -Path $folderPath -Filter '*.ps1' -Recurse | Sort-Object -Property FullName
+    $files = Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -Recurse | Sort-Object -Property FullName
     foreach ($file in $files) {
         . $file.FullName
     }

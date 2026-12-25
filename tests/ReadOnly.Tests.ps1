@@ -789,3 +789,23 @@ Describe 'The module manifest' {
         $found[0].Groups[1].Value | Should -BeExactly ([string]$manifest.ModuleVersion)
     }
 }
+
+Describe 'The module loads the scripts of its own folder and of no other' {
+    It 'loads from a folder with square brackets in its name, and nothing from a folder beside it' {
+        # A download is often saved in a folder such as 'tool[1]'. As a pattern, that
+        # name also means 'tool1'.
+        $place = Join-Path -Path $TestDrive -ChildPath 'brackets'
+        [void][System.IO.Directory]::CreateDirectory("$place\tool[1]")
+        Copy-Item -LiteralPath (Get-TestSourceFolder) -Destination "$place\copy" -Recurse
+        [System.IO.Directory]::Move("$place\copy", "$place\tool[1]\M365ChecklistReader")
+        [void][System.IO.Directory]::CreateDirectory("$place\tool1\M365ChecklistReader\Private")
+        [System.IO.File]::WriteAllText("$place\tool1\M365ChecklistReader\Private\Other.ps1", 'Write-Output "from the other folder"')
+        $program = (Get-Process -Id $PID).Path
+        $manifest = [System.Management.Automation.WildcardPattern]::Escape("$place\tool[1]\M365ChecklistReader\M365ChecklistReader.psd1")
+        $script = Join-Path -Path $place -ChildPath 'load.ps1'
+        [System.IO.File]::WriteAllText($script, "Import-Module -Name '$manifest'; 'commands: ' + @(Get-Command -Module M365ChecklistReader).Count")
+        $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script) -join "`n"
+        $said | Should -Match 'commands: 7'
+        $said | Should -Not -Match 'from the other folder'
+    }
+}
