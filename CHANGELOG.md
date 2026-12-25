@@ -2,27 +2,31 @@
 
 All notable changes to this tool are listed here.
 
-## Next version (Not released yet)
-
-Faults found while the code was made ready for an outside review. No outside person reported them.
-
-- **New: a [review guide](docs/review-guide.md)** for someone who checks the code, with the weak points that we know. The [threat model](docs/threat-model.md) now lists what the tool can reach and what a hostile value, module, ZIP or PC could do.
-- **The warning about a session that may do more than read names every such scope.** The tool looked for words such as `ReadWrite`, so it said nothing about `Directory.AccessAsUser.All`, `User.Invite.All` and others. It now names every scope that is not known to be for reading. It never used them.
-- **A token that stands in a name is taken out before `snapshot.json` is saved.** The documents said so, and it was true of the results and the reports only. If you hold a snapshot from an earlier version, read it before you share it.
-- **Text that a Microsoft module throws no longer reaches a report.** Some of its failures were taken for the tool's own words. The report now says that the read failed, and the text stays in the snapshot.
-- **The tool loads its scripts from its own folder only.** In a folder with square brackets in its name, such as `tool[1]`, it loaded nothing, or the scripts of a folder named `tool1` beside it.
-- **The short facts of check 10 in `results.json` are cleaned like the rest.** The name of an expired application stood there as it was read.
-- **Check 13 no longer passes an SPF record that holds `?all` before its end.** A receiver stops there. A range with an impossible size no longer ends the check in `Error`.
-- **Checks 10 and 12 no longer pass on something the tool does not know.** Check 12 passed when the only consent policy was of a form that the tool does not know. It now warns and shows it. Check 10 passed when the read brought back no applications at all. It is now `NotAvailable`.
-
 ## 0.2.3 (Not released yet)
 
+**If you used 0.2.2 or earlier, read this first.** Three checks could show `Pass` when they should not. We found this ourselves, with made-up data, while we made the code ready for an outside review. Nobody has reported a case.
+
+- **Check 13 (SPF)** passed a record that holds `?all` before its end, such as `v=spf1 include:example.net ?all -all`. A receiver stops at the first `all`, so that record blocks nothing. It is now a `Warning`.
+- **Check 12 (users approving applications)** passed when the only consent policy was of a form that the tool does not know. It now warns and shows the policy.
+- **Check 10 (unused applications)** passed when the read brought back no list of applications. It is now `NotAvailable`.
+
+Open your old `snapshot.json` with this version to see whether one of these changes for you. No new read is needed.
+
+**If you shared a `snapshot.json` or a `results.json`, look for a token in it.** The privacy page said that a token standing in a name, such as the name of an application, is taken out before anything is stored. For `snapshot.json` that was not true, and for one part of `results.json` neither. It is now. The tool never stored a token of its own: this is about a token that someone typed into a name. [How to look, and what to do](docs/output-and-privacy.md#files-from-version-022-or-earlier).
+
+Also corrected:
+
+- **The warning about a session that may do more than read names every such scope.** The tool looked for words such as `ReadWrite`, so it said nothing about `Directory.AccessAsUser.All`, `User.Invite.All` and others. It now names every scope that is not known to be for reading. It never used them.
+- **Text that a Microsoft module throws no longer reaches a report.** Some of its failures were taken for the tool's own words. The report now says that the read failed, and the text stays in the snapshot.
+- **The tool loads its scripts from its own folder only.** In a folder with square brackets in its name, such as `tool[1]`, it could load the scripts of a folder named `tool1` beside it. The app now says so and does not start from such a folder. On the command line, use a folder without square brackets.
+- **Check 13 does not end in `Error` on an address range with an impossible size.**
 - **Version 0.2.2 gave wrong advice in some messages.** When a module was too old, the command line said to type `Update-Module`. That takes the newest version, and in Windows PowerShell 5.1 the newest Microsoft Graph module breaks the sign-in to Exchange Online. Checks 16 to 18 are then not read. If you followed it, install the tested version beside the newer one: see [Method not found](docs/exchange-sign-in.md#if-the-message-says-method-not-found). Nothing has to be removed. The message now gives the command for the tested version, and says to read again in a new window. Three other messages said to update or install a module without naming a version. They now give the exact command too. A fourth said to keep the modules up to date. It now points to the versions in the README.
 - **Two more pairs of Microsoft's modules are named as failing** in Windows PowerShell 5.1: `Microsoft.Graph.Authentication` 2.36.1 and 2.38.0, each with `ExchangeOnlineManagement` 3.11.1. With 0.2.2 the app says that they were not tried, and goes on. Tested by loading, not by a live sign-in.
 - **The install commands name the PowerShell Gallery,** with `-Repository PSGallery`. Before this, a PC with a repository of its own could take the modules from there. The app and the documents also say what to do when PowerShell does not find the Gallery.
 - **"See an Example" works from a copy of the module alone.** The made-up tenant is now inside the module folder, with the licence. Before this, a copy without the rest of the download did not offer the example.
 - **The module's own description is complete,** so that it can be published in the PowerShell Gallery. It is not there yet.
 - **Steps to remove the approval of one person,** and of nobody else: [Remove the approval of one person](docs/remove-one-approval.md). For an administrator, to run by hand. The tool does not hold these commands. Not tried on a tenant yet.
+- **New: a [review guide](docs/review-guide.md)** for someone who checks the code, with the weak points that we know. The [threat model](docs/threat-model.md) now lists what the tool can reach and what a hostile value, module, ZIP or PC could do. The README names M365-Assess among the other tools.
 - **A test for new versions of Microsoft's two modules,** by hand and once a week. See [New versions of Microsoft's two modules](docs/module-versions.md). For people who work on the tool.
 
 ## 0.2.2 (24 December 2026)

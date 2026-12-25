@@ -107,7 +107,7 @@ Each was read in the code or tried by us. A finding that goes further than one o
 - `snapshot.json` is plain text. It loses the shapes of two kinds of token, and nothing else: it keeps invisible characters as they were read.
 - The scripts are not signed. The published SHA-256 covers the ZIP, not the folder after it is extracted. The module loads every script in three of its folders, so a file put there later runs too.
 - The launcher uses `-ExecutionPolicy Bypass` for its own run.
-- If the tool stands in a folder with square brackets in its name, and a folder beside it matches that name as a pattern, the app can start the copy in the other folder.
+- The app does not start from a folder with square brackets in its name. On the command line, Windows PowerShell 5.1 can still load the module of a folder beside it, when that folder matches the name as a pattern. That happens before our code runs.
 - The tool picks Microsoft's modules by name and version. It does not check who signed them.
 - The command line does not warn of an output folder in OneDrive or on a share. The app does.
 

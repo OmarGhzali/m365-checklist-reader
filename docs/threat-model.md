@@ -1,6 +1,6 @@
 # Threat model
 
-What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.3 and the faults corrected after it.
+What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.3.
 
 **No outside practitioner has reviewed this tool or this page yet.** That review is planned: see the [roadmap](../ROADMAP.md). Until then, read this as the maker's own account. The [review guide](review-guide.md) says where to start.
 
@@ -72,7 +72,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** a value read from the tenant, or an error message from a service, holds a secret.
 - **Controls:** the tool never asks for, selects or stores a token, password or application secret. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value, in all four files. The words that a service or a Microsoft module sends with a failure stay in the snapshot and are not shown in a report. Error text is cleaned further, by a list of names such as `password` and `access_token`.
-- **Left over:** this is pattern matching and cannot know every shape of a secret. A password in the name of an application stays. A snapshot from version 0.2.3 or earlier did not lose the two shapes. `Get-M365ChecklistSnapshot`, used by itself, returns what was read. Read a snapshot before sharing it. Accepted.
+- **Left over:** this is pattern matching and cannot know every shape of a secret. A password in the name of an application stays. A snapshot from version 0.2.2 or earlier did not lose the two shapes. `Get-M365ChecklistSnapshot`, used by itself, returns what was read. Read a snapshot before sharing it. Accepted.
 
 ### T3. The output reaches someone it should not
 

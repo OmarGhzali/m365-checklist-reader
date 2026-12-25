@@ -21,12 +21,23 @@ setlocal
 
 set "APPSCRIPT=%~dp0tools\Start-M365ChecklistReaderApp.ps1"
 set "CMDEXE=%SystemRoot%\System32\cmd.exe"
+rem Windows PowerShell reads a square bracket in a path as a pattern, and can then
+rem start the script of a folder beside this one. So nothing is started from there.
+if /i not "%APPSCRIPT%"=="%APPSCRIPT:[=%" goto brackets
 if not exist "%APPSCRIPT%" goto missing
 
 if /i "%~1"=="/minimised" goto minimised
 set "M365READER_SELF=%~f0"
 start "Microsoft 365 Checklist Reader console" /min "%CMDEXE%" /c ""%%M365READER_SELF%%" /minimised"
 exit /b 0
+
+:brackets
+echo The name of this folder, or of a folder above it, holds a square bracket.
+echo Windows PowerShell could then start files from another folder. Nothing was started.
+echo Rename the folder, or move it to one without square brackets, and start again.
+echo.
+pause
+exit /b 1
 
 :missing
 echo The file tools\Start-M365ChecklistReaderApp.ps1 was not found.

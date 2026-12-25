@@ -21,6 +21,13 @@ $root = Split-Path -Path $PSScriptRoot -Parent
 $manifest = Join-Path -Path $root -ChildPath 'src\M365ChecklistReader\M365ChecklistReader.psd1'
 
 try {
+    # PowerShell reads a square bracket in a path as a pattern, so the module of a
+    # folder beside this one could be loaded instead. Nothing is loaded then. The
+    # launcher makes the same check: with -File, Windows PowerShell 5.1 can take the
+    # script of the other folder before this line is reached.
+    if ($root -match '\[') {
+        throw "The name of the folder, or of a folder above it, holds a square bracket: $root`r`nWindows PowerShell can then load files from another folder. Nothing was loaded. Rename the folder, or move it to one without square brackets, and start again."
+    }
     Import-Module -Name $manifest -Force
     Show-M365ChecklistReader
 }

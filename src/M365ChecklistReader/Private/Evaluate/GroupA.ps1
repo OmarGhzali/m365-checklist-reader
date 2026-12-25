@@ -764,10 +764,12 @@ function Test-CheckA6 {
     }
     # A stronger method helps only the people it is on for.
     $reach = @()
+    $appReach = 'Part'
     foreach ($method in @($methods | Where-Object { @('MicrosoftAuthenticator', 'Fido2') -contains [string]$_.id -and [string]$_.state -eq 'enabled' })) {
         $name = [string]$method.id
         $one = Get-MethodReach -Method $method
         $reach += $one
+        if ($name -eq 'MicrosoftAuthenticator') { $appReach = $one }
         if ($one -eq 'NotRead') { $evidence += Get-Message -Id "a6.who.$name.notRead" }
         elseif ($one -eq 'Part' -and $method.allUsers) { $evidence += Get-Message -Id "a6.who.$name.except" -Value ([int]$method.excludedGroups) }
         elseif ($one -eq 'Part') { $evidence += Get-Message -Id "a6.who.$name.groups" -Value ([int]$method.includedGroups), ([int]$method.excludedGroups) }
@@ -853,6 +855,27 @@ function Test-CheckA6 {
         $status = 'Warning'
         $detail = Get-Message -Id 'a6.warning.groups'
         $nextStep = Get-Message -Id 'a6.next.groups'
+    }
+    elseif ($appReach -ne 'Everyone' -and (Get-SecurityDefaultsState -Snapshot $Snapshot).State -ne 'Off') {
+        # Passkeys alone are on for everyone. That is strong, but security defaults
+        # ask people for the app, and Microsoft warns against switching a method off
+        # while they are on. So it is a pass only when they were read and are off.
+        $defaults = Get-SecurityDefaultsState -Snapshot $Snapshot
+        $evidence += $defaults.Message
+        if ($appReach -eq 'NotRead') {
+            $status = 'NotAvailable'
+            $detail = Get-Message -Id 'a6.groupsNotRead'
+        }
+        elseif ($defaults.State -eq 'On') {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.passkeysDefaultsOn'
+            $nextStep = Get-Message -Id 'a6.next.defaultsOn'
+        }
+        else {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.passkeysDefaultsNotRead'
+            $nextStep = Get-Message -Id 'a6.next.defaultsNotRead'
+        }
     }
     else {
         $status = 'Pass'

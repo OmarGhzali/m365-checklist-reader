@@ -2222,3 +2222,54 @@ Describe 'Check 13 reads an SPF record from the left, as a receiver does' {
         (Get-TestResult -Snapshot $snapshot -Id 'C13').Status | Should -Not -Be 'Error'
     }
 }
+
+Describe 'Check 6 does not pass with passkeys alone while security defaults may be on' {
+    # Microsoft: "Don't disable methods for your organization if you're using security defaults."
+    # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+    BeforeAll {
+        function Get-PasskeyOnlySnapshot {
+            param([string]$Defaults, [string]$App = 'disabled')
+
+            $snapshot = Get-TestSnapshot
+            foreach ($method in $snapshot.sections.authenticationMethodsPolicy.data.methods) {
+                if ($method.id -eq 'MicrosoftAuthenticator') { $method.state = $App }
+            }
+            if ($Defaults -eq 'not read') {
+                $snapshot.sections.securityDefaults.status = 'Failed'
+                $snapshot.sections.securityDefaults.data = $null
+            }
+            else { $snapshot.sections.securityDefaults.data.isEnabled = ($Defaults -eq 'on') }
+            return $snapshot
+        }
+    }
+    It 'gives <Status> when the app is off and security defaults are <Defaults>' -ForEach @(
+        @{ Defaults = 'on'; Status = 'Warning'; Says = 'Security defaults are on, and Microsoft warns' }
+        @{ Defaults = 'not read'; Status = 'Warning'; Says = 'Whether security defaults are on was not read' }
+        @{ Defaults = 'off'; Status = 'Pass'; Says = 'Text-message codes are off' }
+    ) {
+        $result = @(Get-TestResult -Snapshot (Get-PasskeyOnlySnapshot -Defaults $Defaults) -Id 'A6')[0]
+        $result.Status | Should -BeExactly $Status
+        $result.Detail | Should -Match $Says
+        if ($Status -eq 'Warning') {
+            $result.Detail | Should -Match '^Passkeys are on for everyone, but the authenticator app is not\.'
+            $result.NextStep | Should -Match '^Do not switch any sign-in method off'
+            ($result.Evidence -join "`n") | Should -Match 'ecurity defaults'
+        }
+    }
+    It 'warns as well when the app is on for some groups only and security defaults are on' {
+        $snapshot = Get-PasskeyOnlySnapshot -Defaults 'on' -App 'enabled'
+        $app = @($snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq 'MicrosoftAuthenticator' })[0]
+        $app.allUsers = $false
+        $app.includedGroups = 1
+        @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Status | Should -BeExactly 'Warning'
+    }
+    It 'does not say for whom the app is on when that was not read' {
+        $snapshot = Get-PasskeyOnlySnapshot -Defaults 'on' -App 'enabled'
+        $app = @($snapshot.sections.authenticationMethodsPolicy.data.methods | Where-Object { $_.id -eq 'MicrosoftAuthenticator' })[0]
+        $app.allUsers = $null
+        @(Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'still passes when the app is on for everyone and security defaults are on' {
+        @(Get-TestResult -Snapshot (Get-PasskeyOnlySnapshot -Defaults 'on' -App 'enabled') -Id 'A6')[0].Status | Should -BeExactly 'Pass'
+    }
+}

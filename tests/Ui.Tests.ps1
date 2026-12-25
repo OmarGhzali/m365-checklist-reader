@@ -2297,6 +2297,39 @@ Describe 'App window: the launcher' {
         Test-Path -LiteralPath $marker | Should -BeTrue
         (Get-Content -LiteralPath $marker -Raw).Trim() | Should -Be (Join-Path -Path $folder -ChildPath 'tools')
     }
+    It 'does not start from a folder with square brackets in its name, and loads nothing from a folder beside it' {
+        # PowerShell reads such a name as a pattern: 'tool[1]' also means 'tool1'.
+        # With -File, Windows PowerShell 5.1 even starts the script of the other
+        # folder. So the launcher and the script each say what to do, and stop.
+        $place = Join-Path -Path $TestDrive -ChildPath 'launch'
+        foreach ($name in @('tool[1]', 'tool1')) {
+            [void][System.IO.Directory]::CreateDirectory("$place\$name\tools")
+            [void][System.IO.Directory]::CreateDirectory("$place\$name\src\M365ChecklistReader")
+            # A stand-in for the module. It opens no window.
+            [System.IO.File]::WriteAllText("$place\$name\src\M365ChecklistReader\M365ChecklistReader.psm1", "function Show-M365ChecklistReader { 'opened from $name' }")
+            [System.IO.File]::WriteAllText("$place\$name\src\M365ChecklistReader\M365ChecklistReader.psd1", "@{ ModuleVersion = '1.0'; RootModule = 'M365ChecklistReader.psm1'; FunctionsToExport = 'Show-M365ChecklistReader' }")
+            # The real script, without the message box, which would wait for a person.
+            $text = [System.IO.File]::ReadAllText($startScript)
+            $quiet = $text -replace '(?m)^\s*\[void\]\[System\.Windows\.MessageBox\]::Show\(.*\)\s*$', ''
+            $quiet | Should -Not -BeExactly $text
+            [System.IO.File]::WriteAllText("$place\$name\tools\Start-M365ChecklistReaderApp.ps1", $quiet)
+            Copy-Item -LiteralPath $launcher -Destination "$place\$name"
+        }
+        $program = (Get-Process -Id $PID).Path
+        $script = [System.Management.Automation.WildcardPattern]::Escape("$place\tool[1]\tools\Start-M365ChecklistReaderApp.ps1")
+        $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& '$script'; exit `$LASTEXITCODE") -join "`n"
+        $LASTEXITCODE | Should -Be 10
+        $said | Should -Match 'square bracket'
+        $said | Should -Not -Match 'opened from'
+        $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$place\tool1\tools\Start-M365ChecklistReaderApp.ps1") -join "`n"
+        $LASTEXITCODE | Should -Be 0
+        $said | Should -Match 'opened from tool1'
+        # The launcher stops before it starts anything. An empty line answers "pause".
+        $said = ('' | & (Join-Path -Path $env:SystemRoot -ChildPath 'System32\cmd.exe') /d /c "$place\tool[1]\Start-M365ChecklistReader.cmd") -join "`n"
+        $LASTEXITCODE | Should -Be 1
+        $said | Should -Match 'square bracket'
+        $said | Should -Match 'Nothing was started'
+    }
     It 'changes no setting of the computer or the user' {
         $launcherText | Should -Not -Match '(?i)Set-ExecutionPolicy|reg(\.exe)? add|setx|-Scope\s+(LocalMachine|CurrentUser)|runas|-Verb'
         $launcherText | Should -Not -Match '(?i)https?:|curl|bitsadmin|Invoke-WebRequest|Install-Module|Import-Module'

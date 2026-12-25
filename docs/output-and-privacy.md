@@ -49,6 +49,20 @@ The tool never asks for, reads or stores a token, password or application secret
 
 This is pattern matching. It cannot know every shape a secret may take. Read a snapshot before you share it.
 
+### Files from version 0.2.2 or earlier
+
+**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. If someone had typed a token into the name of an application, for example, it stood there as it was. Version 0.2.3 takes it out of all four files.
+
+If you shared one of these files, look for a token in it. Run this in the folder that holds them. It changes nothing and shows no content:
+
+```powershell
+Select-String -Path .\snapshot.json, .\results.json -Pattern 'eyJ[A-Za-z0-9_-]{10,}', 'Bearer\s+\S{20,}' -Quiet
+```
+
+If the answer is `True`, open the file and look at the place. If it is a real token or key, treat it as known to others: end it or replace it where it was made, take it out of the name, and ask for the shared file to be deleted. An empty answer or `False` means that neither shape was found. It does not mean that the file holds no secret of another kind.
+
+### How names are shown
+
 In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. `mailto:` at the start of a word becomes `mailto[:]`. A tilde is escaped, so that a name cannot strike text through. An email address is left as it is, and some viewers make a link of it that opens a new message to that same address.
 
 In the reports, in `results.json` and in the app window, characters that are not shown but change how text is shown are taken out of text from the tenant: the Unicode format characters, such as the marks that turn the direction of text round and the zero width space, and the control characters. With them a name could read as one thing and be another. So a name in the report can differ from the name in the tenant by such a character. `snapshot.json` keeps these characters, so that it holds each name as it was read.
