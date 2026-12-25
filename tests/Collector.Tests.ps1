@@ -61,6 +61,25 @@ Describe 'Reading a tenant through stand-ins' {
         $viaGroup[0].principalUpn | Should -Be 'ben@example.com'
         @($rows | Where-Object { $_.principalType -eq 'unknown' }) | Should -HaveCount 1
     }
+    It 'keeps the ID of a group that came back without a name: <Case>' -ForEach @(
+        @{ Case = 'with a member'; Member = 'user-1' }
+        @{ Case = 'with no member'; Member = '' }
+    ) {
+        $rows = @(& (Get-Module -Name M365ChecklistReader) {
+                param($Member)
+                function Get-GraphObject { param($Uri) $null = $Uri; [pscustomobject]@{ id = 'group-1'; displayName = $null } }
+                function Get-GraphCollection { param($Uri) $null = $Uri; if ($Member -ne '') { [pscustomobject]@{ id = $Member } } }
+                $user = [pscustomobject]@{ displayName = 'Ben'; userPrincipalName = 'ben@example.com'; userType = 'Member'; accountEnabled = $true; onPremisesSyncEnabled = $null }
+                $assignment = [pscustomobject]@{ principalId = 'group-1'; roleDefinitionId = 'role-1'; directoryScopeId = '/' }
+                Get-RoleAssignmentRow -Assignment $assignment -AssignmentType 'active' -RoleMap @{} -UserMap @{ 'user-1' = $user } -ServicePrincipalMap @{} -GroupCache @{}
+            } $Member)
+        $rows | Should -HaveCount 1
+        if ($Member -ne '') { $rows[0].viaGroup | Should -BeExactly 'group-1' }
+        else {
+            $rows[0].principalType | Should -BeExactly 'group'
+            $rows[0].principalDisplayName | Should -BeExactly 'group-1'
+        }
+    }
     It 'turns a missing licence into a reason, not a crash' {
         $snapshot.sections.roleAssignments.status | Should -Be 'Ok'
         $snapshot.sections.roleAssignments.data.eligibleRead | Should -Be $false

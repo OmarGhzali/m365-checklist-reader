@@ -550,17 +550,18 @@ function Test-CheckA1 {
         $status = 'NotAvailable'
         $detail = Get-Message -Id 'a1.notComplete.accounts' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
     }
-    elseif ($section.data.eligibleRead -ne $true -and @('Licence', 'NotRecorded') -notcontains [string](Get-EligibleProblem $section.data).Code) {
+    elseif ($section.data.eligibleRead -ne $true -and [string](Get-EligibleProblem $section.data).Code -ne 'Licence') {
         # Without the licence there are no eligible assignments. After any other
-        # failure there may be some, and they count towards the upper limit.
+        # failure, or when no reason was kept, there may be some, and they count
+        # towards the upper limit.
         $status = 'NotAvailable'
         $detail = Get-Message -Id 'a1.notComplete.eligible' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
     }
-    elseif (@($rows | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.viaGroup) }).Count -gt 0 -and ($section.data.eligibleRead -eq $true -or [string](Get-EligibleProblem $section.data).Code -ne 'Licence')) {
-        # People who may make themselves a member of that group are not read. It
-        # needs a permission that the tool does not ask for, and the same licence
-        # as eligible assignments, so without the licence there are none.
-        # https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-assign-member-owner
+    elseif (@($rows | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.viaGroup) }).Count -gt 0) {
+        # An owner of the group can add people to it, with any licence that allows
+        # such a group. With Microsoft Entra ID P2, people may also make themselves
+        # a member. The tool reads neither, so a group never gives a pass.
+        # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept
         $status = 'Manual'
         $detail = Get-Message -Id 'a1.manual.group' -Value $range
         $confirm = Get-Message -Id 'a1.manual.group.confirm'

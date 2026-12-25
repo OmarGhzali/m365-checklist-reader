@@ -8,7 +8,7 @@ All notable changes to this tool are listed here.
 
 **Next steps that were unsafe:**
 
-- **Check 5 (multi-factor sign-in)** now says to test every administrator and the emergency account first, to have the authenticator app on for everyone before security defaults are switched on, and to try a policy in report-only mode.
+- **Check 5 (multi-factor sign-in)** now says to test every administrator and the emergency account first, to have the authenticator app on for everyone before security defaults are switched on, to stay with Conditional Access if you already have policies there, and to try a policy in report-only mode.
 - **Check 13 (SPF)** now says to change the record that is there, and never to add a second one.
 - **Check 15 (DMARC)** now looks at the main domain when a subdomain has no record of its own. Before, it gave a `Fail` and could lead you to publish a weaker record.
 - **Check 24 (restore test)** now says to restore to a separate place, never over the live mailbox.
@@ -16,7 +16,7 @@ All notable changes to this tool are listed here.
 
 **Results that change:**
 
-- **Check 1 (full admin rights)** is `Manual`, not `Pass`, when someone holds the role through a group. Accounts from outside that were changed to members count as guests. Not corrected: the tool still does not read who may make themselves a member of that group.
+- **Check 1 (full admin rights)** is `Manual`, not `Pass`, when someone holds the role through a group. Accounts from outside that were changed to members count as guests. Not corrected: the tool still does not read who owns that group, or who may make themselves a member of it. It is also `NotAvailable`, not `Pass`, for an old snapshot that does not say why eligible assignments were not read.
 - **Checks 5 and 7 (multi-factor sign-in, older methods)** no longer pass on a policy with a control, a condition or a value that the tool does not know, or that accepts terms of use or a custom control in place of a second step. They now accept a policy that leaves out the role of Microsoft's directory synchronisation, and count the people in an excluded group without the groups inside it.
 - **Check 6 (sign-in methods)** no longer passes when passkeys were on for everyone, the authenticator app was not, and security defaults were on or were not read. With security defaults on and the app on for everyone, a weaker method gives `Manual`: there is nothing to switch off. From 1 February 2027, text messages and voice calls give `Manual` too, because Microsoft ends its own codes and leaves the setting on for people who still have to register a passkey.
 - **Check 10 (unused applications)** is `NotAvailable` when the read brought back no list of applications.

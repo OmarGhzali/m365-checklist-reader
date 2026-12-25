@@ -111,23 +111,41 @@ Describe 'From a pass: checks 5 and 7, a Conditional Access policy' {
 }
 
 Describe 'From a pass: check 1, who holds the role' {
-    # The tool does not read who may make themselves a member of a group. That needs a
-    # permission that it does not ask for.
+    # The tool does not read who owns a group, or who may make themselves a member of
+    # it. An owner can add people, and that needs no Microsoft Entra ID P2.
+    # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept
     It 'leaves it to a person when someone holds the role through a group' {
         $snapshot = Get-PassingSnapshot -Id 'A1'
         $snapshot.sections.roleAssignments.data.assignments[0].viaGroup = 'Admins'
         $result = (Get-TestResult -Snapshot $snapshot -Id 'A1')[0]
         $result.Status | Should -BeExactly 'Manual'
         $result.Detail | Should -Match 'through a group'
-        $result.Detail | Should -Match 'Eligible assignments'
+        $result.Detail | Should -Match '(?s)then Owners.*An owner can add people.*If the tenant has Microsoft Entra ID P2.*Eligible assignments'
     }
-    It 'still passes with a group when the tenant has no licence for eligible members' {
+    It 'leaves it to a person with a group too when the tenant has no licence for eligible members' {
         $snapshot = Get-PassingSnapshot -Id 'A1'
         $data = $snapshot.sections.roleAssignments.data
         $data.assignments[0].viaGroup = 'Admins'
         Set-TestField -Target $data -Name 'eligibleRead' -Value $false
         Set-TestField -Target $data -Name 'eligibleCode' -Value 'Licence'
-        (Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -BeExactly 'Pass'
+        (Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -BeExactly 'Manual'
+    }
+    It 'does not take a missing reason for the licence: with <Case>' -ForEach @(
+        @{ Case = 'no reason'; Reason = ''; Status = 'NotAvailable' }
+        @{ Case = 'the licence as the reason'; Reason = 'The licence does not include this data.'; Status = 'Pass' }
+    ) {
+        $snapshot = Get-PassingSnapshot -Id 'A1'
+        $data = $snapshot.sections.roleAssignments.data
+        Set-TestField -Target $data -Name 'eligibleRead' -Value $false
+        Set-TestField -Target $data -Name 'eligibleReason' -Value $Reason
+        Set-TestField -Target $data -Name 'eligibleCode' -Value ''
+        (Get-TestResult -Snapshot $snapshot -Id 'A1')[0].Status | Should -BeExactly $Status
+    }
+    It 'tells a business that has Conditional Access policies to stay with them, in <_>' -ForEach @('en', 'fr', 'ar') {
+        # https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+        $table = & (Get-Module -Name M365ChecklistReader) { param($code) Get-StringTable -Language $code } $_
+        $words = @{ en = 'If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults.'; fr = [string]::Concat('Si vous avez d', [char]0x00E9, 'j', [char]0x00E0, ' des strat', [char]0x00E9, 'gies'); ar = [string]::Join('', @([char[]]@(0x0625, 0x0630, 0x0627, 0x0020, 0x0643, 0x0627, 0x0646, 0x062A, 0x0020, 0x0644, 0x062F, 0x064A, 0x0643, 0x0645))) }
+        [string]$table['check.A5.next.Fail'] | Should -Match ([regex]::Escape($words[$_]))
     }
     It 'does not pass with <Case>' -ForEach @(
         @{ Case = 'a guest'; Name = 'userType'; Value = 'Guest' }

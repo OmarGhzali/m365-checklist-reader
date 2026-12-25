@@ -103,7 +103,6 @@ Each was read in the code or tried by us. A finding that goes further than one o
 
 - One live tenant, read with 0.2.0. No live read since, and no comparison of each result with Microsoft's own screens.
 - An unusual Conditional Access policy may be read wrongly. We treat a condition that we do not know as a gap.
-- If a snapshot does not say why eligible assignments were not read, check 1 takes the licence as the reason. A read by this version always records the reason.
 - Check 10 rests on a beta endpoint of Microsoft Graph.
 - Version 0.2.0 gave advice in check 6 that could lock an administrator out. It was corrected in 0.2.1. Look for other next steps that do harm when followed word for word.
 

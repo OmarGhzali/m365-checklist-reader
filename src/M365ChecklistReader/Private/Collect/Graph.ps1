@@ -43,7 +43,10 @@ function Get-RoleAssignmentRow {
             try {
                 $group = Get-GraphObject -Uri ('/v1.0/groups/{0}?$select=id,displayName' -f $principalId)
                 $members = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $principalId) | ForEach-Object { [string]$_.id })
-                $entry = [pscustomobject]@{ displayName = [string]$group.displayName; memberIds = $members }
+                # A group without a name keeps its ID, so that it is still seen as a group.
+                $name = [string]$group.displayName
+                if ([string]::IsNullOrWhiteSpace($name)) { $name = $principalId }
+                $entry = [pscustomobject]@{ displayName = $name; memberIds = $members }
             }
             catch {
                 Write-Verbose "Principal $principalId is not a user, an application or a readable group in this tenant."
