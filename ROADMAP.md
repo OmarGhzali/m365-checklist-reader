@@ -16,7 +16,7 @@ The dates are targets, set by one maintainer. A date that slips is changed here,
 | --- | --- | --- |
 | 31 March 2027 | **Outside review** | A security practitioner from outside Nexa Core Security reviews the code, the read-only scan and the [threat model](docs/threat-model.md). The [review guide](docs/review-guide.md) says what is asked. The findings are published here, with what was done about each. |
 | 31 March 2027 | **A second native reader** for the French and the Arabic text | Neither has been reviewed by a second native reader yet. |
-| 30 April 2027 | **0.3.0** | The fixes from the review and from the first reports of faults. Reading hidden inbox rules, for check 16. Tested with a screen reader, in a high-contrast theme, at 200% display scaling and in PowerShell 7. |
+| 30 April 2027 | **0.3.0** | The fixes from the review and from the first reports of faults. Not in it any more: reading hidden inbox rules, because the role we suggest may not read them. The report of check 16 tells a person how to look. Tested with a screen reader, in a high-contrast theme, at 200% display scaling and in PowerShell 7. |
 | 30 June 2027 | **Tried on a new tenant** | The first read of a tenant where nothing was approved before, so that [Step 3 of the README](README.md#step-3-before-the-first-read) rests on what we saw and not only on Microsoft's documentation. |
 
 ## Looked at later, with no date
