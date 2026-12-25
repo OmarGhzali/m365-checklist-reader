@@ -1,8 +1,6 @@
 # Microsoft 365 Checklist Reader
 
-Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`.
-
-The tool only reads. It never creates, changes or removes anything in a tenant.
+Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`. The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
