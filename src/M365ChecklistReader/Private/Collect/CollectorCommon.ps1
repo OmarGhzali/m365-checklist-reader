@@ -9,8 +9,13 @@ function Get-FailureInfo {
     if ($null -ne $ErrorRecord) {
         $message = [string]$ErrorRecord.Exception.Message
         # A message the tool threw itself, as plain text, is already a plain reason.
-        # So is a failure of the tool's own that carries a code.
-        $own = (($ErrorRecord.TargetObject -is [string] -and [string]$ErrorRecord.TargetObject -eq $message) -or (Get-ToolFailureCode -ErrorObject $ErrorRecord) -ne '')
+        # So is a failure of the tool's own that carries a code. Microsoft's modules
+        # throw plain text too, so the text counts as the tool's own only when it was
+        # thrown from a file of this module.
+        $from = ''
+        if ($null -ne $ErrorRecord.InvocationInfo) { $from = ([string]$ErrorRecord.InvocationInfo.ScriptName).ToLowerInvariant() }
+        $thrownHere = $from.StartsWith(([string]$script:ModuleRoot).TrimEnd('\').ToLowerInvariant() + '\')
+        $own = (($thrownHere -and $ErrorRecord.TargetObject -is [string] -and [string]$ErrorRecord.TargetObject -eq $message) -or (Get-ToolFailureCode -ErrorObject $ErrorRecord) -ne '')
         if ($null -ne $ErrorRecord.ErrorDetails -and -not [string]::IsNullOrWhiteSpace([string]$ErrorRecord.ErrorDetails.Message)) {
             $message = "$message $($ErrorRecord.ErrorDetails.Message)"
         }

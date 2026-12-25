@@ -8,6 +8,7 @@ Faults found while the code was made ready for an outside review. No outside per
 
 - **The warning about a session that may do more than read names every such scope.** The tool looked for words such as `ReadWrite`, so it said nothing about `Directory.AccessAsUser.All`, `User.Invite.All` and others. It now names every scope that is not known to be for reading. It never used them.
 - **A token that stands in a name is taken out before `snapshot.json` is saved.** The documents said so, and it was true of the results and the reports only. If you hold a snapshot from an earlier version, read it before you share it.
+- **Text that a Microsoft module throws no longer reaches a report.** Some of its failures were taken for the tool's own words. The report now says that the read failed, and the text stays in the snapshot.
 
 ## 0.2.3 (Not released yet)
 

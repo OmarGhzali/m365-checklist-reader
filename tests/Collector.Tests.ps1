@@ -1265,10 +1265,28 @@ Describe 'Collector: a failed read is told apart by a name or a code, not by Eng
         $section.code | Should -Be 'Dependent'
         $section.reason | Should -Be 'The module is needed.'
     }
-    It 'still keeps the plain words of a failure thrown as text' {
-        $section = & $module { Invoke-CollectorStep -ScriptBlock { throw 'Mailboxes could not be read, so inbox rules were not read.' } }
-        $section.code | Should -Be 'Dependent'
-        $section.reason | Should -Be 'Mailboxes could not be read, so inbox rules were not read.'
+    It 'still keeps the plain words of a failure that the tool threw as text' {
+        Install-CollectorStub -NoOrganizationConfig
+        try {
+            $sections = (Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue).sections
+        }
+        finally { Uninstall-CollectorStub }
+        $sections.exoOrganizationConfig.code | Should -Be 'Dependent'
+        $sections.exoOrganizationConfig.reason | Should -Be 'Exchange Online returned no organisation configuration.'
+    }
+    It 'does not take text that a Microsoft module threw for its own words' {
+        # This text is thrown from a test file, so it is not from a file of the tool.
+        $section = & $module { param($step) Invoke-CollectorStep -ScriptBlock $step } { throw 'The mailbox ann@example.com is in ring 7.' }
+        $section.code | Should -Be 'Failed'
+        $section.reason | Should -Be 'The read failed.'
+        $section.serviceMessage | Should -Be 'The mailbox ann@example.com is in ring 7.'
+        (& $module { param($s) Get-SectionProblem -Section $s } $section).Full | Should -Not -Match 'ring 7'
+    }
+    It 'does not put the address of a refused request into the reason' {
+        $section = & $module { Invoke-CollectorStep -ScriptBlock { Invoke-GraphGetRequest -Uri 'https://other.example/v1.0/users' } }
+        $section.status | Should -Be 'Unavailable'
+        $section.reason | Should -Match '^Refusing'
+        $section.reason | Should -Not -Match 'other\.example'
     }
 }
 
