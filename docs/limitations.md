@@ -73,7 +73,7 @@ If the answer is `True`, open the file and look at the place. If it is a real to
 
 ## What a check needs before it can pass
 
-A check does not pass on data that was not read. When part of what a check rests on is missing, the result is `NotAvailable`, `Manual` or `Warning`, and the evidence says which part.
+A check should not pass on data that was not read. In versions 0.2.0 to 0.2.2 two checks can: check 10 when no list of applications came back, and check 6 when the state of security defaults was not read. See [Wrong results in versions 0.2.0 to 0.2.2](#wrong-results-in-versions-020-to-022). In the other checks we know of no such case. When part of what a check rests on is missing, the result is `NotAvailable`, `Manual` or `Warning`, and the evidence says which part.
 
 A yes or no that Microsoft's service leaves out is not taken as no. The tool keeps it as not known. The rules below for such values were tested with stand-ins and changed copies of the example data. We do not know whether Microsoft's services ever leave these values out.
 

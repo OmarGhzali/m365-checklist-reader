@@ -251,7 +251,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
 
-A check does not pass on data that was not read. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
+A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 6 and 10 can. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
 
 ## Permissions
 
