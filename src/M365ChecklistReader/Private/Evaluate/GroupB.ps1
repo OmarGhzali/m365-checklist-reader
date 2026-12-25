@@ -103,7 +103,7 @@ function Test-CheckB10 {
     $evidence += Get-Message -Id 'b10.unused' -Value $script:UnusedAppDays, $unused.Count
     $summary = @($evidence) + (Get-Message -Id 'b10.dateNote')
     if ($null -ne $expiredLine) { $summary += $expiredLine }
-    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-MessageText -Message $_ }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
+    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $_) -KeepIsolate }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
     $signInDate = @{}
     foreach ($key in $signIn.LastSeen.Keys) { $signInDate[$key] = $signIn.LastSeen[$key] }
     foreach ($row in $unused) {
@@ -151,7 +151,7 @@ function Test-CheckB11 {
     foreach ($row in $forUser) {
         $evidence += Get-AppLineMessage -Row $row -BroadForUserOnly
     }
-    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-MessageText -Message $_ }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
+    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $_) -KeepIsolate }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
 
     $closing = Get-Message -Id 'b11.closing'
     if ($flagged.Count -gt 0) {

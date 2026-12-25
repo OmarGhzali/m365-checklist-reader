@@ -2169,3 +2169,17 @@ Describe 'Checks 13, 14, 15 and 18 lead with what was found' {
         (& $module { param($Message) ConvertTo-MessageText -Message $Message } $text) | Should -BeExactly 'SPF is missing, or allows any server, for: a.example, c.example.'
     }
 }
+
+Describe 'The short facts of checks 10 and 11 are cleaned like the evidence' {
+    It 'takes a token and a mark that is not shown out of Data.Summary of check 10' {
+        $token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXBhcnQ'
+        $snapshot = Get-TestSnapshot -Name 'poor-tenant'
+        foreach ($app in $snapshot.sections.applications.data) { $app.displayName = "$($app.displayName) $token" + [char]0x202E }
+        $result = Get-TestResult -Snapshot $snapshot -Id 'B10'
+        $text = @($result.Data.Summary) -join "`n"
+        $text | Should -Match 'expired'
+        $text | Should -Not -Match 'eyJ'
+        $text | Should -Not -Match ([string][char]0x202E)
+        $text | Should -Match '\[removed\]'
+    }
+}

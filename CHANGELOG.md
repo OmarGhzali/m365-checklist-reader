@@ -10,6 +10,7 @@ Faults found while the code was made ready for an outside review. No outside per
 - **A token that stands in a name is taken out before `snapshot.json` is saved.** The documents said so, and it was true of the results and the reports only. If you hold a snapshot from an earlier version, read it before you share it.
 - **Text that a Microsoft module throws no longer reaches a report.** Some of its failures were taken for the tool's own words. The report now says that the read failed, and the text stays in the snapshot.
 - **The tool loads its scripts from its own folder only.** In a folder with square brackets in its name, such as `tool[1]`, it loaded nothing, or the scripts of a folder named `tool1` beside it.
+- **The short facts of check 10 in `results.json` are cleaned like the rest.** The name of an expired application stood there as it was read.
 
 ## 0.2.3 (Not released yet)
 
