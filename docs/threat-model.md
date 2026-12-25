@@ -1,8 +1,8 @@
 # Threat model
 
-What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.3.
+What could go wrong with this tool, what the tool does about it, and what is left to the person who runs it. Written for version 0.2.3 and the faults corrected after it.
 
-**No outside practitioner has reviewed this tool or this page yet.** That review is planned: see the [roadmap](../ROADMAP.md). Until then, read this as the maker's own account.
+**No outside practitioner has reviewed this tool or this page yet.** That review is planned: see the [roadmap](../ROADMAP.md). Until then, read this as the maker's own account. The [review guide](review-guide.md) says where to start.
 
 To report a problem that this page misses, see [SECURITY.md](../SECURITY.md).
 
@@ -31,6 +31,33 @@ To report a problem that this page misses, see [SECURITY.md](../SECURITY.md).
 
 The tool makes no other connection. It has no update check and sends no usage data. The script `tools/Test-ModulePair.ps1`, for maintainers, connects to the PowerShell Gallery when a person starts it.
 
+## What the tool can reach
+
+| What | How | Limit |
+| --- | --- | --- |
+| Microsoft Graph | `GET`, through Microsoft's module, on the host of the session | Four read scopes when the tool signs in. An open session keeps the scopes that it has |
+| Exchange Online | 11 `Get-` cmdlets, and one that says which sessions are open | The roles of the account. There are no scopes here |
+| DNS | TXT lookups of the verified domains, and of three names under each | The DNS server of the PC, or the one you name |
+| Files it writes | Up to four in the output folder, and two small ones under `%LOCALAPPDATA%` | It replaces a report or a snapshot only with `-Force` |
+| Files it reads | Its own folder, a snapshot that you choose, and its two small files | The rights of the person |
+| The PC | It runs as the person, and never asks for more rights | None. PowerShell does not put a script in a sandbox |
+
+The tool holds no token itself. But it runs in the same process as Microsoft's modules, which do. So any code that runs in that process can use the session. The scopes and roles of the account are the real limit, not our code.
+
+## If something is hostile
+
+A short way into the list below.
+
+| Hostile | Worst case | What stops it | What does not |
+| --- | --- | --- | --- |
+| **A value in the tenant**, such as the name of an application | It runs in the report, or misleads the reader | Cleaning, escaping, and a content policy that allows no script (T4) | A name that looks like another one in ordinary letters |
+| **Settings in the tenant**, made to look good | A wrong `Pass` | A part that is not known gives no pass (T5) | A combination that we did not think of |
+| **An answer from the service** | The token goes to another host through a next-page link | Only the Graph host of the session is asked (T1) | An answer that never ends. There is no limit on pages, so the person must cancel |
+| **A snapshot file** | The same as a value in the tenant | It is read as data, and cleaned like a tenant (T6) | The report is made up, like the file |
+| **A Microsoft module** that is not Microsoft's | Everything that the account may do, and everything that the person may do on the PC | Nothing in the tool, which only names the exact versions (T11) | The tool does not check the signature |
+| **A changed ZIP, or a file added to the folder** | The same | The SHA-256 of the ZIP and the signed tag, if you check them (T10) | Nothing checks the folder later |
+| **The PC** | The same, before the tool starts | Nothing (T11) | A module path or another program can change what runs |
+
 ## Threats
 
 Each threat has what the tool does, and what is left over. "Accepted" means that the tool does nothing more about it in this version, and says so here.
@@ -38,25 +65,25 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T1. The tool changes something in the tenant
 
 - **How:** a fault, or a later change to the code, adds a request that writes.
-- **Controls:** Microsoft Graph is called in one function with `GET` only. Exchange Online is read with `Get-` cmdlets only. The sign-in asks for four read scopes, and a test fails if a scope is not a read scope. A scan of the source fails when the code uses a command, type or method that is not on its lists. See [How read-only is kept](read-only.md).
-- **Left over:** the scan is a guard, not a proof. It reads the source as text, and it does not read Microsoft's modules. If the person was already signed in with scopes that allow changes, the tool uses that session, warns, and does not use those scopes; it cannot remove them. Use an account with read-only roles, such as Global Reader.
+- **Controls:** Microsoft Graph is called in one function with `GET` only. Exchange Online is read with `Get-` cmdlets only. A next-page link is followed only on the Graph host of the session. The sign-in asks for four read scopes, and a test fails if a scope is not a read scope. A scan of the source fails when the code uses a command, type or method that is not on its lists. See [How read-only is kept](read-only.md).
+- **Left over:** the scan is a guard, not a proof. It reads the source as text, and it does not read Microsoft's modules. What we know that it lets through is in the [review guide](review-guide.md#weak-points-that-we-know). If the person was already signed in with scopes that may allow more than reading, the tool uses that session, names those scopes in a warning, and does not use them; it cannot remove them. Use an account with read-only roles, such as Global Reader.
 
 ### T2. A token, password or secret ends up in the output
 
 - **How:** a value read from the tenant, or an error message from a service, holds a secret.
-- **Controls:** the tool never asks for, selects or stores a token, password or application secret. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value. Error text is cleaned further, by a list of names such as `password` and `access_token`.
-- **Left over:** this is pattern matching and cannot know every shape of a secret. Read a snapshot before sharing it. Accepted.
+- **Controls:** the tool never asks for, selects or stores a token, password or application secret. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value, in all four files. The words that a service or a Microsoft module sends with a failure stay in the snapshot and are not shown in a report. Error text is cleaned further, by a list of names such as `password` and `access_token`.
+- **Left over:** this is pattern matching and cannot know every shape of a secret. A password in the name of an application stays. A snapshot from version 0.2.3 or earlier did not lose the two shapes. `Get-M365ChecklistSnapshot`, used by itself, returns what was read. Read a snapshot before sharing it. Accepted.
 
 ### T3. The output reaches someone it should not
 
 - **How:** the output folder is in OneDrive or on a share, a report is sent by email, or output is committed to a repository or attached to an issue.
-- **Controls:** the output folder is on the PC unless the person chooses another, and the app warns of a folder in OneDrive or on a share. Each report says that it holds details of the tenant. `.gitignore` leaves out the usual output names. The issue templates and SECURITY.md ask for no tenant data. The snapshot drops what the checks do not need: the list of all users, who signed in from where, and each user's sign-in methods.
+- **Controls:** the output folder is on the PC unless the person chooses another, and the app warns of a folder in OneDrive or on a share. The command line gives no such warning. Each report says that it holds details of the tenant. `.gitignore` leaves out the usual output names. The issue templates and SECURITY.md ask for no tenant data. The snapshot drops what the checks do not need: the list of all users, who signed in from where, and each user's sign-in methods.
 - **Left over:** the files are plain text and are not encrypted. Anyone who can read the folder can read them. Where the files go after the run is the person's choice. Accepted.
 
 ### T4. Text from the tenant runs as code or misleads the reader
 
 - **How:** someone in the tenant gives an application, a rule or a mailbox a name that holds HTML, script, a link, or characters that change how text is shown.
-- **Controls:** the HTML report escapes all text from the tenant. It is one file with no scripts, and its content policy allows nothing but its own styles: no script, no picture, no connection and no form. The Markdown report writes addresses so that no viewer makes a link of them. Characters that are not shown but change the direction or the look of text are removed. The words `[Microsoft application]` are decided from the application ID, never from the name, and a name cannot put them there itself. The app window never opens text that was read from a tenant, and its markup can load nothing from an address.
+- **Controls:** the HTML report escapes all text from the tenant. It is one file with no scripts, and its content policy allows nothing but its own styles: no script, no picture, no connection and no form. The Markdown report writes addresses so that no viewer makes a link of them. Characters that are not shown but change the direction or the look of text are removed from the reports, `results.json` and the window. `snapshot.json` keeps them, so that it holds the name as it was read. The words `[Microsoft application]` are decided from the application ID, never from the name, and a name cannot put them there itself. The app window never opens text that was read from a tenant, and its markup can load nothing from an address.
 - **Left over:** a Markdown viewer may still make a link of a bare email address. A name can still be chosen to look like another name with ordinary letters. Accepted.
 
 ### T5. A check passes when it should not
@@ -75,13 +102,13 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** the two sign-ins end in different tenants, or an earlier session in the same PowerShell is for another tenant.
 - **Controls:** Exchange Online is read only when its session is for the same tenant as the Microsoft Graph session. If the tool cannot establish that, it reads nothing from Exchange Online and the report says so. The report names the tenant and the account that made the read.
-- **Left over:** none known.
+- **Left over:** when a Microsoft Graph session is open already and the person gave a domain name, the tool cannot compare the two. It warns, and reads the tenant of the session. With no tenant given, it reads the tenant of the open session. The refusal of another tenant's Exchange Online session was tested with stand-ins, never with two real tenants. Look at the name of the tenant at the top of the report.
 
 ### T8. The session outlives the run
 
 - **How:** the tool leaves the person signed in, and something else in the same PowerShell uses the session.
-- **Controls:** the Microsoft Graph sign-in is kept inside the PowerShell process. After a read, and when a read is cancelled, the tool signs out of the sessions that it opened itself. It does not end a session that was there before it.
-- **Left over:** the token caches belong to Microsoft's modules and to Windows, and the tool does not manage them. A session that the person opened before the run stays open. Accepted.
+- **Controls:** the Microsoft Graph sign-in is kept inside the PowerShell process. After a read, and when a read is cancelled, the app signs out of the sessions that the tool opened itself. The command line does so only with `-SignOut`. It does not end a session that was there before it.
+- **Left over:** the token caches belong to Microsoft's modules and to Windows, and the tool does not manage them. A session that the person opened before the run stays open. So does one that the command line opened without `-SignOut`, until that PowerShell window is closed. Accepted.
 
 ### T9. DNS answers that are false
 
@@ -93,7 +120,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** someone gives the person a ZIP that is not the published one, or the download is changed on the way.
 - **Controls:** a release has a signed tag, and the ZIP of a release has a published SHA-256. The launcher starts PowerShell by its full path, never asks for an administrator password, and does not change the script setting of the PC. The module manifest loads one module file and nothing else, and the source folder may hold only scripts, data files and the window markup.
-- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. Accepted for 0.2.3.
+- **Left over:** the scripts are not signed with a code-signing certificate in this version, so Windows shows its warning for a file from the internet, and cannot tell a changed copy from the real one. Check the SHA-256 before the first run. It covers the ZIP, not the folder after it is extracted. The module loads every script in its folders `Private`, `Public` and `Ui`, so a script that someone puts there later runs with the rest. Keep the tool in a folder where only you can write. The launcher uses `-ExecutionPolicy Bypass` for its own run, so the usual script setting of the PC does not stop a changed copy. If the folder has square brackets in its name, a copy in a folder beside it that matches the name as a pattern can be started in its place. Accepted for now.
 
 ### T11. Microsoft's modules, or the PC, are compromised
 

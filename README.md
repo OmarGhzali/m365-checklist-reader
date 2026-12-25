@@ -271,7 +271,7 @@ For Exchange Online, the tool uses whatever the signed-in account may do. It cal
 Two things to know about sign-in:
 
 - The first time these scopes are used in a tenant, an administrator must approve them. [Step 3](#step-3-before-the-first-read) says who can, and how. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. Remove it afterwards if you do not want to keep it.
-- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
+- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that may allow more than reading, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
 
 Some data also depends on the licence of the tenant. See [Licences](docs/limitations.md#licences).
 
@@ -308,7 +308,7 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 - [Limitations](docs/limitations.md): every known limit, what a check needs before it can pass, licences, and the relation to CIS.
 - [If the sign-in to Exchange Online does not finish](docs/exchange-sign-in.md).
 - [Architecture](docs/architecture.md): the four stages of a run, the snapshot, the folders and the tests.
-- [Threat model](docs/threat-model.md): what could go wrong with the tool, what it does about it, and what is left to you.
+- [Threat model](docs/threat-model.md): what could go wrong with the tool, what it does about it, and what is left to you. The [review guide](docs/review-guide.md) is for someone who checks the code.
 - [Roadmap](ROADMAP.md): what is planned, with dates, and what is not planned.
 - [Development notes](docs/development-notes.md): how the tool got to this version.
 

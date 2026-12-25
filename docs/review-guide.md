@@ -1,0 +1,130 @@
+# Review guide
+
+For a security practitioner from outside who reads this tool. It says what to look at first, how to run the tests, and where we think the tool is weak.
+
+**No outside practitioner has reviewed this tool yet.** The tool has read one live tenant, and that was with version 0.2.0. The list of weak points on this page is our own. Please doubt that it is complete.
+
+Name the commit you read in your findings. The public code is on the [releases page](https://github.com/OmarGhzali/m365-checklist-reader/releases). Paths on this page start at the top of the repository, and `src/` stands for `src/M365ChecklistReader/`.
+
+## The small part
+
+Two questions. If that is too much, take the first one only.
+
+**1. Is the tool truly read-only?** Can any path through the code change something in the tenant, or send what was read anywhere but the output folder?
+
+| Read | Why |
+| --- | --- |
+| `docs/read-only.md` | What we claim |
+| `src/Private/Collect/Invoke-GraphGetRequest.ps1` | The one call to Microsoft Graph, and the rule for which addresses it accepts |
+| `src/Private/Collect/Connect.ps1` | The two sign-ins, the reuse of an open session, the check that both are for one tenant |
+| `src/Private/Collect/Graph.ps1` | Every Graph address that is read |
+| `src/Private/Collect/Exchange.ps1`, `Dns.ps1`, `Invoke-SessionSignOut.ps1` | The other reads, and signing out |
+| `src/Data/GraphScopes.psd1` | The four scopes |
+| `tests/ReadOnlyScan.ps1` | The scan. It is a guard for reviewers, not a proof |
+
+**2. Do checks 1, 5, 6, 7 and 12 reach the right result?** The worst answer is a `Pass` that is wrong.
+
+| Check | Where | Look hardest at |
+| --- | --- | --- |
+| 1. Number of Global Administrators | `Test-CheckA1` in `src/Private/Evaluate/GroupA.ps1` | Groups, eligible assignments, blocked and guest accounts |
+| 5. Multi-factor sign-in for everyone | `Test-CheckA5`, same file | Exclusions, locations, `OR` between controls, report-only policies, authentication strengths |
+| 6. Stronger methods | `Test-CheckA6`, same file | Methods that are on for some groups only, the move from the older settings |
+| 7. Older sign-in blocked | `Test-CheckA7`, same file | Client types, exclusions, security defaults |
+| 12. Users cannot approve applications | `Test-CheckB12` in `src/Private/Evaluate/GroupB.ps1` | An empty list that was not really returned, a policy of a kind we do not know |
+
+What each check needs before it can pass is in [Limitations](limitations.md#what-a-check-needs-before-it-can-pass). These five checks read Microsoft Graph only, so `-SkipExchange` leaves out the second sign-in.
+
+## The full part
+
+The small part, and:
+
+- **Text from the tenant:** `ConvertTo-SafeText` and `ConvertTo-SafeMessage` in `src/Private/Common.ps1`, then `src/Private/Report/ReportText.ps1`, `ReportHtml.ps1` and `ReportMarkdown.ps1`. Can a name in the tenant run, make a link, break a table or pass for the tool's own words?
+- **Files:** `src/Private/Save-TextFile.ps1`, `src/Public/Invoke-M365ChecklistReader.ps1`, and in `src/Ui` the files `UiMemory.ps1`, `UiSettings.ps1` and `Open-UiLocalPath.ps1`.
+- **The app window:** `src/Ui/UiRun.ps1`, which runs a read in a second runspace, and the launcher: `Start-M365ChecklistReader.cmd` and `tools/Start-M365ChecklistReaderApp.ps1`.
+- **The other checks:** `GroupA.ps1` to `GroupC.ps1` and `Applications.ps1`. Checks 13 to 18 read mail and DNS.
+- **The release:** `tools/New-ReleasePackage.ps1`, `.github/workflows` and [Check your download](check-your-download.md).
+- **The [threat model](threat-model.md):** what is missing, and what is accepted there that should not be.
+
+Not asked for: a test of Microsoft's modules or services, and a view on whether the 24 checks are the right ones. Say it if you have one.
+
+## Run the tests
+
+You need Windows, Pester 5 and PSScriptAnalyzer. No test signs in, reads a tenant or loads Microsoft's real modules.
+
+```powershell
+Get-ChildItem -Recurse | Unblock-File
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Invoke-LocalCheck.ps1 -Strict
+```
+
+The last line must say `Result: passed.` The run takes several minutes, and opens the window code without showing the window. Use `pwsh.exe` for PowerShell 7. For one part only:
+
+```powershell
+Import-Module Pester -MinimumVersion 5.0 -MaximumVersion 5.99.99
+Invoke-Pester -Path .\tests\ReadOnly.Tests.ps1
+```
+
+**Without a sign-in you can already do most of it.** `tests/fixtures` holds two made-up tenants. Change a copy of one, and see what the checks say:
+
+```powershell
+Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
+$snapshot = Get-Content .\tests\fixtures\good-tenant.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$snapshot.sections.conditionalAccess.data.policies[0].state = 'disabled'
+Test-M365Checklist -Snapshot $snapshot | Format-Table Number, Status, Title
+```
+
+To try the scan, add a line that should be refused to a file in `src/Private/Collect` and run `ReadOnly.Tests.ps1`. A line that does harm and is not refused is a finding.
+
+**With a sign-in,** use a test tenant of your own, never one that belongs to someone else. The first read needs an administrator to approve four read permissions. The [page for the administrator](for-the-administrator.md) says what that leaves in the tenant.
+
+## Weak points that we know
+
+Each was read in the code or tried by us. A finding that goes further than one of these is welcome.
+
+**The scan**
+
+- It reads the source as text. In `Invoke-CollectorStep.ps1`, `Test-M365Checklist.ps1` and the `.psm1` file a command held in a variable may run, so a command name put together from pieces passes there.
+- It does not look at `$PSDefaultParameterValues`, which can add an argument to a listed command.
+- It does not limit the arguments of most Exchange Online cmdlets, or which Graph address is asked for with `GET`.
+- It refuses a path on another computer only when the path is written out in one piece.
+- It covers `src` and the script that opens the app. It does not cover the other scripts in `tools` or the tests.
+
+**Sessions**
+
+- A session that is open already is used as it is. The tool warns when it may do more than read, and cannot take that away.
+- With an open session and a tenant given by its domain name, the tool cannot compare the two. It warns, and goes on.
+- The command line signs out only with `-SignOut`. The app always does so, for sessions that it opened.
+- An Exchange Online session for another tenant is refused. That was tested with stand-ins, not with two real tenants.
+
+**Results**
+
+- One live tenant, read with 0.2.0. No live read since, and no comparison of each result with Microsoft's own screens.
+- An unusual Conditional Access policy may be read wrongly. We treat a condition that we do not know as a gap.
+- If a snapshot does not say why eligible assignments were not read, check 1 takes the licence as the reason. A read by this version always records the reason.
+- Check 10 rests on a beta endpoint of Microsoft Graph.
+
+**Files and the PC**
+
+- `snapshot.json` is plain text. It loses the shapes of two kinds of token, and nothing else: it keeps invisible characters as they were read.
+- The scripts are not signed. The published SHA-256 covers the ZIP, not the folder after it is extracted. The module loads every script in three of its folders, so a file put there later runs too.
+- The launcher uses `-ExecutionPolicy Bypass` for its own run.
+- If the tool stands in a folder with square brackets in its name, and a folder beside it matches that name as a pattern, the app can start the copy in the other folder.
+- The tool picks Microsoft's modules by name and version. It does not check who signed them.
+- The command line does not warn of an output folder in OneDrive or on a share. The app does.
+
+**The process**
+
+- One maintainer. No second person outside the company reads a change before it is published.
+- The scan, the tests and the threat model come from the same maker as the code. That is why we ask you.
+
+## Faults that we found while we wrote this page
+
+Seven, all corrected in the same version as this page. The [changelog](../CHANGELOG.md) describes them. Two may help you choose where to dig: a warning that went by a list of bad names and missed some, and a `Pass` on an SPF record that a receiver reads differently. After that we took out or changed each field of the two made-up snapshots in turn, and looked for a check that turned to `Pass`. Checks 10 and 12 did.
+
+## Tell us what you found
+
+- **A security problem:** privately first, as [SECURITY.md](../SECURITY.md) says. That includes a wrong `Pass`.
+- **Anything else:** in the form that suits you. For each finding, the file and line, what you did, what happened and how bad you think it is.
+- **Leave tenant data out,** your own test tenant's included. Change a fixture to show the fault.
+- We publish your findings in your words, with what was done about each beside them. Your name appears only if you agree in writing.
+
+[Back to the README](../README.md)

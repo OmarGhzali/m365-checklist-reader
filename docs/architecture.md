@@ -30,6 +30,20 @@ This split has three uses.
 - A check cannot make a request of its own, so every request is in one folder.
 - A snapshot from an earlier read can be opened again and evaluated with the current checks.
 
+## When a read fails
+
+Each part of the snapshot is a section with a status: `Ok`, `Unavailable` or `Skipped`. A section that is not `Ok` has a reason in the tool's own words and a short code. The words that the service sent are kept apart from them, and no check or report uses those. The check then says `NotAvailable`, `Manual` or `Warning`. A fault in a check itself gives `Error` for that check, and the others go on.
+
+## Where text is cleaned
+
+| Moment | What is done |
+| --- | --- |
+| Before `snapshot.json` is saved | Two shapes of token are taken out |
+| When a check makes a result | The same, and characters that are not shown |
+| When a report is written | The same again, then the text is escaped for HTML or Markdown |
+
+A report cleans again because a snapshot may come from someone else. Where trust ends, and what is left over, is in the [threat model](threat-model.md).
+
 ## Data files
 
 `Examples/poor-tenant.json` is the made-up tenant that "See an Example" opens. It is the same file as the one in `tests/fixtures`, so that the module folder is complete on its own.

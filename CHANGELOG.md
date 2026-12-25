@@ -6,6 +6,7 @@ All notable changes to this tool are listed here.
 
 Faults found while the code was made ready for an outside review. No outside person reported them.
 
+- **New: a [review guide](docs/review-guide.md)** for someone who checks the code, with the weak points that we know. The [threat model](docs/threat-model.md) now lists what the tool can reach and what a hostile value, module, ZIP or PC could do.
 - **The warning about a session that may do more than read names every such scope.** The tool looked for words such as `ReadWrite`, so it said nothing about `Directory.AccessAsUser.All`, `User.Invite.All` and others. It now names every scope that is not known to be for reading. It never used them.
 - **A token that stands in a name is taken out before `snapshot.json` is saved.** The documents said so, and it was true of the results and the reports only. If you hold a snapshot from an earlier version, read it before you share it.
 - **Text that a Microsoft module throws no longer reaches a report.** Some of its failures were taken for the tool's own words. The report now says that the read failed, and the text stays in the snapshot.

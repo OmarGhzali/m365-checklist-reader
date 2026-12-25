@@ -51,7 +51,7 @@ This is pattern matching. It cannot know every shape a secret may take. Read a s
 
 In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. `mailto:` at the start of a word becomes `mailto[:]`. A tilde is escaped, so that a name cannot strike text through. An email address is left as it is, and some viewers make a link of it that opens a new message to that same address.
 
-In all output, characters that are not shown but change how text is shown are taken out of text from the tenant: the Unicode format characters, such as the marks that turn the direction of text round and the zero width space, and the control characters. With them a name could read as one thing and be another. So a name in the report can differ from the name in the tenant by such a character.
+In the reports, in `results.json` and in the app window, characters that are not shown but change how text is shown are taken out of text from the tenant: the Unicode format characters, such as the marks that turn the direction of text round and the zero width space, and the control characters. With them a name could read as one thing and be another. So a name in the report can differ from the name in the tenant by such a character. `snapshot.json` keeps these characters, so that it holds each name as it was read.
 
 The words `[Microsoft application]` come before the name of an application and are the tool's own. The tool decides this from the application ID, never from the name. Square brackets in the name of an application are shown as round ones in that line, so a name cannot put those words there itself.
 
