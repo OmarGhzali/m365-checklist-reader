@@ -1491,7 +1491,7 @@ Describe 'What the audit found: a check must not pass on data that was not read'
             $policy = Get-TestMfaPolicy -Snapshot $snapshot
             $policy.conditions.users.excludeUsers = @(1..9 | Select-Object -First $Users | ForEach-Object { "22222222-2222-2222-2222-00000000000$_" })
             $policy.conditions.users.excludeGroups = @('99999999-0000-0000-0000-000000000001')
-            $snapshot.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = '99999999-0000-0000-0000-000000000001'; read = $true; memberIds = @(1..9 | Select-Object -First $Members | ForEach-Object { "33333333-3333-3333-3333-00000000000$_" }) })
+            $snapshot.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = '99999999-0000-0000-0000-000000000001'; read = $true; hidesMembers = $false; memberIds = @(1..9 | Select-Object -First $Members | ForEach-Object { "33333333-3333-3333-3333-00000000000$_" }) })
             (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -Be 'Pass'
         }
         It 'warns on check 5 when more than two accounts are left out by name' {
