@@ -2318,7 +2318,9 @@ Describe 'App window: the launcher' {
             Copy-Item -LiteralPath $launcher -Destination "$place\$name"
         }
         $program = (Get-Process -Id $PID).Path
-        $script = [System.Management.Automation.WildcardPattern]::Escape("$place\tool[1]\tools\Start-M365ChecklistReaderApp.ps1")
+        # Windows PowerShell 5.1 takes a path after & as a pattern. PowerShell 7 takes it as it is written.
+        $script = "$place\tool[1]\tools\Start-M365ChecklistReaderApp.ps1"
+        if ($PSVersionTable.PSVersion.Major -lt 6) { $script = [System.Management.Automation.WildcardPattern]::Escape($script) }
         $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& '$script'; exit `$LASTEXITCODE") -join "`n"
         $LASTEXITCODE | Should -Be 10
         $said | Should -Match 'square bracket'
