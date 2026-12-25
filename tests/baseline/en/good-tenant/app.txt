@@ -333,7 +333,7 @@ ToConfirm: Fix genuine senders before asking receivers to reject. DMARC does not
 
 AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Manual check.
 CisReference: CIS 6.2.1
-Detail: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Inbox rules can be hidden, and the tool does not read those, so this is not a pass. The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
+Detail: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Inbox rules can be hidden, and the tool does not read those, so this is not a pass. The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Microsoft documents that the command for inbox rules does not work with the Global Reader role. With that role, an empty answer does not show that there are no rules. To look, a person with the Exchange Administrator role can run this in Exchange Online PowerShell for each mailbox, with its own address: Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo. It only reads. A hidden rule is not by itself a sign of an attack: look at where it sends mail. Record a suspicious rule as evidence before removing it.
 Evidence: Mailboxes read: 4. || Forwarding to an address outside the business: 0. || Forwarding to a recipient the tool could not place: 0. || Forwarding inside the business: 0. || Outbound spam policy 'Default': automatic forwarding to outside addresses is blocked by this policy (mode Off).
 Finding: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Inbox rules can be hidden, and the tool does not read those, so this is not a pass.
 Group: C
@@ -351,7 +351,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
-ToConfirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
+ToConfirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Microsoft documents that the command for inbox rules does not work with the Global Reader role. With that role, an empty answer does not show that there are no rules. To look, a person with the Exchange Administrator role can run this in Exchange Online PowerShell for each mailbox, with its own address: Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo. It only reads. A hidden rule is not by itself a sign of an attack: look at where it sends mail. Record a suspicious rule as evidence before removing it.
 
 AccessibleName: Check 17. A record is kept of who opens each mailbox. Status: Pass.
 CisReference: CIS 6.1

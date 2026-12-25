@@ -506,6 +506,7 @@ Describe 'What the read looks up above a domain, and whom it counts in an exclud
             [CmdletBinding()]
             param($Method, $Uri, $OutputType)
             if ($Uri -like '*conditionalAccess/policies*') { return [pscustomobject]@{ value = @($global:M365StubPolicy) } }
+            if ($Uri -like '*/groups/emergency`?*') { return [pscustomobject]@{ id = 'emergency'; visibility = $null } }
             if ($Uri -like '*/groups/emergency/transitiveMembers*') {
                 return [pscustomobject]@{ value = @(
                         [pscustomobject]@{ '@odata.type' = '#microsoft.graph.group'; id = 'inner' }
@@ -523,6 +524,52 @@ Describe 'What the read looks up above a domain, and whom it counts in an exclud
         $snapshot.sections.conditionalAccess.data = $data | ConvertTo-Json -Depth 30 | ConvertFrom-Json
         (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -BeExactly 'Pass'
         Remove-Variable -Name M365StubPolicy, M365StubOther -Scope Global
+    }
+}
+
+Describe 'A policy that leaves out a group with hidden members' {
+    # A Microsoft 365 group can hide its members. To list them Microsoft Graph asks
+    # for Member.Read.Hidden, which the tool does not ask for. Whether the answer is
+    # then an error or an empty list is not documented.
+    # https://learn.microsoft.com/en-us/graph/api/group-list-transitivemembers
+    BeforeAll { . (Join-Path -Path $PSScriptRoot -ChildPath 'CollectorStubs.ps1') }
+    BeforeEach { Install-CollectorStub }
+    AfterEach {
+        Uninstall-CollectorStub
+        Remove-Variable -Name PassTestPolicy, PassTestGroup, PassTestMembers, PassTestOther -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It 'gives checks 5 and 7 <Status> when the group <Case>' -ForEach @(
+        @{ Case = 'hides its members'; Status = 'Warning'; Group = [pscustomobject]@{ id = 'left-out'; visibility = 'HiddenMembership' } }
+        @{ Case = 'did not say whether it hides them'; Status = 'Warning'; Group = [pscustomobject]@{ id = 'left-out' } }
+        @{ Case = 'hides its members, although one was named'; Status = 'Warning'; Members = @('one'); Group = [pscustomobject]@{ id = 'left-out'; visibility = 'HiddenMembership' } }
+        @{ Case = 'did not say, although one was named'; Status = 'Warning'; Members = @('one'); Group = [pscustomobject]@{ id = 'left-out' } }
+        @{ Case = 'is private'; Status = 'Pass'; Group = [pscustomobject]@{ id = 'left-out'; visibility = 'Private' } }
+        @{ Case = 'has no visibility set'; Status = 'Pass'; Group = [pscustomobject]@{ id = 'left-out'; visibility = $null } }
+    ) {
+        $global:PassTestPolicy = @((Get-TestSnapshot).sections.conditionalAccess.data.policies)
+        foreach ($policy in $global:PassTestPolicy) { $policy.conditions.users.excludeUsers = @(); $policy.conditions.users.excludeGroups = @('left-out') }
+        $global:PassTestGroup = $Group
+        $global:PassTestMembers = @($Members | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = $_ } })
+        $global:PassTestOther = (Get-Command -Name Invoke-MgGraphRequest).ScriptBlock
+        function global:Invoke-MgGraphRequest {
+            [CmdletBinding()]
+            param($Method, $Uri, $OutputType)
+            if ($Uri -like '*conditionalAccess/policies*') { return [pscustomobject]@{ value = $global:PassTestPolicy } }
+            if ($Uri -like '*/groups/left-out`?*') { return $global:PassTestGroup }
+            if ($Uri -like '*/groups/left-out/transitiveMembers*') { return [pscustomobject]@{ value = $global:PassTestMembers } }
+            & $global:PassTestOther @PSBoundParameters
+        }
+        $data = (& (Get-Module -Name M365ChecklistReader) { Get-GraphSectionSet }).conditionalAccess.data
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.conditionalAccess.data = $data | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+        foreach ($id in @('A5', 'A7')) { (Get-TestResult -Snapshot $snapshot -Id $id)[0].Status | Should -BeExactly $Status -Because $id }
+    }
+    It 'gives checks 5 and 7 a Warning for an empty group in a snapshot that does not say' {
+        $snapshot = Get-TestSnapshot
+        foreach ($policy in $snapshot.sections.conditionalAccess.data.policies) { $policy.conditions.users.excludeUsers = @(); $policy.conditions.users.excludeGroups = @('left-out') }
+        $snapshot.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = 'left-out'; read = $true; memberIds = @() })
+        foreach ($id in @('A5', 'A7')) { (Get-TestResult -Snapshot $snapshot -Id $id)[0].Status | Should -BeExactly 'Warning' -Because $id }
     }
 }
 
@@ -650,6 +697,37 @@ Describe 'What the read keeps of a forwarding field that did not come back' {
         function global:Get-TransportRule { [pscustomobject]@{ Name = 'Rule'; State = 'Enabled'; RedirectMessageTo = $null; BlindCopyTo = $null; CopyTo = $null; AddToRecipients = $null } }
         $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
         (Get-TestResult -Snapshot $snapshot -Id 'C16')[0].Status | Should -BeExactly 'Manual'
+    }
+}
+
+Describe 'Check 16 with an account that may not read inbox rules' {
+    # Microsoft documents that Get-InboxRule does not work with the Global Reader
+    # role. It does not say whether the answer is an error or an empty list.
+    # https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule
+    BeforeAll { . (Join-Path -Path $PSScriptRoot -ChildPath 'CollectorStubs.ps1') }
+    BeforeEach { Install-CollectorStub }
+    AfterEach { Uninstall-CollectorStub }
+
+    It 'is <Status> when the answer is <Case>, and never says that there are no rules' -ForEach @(
+        @{ Case = 'a refusal'; Status = 'NotAvailable'; Answer = { throw 'Access was denied.' } }
+        @{ Case = 'that the command does not exist'; Status = 'NotAvailable'; Answer = { throw (New-Object -TypeName System.Management.Automation.CommandNotFoundException -ArgumentList 'The term is not recognized.') } }
+        @{ Case = 'empty, with no error'; Status = 'Manual'; Answer = { } }
+    ) {
+        $global:PassTestAnswer = $Answer
+        function global:Get-Mailbox { param($ResultSize) [pscustomobject]@{ PrimarySmtpAddress = 'ada@example.com'; Name = 'ada'; RecipientTypeDetails = 'UserMailbox'; ForwardingSmtpAddress = $null; ForwardingAddress = $null; AuditEnabled = $true } }
+        function global:Get-InboxRule { param($Mailbox) & $global:PassTestAnswer }
+        try {
+            $snapshot = Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue
+            $result = (Get-TestResult -Snapshot $snapshot -Id 'C16')[0]
+            $result.Status | Should -BeExactly $Status
+            $result.ToConfirm | Should -Match 'Global Reader'
+            $result.ToConfirm | Should -Match 'an empty answer does not show that there are no rules'
+        }
+        finally { Remove-Variable -Name PassTestAnswer -Scope Global -ErrorAction SilentlyContinue }
+    }
+    It 'says in the report how a person can look for hidden rules: <Language>' -ForEach @(@{ Language = 'en' }, @{ Language = 'fr' }, @{ Language = 'ar' }) {
+        $text = & (Get-Module -Name M365ChecklistReader) { param($l) Get-Text -Id 'c16.closing' -Language $l } $Language
+        $text.Contains('Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo') | Should -BeTrue
     }
 }
 

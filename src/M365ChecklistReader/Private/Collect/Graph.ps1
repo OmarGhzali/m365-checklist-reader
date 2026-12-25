@@ -243,7 +243,14 @@ function Get-GraphSectionSet {
             foreach ($groupId in $groupIds) {
                 $memberIds = @()
                 $read = $true
+                $hidden = $null
                 try {
+                    # A Microsoft 365 group can hide its members. Microsoft Graph lists
+                    # those only with a permission that the tool does not ask for, so
+                    # what comes back for such a group is not "its members".
+                    # https://learn.microsoft.com/en-us/graph/api/group-list-transitivemembers
+                    $group = Get-GraphObject -Uri ('/v1.0/groups/{0}?$select=id,visibility' -f $groupId)
+                    if (Test-HasProperty -InputObject $group -Name visibility) { $hidden = ([string]$group.visibility -eq 'HiddenMembership') }
                     # The answer holds the groups inside the group beside the people in
                     # them. Only a person can be left out of a policy, so a group, a
                     # device or an application is not counted. One of no known kind is.
@@ -253,7 +260,9 @@ function Get-GraphSectionSet {
                 catch {
                     $read = $false
                 }
-                [pscustomobject][ordered]@{ groupId = [string]$groupId; read = $read; memberIds = $memberIds }
+                # Hidden, or no answer to that question: the members count as not read.
+                if ($hidden -ne $false) { $read = $false }
+                [pscustomobject][ordered]@{ groupId = [string]$groupId; read = $read; hidesMembers = $hidden; memberIds = $memberIds }
             }
         )
         [pscustomobject][ordered]@{

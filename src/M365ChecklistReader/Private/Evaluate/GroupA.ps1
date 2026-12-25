@@ -355,7 +355,9 @@ function Get-PolicyExclusion {
     $unread = 0
     foreach ($groupId in @(Get-ItemList $users.excludeGroups)) {
         $entry = @(Get-ItemList $GroupMember | Where-Object { [string]$_.groupId -eq [string]$groupId }) | Select-Object -First 1
-        if ($null -eq $entry -or $entry.read -ne $true) {
+        # No members, and not known whether the group hides them, is not "nobody".
+        $notShown = ($null -ne $entry -and @(Get-ItemList $entry.memberIds).Count -eq 0 -and $entry.hidesMembers -ne $false)
+        if ($null -eq $entry -or $entry.read -ne $true -or $notShown) {
             $unread++
             continue
         }
