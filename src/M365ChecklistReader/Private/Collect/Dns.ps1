@@ -89,7 +89,9 @@ function Get-DnsSectionSet {
             $above = @(
                 if ([string]::IsNullOrWhiteSpace([string]$dmarc.error) -and @(Get-ValidDmarcRecord -Record $dmarc.records).Count -eq 0) {
                     $labels = @($name.Split('.'))
-                    for ($index = [math]::Max(1, $labels.Count - 7); $index -lt $labels.Count; $index++) {
+                    $first = $labels.Count - 7
+                    if ($first -lt 1) { $first = 1 }
+                    for ($index = $first; $index -lt $labels.Count; $index++) {
                         $parentName = $labels[$index..($labels.Count - 1)] -join '.'
                         $answer = Get-DnsTxtAnswer -Name "_dmarc.$parentName" -DnsServer $DnsServer
                         [pscustomobject][ordered]@{ name = $parentName; records = $answer.records; error = $answer.error }

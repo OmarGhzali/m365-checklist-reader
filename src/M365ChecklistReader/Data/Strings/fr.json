@@ -609,6 +609,7 @@
   "c13.none": "{0} : aucun enregistrement SPF.",
   "c13.many": "{0} : {1} enregistrements SPF. Les serveurs de réception traitent la présence de plusieurs enregistrements comme une erreur.",
   "c13.mistake": "{0} : l'enregistrement contient un élément que les serveurs de réception traitent comme une erreur ({1}), ils ne tiennent donc pas compte de l'enregistrement entier. Enregistrement : {2}",
+  "c13.equals": "{0} : un élément de l'enregistrement a un signe = à la place des deux-points ({1}). Les serveurs de réception ignorent cet élément : les serveurs qu'il désigne ne sont donc pas autorisés, et leurs messages peuvent être rejetés. Enregistrement : {2}",
   "c13.plusAll": "{0} : l'enregistrement se termine par +all, ce qui autorise n'importe quel serveur. Enregistrement : {1}",
   "c13.plusAllInside": "{0} : l'enregistrement contient +all avant sa fin, ce qui autorise n'importe quel serveur. Enregistrement : {1}",
   "c13.neutralInside": "{0} : l'enregistrement contient ?all avant sa fin. Les serveurs de réception s'arrêtent là, il ne leur dit donc pas de se méfier des autres serveurs. Enregistrement : {1}",

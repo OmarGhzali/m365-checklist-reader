@@ -157,6 +157,22 @@ Describe 'The documents link to each other' {
         }
         $checked | Should -BeGreaterThan 30
     }
+    It 'keeps the heading "<Heading>", because the release pages and the website link to it' -ForEach @(
+        @{ Heading = '## Wrong advice and wrong results in versions 0.2.0 to 0.2.2'; Holds = 'Check 13|Check 5|Check 6|Check 24' }
+        @{ Heading = '### Do not follow four next steps word for word'; Holds = 'Check 13|Check 5|Check 15|Check 24' }
+        @{ Heading = '### A `Pass` that can be wrong'; Holds = 'Check 5|Check 6|Check 10|Check 12|Check 13|Check 14|Check 15|Check 1 |Check 16|Checks 16 and 17|Check 9|Check 11' }
+        @{ Heading = '### A token can stay in a saved file'; Holds = 'snapshot\.json' }
+    ) {
+        $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
+        @($lines | Where-Object { $_ -ceq $Heading }) | Should -HaveCount 1
+        # What stands under it, down to the next heading of the same size or larger.
+        $level = $Heading.IndexOf(' ')
+        $under = @()
+        for ($index = [array]::IndexOf($lines, $Heading) + 1; $index -lt $lines.Count -and $lines[$index] -notmatch "^#{1,$level} "; $index++) { $under += $lines[$index] }
+        foreach ($name in $Holds.Split('|')) { ($under -join "`n") | Should -Match $name }
+        # Each fault says whether this version corrects it.
+        foreach ($point in @($under | Where-Object { $_ -match '^- \*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
+    }
     It 'keeps the long parts out of the README, in files of their own' {
         foreach ($name in @('command-line.md', 'output-and-privacy.md', 'read-only.md', 'limitations.md', 'exchange-sign-in.md', 'development-notes.md')) {
             $files | Should -Contain "docs/$name"

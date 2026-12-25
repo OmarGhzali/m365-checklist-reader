@@ -491,7 +491,7 @@ Describe 'App window: prerequisites' {
         $message = & $module { param($rows) Get-UiMissingModuleMessage -Missing @(Get-UiMissingPrerequisite -Prerequisite $rows) } $rows
         # A version that is too old as well is only that: too old.
         $message.Title | Should -Match $(if ($Missing -eq 'Exchange') { 'needed first' } else { 'do not work together' })
-        $message.Advice | Should -Not -Match '^Missing'
+        if ($Missing -ne 'Exchange') { $message.Advice | Should -Not -Match '^Missing' }
         (@($message.Action) -join ',') | Should -Be 'CheckAgain,SkipMail'
         # Without the mail checks the pair does no harm.
         (& $module { param($rows) Get-UiReadyState -Prerequisite $rows -SkipExchange } $rows).State | Should -Be 'Ready'

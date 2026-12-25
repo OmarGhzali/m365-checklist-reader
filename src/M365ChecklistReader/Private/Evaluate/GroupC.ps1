@@ -75,9 +75,6 @@ function Test-IsSpfTerm {
     # A name has a dot in it, or a macro, which starts with a per cent sign.
     $name = '(?=\S*(\.[^\s.,;]|%))[^\s,;]+'
     if ($Term -match '^(?i)(redirect|exp)=') { return ($Term -match "^(?i)(redirect|exp)=$name$") }
-    # The name of a real part with = in place of : is ignored too, so the senders that
-    # it was meant to allow are not allowed. That is a mistake, not a new name.
-    if ($Term -match '^(?i)[-+?~]?(include|exists|ptr|ip4|ip6|a|mx|all)=') { return $false }
     if ($Term -match '^[A-Za-z][A-Za-z0-9._-]*=') { return $true }
     if ($Term -match '^(?i)[-+?~]?all$') { return $true }
     if ($Term -match "^(?i)[-+?~]?(include|exists):$name$") { return $true }
@@ -95,8 +92,17 @@ function Test-IsSpfTerm {
             if (@($address.Split('.') | Where-Object { [int]$_ -gt 255 }).Count -gt 0) { return $false }
             return ($bits -eq '' -or [int]$bits -le 32)
         }
-        $parsed = $null
-        if (-not $address.Contains(':') -or -not [System.Net.IPAddress]::TryParse($address, [ref]$parsed)) { return $false }
+        # Eight groups, or fewer with one "::". The last two can stand as an IPv4 address.
+        if ($address -match '^(?<head>.*:)(?<tail>\d{1,3}(\.\d{1,3}){3})$') {
+            $head = [string]$Matches['head']
+            if (@(([string]$Matches['tail']).Split('.') | Where-Object { [int]$_ -gt 255 }).Count -gt 0) { return $false }
+            $address = $head + '0:0'
+        }
+        $sides = @($address -split '::')
+        if ($sides.Count -gt 2) { return $false }
+        foreach ($side in $sides) { if ($side -ne '' -and $side -notmatch '^[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*$') { return $false } }
+        $groups = @($address.Split(':') | Where-Object { $_ -ne '' }).Count
+        if (($sides.Count -eq 1 -and $groups -ne 8) -or $groups -gt $(if ($sides.Count -eq 2) { 7 } else { 8 })) { return $false }
         return ($bits -eq '' -or [int]$bits -le 128)
     }
     return $false
@@ -121,6 +127,9 @@ function Get-SpfDomainResult {
     # One part that is written wrongly makes the whole record an error.
     $terms = @($record -split '\s+' | Select-Object -Skip 1 | Where-Object { $_ -ne '' })
     $wrong = @($terms | Where-Object { -not (Test-IsSpfTerm -Term $_) })
+    # The name of a real part with = in place of : is no error. Receivers ignore it, so
+    # the senders that it was meant to allow are not allowed.
+    $ignored = @($terms | Where-Object { $_ -match '^(?i)(include|exists|ptr|ip4|ip6|a|mx|all)=' })
     foreach ($once in @('redirect', 'exp')) {
         $same = @($terms | Where-Object { $_ -match "^(?i)$once=" })
         if ($same.Count -gt 1) { $wrong += $same[1] }
@@ -128,6 +137,10 @@ function Get-SpfDomainResult {
     if ($wrong.Count -gt 0) {
         $list = ConvertTo-ListValue -Item @($wrong | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
         return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.mistake' -Value $name, $list, $shown))
+    }
+    if ($ignored.Count -gt 0) {
+        $list = ConvertTo-ListValue -Item @($ignored | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.equals' -Value $name, $list, $shown))
     }
     if ($record -match '(?i)\s\+?all\s*$') {
         return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c13.plusAll' -Value $name, $shown))
@@ -151,14 +164,15 @@ function Get-SpfDomainResult {
         $ranges = ConvertTo-ListValue -Item @($wide | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wide' -Value $name, $ranges, $shown))
     }
-    # Several ranges that are each small enough can cover as much together.
-    $room4 = [double]0
-    $room6 = [double]0
+    # Several ranges that are each small enough can cover as much together. IPv4 is
+    # counted in networks of the size /24, and IPv6 in networks of the size /40.
+    $room4 = 0
+    $room6 = 0
     foreach ($term in $terms) {
-        if ($term -match '^(?i)[+]?ip4:[^/]*/(?<bits>\d{1,3})$') { $room4 += [math]::Pow(2, 32 - [int]$Matches['bits']) }
-        elseif ($term -match '^(?i)[+]?ip6:[^/]*/(?<bits>\d{1,3})$') { $room6 += [math]::Pow(2, 128 - [int]$Matches['bits']) }
+        if ($term -match '^(?i)[+]?ip4:[^/]*/(?<bits>\d{1,3})$' -and [int]$Matches['bits'] -le 24) { $room4 += 1 -shl (24 - [int]$Matches['bits']) }
+        elseif ($term -match '^(?i)[+]?ip6:[^/]*/(?<bits>\d{1,3})$' -and [int]$Matches['bits'] -le 40) { $room6 += 1 -shl (40 - [int]$Matches['bits']) }
     }
-    if ($room4 -gt [math]::Pow(2, 24) -or $room6 -gt [math]::Pow(2, 112)) {
+    if ($room4 -gt (1 -shl 16) -or $room6 -gt (1 -shl 24)) {
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wideTogether' -Value $name, $shown))
     }
     # "exists" asks whether a name has an address. With no part that changes from one
@@ -347,11 +361,14 @@ function Get-DmarcTagTable {
     # of record does not allow, and a policy that is not a policy.
     param([string]$Record)
 
-    $tags = New-Object -TypeName System.Collections.Hashtable -ArgumentList ([System.StringComparer]::Ordinal)
+    $tags = @{}
+    $seen = @()
     $wrong = @()
     foreach ($tag in @(Get-TagList -Record $Record)) {
-        if ($tags.ContainsKey($tag.Name)) { $wrong += $tag.Name }
-        $tags[$tag.Name] = $tag.Value
+        if ($seen -ccontains $tag.Name) { $wrong += $tag.Name }
+        $seen += $tag.Name
+        # Every tag that counts is in small letters. SP is not sp.
+        if ($tag.Name -cnotmatch '[A-Z]') { $tags[$tag.Name] = $tag.Value }
     }
     foreach ($tagName in @('sp', 'np')) {
         if ($tags.ContainsKey($tagName) -and @('reject', 'quarantine', 'none') -notcontains $tags[$tagName]) { $wrong += $tagName }

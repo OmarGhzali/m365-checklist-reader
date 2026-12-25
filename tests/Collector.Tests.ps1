@@ -164,7 +164,7 @@ Describe 'Reading a tenant through stand-ins' {
     It 'keeps the names and IDs of each mailbox, so that a forwarding target can be matched to it' {
         $mailboxes = @($snapshot.sections.exoMailboxes.data)
         $mailboxes | Should -HaveCount 2
-        (@($mailboxes[0].PSObject.Properties.Name) -join ',') | Should -Be 'primarySmtpAddress,displayName,name,alias,identity,guid,exchangeGuid,externalDirectoryObjectId,legacyExchangeDN,recipientTypeDetails,forwardingSmtpAddress,forwardingAddress,deliverToMailboxAndForward,auditEnabled'
+        (@($mailboxes[0].PSObject.Properties.Name) -join ',') | Should -Be 'primarySmtpAddress,displayName,name,alias,identity,guid,exchangeGuid,externalDirectoryObjectId,legacyExchangeDN,recipientTypeDetails,forwardingSmtpAddress,forwardingAddress,forwardingRead,deliverToMailboxAndForward,auditEnabled'
         $mailboxes[0].displayName | Should -Be 'Ada Example'
         $mailboxes[0].name | Should -Be 'Ada Example20250101101010'
         $mailboxes[0].guid | Should -Be 'cccccccc-0000-0000-0000-000000000001'

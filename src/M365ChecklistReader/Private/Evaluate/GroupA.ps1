@@ -27,7 +27,7 @@ $script:DirectorySyncRoleId = 'd29b2b05-8046-44ba-8758-1e26182fcf32'
 # From this day Microsoft ends its own text-message codes, in stages, and keeps the
 # setting on, so that people who have only a phone number can register a passkey.
 # https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement-experience
-$script:SmsChangeDate = New-Object -TypeName System.DateTime -ArgumentList 2027, 2, 1, 0, 0, 0, ([System.DateTimeKind]::Utc)
+$script:SmsChangeDate = '2027-02-01T00:00:00Z'
 # The authentication strengths that Microsoft ships. Each one asks for more
 # than one step, or for a method that is strong by itself.
 $script:BuiltInStrengthIds = @(
@@ -70,7 +70,7 @@ function Test-IsOutsideAccount {
     # https://learn.microsoft.com/en-us/entra/external-id/user-properties
     param($Row)
 
-    return ($Row.userType -eq 'Guest' -or ([string]$Row.principalUpn).ToUpperInvariant().Contains('#EXT#'))
+    return ($Row.userType -eq 'Guest' -or [string]$Row.principalUpn -like '*#EXT#*')
 }
 
 function Get-PrincipalMessage {
@@ -900,7 +900,7 @@ function Test-CheckA6 {
         }
         else {
             $readOn = ConvertTo-UtcDate $Snapshot.collectedAt
-            if (-not $migrationOpen -and $forEveryone -and $null -ne $readOn -and $readOn -ge $script:SmsChangeDate) {
+            if (-not $migrationOpen -and $forEveryone -and $null -ne $readOn -and $readOn -ge (ConvertTo-UtcDate $script:SmsChangeDate)) {
                 # The day of the read decides, not the version of the tool. Microsoft
                 # leaves both settings on after the change, so that people can register
                 # a passkey. The tool cannot tell whether anyone still needs that.

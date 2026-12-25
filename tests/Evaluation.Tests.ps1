@@ -1823,7 +1823,7 @@ Describe 'Wording: a next step that is followed word for word cuts nobody off' {
     }
     It 'gives what must come first in <Id>' -ForEach @(
         # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
-        @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)^First test that every administrator, and the emergency account, can sign in with a second step\. Move anything.*Then choose one way.*leave out the emergency account.*report-only mode.*only then switch the policy on' }
+        @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)^Before you change anything, test that every administrator, and the emergency account, can sign in with a second step\. Move anything.*Then choose one way.*leave out the emergency account.*report-only mode.*only then switch the policy on' }
         @{ Id = 'check.A5.next.Warning'; Pattern = '(?s)^Find out why.*Keep the emergency account left out.*report-only mode first' }
         @{ Id = 'check.A1.next.Fail'; Pattern = '(?s)between 2 and 4\. Emergency accounts count, and they stay.*Before you remove anyone, test that the emergency account can sign in' }
         @{ Id = 'a6.next.defaultsOn'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person, administrators first, has registered it' }

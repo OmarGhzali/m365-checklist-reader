@@ -263,6 +263,12 @@ Describe 'From a pass: check 13, the SPF record' {
         @{ Status = 'Fail'; Record = 'v=spf1 include:example.com A=example.com -all' }
         @{ Status = 'Fail'; Record = 'v=spf1 include:example.com, -all' }
         @{ Status = 'Warning'; Record = 'v=spf1 exists:example.com -all' }
+        @{ Status = 'Pass'; Record = 'v=spf1 ip6:2001:db8::/32 ip6:::1 ip6:2001:db8:1:2:3:4:5:6 ip6:::ffff:192.0.2.1 -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 ip6:2001:db8::1::2 -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 ip6:2001:db8:1:2:3:4:5 -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 ip6:1:2:3:4:5:6:7:8:9 -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 ip6:20011:db8:: -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 ip6:::ffff:192.0.2.256 -all' }
         @{ Status = 'Pass'; Record = 'v=spf1 -exists:example.com mx -all' }
         @{ Status = 'Pass'; Record = 'v=spf1 ip4:10.0.0.0/8 -all' }
         @{ Status = 'Warning'; Record = 'v=spf1 ip4:1.0.0.0/8 ip4:2.0.0.0/8 -all' }
@@ -364,6 +370,24 @@ Describe 'From a pass: check 15, the DMARC record' {
         $result = (Get-TestResult -Snapshot $snapshot -Id 'C15')[0]
         $result.NextStep | Should -Match 'Do not publish a second record'
         $result.NextStep | Should -Match 'unless you know that genuine senders pass'
+    }
+}
+
+Describe 'Check 13 says what a receiver does with a part that is written wrongly' {
+    # https://www.rfc-editor.org/rfc/rfc7208.txt, section 6: "Unrecognized modifiers
+    # MUST be ignored". So "include=" is lost, and the rest of the record counts.
+    It 'says "<Says>" for <Record>' -ForEach @(
+        @{ Record = 'v=spf1 include=spf.protection.outlook.com -all'; Says = 'Receivers ignore that part'; Not = 'ignore the whole record' }
+        @{ Record = 'v=spf1 ip4=192.0.2.1 -all'; Says = 'Receivers ignore that part'; Not = 'ignore the whole record' }
+        @{ Record = 'v=spf1 ipv4:192.0.2.1 -all'; Says = 'ignore the whole record'; Not = 'ignore that part' }
+        @{ Record = 'v=spf1 +include=example.com -all'; Says = 'ignore the whole record'; Not = 'ignore that part' }
+    ) {
+        $snapshot = Get-PassingSnapshot -Id 'C13'
+        $snapshot.sections.dns.data[0].spf.records = @($Record)
+        $result = (Get-TestResult -Snapshot $snapshot -Id 'C13')[0]
+        $result.Status | Should -BeExactly 'Fail'
+        ($result.Evidence -join "`n") | Should -Match $Says
+        ($result.Evidence -join "`n") | Should -Not -Match $Not
     }
 }
 
