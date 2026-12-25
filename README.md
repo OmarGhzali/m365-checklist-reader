@@ -17,7 +17,7 @@ There are two ways to use it. Both do the same work and write the same files.
 
 The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
 
-The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
+The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown. The pictures of the results screen and of the report show the old next step of check 5. Do not follow it: see [What to do](docs/limitations.md#do-not-follow-four-next-steps-word-for-word).
 
 ![The start screen of the app, with a button to read a tenant and a button to open a saved snapshot](docs/images/app-start.png)
 
