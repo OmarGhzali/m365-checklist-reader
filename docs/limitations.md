@@ -4,10 +4,11 @@
 
 We found all of this ourselves, by reading the tool and by trying it with made-up data. We do not know whether it has happened in a real tenant. We are working on the corrections. The changelog will say which version corrects what.
 
-### Do not follow three next steps word for word
+### Do not follow four next steps word for word
 
 - **Check 13 (SPF).** If the domain already has an SPF record, change that one. Do not publish a second one: receivers treat two records as an error, and mail can be rejected.
 - **Check 5 (multi-factor sign-in).** Before you switch security defaults on, make sure that the Microsoft Authenticator app is on for everyone, that every other method stays on, and that the emergency account can sign in with a second step. Before you close a gap in a policy, find out why it is there. A service can stop working.
+- **Check 15 (DMARC).** If the domain is a subdomain, such as `mail.example.com`, look first at the DMARC record of the main domain, `example.com`. A subdomain with no record of its own is covered by that one. The tool does not look there, so its `Fail` for a subdomain can be wrong. Do not add a weaker record for the subdomain: it would count in place of the stronger one.
 - **Check 24 (restore test).** Restore to a separate place, never over the live mailbox.
 
 In version 0.2.0, check 6 also gave unsafe advice: see the [changelog](../CHANGELOG.md).
@@ -29,6 +30,11 @@ In version 0.2.0, check 6 also gave unsafe advice: see the [changelog](../CHANGE
 - **Check 1 (full admin rights).** If the evidence says that someone holds the role through a group, look in the Microsoft Entra admin center under **ID Governance**, **Privileged Identity Management**, **Groups**. Open the group, then **Assignments**, **Eligible assignments**. The people there can become administrators, and the tool did not count them.
 - **Check 16 (forwarding).** The tool does not ask for hidden inbox rules. In Exchange Online PowerShell, run this for each mailbox, with its own address: `Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo`. Microsoft documents that the Global Reader role is not enough for this. A hidden rule is not by itself a sign of an attack. Look at where it sends mail.
 - **Checks 16 and 17.** Look at the number of mailboxes in the evidence. If it is lower than the number you have, or if check 17 says that 0 are mailboxes of the business, do not rely on the `Pass`.
+
+**Checks 9 and 11 never pass, but they leave something out without saying so:**
+
+- **Check 9 (list of applications).** The tool does not read the application permissions of Microsoft's own applications. The table shows "None" for them, and the count leaves them out.
+- **Check 11 (broad permissions).** So "No permission on the tool's list of broad permissions was found" does not cover the application permissions of Microsoft's own applications.
 
 The reasons are under [What a check needs before it can pass](#what-a-check-needs-before-it-can-pass).
 

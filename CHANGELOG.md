@@ -2,7 +2,7 @@
 
 All notable changes to this tool are listed here.
 
-**Known faults in 0.2.0, 0.2.1 and 0.2.2, found on 25 December 2026.** Three next steps are unsafe to follow word for word, ten checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. [What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022). Where an entry below says that a missing value never gives a pass, that is not true of every check.
+**Known faults in 0.2.0, 0.2.1 and 0.2.2, found on 25 December 2026.** Four next steps are unsafe to follow word for word, ten checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. [What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022). Where an entry below says that a missing value never gives a pass, that is not true of every check.
 
 ## 0.2.2 (24 December 2026)
 

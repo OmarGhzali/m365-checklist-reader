@@ -6,7 +6,7 @@ Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Micro
 
 Status: version 0.2.2, 24 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 and 0.2.2 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
 
-**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5 (multi-factor sign-in), 13 (SPF) and 24 (restore test) word for word. They can lock people out, cause mail to be rejected, or lead to a restore over a live mailbox. Ten checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
+**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5 (multi-factor sign-in), 13 (SPF), 15 (DMARC) and 24 (restore test) word for word. They can lock people out, cause mail to be rejected, weaken a domain's protection against fake mail, or lead to a restore over a live mailbox. Ten checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
 There are two ways to use it. Both do the same work and write the same files.
 
