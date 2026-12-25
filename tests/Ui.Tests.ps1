@@ -84,8 +84,11 @@ BeforeAll {
     function Invoke-TestStaScript {
         # Runs a script on a single-threaded thread of its own, which WPF needs,
         # whatever kind of thread the tests run on.
-        param([string]$Script, [object[]]$ArgumentList = @())
+        # A window can wait for something that never comes. After -TimeoutSeconds the
+        # test fails and says so, and the other tests go on.
+        param([string]$Script, [object[]]$ArgumentList = @(), [int]$TimeoutSeconds = 300)
 
+        $ended = $true
         $runspace = [runspacefactory]::CreateRunspace()
         $runspace.ApartmentState = 'STA'
         $runspace.ThreadOptions = 'ReuseThread'
@@ -95,16 +98,38 @@ BeforeAll {
         try {
             [void]$shell.AddScript($Script)
             foreach ($argument in $ArgumentList) { [void]$shell.AddArgument($argument) }
-            $output = @($shell.Invoke())
+            $run = $shell.BeginInvoke()
+            $ended = $run.AsyncWaitHandle.WaitOne($TimeoutSeconds * 1000)
+            if (-not $ended) {
+                throw "The window did not finish within $TimeoutSeconds seconds. Close other windows of the app and other test runs, then try again."
+            }
+            $output = @($shell.EndInvoke($run))
             if ($shell.Streams.Error.Count -gt 0) {
                 throw "The script wrote an error: $($shell.Streams.Error[0])"
             }
             return $output
         }
         finally {
-            $shell.Dispose()
-            $runspace.Dispose()
+            # Dispose waits for a script that still runs, so it would wait for ever too.
+            if ($ended) {
+                $shell.Dispose()
+                $runspace.Dispose()
+            }
+            else { [void]$shell.BeginStop($null, $null) }
         }
+    }
+}
+
+Describe 'App window: the time limit of these tests' {
+    It 'fails, and does not wait for ever, when a script on the thread of a window does not end' {
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        { Invoke-TestStaScript -Script '[System.Threading.Thread]::Sleep(20000)' -TimeoutSeconds 1 } | Should -Throw '*did not finish within 1 seconds*'
+        $watch.Elapsed.TotalSeconds | Should -BeLessThan 15
+    }
+    It 'still gives the output, and the error, of a script that ends' {
+        @(Invoke-TestStaScript -Script 'param($Value) $Value; 2' -ArgumentList 1) | Should -Be @(1, 2)
+        { Invoke-TestStaScript -Script 'throw "the reason"' } | Should -Throw '*the reason*'
+        { Invoke-TestStaScript -Script 'Write-Error "written"' } | Should -Throw '*The script wrote an error: written*'
     }
 }
 

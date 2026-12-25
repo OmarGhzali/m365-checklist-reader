@@ -4,7 +4,7 @@
 
 We found all of this ourselves, by reading the tool and by trying it with made-up data. We do not know whether it has happened in a real tenant. Version 0.2.3 corrects it, except where the [changelog](../CHANGELOG.md) says otherwise.
 
-**If you have a report from one of these versions, read the tenant again with this version.** An old `snapshot.json` opens too, and gives better answers than before. But it does not hold everything that this version reads. If you cannot read the tenant again, go through the points below. Each says whether 0.2.3 corrects it, and how that was tested. All of it was tested with made-up data, not on a real tenant.
+**If you have a report from one of these versions, read the tenant again with this version.** Do not rely on a report from 0.2.0 at all: it has more cases, which 0.2.1 corrected. They are in the [changelog](../CHANGELOG.md). An old `snapshot.json` opens too, and gives better answers than before. But it does not hold everything that this version reads. If you cannot read the tenant again, go through the points below. Each says whether 0.2.3 corrects it, and how that was tested. All of it was tested with made-up data, not on a real tenant.
 
 ### Do not follow four next steps word for word
 
