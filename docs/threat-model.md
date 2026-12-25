@@ -45,7 +45,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** a value read from the tenant, or an error message from a service, holds a secret.
 - **Controls:** the tool never asks for, selects or stores a token, password or application secret. For an application credential it keeps the name, kind and end date only. Text from the tenant loses the shapes of a JSON Web Token and of a bearer value. Error text is cleaned further, by a list of names such as `password` and `access_token`.
-- **Left over:** this is pattern matching and cannot know every shape of a secret. Read a snapshot before sharing it. Accepted.
+- **Left over:** this is pattern matching and cannot know every shape of a secret. Up to version 0.2.2, a token that stands in a name stays in `snapshot.json`: see the [limits](limitations.md#wrong-results-in-versions-020-to-022). Read a snapshot before sharing it. Accepted.
 
 ### T3. The output reaches someone it should not
 

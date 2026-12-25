@@ -1,5 +1,24 @@
 # Limitations
 
+## Wrong results in versions 0.2.0 to 0.2.2
+
+**Versions 0.2.0, 0.2.1 and 0.2.2 can show a wrong `Pass` in checks 6, 10, 12 and 13.** We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. The next version corrects it. Until then, if one of these checks says `Pass`, look for yourself:
+
+- **Check 6 (sign-in methods).** Look at the line for the Microsoft Authenticator app in the evidence. If the app is not on for everyone, find out whether security defaults are on. If they are, the `Pass` is wrong. Microsoft warns that switching methods off while security defaults are on may lock you out of your tenant. Do not take this `Pass` as advice to switch the app off.
+- **Check 10 (unused applications).** If the evidence says "Enabled applications not owned by Microsoft: 0", look at the list of enterprise applications in the Microsoft Entra admin center. The list may not have been read.
+- **Check 12 (users and applications).** The evidence can be wrong too: it can say "none" when a policy is there. Look at the user consent settings for applications in the Microsoft Entra admin center.
+- **Check 13 (SPF).** Read the SPF record in the evidence. If `?all` stands before the end of the record, the `Pass` is wrong. A receiver stops reading there.
+
+**Read `snapshot.json` and `results.json` before you share them.** If someone put a token in a name in the tenant, for example the name of an application, these files can keep it. Our privacy page said that they do not. The tool never stores a token of its own. If you have already shared one of these files, run this in the folder that holds them. It changes nothing and shows no content:
+
+```powershell
+Select-String -Path .\snapshot.json, .\results.json -Pattern 'eyJ[\w-]{8,}\.[\w-]{8,}', 'bearer(\s|\\[nrt])+\S{8,}' -Quiet
+```
+
+If the answer is `True`, open the file and look at the place. If it is a real token, end it or replace it where it was made, take it out of the name, and ask for the shared file to be deleted. `False` means that neither shape was found. It does not mean that the file holds no other secret.
+
+## All limits
+
 - **Run against one live tenant only.** The reads were made through the app window. The early reads showed faults in the report, which have been fixed. The fixes were tested with saved example data and with stand-ins for Microsoft Graph, Exchange Online and DNS. The latest read, on 23 December 2026, was made with version 0.2.0 and covered Microsoft Graph, Exchange Online and DNS. No check ended in `Error`. Two parts could not be read, because the tenant does not have the licence for them. That read shows that the tool runs to the end. It does not prove that each result is right. Versions 0.2.1 and 0.2.2 have not been run against a live tenant. One tenant is a small sample. Expect more faults. Please report them: see [Getting help and reporting a fault](../README.md#getting-help-and-reporting-a-fault).
 - The tool knows a short list of Microsoft's own applications by their application IDs. An application that is not on the list is marked as Microsoft's only when Microsoft Graph says that a Microsoft tenant owns it.
 - Application sign-in activity is often out of date or empty in a tenant without Microsoft Entra ID P1 or P2. When the newest sign-in in the whole report is more than 30 days older than the read, check 10 is reported as `NotAvailable` and no application is called unused.

@@ -44,7 +44,7 @@ A snapshot saved by an earlier version does hold those three things. It still ev
 
 The tool never asks for, reads or stores a token, password or application secret. That holds for the remembered tenant too: the file holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 
-- Names and facts read from the tenant, such as the name of an application, lose only two shapes: a JSON Web Token, and the word `Bearer` followed by a long value. Each is replaced by `[removed]`. Nothing else in a name is changed, so an application called "Password: reset portal" is shown under that name.
+- Names and facts read from the tenant, such as the name of an application, lose only two shapes: a JSON Web Token, and the word `Bearer` followed by a long value. Each is replaced by `[removed]`. **In versions 0.2.0 to 0.2.2 this is not done in `snapshot.json`, nor in one part of `results.json`:** see [how to look for a token](limitations.md#wrong-results-in-versions-020-to-022). Nothing else in a name is changed, so an application called "Password: reset portal" is shown under that name.
 - Error text and messages from a service are cleaned further. The value after an `Authorization` header is removed. So is the value after `password`, `pwd`, `secret`, `client_secret`, `client_assertion`, `access_token`, `refresh_token`, `id_token` or `api_key`, when it is followed by `=` or `:`. In an address, the values of `sig=` and `code=` are removed.
 
 This is pattern matching. It cannot know every shape a secret may take. Read a snapshot before you share it.
