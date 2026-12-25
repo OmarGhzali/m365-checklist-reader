@@ -238,7 +238,7 @@ These are the values in `results.json`. The reports and the app window show them
 | B12 | User consent to new apps is restricted. | Automated | Graph: authorization policy | CIS 5.1.5 (related section) |
 | C13 | The domain lists which servers may send its mail (SPF). | Automated. A record that hands the decision to another domain is `Manual`. | DNS | |
 | C14 | Outgoing mail is signed (DKIM). | Automated. Passes only when both keys are in DNS and Exchange Online says that signing is on. | DNS, Exchange Online | |
-| C15 | Fake email in the business's name is rejected, switched on in two steps (DMARC). | Automated. Passes only for `p=reject`. | DNS | |
+| C15 | Fake email in the business's name is rejected, switched on in stages (DMARC). | Automated. Passes only for `p=reject`. | DNS | |
 | C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Passes only when no forwarding is found. | Exchange Online | CIS 6.2.1 |
 | C17 | A record is kept of who opens each mailbox. | Automated | Exchange Online | CIS 6.1 |
 | C18 | Anti-phishing and link protection are reviewed. | Partly automated. Lists settings. Never passes. | Exchange Online | CIS 2.1 |
