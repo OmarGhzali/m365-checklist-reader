@@ -2183,3 +2183,19 @@ Describe 'The short facts of checks 10 and 11 are cleaned like the evidence' {
         $text | Should -Match '\[removed\]'
     }
 }
+
+Describe 'Check 13 reads an SPF record from the left, as a receiver does' {
+    It 'does not pass a record that holds ?all before its end' {
+        $snapshot = Get-TestSnapshot
+        foreach ($domain in $snapshot.sections.dns.data) { $domain.spf.records = @('v=spf1 include:spf.protection.outlook.com ?all -all') }
+        $result = Get-TestResult -Snapshot $snapshot -Id 'C13'
+        $result.Status | Should -Be 'Warning'
+        ($result.Evidence -join ' ') | Should -Match 'holds \?all before its end'
+        ($result.Evidence -join ' ') | Should -Not -Match 'does not end in'
+    }
+    It 'does not stop at a range whose size is not a real one' {
+        $snapshot = Get-TestSnapshot
+        foreach ($domain in $snapshot.sections.dns.data) { $domain.spf.records = @('v=spf1 ip4:192.0.2.1/99999999999 -all') }
+        (Get-TestResult -Snapshot $snapshot -Id 'C13').Status | Should -Not -Be 'Error'
+    }
+}

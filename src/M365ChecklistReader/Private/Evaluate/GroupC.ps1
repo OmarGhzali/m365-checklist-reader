@@ -93,15 +93,19 @@ function Get-SpfDomainResult {
     # server, even when the record ends in -all.
     $wide = @(
         foreach ($term in @($record -split '\s+')) {
-            if ($term -match '^(?i)[+]?ip4:[^/]*/(?<bits>\d+)$' -and [int]$Matches['bits'] -lt 8) { $term }
-            elseif ($term -match '^(?i)[+]?ip6:[^/]*/(?<bits>\d+)$' -and [int]$Matches['bits'] -lt 16) { $term }
-            elseif ($term -match '^(?i)[+]?(a|mx)(:[^/]*)?/(?<bits>\d+)(//\d+)?$' -and [int]$Matches['bits'] -lt 8) { $term }
-            elseif ($term -match '^(?i)[+]?(a|mx)(:[^/]*)?(/\d+)?//(?<bits>\d+)$' -and [int]$Matches['bits'] -lt 16) { $term }
+            if ($term -match '^(?i)[+]?ip4:[^/]*/(?<bits>\d{1,3})$' -and [int]$Matches['bits'] -lt 8) { $term }
+            elseif ($term -match '^(?i)[+]?ip6:[^/]*/(?<bits>\d{1,3})$' -and [int]$Matches['bits'] -lt 16) { $term }
+            elseif ($term -match '^(?i)[+]?(a|mx)(:[^/]*)?/(?<bits>\d{1,3})(//\d+)?$' -and [int]$Matches['bits'] -lt 8) { $term }
+            elseif ($term -match '^(?i)[+]?(a|mx)(:[^/]*)?(/\d+)?//(?<bits>\d{1,3})$' -and [int]$Matches['bits'] -lt 16) { $term }
         }
     )
     if ($wide.Count -gt 0) {
         $ranges = ConvertTo-ListValue -Item @($wide | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wide' -Value $name, $ranges, $shown))
+    }
+    # The same for ?all, which says nothing about any server that is not listed.
+    if ($record -match '(?i)\s\?all\s') {
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.neutralInside' -Value $name, $shown))
     }
     if ($record -match '(?i)\s[-~]all\s*$') {
         return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c13.pass' -Value $name, $shown))

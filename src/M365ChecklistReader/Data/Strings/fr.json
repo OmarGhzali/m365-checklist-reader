@@ -600,6 +600,7 @@
   "c13.many": "{0} : {1} enregistrements SPF. Les serveurs de réception traitent la présence de plusieurs enregistrements comme une erreur.",
   "c13.plusAll": "{0} : l'enregistrement se termine par +all, ce qui autorise n'importe quel serveur. Enregistrement : {1}",
   "c13.plusAllInside": "{0} : l'enregistrement contient +all avant sa fin, ce qui autorise n'importe quel serveur. Enregistrement : {1}",
+  "c13.neutralInside": "{0} : l'enregistrement contient ?all avant sa fin. Les serveurs de réception s'arrêtent là, il ne leur dit donc pas de se méfier des autres serveurs. Enregistrement : {1}",
   "c13.wide": "{0} : l'enregistrement autorise une plage d'adresses très large ({1}), presque n'importe quel serveur peut donc envoyer pour le domaine. Enregistrement : {2}",
   "c13.pass": "{0} : {1}",
   "c13.redirect": "{0} : l'enregistrement confie la décision à un autre domaine (redirect), que l'outil ne suit pas. Regardez l'enregistrement SPF de ce domaine. Enregistrement : {1}",

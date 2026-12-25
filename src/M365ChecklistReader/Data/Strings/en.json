@@ -600,6 +600,7 @@
   "c13.many": "{0}: {1} SPF records. Receivers treat more than one as an error.",
   "c13.plusAll": "{0}: the record ends in +all, which allows any server. Record: {1}",
   "c13.plusAllInside": "{0}: the record holds +all before its end, which allows any server. Record: {1}",
+  "c13.neutralInside": "{0}: the record holds ?all before its end. Receivers stop there, so it does not tell them to distrust other servers. Record: {1}",
   "c13.wide": "{0}: the record allows a very large range of addresses ({1}), so nearly any server may send for the domain. Record: {2}",
   "c13.pass": "{0}: {1}",
   "c13.redirect": "{0}: the record hands the decision to another domain (redirect), which the tool does not follow. Look at the SPF record of that domain. Record: {1}",
