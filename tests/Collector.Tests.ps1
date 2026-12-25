@@ -1271,3 +1271,40 @@ Describe 'Collector: a failed read is told apart by a name or a code, not by Eng
         $section.reason | Should -Be 'Mailboxes could not be read, so inbox rules were not read.'
     }
 }
+
+Describe 'A Microsoft Graph session that may do more than read' {
+    BeforeAll {
+        Install-CollectorStub
+        $module = Get-Module -Name M365ChecklistReader
+        function Get-TestScopeWarning {
+            # What the tool warns of when the open session holds one more scope.
+            param([string]$Scope)
+
+            $global:M365TestExtraScope = $Scope
+            function global:Get-MgContext {
+                return [pscustomobject]@{
+                    TenantId = '00000000-0000-0000-0000-00000000aaaa'
+                    Account  = 'reader@example.com'
+                    Scopes   = @('Directory.Read.All', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'AuditLog.Read.All', $global:M365TestExtraScope)
+                }
+            }
+            $found = @()
+            & $module { Connect-GraphReadOnly } -WarningAction SilentlyContinue 3>&1 | ForEach-Object { $found += [string]$_ }
+            return ($found -join "`n")
+        }
+    }
+    AfterAll {
+        Remove-Variable -Name M365TestExtraScope -Scope Global -ErrorAction SilentlyContinue
+        Uninstall-CollectorStub
+    }
+    It 'warns of <_>' -ForEach @(
+        'Directory.ReadWrite.All', 'Sites.FullControl.All', 'Mail.Send', 'Exchange.Manage'
+        'Directory.AccessAsUser.All', 'User.Invite.All', 'User.EnableDisableAccount.All', 'User.RevokeSessions.All', 'Group.Create'
+        'EWS.AccessAsUser.All', 'A.Scope.Nobody.Knows'
+    ) {
+        Get-TestScopeWarning -Scope $_ | Should -Match ('more than read.*' + [regex]::Escape($_))
+    }
+    It 'does not warn of <_>' -ForEach @('Files.Read.All', 'User.Read', 'User.ReadBasic.All', 'Policy.Read.PermissionGrant', 'openid', 'profile', 'email', 'offline_access') {
+        Get-TestScopeWarning -Scope $_ | Should -BeExactly ''
+    }
+}

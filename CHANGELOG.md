@@ -2,6 +2,12 @@
 
 All notable changes to this tool are listed here.
 
+## Next version (Not released yet)
+
+Faults found while the code was made ready for an outside review. No outside person reported them.
+
+- **The warning about a session that may do more than read names every such scope.** The tool looked for words such as `ReadWrite`, so it said nothing about `Directory.AccessAsUser.All`, `User.Invite.All` and others. It now names every scope that is not known to be for reading. It never used them.
+
 ## 0.2.3 (Not released yet)
 
 - **Version 0.2.2 gave wrong advice in some messages.** When a module was too old, the command line said to type `Update-Module`. That takes the newest version, and in Windows PowerShell 5.1 the newest Microsoft Graph module breaks the sign-in to Exchange Online. Checks 16 to 18 are then not read. If you followed it, install the tested version beside the newer one: see [Method not found](docs/exchange-sign-in.md#if-the-message-says-method-not-found). Nothing has to be removed. The message now gives the command for the tested version, and says to read again in a new window. Three other messages said to update or install a module without naming a version. They now give the exact command too. A fourth said to keep the modules up to date. It now points to the versions in the README.

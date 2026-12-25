@@ -210,9 +210,12 @@ function Connect-GraphReadOnly {
     if ($missing.Count -gt 0) {
         Write-Warning "The Microsoft Graph session does not have these scopes: $($missing -join ', '). The checks that need them will be reported as NotAvailable."
     }
-    $writeScopes = @($granted | Where-Object { $_ -match 'ReadWrite|FullControl|\.Send|\.Manage' })
-    if ($writeScopes.Count -gt 0) {
-        Write-Warning "The Microsoft Graph session holds scopes that allow changes: $($writeScopes -join ', '). The tool does not use them. For a read-only session, disconnect and let the tool sign in."
+    # Every scope that is not known to be for reading is named. A list of the ones
+    # that write would miss some: Directory.AccessAsUser.All and User.Invite.All do
+    # not have the word write in their names.
+    $otherScopes = @($granted | Where-Object { $_ -notmatch '\.Read(Basic)?(\.|$)' -and @('openid', 'profile', 'email', 'offline_access') -notcontains $_ })
+    if ($otherScopes.Count -gt 0) {
+        Write-Warning "The Microsoft Graph session holds scopes that may allow more than reading: $($otherScopes -join ', '). The tool does not use them. For a read-only session, disconnect and let the tool sign in."
     }
 }
 
