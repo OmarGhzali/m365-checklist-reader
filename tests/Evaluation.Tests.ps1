@@ -2184,6 +2184,29 @@ Describe 'The short facts of checks 10 and 11 are cleaned like the evidence' {
     }
 }
 
+Describe 'A check must not pass on something that the tool does not know' {
+    It 'check 12 does not pass a consent policy of a form that it does not know' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.authorizationPolicy.data.permissionGrantPoliciesAssigned = @('SomethingNew.example-policy')
+        $result = (Get-TestResult -Snapshot $snapshot -Id 'B12')[0]
+        $result.Status | Should -Be 'Warning'
+        ($result.Evidence -join ' ') | Should -Match 'SomethingNew\.example-policy'
+        $snapshot.sections.authorizationPolicy.data.permissionGrantPoliciesAssigned = @('ManagePermissionGrantsForOwnedResource.example-policy')
+        (Get-TestResult -Snapshot $snapshot -Id 'B12')[0].Status | Should -Be 'Pass'
+    }
+    It 'check 10 does not pass when the read brought back no applications at all, not even those of Microsoft' {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.servicePrincipals.data = [pscustomobject]@{ microsoftOwnedCount = 0; items = @() }
+        (Get-TestResult -Snapshot $snapshot -Id 'B10')[0].Status | Should -Be 'NotAvailable'
+        $snapshot.sections.servicePrincipals.data = [pscustomobject]@{ microsoftOwnedCount = 212 }
+        (Get-TestResult -Snapshot $snapshot -Id 'B10')[0].Status | Should -Be 'NotAvailable'
+        $snapshot.sections.servicePrincipals.data = $null
+        (Get-TestResult -Snapshot $snapshot -Id 'B10')[0].Status | Should -Be 'NotAvailable'
+        $snapshot.sections.servicePrincipals.data = [pscustomobject]@{ microsoftOwnedCount = 212; items = @() }
+        (Get-TestResult -Snapshot $snapshot -Id 'B10')[0].Status | Should -Be 'Pass'
+    }
+}
+
 Describe 'Check 13 reads an SPF record from the left, as a receiver does' {
     It 'does not pass a record that holds ?all before its end' {
         $snapshot = Get-TestSnapshot

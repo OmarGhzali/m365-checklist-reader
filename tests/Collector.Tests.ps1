@@ -821,7 +821,7 @@ Describe 'Reading mail contacts, mail users and groups' {
         $sixteen = @($results | Where-Object { $_.Id -eq 'C16' })[0]
         ($sixteen.Evidence -join "`n") | Should -Match 'Mail contacts, mail users and groups were not read\.'
         $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
-        $markdown | Should -Match 'Not read: Exchange Online settings\.'
+        $markdown | Should -Match 'Not read: [^.]*Exchange Online settings'
     }
     It 'keeps the rest when only the Microsoft 365 groups cannot be read' {
         Install-CollectorStub -NoGroups
