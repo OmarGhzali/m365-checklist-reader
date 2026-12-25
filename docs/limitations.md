@@ -42,7 +42,7 @@ Work from the top. Skip what you did not change.
 
 **Checks 1, 16 and 17 can say `Pass` without all the data they rest on:**
 
-- **Check 1 (full admin rights).** If the evidence says that someone holds the role through a group, look in the Microsoft Entra admin center under **ID Governance**, **Privileged Identity Management**, **Groups**. Open the group, then **Assignments**, **Eligible assignments**. The people there can become administrators, and the tool did not count them.
+- **Check 1 (full admin rights).** If the evidence says that someone holds the role through a group, open **Groups** in the Microsoft Entra admin center. Open the group, then **Owners**. An owner can add people to the group, so count the owners too. If the tenant has Microsoft Entra ID P2, also open **ID Governance**, **Privileged Identity Management**, **Groups**. Open the group, then **Assignments**, **Eligible assignments**, and count those people too. The tool counts neither.
 - **Check 16 (forwarding).** The tool does not ask for hidden inbox rules. In Exchange Online PowerShell, run this for each mailbox, with its own address: `Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo`. Microsoft documents that the Global Reader role is not enough for this. A hidden rule is not by itself a sign of an attack. Look at where it sends mail. The tool also takes a forwarding setting that Exchange Online did not send back as "no forwarding", and does not say so. So look at the settings themselves: `Get-Mailbox -ResultSize Unlimited | Format-List PrimarySmtpAddress, ForwardingSmtpAddress, ForwardingAddress` for the mailboxes, and `Get-TransportRule | Format-List Name, State, RedirectMessageTo, BlindCopyTo, CopyTo, AddToRecipients` for the rules of the whole business. Any name or address in these forwarding or rule fields is forwarding, or a copy. `PrimarySmtpAddress` is only the mailbox itself.
 - **Checks 16 and 17.** Look at the number of mailboxes in the evidence. If it is lower than the number you have, or if check 17 says that 0 are mailboxes of the business, do not rely on the `Pass`.
 
@@ -121,7 +121,7 @@ If the answer is `True`, open the file and look at the place. If it is a real to
 
 A check should not pass on data that was not read. In versions 0.2.0 to 0.2.2 some can:
 
-- Check 1 does not read who may make themselves a member of a group that holds the Global Administrator role. Such people are not counted.
+- Check 1 does not read who owns a group that holds the Global Administrator role, or who may make themselves a member of it. An owner can add people to the group. Neither is counted.
 - Check 6, when the state of security defaults was not read.
 - Check 10, when no list of applications came back.
 - Check 16 does not ask for hidden inbox rules, and can pass without them. It also takes a forwarding field that did not come back as "no forwarding".
