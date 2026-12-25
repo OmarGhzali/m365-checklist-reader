@@ -66,8 +66,8 @@ Disconnect-ExchangeOnline -Confirm:$false
 ## Prerequisites
 
 - Windows PowerShell 5.1, or PowerShell 7.2 or later. The app launcher uses Windows PowerShell 5.1 unless the Microsoft Graph module is found only in a PowerShell 7 that is installed in its usual place.
-- To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2 or later.
-- For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3 or later.
+- To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2.37.0 or later. From 23 February 2027, Microsoft no longer lets an older one sign in through a browser.
+- For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3.10.1 or later. Microsoft asks for that from 31 March 2027.
 - The tool checks both versions before it signs in. With an older Microsoft Graph module it stops and says which version it found. With an older Exchange Online module it reads the rest and reports the mail checks as not read, with the reason.
 - For checks 13 to 15: Windows, because the tool uses `Resolve-DnsName`.
 - To evaluate a saved snapshot: nothing else. No modules, no sign-in, no network.

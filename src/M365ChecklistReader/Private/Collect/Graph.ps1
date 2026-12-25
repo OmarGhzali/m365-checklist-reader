@@ -241,7 +241,11 @@ function Get-GraphSectionSet {
                 $memberIds = @()
                 $read = $true
                 try {
-                    $memberIds = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $groupId) | ForEach-Object { [string]$_.id })
+                    # The answer holds the groups inside the group beside the people in
+                    # them. Only a person can be left out of a policy, so a group, a
+                    # device or an application is not counted. One of no known kind is.
+                    # https://learn.microsoft.com/en-us/graph/api/group-list-transitivemembers
+                    $memberIds = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $groupId) | Where-Object { @('#microsoft.graph.group', '#microsoft.graph.device', '#microsoft.graph.servicePrincipal', '#microsoft.graph.orgContact') -notcontains [string]$_.'@odata.type' } | ForEach-Object { [string]$_.id })
                 }
                 catch {
                     $read = $false

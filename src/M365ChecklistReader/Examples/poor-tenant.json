@@ -40,11 +40,16 @@
             "id": "aaaaaaaa-0000-0000-0000-000000000003", "displayName": "MFA for everyone (testing)", "state": "enabledForReportingButNotEnforced",
             "conditions": {
               "clientAppTypes": [ "all" ],
-              "users": { "includeUsers": [ "All" ], "excludeUsers": [], "includeGroups": [], "excludeGroups": [], "includeRoles": [], "excludeRoles": [], "excludeGuestsOrExternalUsers": null },
-              "applications": { "includeApplications": [ "All" ], "excludeApplications": [] },
-              "locations": null, "platforms": null, "devices": null, "signInRiskLevels": [], "userRiskLevels": []
+              "users": { "includeUsers": [ "All" ], "excludeUsers": [], "includeGroups": [], "excludeGroups": [], "includeRoles": [], "excludeRoles": [], "includeGuestsOrExternalUsers": null, "excludeGuestsOrExternalUsers": null },
+              "applications": { "includeApplications": [ "All" ], "excludeApplications": [], "includeUserActions": [], "includeAuthenticationContextClassReferences": [], "applicationFilter": null },
+              "locations": null, "platforms": null, "devices": null, "clientApplications": null,
+              "signInRiskLevels": [], "userRiskLevels": [], "servicePrincipalRiskLevels": [], "insiderRiskLevels": null
             },
-            "grantControls": { "operator": "OR", "builtInControls": [ "mfa" ], "authenticationStrength": null }
+            "grantControls": {
+              "operator": "OR", "builtInControls": [ "mfa" ], "customAuthenticationFactors": [], "termsOfUse": [],
+              "authenticationStrength@odata.context": "https://graph.microsoft.com/v1.0/$metadata#policies/conditionalAccessPolicies('aaaaaaaa-0000-0000-0000-000000000003')/grantControls/authenticationStrength/$entity",
+              "authenticationStrength": null
+            }
           }
         ],
         "excludedGroupMembers": []

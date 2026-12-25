@@ -202,7 +202,7 @@ function Get-ReportCheckAnchor {
 function ConvertTo-HtmlPermissionCell {
     # The permissions of one application, one paragraph per resource. A permission on
     # the tool's list of broad ones is in bold.
-    param($Group, [switch]$Delegated)
+    param($Group, [switch]$Delegated, [switch]$NotRead)
 
     $parts = foreach ($entry in @(Get-ItemList $Group)) {
         $names = @(Get-ItemList $entry.Permissions)
@@ -219,6 +219,7 @@ function ConvertTo-HtmlPermissionCell {
         "<p><span class=""label"">$(Get-Text -Id 'text.labelOnly' -Value $lead)</span> $(Get-TextJoin -Item $shown -Id 'list.comma')$after</p>"
     }
     if (@($parts).Count -eq 0) {
+        if ($NotRead) { return (ConvertTo-HtmlText (Get-Text -Id 'report.apps.notRead')) }
         return (ConvertTo-HtmlText (Get-Text -Id 'report.apps.none'))
     }
     return (@($parts) -join '')
@@ -275,7 +276,7 @@ function Get-HtmlApplicationTable {
         $cell = ConvertTo-HtmlName $name
         if ($name.Trim() -eq '') { $cell = ConvertTo-HtmlText (Get-Text -Id 'app.noName') }
         if (-not [string]::IsNullOrWhiteSpace([string]$row.Note)) { $cell = "$cell<br /><span class=""small"">$(ConvertTo-HtmlText ([string]$row.Note))</span>" }
-        $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlLtr ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions)</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")
+        $html.Add("<tr><th scope=""row"">$cell</th><td>$(ConvertTo-HtmlLtr ([string]$row.ShortId))</td><td>$(ConvertTo-HtmlText ([string]$row.Publisher))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.ApplicationPermissions -NotRead:($row.ApplicationPermissionsRead -eq $false))</td><td>$(ConvertTo-HtmlPermissionCell -Group $row.DelegatedPermissions -Delegated)</td>$(if ($showSignIn) { "<td>$(ConvertTo-HtmlText ([string]$row.SignInText))</td>" })</tr>")
     }
     if ($none.Count -gt 0) {
         $names = @($none | ForEach-Object { ConvertTo-HtmlText (Get-AppLabel $_) })

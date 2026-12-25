@@ -6,9 +6,9 @@ Example Supplies Ltd. Read on 30 November 2026, 09:00 UTC.
 
 9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.
 
-First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
+First, check 5: First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
 
-Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
+Then, check 1: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
 
 13 more checks need attention. They are listed under "What to look at first".
 
@@ -44,10 +44,10 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 
 ## What to look at first
 
-- **Check 5 failed: multi-factor sign-in is not required for everyone.** Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
-- **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
-- **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.
-- **Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.** Confirm with the owner of each mailbox that the forwarding is wanted.
+- **Check 5 failed: multi-factor sign-in is not required for everyone.** First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
+- **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
+- **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.
+- **Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.** Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.
 - **Check 2 needs a look: a guest or an unidentified holder has an admin role.** Review the guest or unidentified holder of an admin role first.
 
 ### Also needs attention
@@ -88,7 +88,7 @@ The report is not complete. These parts were not read, so the checks named here 
 | 12 | Fail | User consent to new apps is restricted. |
 | 13 | Fail | The domain lists which servers may send its mail (SPF). |
 | 14 | Fail | Outgoing mail is signed (DKIM). |
-| 15 | Fail | Fake email in the business's name is rejected, switched on in two steps (DMARC). |
+| 15 | Fail | Fake email in the business's name is rejected, switched on in stages (DMARC). |
 | 16 | Warning | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. |
 | 17 | Fail | A record is kept of who opens each mailbox. |
 | 18 | Warning | Anti-phishing and link protection are reviewed. |
@@ -107,7 +107,7 @@ The report is not complete. These parts were not read, so the checks named here 
 
 Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.
 
-Next step: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
+Next step: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
 
 Evidence:
 
@@ -124,7 +124,7 @@ Evidence:
 - Status: **Warning**
 - Still to confirm: The tool cannot tell whether a role is still needed. A person must confirm each one.
 
-A guest, or a principal the tool could not identify, holds an admin role. Review these first.
+A guest or another outside account, or a principal the tool could not identify, holds an admin role. Review these first.
 
 Next step: Review the guest or unidentified holder of an admin role first.
 
@@ -183,7 +183,7 @@ Evidence:
 
 Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.
 
-Next step: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
+Next step: First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
 
 Evidence:
 
@@ -198,11 +198,11 @@ Evidence:
 ### 6. Text-message codes are off, and an authenticator app or passkey is on.
 
 - Status: **Fail**
-- Still to confirm: Microsoft says that it stops sending its own text-message and voice codes on 1 February 2027, and on 1 July 2027 for Global Administrators and external users. Help people to register another method before then. Dates as published in December 2026: check them with Microsoft.
+- Still to confirm: Microsoft starts to end its own text-message and voice codes on 1 February 2027, in stages, and on 1 July 2027 for Global Administrators and external users. Guest accounts made inside the tenant, and people who may become Global Administrator but have not switched the role on, belong to the February group. Help people to register another method before then. When the change has reached a tenant, the codes stop counting for a forgotten password after 50 days. Dates as published in December 2026: check them with Microsoft.
 
 Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off.
 
-Next step: Move people to an authenticator app or a passkey, and test that the emergency account can sign in. Only then switch text-message codes off, and only if security defaults will stay off. If you switch security defaults on, leave every method on.
+Next step: Move people to an authenticator app or a passkey. Test that each person, and the emergency account, can sign in with it, and that people can still reset a forgotten password. Only then switch text-message codes off, and only if security defaults will stay off. From 1 February 2027, Microsoft ends its own codes in stages. After that, leave the setting on while anyone has only a phone number: they need it to register a passkey. If you switch security defaults on, leave every method on.
 
 Evidence:
 
@@ -224,7 +224,7 @@ Evidence:
 
 Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.
 
-Next step: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.
+Next step: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.
 
 Evidence:
 
@@ -249,7 +249,7 @@ Sign-in logs could not be read, so this check was not evaluated. The tenant lice
 ### 9. Every registered application is listed with its permissions.
 
 - Status: **Manual check**
-- Still to confirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+- Still to confirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 The tool lists the applications and what they can reach.
 
@@ -308,7 +308,7 @@ Each application is in the table "Applications in this tenant".
 ### 11. Permissions are cut to what each app uses.
 
 - Status: **Warning**
-- Still to confirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+- Still to confirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves.
 
@@ -332,7 +332,7 @@ Each application is in the table "Applications in this tenant".
 
 Users can give any application access to their own data without an administrator.
 
-Next step: Stop users approving applications on their own, and send requests to an administrator.
+Next step: First switch on requests to an administrator, and name who answers them. Then stop users approving applications on their own.
 
 Evidence:
 
@@ -351,17 +351,17 @@ Evidence:
 ### 13. The domain lists which servers may send its mail (SPF).
 
 - Status: **Fail**
-- Still to confirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+- Still to confirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.
 
-SPF is missing, or allows any server, for: example.org.
+SPF is missing, holds a mistake, or allows any server, for: example.org.
 
-Next step: List every service that sends mail for the domain. Then publish one SPF record that names them all and ends in -all or \~all. Keep the record to 10 DNS lookups or fewer: above that, mail can be rejected.
+Next step: Each domain needs exactly one SPF record. First list every service that sends mail for the domain. If there is no record, publish one. If there is one, change it. If there are several, put everything into one and remove the others. Do not add a second record: receivers treat two as an error, and mail can be rejected. The record names every service and ends in -all or \~all. Keep it to 10 DNS lookups or fewer.
 
 Evidence:
 
 - \[Fail\] example.org: no SPF record.
 
-- How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or \~all, and that the record does not allow a very large range of addresses.
+- How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or \~all, that the record holds no mistake that receivers treat as an error, and that it does not allow a very large range of addresses.
 
 ### 14. Outgoing mail is signed (DKIM).
 
@@ -370,28 +370,28 @@ Evidence:
 
 DKIM signing is not in place for: example.org.
 
-Next step: Switch DKIM signing on for each domain.
+Next step: For each domain that sends mail, open the Microsoft Defender portal and copy the two DKIM records that it shows. Publish both, wait until they can be found, and then switch signing on.
 
 Evidence:
 
 - \[Fail\] example.org: DKIM signing is switched off in Exchange Online. Selectors with a key in DNS: 0.
 
-- How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.
+- How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key that receivers use and Exchange Online says that signing is switched on for it.
 
-### 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
+### 15. Fake email in the business's name is rejected, switched on in stages (DMARC).
 
 - Status: **Fail**
 - Still to confirm: Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
 
 There is no usable DMARC record for: example.org.
 
-Next step: Publish a DMARC record. Start with p=none and a report address.
+Next step: If this is a subdomain, look first at the DMARC record of the main domain. It covers the subdomain too, so do not add a weaker record here. If there is no record for either, publish one for the main domain. Start with p=none and a report address.
 
 Evidence:
 
 - \[Fail\] example.org: no DMARC record.
 
-- How it is checked: Automated. DNS: \_dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.
+- How it is checked: Automated. DNS: \_dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail, for every subdomain, and the record is not in test mode. A policy of none or quarantine is a step on the way, so it is reported as a warning.
 
 ### 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
 
@@ -400,7 +400,7 @@ Evidence:
 
 Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.
 
-Next step: Confirm with the owner of each mailbox that the forwarding is wanted.
+Next step: Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.
 
 Evidence:
 
@@ -483,7 +483,7 @@ To sign this table on paper, print the HTML report, report.html. It prints the t
 | 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual check | In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. |  |  |  |
 | 22. SharePoint and OneDrive are covered the same way. | Manual check | In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail. |  |  |  |
 | 23. A daily signal and any failures are sent to an address outside Microsoft 365. | Manual check | Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them. |  |  |  |
-| 24. One mailbox is restored with the business, and the date is recorded. | Manual check | Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it. |  |  |  |
+| 24. One mailbox is restored with the business, and the date is recorded. | Manual check | Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it. |  |  |  |
 
 ## About the CIS references
 

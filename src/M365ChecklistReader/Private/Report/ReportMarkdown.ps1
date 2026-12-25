@@ -20,7 +20,7 @@ function Get-MarkdownLabel {
 function ConvertTo-MarkdownPermissionCell {
     # The permissions of one application in one table cell. A permission on the
     # tool's list of broad ones is in bold.
-    param($Group, [switch]$Delegated)
+    param($Group, [switch]$Delegated, [switch]$NotRead)
 
     $parts = foreach ($entry in @(Get-ItemList $Group)) {
         $names = @(Get-ItemList $entry.Permissions)
@@ -36,6 +36,7 @@ function ConvertTo-MarkdownPermissionCell {
         $text
     }
     if (@($parts).Count -eq 0) {
+        if ($NotRead) { return (Get-Text -Id 'report.apps.notRead') }
         return (Get-Text -Id 'report.apps.none')
     }
     return (Get-TextJoin -Item @($parts) -Id 'list.semicolon')
@@ -79,7 +80,7 @@ function Get-MarkdownApplicationTable {
             $note = [string]$row.NoteShort
             if ([string]::IsNullOrWhiteSpace($note)) { $note = ([string]$row.Note).Trim().TrimEnd('.') }
             if (-not [string]::IsNullOrWhiteSpace($note)) { $cell = Get-Text -Id 'text.withNote' -Value $cell, (ConvertTo-MarkdownText $note) }
-            $line = "| $cell | $(ConvertTo-MarkdownText ([string]$row.ShortId)) | $(ConvertTo-MarkdownText ([string]$row.Publisher)) | $(ConvertTo-MarkdownPermissionCell -Group $row.ApplicationPermissions) | $(ConvertTo-MarkdownPermissionCell -Group $row.DelegatedPermissions -Delegated) |"
+            $line = "| $cell | $(ConvertTo-MarkdownText ([string]$row.ShortId)) | $(ConvertTo-MarkdownText ([string]$row.Publisher)) | $(ConvertTo-MarkdownPermissionCell -Group $row.ApplicationPermissions -NotRead:($row.ApplicationPermissionsRead -eq $false)) | $(ConvertTo-MarkdownPermissionCell -Group $row.DelegatedPermissions -Delegated) |"
             if ($showSignIn) { $line = "$line $(ConvertTo-MarkdownText ([string]$row.SignInText)) |" }
             $lines.Add($line)
         }

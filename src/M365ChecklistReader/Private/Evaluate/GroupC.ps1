@@ -75,6 +75,9 @@ function Test-IsSpfTerm {
     # A name has a dot in it, or a macro, which starts with a per cent sign.
     $name = '(?=\S*(\.[^\s.,;]|%))[^\s,;]+'
     if ($Term -match '^(?i)(redirect|exp)=') { return ($Term -match "^(?i)(redirect|exp)=$name$") }
+    # The name of a real part with = in place of : is ignored too, so the senders that
+    # it was meant to allow are not allowed. That is a mistake, not a new name.
+    if ($Term -match '^(?i)[-+?~]?(include|exists|ptr|ip4|ip6|a|mx|all)=') { return $false }
     if ($Term -match '^[A-Za-z][A-Za-z0-9._-]*=') { return $true }
     if ($Term -match '^(?i)[-+?~]?all$') { return $true }
     if ($Term -match "^(?i)[-+?~]?(include|exists):$name$") { return $true }
@@ -147,6 +150,24 @@ function Get-SpfDomainResult {
     if ($wide.Count -gt 0) {
         $ranges = ConvertTo-ListValue -Item @($wide | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
         return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wide' -Value $name, $ranges, $shown))
+    }
+    # Several ranges that are each small enough can cover as much together.
+    $room4 = [double]0
+    $room6 = [double]0
+    foreach ($term in $terms) {
+        if ($term -match '^(?i)[+]?ip4:[^/]*/(?<bits>\d{1,3})$') { $room4 += [math]::Pow(2, 32 - [int]$Matches['bits']) }
+        elseif ($term -match '^(?i)[+]?ip6:[^/]*/(?<bits>\d{1,3})$') { $room6 += [math]::Pow(2, 128 - [int]$Matches['bits']) }
+    }
+    if ($room4 -gt [math]::Pow(2, 24) -or $room6 -gt [math]::Pow(2, 112)) {
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.wideTogether' -Value $name, $shown))
+    }
+    # "exists" asks whether a name has an address. With no part that changes from one
+    # mail to the next, the answer is the same for every server.
+    # https://www.rfc-editor.org/rfc/rfc7208.txt, section 5.7
+    $always = @($terms | Where-Object { $_ -match '^(?i)[+]?exists:' -and $_ -notmatch '%\{' })
+    if ($always.Count -gt 0) {
+        $list = ConvertTo-ListValue -Item @($always | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c13.exists' -Value $name, $list, $shown))
     }
     # The lookups that the record itself asks for. The records that it includes can
     # ask for more, which the tool does not count.
@@ -311,18 +332,106 @@ function Test-CheckC14 {
     return ConvertTo-CheckResult -Definition $Definition -Status $status -Evidence $evidence -Detail $detail -ToConfirm (Get-Message -Id 'c14.confirm')
 }
 
+function Get-ValidDmarcRecord {
+    # The records that a receiver takes for DMARC. It ignores a record that does not
+    # start with this, in these letters.
+    # https://www.rfc-editor.org/rfc/rfc9989.txt, section 4.7
+    param($Record)
+
+    return @(Get-ItemList $Record | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -cmatch '^v\s*=\s*DMARC1\s*(;|$)' })
+}
+
+function Get-DmarcTagTable {
+    # The tags of a record by name, whose case counts. Wrong holds the names that a
+    # receiver cannot use: a tag that stands twice, which the standard for this form
+    # of record does not allow, and a policy that is not a policy.
+    param([string]$Record)
+
+    $tags = New-Object -TypeName System.Collections.Hashtable -ArgumentList ([System.StringComparer]::Ordinal)
+    $wrong = @()
+    foreach ($tag in @(Get-TagList -Record $Record)) {
+        if ($tags.ContainsKey($tag.Name)) { $wrong += $tag.Name }
+        $tags[$tag.Name] = $tag.Value
+    }
+    foreach ($tagName in @('sp', 'np')) {
+        if ($tags.ContainsKey($tagName) -and @('reject', 'quarantine', 'none') -notcontains $tags[$tagName]) { $wrong += $tagName }
+    }
+    $percent = 100
+    if ($tags.ContainsKey('pct')) {
+        $parsedPercent = 0
+        if ([int]::TryParse($tags['pct'], [ref]$parsedPercent)) { $percent = $parsedPercent }
+    }
+    return [pscustomobject]@{ Tags = $tags; Wrong = @($wrong | Select-Object -Unique); Percent = $percent; TestMode = ($tags.ContainsKey('t') -and [string]$tags['t'] -ne 'n') }
+}
+
+function Get-DmarcParentResult {
+    # What applies to a domain that has no DMARC record of its own. A receiver then
+    # goes up through the names above it and uses the record of the main domain:
+    # its sp, or its p when there is no sp. Nothing is returned when there is none.
+    # https://www.rfc-editor.org/rfc/rfc9989.txt, sections 4.10, 4.10.1 and 4.10.2
+    param($Domain, [object[]]$AllDomain)
+
+    $name = ConvertTo-LtrValue -Text ([string]$Domain.domain)
+    $labels = @(([string]$Domain.domain).Split('.'))
+    $above = @(
+        if ($null -ne $Domain.dmarc.parents) {
+            foreach ($entry in @(Get-ItemList $Domain.dmarc.parents)) { [pscustomobject]@{ Name = [string]$entry.name; Records = $entry.records; Problem = [string]$entry.error } }
+        }
+        else {
+            # A snapshot from before does not hold them. A name above may still be
+            # one of the domains of the tenant.
+            for ($index = 1; $index -lt $labels.Count; $index++) {
+                $parentName = $labels[$index..($labels.Count - 1)] -join '.'
+                foreach ($entry in @($AllDomain | Where-Object { [string]$_.domain -eq $parentName })) { [pscustomobject]@{ Name = $parentName; Records = $entry.dmarc.records; Problem = [string]$entry.dmarc.error } }
+            }
+        }
+    )
+    $chosen = $null
+    foreach ($entry in $above) {
+        if (-not [string]::IsNullOrWhiteSpace($entry.Problem)) {
+            return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
+        }
+        # More than one record at a name counts as none there.
+        $records = @(Get-ValidDmarcRecord -Record $entry.Records)
+        if ($records.Count -ne 1) { continue }
+        $read = Get-DmarcTagTable -Record $records[0]
+        $here = [pscustomobject]@{ Name = $entry.Name; Record = $records[0]; Read = $read }
+        # psd=y marks a name under which others register theirs, such as an ending
+        # for banks. The main domain is then the one just below it.
+        if ([string]$read.Tags['psd'] -eq 'y') {
+            if ($null -eq $chosen -or @($chosen.Name.Split('.')).Count -ne (@($entry.Name.Split('.')).Count + 1)) { $chosen = $here }
+            break
+        }
+        $chosen = $here
+        if ([string]$read.Tags['psd'] -eq 'n') { break }
+    }
+    if ($null -eq $chosen) { return $null }
+
+    $parent = ConvertTo-LtrValue -Text $chosen.Name
+    $shown = ConvertTo-LtrValue -Text $chosen.Record
+    $policy = [string]$chosen.Read.Tags['p']
+    if ($chosen.Read.Wrong.Count -gt 0 -or @('reject', 'quarantine', 'none') -notcontains $policy) {
+        return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.parentWrong' -Value $name, $parent, $shown))
+    }
+    if ($chosen.Read.Tags.ContainsKey('sp')) { $policy = [string]$chosen.Read.Tags['sp'] }
+    if ($policy -eq 'reject' -and $chosen.Read.Percent -ge 100 -and -not $chosen.Read.TestMode) {
+        return (Get-DomainResult -Status 'Pass' -Message (Get-Message -Id 'c15.parentReject' -Value $name, $parent, $shown))
+    }
+    return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.parentNotYet' -Value $name, $parent, $shown))
+}
+
 function Get-DmarcDomainResult {
-    param($Domain)
+    param($Domain, [object[]]$AllDomain)
 
     $name = ConvertTo-LtrValue -Text ([string]$Domain.domain)
     if ($null -eq $Domain.dmarc -or -not [string]::IsNullOrWhiteSpace([string]$Domain.dmarc.error)) {
         return (Get-DomainResult -Status 'NotAvailable' -Message (Get-Message -Id 'c.lookupFailed' -Value $name))
     }
-    # Receivers ignore a record that does not start with this, in these letters.
-    # https://www.rfc-editor.org/rfc/rfc9989.txt, section 4.7
     $all = @(Get-ItemList $Domain.dmarc.records | ForEach-Object { ([string]$_).Trim() })
-    $records = @($all | Where-Object { $_ -cmatch '^v\s*=\s*DMARC1\s*(;|$)' })
+    $records = @(Get-ValidDmarcRecord -Record $all)
     if ($records.Count -eq 0) {
+        $fromParent = Get-DmarcParentResult -Domain $Domain -AllDomain $AllDomain
+        if ($null -ne $fromParent) { return $fromParent }
         $close = @($all | Where-Object { $_ -match '^(?i)v\s*=\s*DMARC' -or $_ -match '(?i)(^|;)\s*v\s*=\s*DMARC1' })
         if ($close.Count -gt 0) {
             return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.version' -Value $name, (ConvertTo-LtrValue -Text $close[0])))
@@ -335,28 +444,16 @@ function Get-DmarcDomainResult {
 
     $record = $records[0]
     $shown = ConvertTo-LtrValue -Text $record
-    $tags = New-Object -TypeName System.Collections.Hashtable -ArgumentList ([System.StringComparer]::Ordinal)
-    # Tags that a receiver cannot use: one that stands twice, which the standard
-    # for this form of record does not allow, and a policy that is not a policy.
-    $wrong = @()
-    foreach ($tag in @(Get-TagList -Record $record)) {
-        if ($tags.ContainsKey($tag.Name)) { $wrong += $tag.Name }
-        $tags[$tag.Name] = $tag.Value
-    }
-    foreach ($tagName in @('sp', 'np')) {
-        if ($tags.ContainsKey($tagName) -and @('reject', 'quarantine', 'none') -notcontains $tags[$tagName]) { $wrong += $tagName }
-    }
+    $read = Get-DmarcTagTable -Record $record
+    $tags = $read.Tags
+    $wrong = $read.Wrong
+    $percent = $read.Percent
     $policy = ([string]$tags['p']).ToLowerInvariant()
     $subPolicy = ([string]$tags['sp']).ToLowerInvariant()
     $missingPolicy = ([string]$tags['np']).ToLowerInvariant()
     if (@('reject', 'quarantine', 'none') -contains $policy -and $wrong.Count -gt 0) {
-        $list = ConvertTo-ListValue -Item @($wrong | Select-Object -Unique | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
+        $list = ConvertTo-ListValue -Item @($wrong | ForEach-Object { ConvertTo-LtrValue -Text $_ }) -Join comma
         return (Get-DomainResult -Status 'Fail' -Message (Get-Message -Id 'c15.wrongTag' -Value $name, $list, $shown))
-    }
-    $percent = 100
-    if ($tags.ContainsKey('pct')) {
-        $parsedPercent = 0
-        if ([int]::TryParse($tags['pct'], [ref]$parsedPercent)) { $percent = $parsedPercent }
     }
     # Each sentence has a second form that says no report address is set.
     $reports = $tags.ContainsKey('rua')
@@ -377,7 +474,7 @@ function Get-DmarcDomainResult {
                 return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectMissing.noReports' -Value $name, (ConvertTo-LtrValue -Text $missingPolicy), $shown))
             }
             # Test mode asks receivers not to act on the policy.
-            if ($tags.ContainsKey('t') -and [string]$tags['t'] -ne 'n') {
+            if ($read.TestMode) {
                 if ($reports) { return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectTest' -Value $name, (ConvertTo-LtrValue -Text ([string]$tags['t'])), $shown)) }
                 return (Get-DomainResult -Status 'Warning' -Message (Get-Message -Id 'c15.rejectTest.noReports' -Value $name, (ConvertTo-LtrValue -Text ([string]$tags['t'])), $shown))
             }
@@ -405,7 +502,7 @@ function Test-CheckC15 {
     if ($null -ne $inputData.Result) {
         return $inputData.Result
     }
-    $perDomain = @($inputData.Domains | ForEach-Object { Get-DmarcDomainResult $_ })
+    $perDomain = @($inputData.Domains | ForEach-Object { Get-DmarcDomainResult -Domain $_ -AllDomain $inputData.Domains })
     $status = Get-WorstStatus -Status @($perDomain | ForEach-Object { $_.Status })
     $evidence = @($perDomain | ForEach-Object { Get-DomainLine -Result $_ })
 
@@ -413,7 +510,7 @@ function Test-CheckC15 {
     # "Publish a record" is right only for a domain that has none. Receivers
     # ignore DMARC when a domain has two records.
     $nextStep = $null
-    $failed = @($perDomain | Where-Object { $_.Status -eq 'Fail' } | ForEach-Object { if ([string]$_.Message.Id -eq 'c15.version') { 'c15.wrongTag' } else { [string]$_.Message.Id } } | Select-Object -Unique)
+    $failed = @($perDomain | Where-Object { $_.Status -eq 'Fail' } | ForEach-Object { if (@('c15.version', 'c15.parentWrong') -contains [string]$_.Message.Id) { 'c15.wrongTag' } else { [string]$_.Message.Id } } | Select-Object -Unique)
     if ($failed.Count -gt 1) { $nextStep = Get-Message -Id 'c15.next.mixed' }
     elseif ($failed -contains 'c15.many') { $nextStep = Get-Message -Id 'c15.next.many' }
     elseif ($failed -contains 'c15.noPolicy') { $nextStep = Get-Message -Id 'c15.next.noPolicy' }
@@ -972,6 +1069,8 @@ function Test-CheckC18 {
 
     $evidence = @()
     $weak = @()
+    # How many of the two settings that the tool tests came back with an answer.
+    $tested = 0
 
     if (Test-SectionOk $phishSection) {
         $policies = @(Get-ItemList $phishSection.data)
@@ -983,6 +1082,7 @@ function Test-CheckC18 {
             $evidence += Get-Message -Id 'c18.defenderNote'
         }
         $default = @($policies | Where-Object { $_.isDefault -eq $true }) | Select-Object -First 1
+        if ($default.enableSpoofIntelligence -is [bool]) { $tested++ }
         if ($null -ne $default -and $default.enableSpoofIntelligence -eq $false) {
             $weak += Get-Message -Id 'c18.weak.spoof'
         }
@@ -1009,6 +1109,7 @@ function Test-CheckC18 {
             }
             $forEmail = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -eq $true })
             $emailNotSaid = @($linkPolicies | Where-Object { $_.enableSafeLinksForEmail -isnot [bool] })
+            if ($forEmail.Count -gt 0 -or $emailNotSaid.Count -eq 0) { $tested++ }
             if ($forEmail.Count -eq 0 -and $emailNotSaid.Count -eq 0) {
                 $weak += Get-Message -Id 'c18.weak.links'
             }
@@ -1026,5 +1127,5 @@ function Test-CheckC18 {
         # Lead with what was found. Each message is a whole sentence.
         return ConvertTo-CheckResult -Definition $Definition -Status 'Warning' -Evidence $evidence -Licence $licence -Detail $weak -ToConfirm (Get-Message -Id 'c18.closing')
     }
-    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c18.manual.detail') -ToConfirm (Get-Message -Id 'c18.manual.confirm')
+    return ConvertTo-CheckResult -Definition $Definition -Status 'Manual' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id $(if ($tested -eq 2) { 'c18.manual.detail' } elseif ($tested -eq 1) { 'c18.manual.one' } else { 'c18.manual.neither' })) -ToConfirm (Get-Message -Id 'c18.manual.confirm')
 }

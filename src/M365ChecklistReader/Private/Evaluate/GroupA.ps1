@@ -19,6 +19,11 @@ $script:KnownPolicyFields = @{
     users        = @('includeUsers', 'excludeUsers', 'includeGroups', 'excludeGroups', 'includeRoles', 'excludeRoles', 'includeGuestsOrExternalUsers', 'excludeGuestsOrExternalUsers')
     applications = @('includeApplications', 'excludeApplications', 'applicationFilter')
 }
+# The role of the account that synchronises a directory. Microsoft says to leave it
+# out of a policy for everyone, because nobody signs in with it.
+# https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-all-users-mfa-strength
+# https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference
+$script:DirectorySyncRoleId = 'd29b2b05-8046-44ba-8758-1e26182fcf32'
 # From this day Microsoft ends its own text-message codes, in stages, and keeps the
 # setting on, so that people who have only a phone number can register a passkey.
 # https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement-experience
@@ -58,6 +63,16 @@ function Test-ReaderHoldsGlobalAdmin {
     return ($held.Count -gt 0)
 }
 
+function Test-IsOutsideAccount {
+    # True for a guest, and for an account from outside whose type was changed to
+    # member. Microsoft Entra ID puts #EXT# in the sign-in name of an account that
+    # was invited, and leaves it there.
+    # https://learn.microsoft.com/en-us/entra/external-id/user-properties
+    param($Row)
+
+    return ($Row.userType -eq 'Guest' -or ([string]$Row.principalUpn).ToUpperInvariant().Contains('#EXT#'))
+}
+
 function Get-PrincipalMessage {
     # One line that describes who holds a role assignment: the name, the address
     # where there is one, and in square brackets the facts about the assignment
@@ -77,6 +92,7 @@ function Get-PrincipalMessage {
         default { $flags += Get-Message -Id 'role.tag.notIdentified' }
     }
     if ($Row.userType -eq 'Guest') { $flags += Get-Message -Id 'role.tag.guest' }
+    elseif (Test-IsOutsideAccount $Row) { $flags += Get-Message -Id 'role.tag.outside' }
     if ($Row.accountEnabled -eq $false) { $flags += Get-Message -Id 'role.tag.blocked' }
     if ($Row.onPremisesSyncEnabled -eq $true) { $flags += Get-Message -Id 'role.tag.synced' }
     if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += Get-Message -Id 'role.tag.viaGroup' -Value (ConvertTo-NameValue -Text ([string]$Row.viaGroup)) }
@@ -224,13 +240,16 @@ function Test-IsStrongStrength {
 
 function Get-SetFieldName {
     # The names of the fields of an object that are set and are not in -Known. An
-    # empty list and an empty text are not set.
+    # empty list and an empty text are not set. A name that holds @ is a note of
+    # the service about a field, such as authenticationStrength@odata.context, which
+    # Microsoft Graph sends with every policy. It is not a setting.
+    # https://learn.microsoft.com/en-us/graph/api/conditionalaccessroot-list-policies
     param([AllowNull()]$InputObject, [string[]]$Known)
 
     if ($null -eq $InputObject) { return }
     foreach ($property in @($InputObject.PSObject.Properties)) {
         $name = [string]$property.Name
-        if ($name.StartsWith('@') -or $Known -contains $name) { continue }
+        if ($name.Contains('@') -or $Known -contains $name) { continue }
         if ($null -eq $property.Value) { continue }
         if (@(Get-ItemList $property.Value | Where-Object { -not ($_ -is [string]) -or $_.Trim() -ne '' }).Count -eq 0) { continue }
         $name
@@ -313,7 +332,8 @@ function Get-CaPolicySummary {
         StrengthName    = [string]$Policy.grantControls.authenticationStrength.displayName
         ExcludedUsers   = $excludedUserIds.Count
         ExcludedGroups  = @(Get-ItemList $users.excludeGroups).Count
-        ExcludedRoles   = @(Get-ItemList $users.excludeRoles).Count
+        ExcludedRoles   = @(Get-ItemList $users.excludeRoles | Where-Object { [string]$_ -ne $script:DirectorySyncRoleId }).Count
+        ExcludesSyncRole = (@(Get-ItemList $users.excludeRoles) -contains $script:DirectorySyncRoleId)
         ExcludedApps    = @(Get-ItemList $apps.excludeApplications).Count
         ExcludesGuests  = (($null -ne $users.excludeGuestsOrExternalUsers) -or $guestEntry)
         Policy          = $Policy
@@ -398,6 +418,7 @@ function Get-ExclusionMessage {
     if ($Summary.ExcludedUsers -gt 0) { $parts += Get-Message -Id 'a.excluded.users' -Value ([int]$Summary.ExcludedUsers) -Count ([int]$Summary.ExcludedUsers) }
     if ($Summary.ExcludedGroups -gt 0) { $parts += Get-Message -Id 'a.excluded.groups' -Value ([int]$Summary.ExcludedGroups) -Count ([int]$Summary.ExcludedGroups) }
     if ($Summary.ExcludedRoles -gt 0) { $parts += Get-Message -Id 'a.excluded.roles' -Value ([int]$Summary.ExcludedRoles) -Count ([int]$Summary.ExcludedRoles) }
+    if ($Summary.ExcludesSyncRole) { $parts += Get-Message -Id 'a.excluded.syncRole' }
     if ($Summary.ExcludedApps -gt 0) { $parts += Get-Message -Id 'a.excluded.apps' -Value ([int]$Summary.ExcludedApps) -Count ([int]$Summary.ExcludedApps) }
     if ($Summary.ExcludesGuests) { $parts += Get-Message -Id 'a.excluded.guests' }
     if ($parts.Count -eq 0) {
@@ -474,7 +495,7 @@ function Test-CheckA1 {
     $rows = @(Get-ItemList $section.data.assignments | Where-Object { Test-IsGlobalAdminRow $_ })
     $userRows = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.principalType -eq 'user' }))
     $otherRows = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.principalType -ne 'user' }))
-    $guests = @($userRows | Where-Object { $_.userType -eq 'Guest' })
+    $guests = @($userRows | Where-Object { Test-IsOutsideAccount $_ })
     $count = $userRows.Count
     # An account that is blocked from signing in cannot be used to get back in,
     # so it does not count towards the lower limit. It still holds the role, and
@@ -586,7 +607,7 @@ function Test-CheckA2 {
         $evidence += Get-EligibleEvidenceLine $section.data
     }
 
-    $flagged = @($rows | Where-Object { $_.userType -eq 'Guest' -or $_.principalType -eq 'unknown' })
+    $flagged = @($rows | Where-Object { (Test-IsOutsideAccount $_) -or $_.principalType -eq 'unknown' })
     if ($flagged.Count -gt 0) {
         $status = 'Warning'
         $detail = Get-Message -Id 'a2.warning.detail'
@@ -652,7 +673,7 @@ function Test-CheckA4 {
 
     $closing = Get-Message -Id 'a4.closing'
     $rows = @(Get-ItemList $roleSection.data.assignments | Where-Object { (Test-IsGlobalAdminRow $_) -and $_.principalType -eq 'user' -and $_.assignmentType -ne 'Eligible' })
-    $cloudOnly = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.onPremisesSyncEnabled -ne $true -and $_.userType -ne 'Guest' -and $_.accountEnabled -ne $false }))
+    $cloudOnly = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.onPremisesSyncEnabled -ne $true -and -not (Test-IsOutsideAccount $_) -and $_.accountEnabled -ne $false }))
 
     $evidence = @()
     $evidence += Get-Message -Id 'a4.cloudOnly' -Value $cloudOnly.Count
@@ -866,6 +887,12 @@ function Test-CheckA6 {
             $detail = Get-Message -Id 'a6.warning.defaultsNotRead'
             $nextStep = Get-Message -Id 'a6.next.defaultsNotRead'
         }
+        elseif ($defaults.State -eq 'On' -and $appReach -eq 'Everyone') {
+            # All that Microsoft asks for is done, and there is nothing to switch off.
+            $status = 'Manual'
+            $detail = Get-Message -Id 'a6.manual.defaultsOn'
+            $nextStep = Get-Message -Id 'a6.next.defaultsOn'
+        }
         elseif ($defaults.State -eq 'On') {
             $status = 'Warning'
             $detail = Get-Message -Id 'a6.warning.defaultsOn'
@@ -873,10 +900,12 @@ function Test-CheckA6 {
         }
         else {
             $readOn = ConvertTo-UtcDate $Snapshot.collectedAt
-            if ($smsOn -and $null -ne $readOn -and $readOn -ge $script:SmsChangeDate) {
-                # The day of the read decides, not the version of the tool.
-                $status = 'Warning'
-                $detail = Get-Message -Id 'a6.warning.smsAfterChange'
+            if (-not $migrationOpen -and $forEveryone -and $null -ne $readOn -and $readOn -ge $script:SmsChangeDate) {
+                # The day of the read decides, not the version of the tool. Microsoft
+                # leaves both settings on after the change, so that people can register
+                # a passkey. The tool cannot tell whether anyone still needs that.
+                $status = 'Manual'
+                $detail = Get-Message -Id 'a6.manual.afterChange'
                 $nextStep = Get-Message -Id 'check.A6.next.Fail'
             }
             elseif ($smsOn) {

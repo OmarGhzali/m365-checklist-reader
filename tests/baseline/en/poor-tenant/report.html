@@ -135,8 +135,8 @@ article:target,section:target,tr:target{outline:none}
 <section class="card plain" aria-labelledby="plain-title">
 <h2 id="plain-title">In plain words</h2>
 <p>9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.</p>
-<p>First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.</p>
-<p>Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.</p>
+<p>First, check 5: First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.</p>
+<p>Then, check 1: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.</p>
 <p>13 more checks need attention. They are listed under &quot;What to look at first&quot;.</p>
 <p>Parts of the read were missed, so this report is not complete.</p>
 </section>
@@ -172,10 +172,10 @@ article:target,section:target,tr:target{outline:none}
 <section class="card" aria-labelledby="first-title">
 <h2 id="first-title">What to look at first</h2>
 <ul class="first">
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.</p></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.</p></li>
-<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.</p></li>
-<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-16">Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.</a><p>Confirm with the owner of each mailbox that the forwarding is wanted.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone.</a><p>First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-1">Check 1 failed: the number of Global Administrators is outside the range the tool uses.</a><p>Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.</p></li>
+<li><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span><a href="#check-7">Check 7 failed: older sign-in methods that skip multi-factor are not blocked.</a><p>Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.</p></li>
+<li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-16">Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.</a><p>Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.</p></li>
 <li><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span><a href="#check-2">Check 2 needs a look: a guest or an unidentified holder has an admin role.</a><p>Review the guest or unidentified holder of an admin role first.</p></li>
 </ul>
 <h3 class="also">Also needs attention</h3>
@@ -221,7 +221,7 @@ article:target,section:target,tr:target{outline:none}
 <tr><th scope="row" class="num">12</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-12">User consent to new apps is restricted.</a></td></tr>
 <tr><th scope="row" class="num">13</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-13">The domain lists which servers may send its mail (SPF).</a></td></tr>
 <tr><th scope="row" class="num">14</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-14">Outgoing mail is signed (DKIM).</a></td></tr>
-<tr><th scope="row" class="num">15</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-15">Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</a></td></tr>
+<tr><th scope="row" class="num">15</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-15">Fake email in the business&#39;s name is rejected, switched on in stages (DMARC).</a></td></tr>
 <tr><th scope="row" class="num">16</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-16">Every forwarding rule on every mailbox is listed, and suspicious ones are removed.</a></td></tr>
 <tr><th scope="row" class="num">17</th><td class="status"><span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span></td><td><a href="#check-17">A record is kept of who opens each mailbox.</a></td></tr>
 <tr><th scope="row" class="num">18</th><td class="status"><span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span></td><td><a href="#check-18">Anti-phishing and link protection are reviewed.</a></td></tr>
@@ -256,7 +256,7 @@ article:target,section:target,tr:target{outline:none}
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.</p>
-<p><span class="label">Next step:</span> Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.</p>
+<p><span class="label">Next step:</span> Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Users holding Global Administrator: 1.<ul><li>Cara Example (cara@example.org) [active]</li></ul></li>
@@ -275,7 +275,7 @@ article:target,section:target,tr:target{outline:none}
 <span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
 <p><span class="label">Still to confirm:</span> The tool cannot tell whether a role is still needed. A person must confirm each one.</p>
 </div>
-<p>A guest, or a principal the tool could not identify, holds an admin role. Review these first.</p>
+<p>A guest or another outside account, or a principal the tool could not identify, holds an admin role. Review these first.</p>
 <p><span class="label">Next step:</span> Review the guest or unidentified holder of an admin role first.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
@@ -333,7 +333,7 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> The tool does not read the older per-user multi-factor settings. Look at those by hand.</p>
 </div>
 <p>Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.</p>
-<p><span class="label">Next step:</span> Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.</p>
+<p><span class="label">Next step:</span> First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Security defaults are off.</li>
@@ -350,10 +350,10 @@ article:target,section:target,tr:target{outline:none}
 <h3 id="check-6-title">6. Text-message codes are off, and an authenticator app or passkey is on.</h3>
 <div class="status-line">
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
-<p><span class="label">Still to confirm:</span> Microsoft says that it stops sending its own text-message and voice codes on 1 February 2027, and on 1 July 2027 for Global Administrators and external users. Help people to register another method before then. Dates as published in December 2026: check them with Microsoft.</p>
+<p><span class="label">Still to confirm:</span> Microsoft starts to end its own text-message and voice codes on 1 February 2027, in stages, and on 1 July 2027 for Global Administrators and external users. Guest accounts made inside the tenant, and people who may become Global Administrator but have not switched the role on, belong to the February group. Help people to register another method before then. When the change has reached a tenant, the codes stop counting for a forgotten password after 50 days. Dates as published in December 2026: check them with Microsoft.</p>
 </div>
 <p>Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off.</p>
-<p><span class="label">Next step:</span> Move people to an authenticator app or a passkey, and test that the emergency account can sign in. Only then switch text-message codes off, and only if security defaults will stay off. If you switch security defaults on, leave every method on.</p>
+<p><span class="label">Next step:</span> Move people to an authenticator app or a passkey. Test that each person, and the emergency account, can sign in with it, and that people can still reset a forgotten password. Only then switch text-message codes off, and only if security defaults will stay off. From 1 February 2027, Microsoft ends its own codes in stages. After that, leave the setting on while anyone has only a phone number: they need it to register a passkey. If you switch security defaults on, leave every method on.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Text-message codes (SMS): enabled.</li>
@@ -377,7 +377,7 @@ article:target,section:target,tr:target{outline:none}
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 </div>
 <p>Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.</p>
-<p><span class="label">Next step:</span> Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.</p>
+<p><span class="label">Next step:</span> Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Security defaults are off.</li>
@@ -407,7 +407,7 @@ article:target,section:target,tr:target{outline:none}
 <h3 id="check-9-title">9. Every registered application is listed with its permissions.</h3>
 <div class="status-line">
 <span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span>
-<p><span class="label">Still to confirm:</span> The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.</p>
+<p><span class="label">Still to confirm:</span> The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft&#39;s own applications. It lists only what they may do in the name of a user.</p>
 </div>
 <p>The tool lists the applications and what they can reach.</p>
 <h4>Evidence</h4>
@@ -471,7 +471,7 @@ article:target,section:target,tr:target{outline:none}
 <h3 id="check-11-title">11. Permissions are cut to what each app uses.</h3>
 <div class="status-line">
 <span class="tag s-Warning"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z" fill-rule="evenodd" /></svg>Warning</span>
-<p><span class="label">Still to confirm:</span> The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.</p>
+<p><span class="label">Still to confirm:</span> The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft&#39;s own applications. It lists only what they may do in the name of a user.</p>
 </div>
 <p>Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves.</p>
 <p><span class="label">Next step:</span> Compare what each application has with what it needs. Start at the top of the application table.</p>
@@ -495,7 +495,7 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> Restricting new consent does not remove access already given. See checks 9 to 11.</p>
 </div>
 <p>Users can give any application access to their own data without an administrator.</p>
-<p><span class="label">Next step:</span> Stop users approving applications on their own, and send requests to an administrator.</p>
+<p><span class="label">Next step:</span> First switch on requests to an administrator, and name who answers them. Then stop users approving applications on their own.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>User consent policies assigned: 3.<ul><li>Users may approve any application, for any permission that does not need an administrator. (Microsoft policy &#39;microsoft-user-default-legacy&#39;)</li><li>A policy that Microsoft ships, which this tool does not know. It lets users approve some applications. (Microsoft policy &#39;microsoft-user-default-future-example&#39;)</li><li>A custom policy made in this tenant. The tool cannot tell what it allows. To see it, open the Microsoft Entra admin centre, then Enterprise applications, then Consent and permissions. (Policy &#39;example-consent-policy-v1&#39;)</li></ul></li>
@@ -512,16 +512,16 @@ article:target,section:target,tr:target{outline:none}
 <h3 id="check-13-title">13. The domain lists which servers may send its mail (SPF).</h3>
 <div class="status-line">
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
-<p><span class="label">Still to confirm:</span> The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.</p>
+<p><span class="label">Still to confirm:</span> The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.</p>
 </div>
-<p>SPF is missing, or allows any server, for: example.org.</p>
-<p><span class="label">Next step:</span> List every service that sends mail for the domain. Then publish one SPF record that names them all and ends in -all or ~all. Keep the record to 10 DNS lookups or fewer: above that, mail can be rejected.</p>
+<p>SPF is missing, holds a mistake, or allows any server, for: example.org.</p>
+<p><span class="label">Next step:</span> Each domain needs exactly one SPF record. First list every service that sends mail for the domain. If there is no record, publish one. If there is one, change it. If there are several, put everything into one and remove the others. Do not add a second record: receivers treat two as an error, and mail can be rejected. The record names every service and ends in -all or ~all. Keep it to 10 DNS lookups or fewer.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>[Fail] example.org: no SPF record.</li>
 </ul>
 <ul class="meta">
-<li>How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.</li>
+<li>How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, that the record holds no mistake that receivers treat as an error, and that it does not allow a very large range of addresses.</li>
 </ul>
 <p class="back"><a href="#summary">Back to summary</a></p>
 </article>
@@ -532,30 +532,30 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.</p>
 </div>
 <p>DKIM signing is not in place for: example.org.</p>
-<p><span class="label">Next step:</span> Switch DKIM signing on for each domain.</p>
+<p><span class="label">Next step:</span> For each domain that sends mail, open the Microsoft Defender portal and copy the two DKIM records that it shows. Publish both, wait until they can be found, and then switch signing on.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>[Fail] example.org: DKIM signing is switched off in Exchange Online. Selectors with a key in DNS: 0.</li>
 </ul>
 <ul class="meta">
-<li>How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.</li>
+<li>How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key that receivers use and Exchange Online says that signing is switched on for it.</li>
 </ul>
 <p class="back"><a href="#summary">Back to summary</a></p>
 </article>
 <article class="check" id="check-15">
-<h3 id="check-15-title">15. Fake email in the business&#39;s name is rejected, switched on in two steps (DMARC).</h3>
+<h3 id="check-15-title">15. Fake email in the business&#39;s name is rejected, switched on in stages (DMARC).</h3>
 <div class="status-line">
 <span class="tag s-Fail"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z" fill-rule="evenodd" /></svg>Fail</span>
 <p><span class="label">Still to confirm:</span> Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.</p>
 </div>
 <p>There is no usable DMARC record for: example.org.</p>
-<p><span class="label">Next step:</span> Publish a DMARC record. Start with p=none and a report address.</p>
+<p><span class="label">Next step:</span> If this is a subdomain, look first at the DMARC record of the main domain. It covers the subdomain too, so do not add a weaker record here. If there is no record for either, publish one for the main domain. Start with p=none and a report address.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>[Fail] example.org: no DMARC record.</li>
 </ul>
 <ul class="meta">
-<li>How it is checked: Automated. DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.</li>
+<li>How it is checked: Automated. DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail, for every subdomain, and the record is not in test mode. A policy of none or quarantine is a step on the way, so it is reported as a warning.</li>
 </ul>
 <p class="back"><a href="#summary">Back to summary</a></p>
 </article>
@@ -566,7 +566,7 @@ article:target,section:target,tr:target{outline:none}
 <p><span class="label">Still to confirm:</span> The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.</p>
 </div>
 <p>Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.</p>
-<p><span class="label">Next step:</span> Confirm with the owner of each mailbox that the forwarding is wanted.</p>
+<p><span class="label">Next step:</span> Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.</p>
 <h4>Evidence</h4>
 <ul class="evidence">
 <li>Mailboxes read: 4.</li>
@@ -641,7 +641,7 @@ article:target,section:target,tr:target{outline:none}
 <tr id="check-21"><th scope="row">21. The time that copies are kept is set, and the key that writes them cannot read or delete them.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
 <tr id="check-22"><th scope="row">22. SharePoint and OneDrive are covered the same way.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
 <tr id="check-23"><th scope="row">23. A daily signal and any failures are sent to an address outside Microsoft 365.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
-<tr id="check-24"><th scope="row">24. One mailbox is restored with the business, and the date is recorded.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
+<tr id="check-24"><th scope="row">24. One mailbox is restored with the business, and the date is recorded.<br /><span class="tag s-Manual"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z" fill-rule="evenodd" /></svg>Manual check</span></th><td>Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it.</td><td class="fill"></td><td class="fill"></td><td class="fill"></td></tr>
 </tbody>
 </table>
 </div>

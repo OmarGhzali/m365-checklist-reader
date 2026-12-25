@@ -4,9 +4,9 @@ Example Trading Ltd. Read on 30 November 2026, 09:00 UTC.
 
 ## In plain words
 
-No check failed. 13 still need a person to check.
+No check failed. 14 still need a person to check.
 
-13 checks are for a person to confirm. They are listed under "Still to do by hand".
+14 checks are for a person to confirm. They are listed under "Still to do by hand".
 
 **This report holds details of the tenant. Store it privately.**
 
@@ -25,7 +25,7 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 
 ## Summary
 
-No check failed. 13 still need a person to check.
+No check failed. 14 still need a person to check.
 
 | Status | Checks | Meaning |
 | --- | --- | --- |
@@ -33,8 +33,8 @@ No check failed. 13 still need a person to check.
 | Warning | 0 | The tool found something that needs a person to look at it. |
 | Error | 0 | The check could not be evaluated because of a fault in the tool. Tell the person who ran the tool. |
 | Not available | 0 | The data could not be read, for example because of a missing permission or licence, or a skipped step. |
-| Manual check | 13 | The tool cannot prove this. A person must check it. Any facts the tool could read are listed. |
-| Pass | 11 | The part the tool can measure meets the check. Read the detail for what a person must still confirm. |
+| Manual check | 14 | The tool cannot prove this. A person must check it. Any facts the tool could read are listed. |
+| Pass | 10 | The part the tool can measure meets the check. Read the detail for what a person must still confirm. |
 
 ## Still to do by hand
 
@@ -46,6 +46,7 @@ The tool cannot prove these. A person confirms each one. The detail of each chec
 - 8. Sign-in logs are read for the period the licence covers.
 - 9. Every registered application is listed with its permissions.
 - 11. Permissions are cut to what each app uses.
+- 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
 - 18. Anti-phishing and link protection are reviewed.
 - 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
 - 20. The storage account is in the business's name, and its country is written in the scope.
@@ -72,8 +73,8 @@ The tool cannot prove these. A person confirms each one. The detail of each chec
 | 12 | Pass | User consent to new apps is restricted. |
 | 13 | Pass | The domain lists which servers may send its mail (SPF). |
 | 14 | Pass | Outgoing mail is signed (DKIM). |
-| 15 | Pass | Fake email in the business's name is rejected, switched on in two steps (DMARC). |
-| 16 | Pass: the part the tool can measure | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. |
+| 15 | Pass | Fake email in the business's name is rejected, switched on in stages (DMARC). |
+| 16 | Manual check | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. |
 | 17 | Pass | A record is kept of who opens each mailbox. |
 | 18 | Manual check | Anti-phishing and link protection are reviewed. |
 | 19 | Manual check | Every mailbox is copied every 15 minutes to locked storage outside Microsoft. |
@@ -211,7 +212,7 @@ The tool gives a summary of interactive sign-ins only.
 Evidence:
 
 - Period requested: 2026-10-31T09:00:00Z to 2026-11-30T09:00:00Z.
-- Interactive sign-ins read: 3. Failed: 1.
+- Interactive sign-ins read: 3. Ended with an error code: 1.
 - Countries seen: GB (3).
 - Sign-ins with an older method: 0.
 
@@ -223,7 +224,7 @@ Evidence:
 ### 9. Every registered application is listed with its permissions.
 
 - Status: **Manual check**
-- Still to confirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+- Still to confirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 The tool lists the applications and what they can reach.
 
@@ -270,7 +271,7 @@ Each application is in the table "Applications in this tenant".
 ### 11. Permissions are cut to what each app uses.
 
 - Status: **Manual check**
-- Still to confirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+- Still to confirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 No permission on the tool's list of broad permissions was found. The list is not complete.
 
@@ -289,7 +290,7 @@ Each application is in the table "Applications in this tenant".
 - Status: **Pass**
 - Still to confirm: Restricting new consent does not remove access already given. See checks 9 to 11.
 
-Users cannot give an application access on their own. Requests go to an administrator.
+Users cannot approve an application for themselves.
 
 Evidence:
 
@@ -304,7 +305,7 @@ Evidence:
 ### 13. The domain lists which servers may send its mail (SPF).
 
 - Status: **Pass**
-- Still to confirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+- Still to confirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.
 
 Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers.
 
@@ -312,7 +313,7 @@ Evidence:
 
 - \[Pass\] example.com: v=spf1 include:spf.protection.outlook.com -all
 
-- How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or \~all, and that the record does not allow a very large range of addresses.
+- How it is checked: Automated. DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or \~all, that the record holds no mistake that receivers treat as an error, and that it does not allow a very large range of addresses.
 
 ### 14. Outgoing mail is signed (DKIM).
 
@@ -325,9 +326,9 @@ Evidence:
 
 - \[Pass\] example.com: selector1 and selector2 each publish a key. Signing is switched on in Exchange Online.
 
-- How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.
+- How it is checked: Automated. DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key that receivers use and Exchange Online says that signing is switched on for it.
 
-### 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
+### 15. Fake email in the business's name is rejected, switched on in stages (DMARC).
 
 - Status: **Pass**
 - Still to confirm: Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
@@ -338,14 +339,14 @@ Evidence:
 
 - \[Pass\] example.com: p=reject. Record: v=DMARC1; p=reject; rua=mailto:dmarc@example.com
 
-- How it is checked: Automated. DNS: \_dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.
+- How it is checked: Automated. DNS: \_dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail, for every subdomain, and the record is not in test mode. A policy of none or quarantine is a step on the way, so it is reported as a warning.
 
 ### 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
 
-- Status: **Pass: the part the tool can measure**
+- Status: **Manual check**
 - Still to confirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
 
-No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.
+No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Inbox rules can be hidden, and the tool does not read those, so this is not a pass.
 
 Evidence:
 
@@ -361,7 +362,7 @@ Evidence:
 ### 17. A record is kept of who opens each mailbox.
 
 - Status: **Pass**
-- Still to confirm: The tool does not check how long the records are kept.
+- Still to confirm: The tool does not check which actions are recorded, or how long the records are kept. Microsoft does not support this record for room and equipment mailboxes.
 
 Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it.
 
@@ -412,7 +413,7 @@ To sign this table on paper, print the HTML report, report.html. It prints the t
 | 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual check | In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. |  |  |  |
 | 22. SharePoint and OneDrive are covered the same way. | Manual check | In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail. |  |  |  |
 | 23. A daily signal and any failures are sent to an address outside Microsoft 365. | Manual check | Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them. |  |  |  |
-| 24. One mailbox is restored with the business, and the date is recorded. | Manual check | Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it. |  |  |  |
+| 24. One mailbox is restored with the business, and the date is recorded. | Manual check | Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it. |  |  |  |
 
 ## About the CIS references
 

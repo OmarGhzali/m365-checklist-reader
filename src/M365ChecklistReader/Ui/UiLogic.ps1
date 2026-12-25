@@ -492,8 +492,8 @@ function Get-UiPrerequisite {
     )
 
     $wanted = @(
-        @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = '2.0.0' }
-        @{ Key = 'Exchange'; Name = 'ExchangeOnlineManagement'; MinimumVersion = '3.0.0' }
+        @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = $script:LowestModule.Graph }
+        @{ Key = 'Exchange'; Name = 'ExchangeOnlineManagement'; MinimumVersion = $script:LowestModule.Exchange }
     )
     if (-not $PSBoundParameters.ContainsKey('AvailableModule')) {
         $AvailableModule = @(Get-Module -ListAvailable -Name @($wanted | ForEach-Object { $_.Name }) -ErrorAction SilentlyContinue)

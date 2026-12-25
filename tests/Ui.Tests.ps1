@@ -438,11 +438,11 @@ Describe 'App window: prerequisites' {
             [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.3.0' }
             [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' }
         )
-        $graphOnly = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.25.0' })
-        $exchangeOnly = @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' })
+        $graphOnly = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.41.2' })
+        $exchangeOnly = @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' })
         $oldGraph = @(
             [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'1.28.0' }
-            [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' }
+            [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' }
         )
     }
 
@@ -489,14 +489,16 @@ Describe 'App window: prerequisites' {
         $ready.OfferSkip | Should -BeTrue
         $ready.Intro | Should -Match 'Nothing is removed'
         $message = & $module { param($rows) Get-UiMissingModuleMessage -Missing @(Get-UiMissingPrerequisite -Prerequisite $rows) } $rows
-        $message.Title | Should -Match 'do not work together'
+        # A version that is too old as well is only that: too old.
+        $message.Title | Should -Match $(if ($Missing -eq 'Exchange') { 'needed first' } else { 'do not work together' })
         $message.Advice | Should -Not -Match '^Missing'
         (@($message.Action) -join ',') | Should -Be 'CheckAgain,SkipMail'
         # Without the mail checks the pair does no harm.
         (& $module { param($rows) Get-UiReadyState -Prerequisite $rows -SkipExchange } $rows).State | Should -Be 'Ready'
-        # In PowerShell 7 the pair is not known to fail.
+        # In PowerShell 7 the pair is not known to fail. A version that Microsoft
+        # stops is too old there too.
         $seven = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Core } $list)
-        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows } $seven).State | Should -Be 'Ready'
+        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows } $seven).State | Should -Be $(if ($Missing -eq 'Exchange') { 'SetupNeeded' } else { 'Ready' })
     }
     It 'is ready when the tested versions are installed beside newer ones' {
         $list = @(foreach ($version in @('2.42.0', '2.41.2')) { [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]$version } }) + @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' })
@@ -516,7 +518,7 @@ Describe 'App window: prerequisites' {
         $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list } $oldGraph)
         $rows[0].Found | Should -BeTrue
         $rows[0].Ready | Should -BeFalse
-        $rows[0].StatusText | Should -Match 'Version 2\.0\.0 or later is needed'
+        $rows[0].StatusText | Should -Match 'Version 2\.37\.0 or later is needed'
         $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser -Force'
         $rows[1].Ready | Should -BeTrue
     }
@@ -1105,7 +1107,7 @@ Describe 'App window: results as rows' {
         $row.Licence | Should -BeNullOrEmpty
     }
     It 'sums up the good example as: <Expected>' -ForEach @(
-        @{ Expected = 'No check failed. 13 still need a person to check.' }
+        @{ Expected = 'No check failed. 14 still need a person to check.' }
     ) {
         (& $module { param($results) Get-UiSummarySentence -Result $results } $goodResults) | Should -BeExactly $Expected
     }
@@ -1156,9 +1158,9 @@ Describe 'App window: results as rows' {
         # The same rows are in the pop-up button that stands in for the sidebar in a narrow window.
         (@($rows | Select-Object -First 3 | ForEach-Object { $_.Name }) -join ';') | Should -Be 'Summary;All (24);Fail (9)'
     }
-    It 'counts the good example as 11 Pass and 13 Manual' {
+    It 'counts the good example as 10 Pass and 14 Manual' {
         $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $goodResults)
-        (@($rows | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Summary=24,All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=13,Pass=11'
+        (@($rows | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Summary=24,All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=14,Pass=10'
     }
     It 'mutes a sidebar row with no checks' {
         $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $poorResults)
@@ -3922,7 +3924,7 @@ Describe 'App window: the summary names the checks to look at first, in the orde
         ($order -join ',') | Should -Be '5,1,7,16,2'
     }
     It 'says so when nothing failed, and counts what is still to do by hand' {
-        (& $module { param($r) Get-AttentionOrderText -Result $r } $goodResults) | Should -BeExactly 'Nothing failed or needs a look. 13 checks are still to do by hand.'
+        (& $module { param($r) Get-AttentionOrderText -Result $r } $goodResults) | Should -BeExactly 'Nothing failed or needs a look. 14 checks are still to do by hand.'
     }
     It 'names one check on its own' {
         $one = @($poorResults | Where-Object { $_.Number -eq 12 })

@@ -33,6 +33,10 @@ BeforeDiscovery {
                 @{ Case = 'a control that is not known, with OR'; Path = 'grantControls'; Name = 'somethingNew'; Value = @('x'); Operator = 'OR' }
                 @{ Case = 'a compliant device with OR'; Path = 'grantControls'; Name = 'builtInControls'; Value = @('KEEP', 'compliantDevice'); Operator = 'OR' }
                 @{ Case = 'terms of use with AND'; Path = 'grantControls'; Name = 'termsOfUse'; Value = @('x'); Operator = 'AND'; Status = 'Pass' }
+                @{ Case = 'the role of the account that synchronises a directory'; Path = 'conditions.users'; Name = 'excludeRoles'; Value = @('d29b2b05-8046-44ba-8758-1e26182fcf32'); Status = 'Pass' }
+                @{ Case = 'that role and another one'; Path = 'conditions.users'; Name = 'excludeRoles'; Value = @('d29b2b05-8046-44ba-8758-1e26182fcf32', '62e90394-69f5-4237-9190-012177145e10') }
+                @{ Case = 'a role that only carries its name'; Path = 'conditions.users'; Name = 'excludeRoles'; Value = @('Directory Synchronization Accounts') }
+                @{ Case = 'a note of the service about a field'; Path = 'grantControls'; Name = 'somethingNew@odata.context'; Value = 'https://graph.microsoft.com/v1.0/x'; Operator = 'OR'; Status = 'Pass' }
                 @{ Case = 'an empty list of terms with OR'; Path = 'grantControls'; Name = 'termsOfUse'; Value = @(); Operator = 'OR'; Status = 'Pass' }
             )) {
             $copy = $case.Clone()
@@ -82,6 +86,21 @@ Describe 'From a pass: checks 5 and 7, a Conditional Access policy' {
         $result = (Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
         ($result.Evidence -join "`n") | Should -Match 'another control.*termsOfUse'
     }
+    # The answer in Microsoft's own example, with every field that it sends:
+    # https://learn.microsoft.com/en-us/graph/api/conditionalaccessroot-list-policies
+    It 'starts from a policy with every field that Microsoft sends' {
+        foreach ($policy in (Get-TestSnapshot).sections.conditionalAccess.data.policies) {
+            @($policy.conditions.PSObject.Properties.Name | Sort-Object) -join ',' | Should -BeExactly 'applications,clientApplications,clientAppTypes,devices,insiderRiskLevels,locations,platforms,servicePrincipalRiskLevels,signInRiskLevels,userRiskLevels,users'
+            @($policy.conditions.users.PSObject.Properties.Name).Count | Should -Be 8
+            @($policy.conditions.applications.PSObject.Properties.Name).Count | Should -Be 5
+            $policy.grantControls.'authenticationStrength@odata.context' | Should -Match '^https://graph\.microsoft\.com/'
+        }
+    }
+    It 'says in the evidence that the role of the synchronising account is left out' {
+        $snapshot = Get-PassingSnapshot -Id 'A5'
+        Set-TestField -Target (Get-TestMfaPolicy -Snapshot $snapshot).conditions.users -Name 'excludeRoles' -Value @('d29b2b05-8046-44ba-8758-1e26182fcf32')
+        ((Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Evidence -join "`n") | Should -Match 'the Directory Synchronization Accounts role, as Microsoft recommends'
+    }
     It 'does not count a weak strength beside multi-factor sign-in when either is enough' {
         $snapshot = Get-PassingSnapshot -Id 'A5'
         $controls = (Get-TestMfaPolicy -Snapshot $snapshot).grantControls
@@ -112,6 +131,7 @@ Describe 'From a pass: check 1, who holds the role' {
     }
     It 'does not pass with <Case>' -ForEach @(
         @{ Case = 'a guest'; Name = 'userType'; Value = 'Guest' }
+        @{ Case = 'an outside account that was changed to a member'; Name = 'principalUpn'; Value = 'eve_example.net#EXT#@contoso.onmicrosoft.com' }
         @{ Case = 'an account of no known type'; Name = 'userType'; Value = '' }
         @{ Case = 'an account that may or may not sign in'; Name = 'accountEnabled'; Value = $null }
         @{ Case = 'an application'; Name = 'principalType'; Value = 'servicePrincipal' }
@@ -149,8 +169,8 @@ Describe 'Check 6 on both sides of 1 February 2027' {
     It 'gives <Status> for text messages alone in a read of <Date>' -ForEach @(
         @{ Date = '2026-12-25T09:00:00Z'; Status = 'Fail' }
         @{ Date = '2027-01-31T23:59:59Z'; Status = 'Fail' }
-        @{ Date = '2027-02-01T00:00:00Z'; Status = 'Warning' }
-        @{ Date = '2027-08-01T09:00:00Z'; Status = 'Warning' }
+        @{ Date = '2027-02-01T00:00:00Z'; Status = 'Manual' }
+        @{ Date = '2027-08-01T09:00:00Z'; Status = 'Manual' }
         @{ Date = ''; Status = 'Fail' }
     ) {
         $snapshot = Get-PassingSnapshot -Id 'A6'
@@ -161,6 +181,37 @@ Describe 'Check 6 on both sides of 1 February 2027' {
         # The advice is the same on both sides of the date.
         $result.NextStep | Should -Match 'reset a forgotten password'
         $result.NextStep | Should -Match 'leave the setting on while anyone has only a phone number'
+    }
+    It 'still warns after the date when <Case>' -ForEach @(
+        @{ Case = 'a stronger method is on for some groups only'; Part = $true; Move = 'migrationComplete' }
+        @{ Case = 'the move from the older settings is not complete'; Part = $false; Move = 'migrationInProgress' }
+    ) {
+        $snapshot = Get-PassingSnapshot -Id 'A6'
+        $snapshot.collectedAt = '2027-03-01T09:00:00Z'
+        $data = $snapshot.sections.authenticationMethodsPolicy.data
+        $data.policyMigrationState = $Move
+        foreach ($method in $data.methods) {
+            if ($method.id -eq 'Voice') { $method.state = 'enabled' }
+            if ($Part -and @('Fido2', 'MicrosoftAuthenticator') -contains $method.id) { $method.allUsers = $false; $method.includedGroups = 1 }
+        }
+        (Get-TestResult -Snapshot $snapshot -Id 'A6')[0].Status | Should -BeExactly 'Warning'
+    }
+    # Microsoft: "Don't disable methods for your organization if you're using security
+    # defaults." So a tenant that does that has nothing to correct.
+    It 'gives <Status> with text messages on, security defaults on and the app on for <Reach>' -ForEach @(
+        @{ Reach = 'everyone'; Status = 'Manual' }
+        @{ Reach = 'some groups'; Status = 'Warning' }
+    ) {
+        $snapshot = Get-PassingSnapshot -Id 'A6'
+        $snapshot.sections.securityDefaults.data.isEnabled = $true
+        foreach ($method in $snapshot.sections.authenticationMethodsPolicy.data.methods) {
+            if ($method.id -eq 'Sms') { $method.state = 'enabled' }
+            if ($method.id -eq 'MicrosoftAuthenticator' -and $Reach -ne 'everyone') { $method.allUsers = $false; $method.includedGroups = 1 }
+        }
+        $result = (Get-TestResult -Snapshot $snapshot -Id 'A6')[0]
+        $result.Status | Should -BeExactly $Status
+        $result.NextStep | Should -Match '^Do not switch any sign-in method off while security defaults are on\.'
+        if ($Status -eq 'Manual') { $result.Detail | Should -Match 'there is nothing to switch off' }
     }
     It 'still fails after the date when no stronger method is on' {
         $snapshot = Get-PassingSnapshot -Id 'A6'
@@ -207,7 +258,15 @@ Describe 'From a pass: check 13, the SPF record' {
         @{ Status = 'Fail'; Record = 'v=spf1 ip6:192.0.2.1 -all' }
         @{ Status = 'Fail'; Record = 'v=spf1 include: -all' }
         @{ Status = 'Fail'; Record = 'v=spf1 include:localhost -all' }
-        @{ Status = 'Fail'; Record = 'v=spf1 include=example.com include:example.com, -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 include=spf.protection.outlook.com -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 ip4=192.0.2.1 -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 include:example.com A=example.com -all' }
+        @{ Status = 'Fail'; Record = 'v=spf1 include:example.com, -all' }
+        @{ Status = 'Warning'; Record = 'v=spf1 exists:example.com -all' }
+        @{ Status = 'Pass'; Record = 'v=spf1 -exists:example.com mx -all' }
+        @{ Status = 'Pass'; Record = 'v=spf1 ip4:10.0.0.0/8 -all' }
+        @{ Status = 'Warning'; Record = 'v=spf1 ip4:1.0.0.0/8 ip4:2.0.0.0/8 -all' }
+        @{ Status = 'Warning'; Record = 'v=spf1 ip6:2001::/16 ip6:2002::/16 -all' }
         @{ Status = 'Fail'; Record = 'v=spf1 192.0.2.1 -all' }
         @{ Status = 'Fail'; Record = 'v=spf1 somethingnew:example.com -all' }
         @{ Status = 'Fail'; Record = 'v=spf1 redirect=a.example redirect=b.example' }
@@ -305,6 +364,195 @@ Describe 'From a pass: check 15, the DMARC record' {
         $result = (Get-TestResult -Snapshot $snapshot -Id 'C15')[0]
         $result.NextStep | Should -Match 'Do not publish a second record'
         $result.NextStep | Should -Match 'unless you know that genuine senders pass'
+    }
+}
+
+# https://www.rfc-editor.org/rfc/rfc9989.txt, sections 4.10, 4.10.1 and 4.10.2
+Describe 'Check 15 for a domain with no record of its own' {
+    BeforeAll {
+        function Get-SubdomainResult {
+            # mail.example.com beside example.com. -Above is what was looked up above
+            # it. Without it the snapshot is one from before, which does not say.
+            param($Above, [string]$MainRecord = 'v=DMARC1; p=reject; rua=mailto:d@example.com', [string]$Own = '')
+            $snapshot = Get-PassingSnapshot -Id 'C15'
+            $main = $snapshot.sections.dns.data[0]
+            $main.dmarc.records = @($MainRecord)
+            $sub = $main | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            $sub.domain = 'mail.example.com'
+            $sub.dmarc.records = @($Own | Where-Object { $_ -ne '' })
+            if ($null -ne $Above) { Set-TestField -Target $sub.dmarc -Name 'parents' -Value @($Above); $snapshot.sections.dns.data = @($sub) }
+            else { $snapshot.sections.dns.data = @($main, $sub) }
+            return (Get-TestResult -Snapshot $snapshot -Id 'C15')[0]
+        }
+    }
+    It 'gives <Status> when the main domain has "<Record>"' -ForEach @(
+        @{ Status = 'Pass'; Record = 'v=DMARC1; p=reject' }
+        @{ Status = 'Pass'; Record = 'v=DMARC1; p=none; sp=reject' }
+        @{ Status = 'Pass'; Record = 'v=DMARC1; p=reject; np=none' }
+        @{ Status = 'Warning'; Record = 'v=DMARC1; p=reject; sp=none' }
+        @{ Status = 'Warning'; Record = 'v=DMARC1; p=quarantine' }
+        @{ Status = 'Warning'; Record = 'v=DMARC1; p=reject; pct=50' }
+        @{ Status = 'Warning'; Record = 'v=DMARC1; p=reject; t=y' }
+        @{ Status = 'Fail'; Record = 'v=DMARC1; p=reject; sp=non' }
+        @{ Status = 'Fail'; Record = 'v=DMARC1; p=rejct' }
+        @{ Status = 'Fail'; Record = 'v=dmarc1; p=reject' }
+        @{ Status = 'Fail'; Record = 'something else' }
+    ) {
+        $result = Get-SubdomainResult -Above @([pscustomobject]@{ name = 'example.com'; records = @($Record); error = $null }, [pscustomobject]@{ name = 'com'; records = @(); error = $null })
+        $result.Status | Should -BeExactly $Status
+        if ($Status -ne 'Fail') { ($result.Evidence -join "`n") | Should -Match 'mail\.example\.com: no record of its own, so the record of example\.com applies' }
+    }
+    It 'says to look at the main domain first when neither has a record, and never to start with a weaker one' {
+        $result = Get-SubdomainResult -Above @([pscustomobject]@{ name = 'example.com'; records = @(); error = $null })
+        $result.Status | Should -BeExactly 'Fail'
+        $result.NextStep | Should -Match '^If this is a subdomain, look first at the DMARC record of the main domain\. It covers the subdomain too, so do not add a weaker record here\.'
+    }
+    It 'uses the parent in place of a record of its own that receivers ignore' {
+        (Get-SubdomainResult -Own 'v=dmarc1; p=none' -Above @([pscustomobject]@{ name = 'example.com'; records = @('v=DMARC1; p=reject'); error = $null })).Status | Should -BeExactly 'Pass'
+    }
+    It 'keeps to its own record when that is one, however weak' {
+        (Get-SubdomainResult -Own 'v=DMARC1; p=none').Status | Should -BeExactly 'Warning'
+    }
+    It 'does not pass when the lookup of a name above failed' {
+        (Get-SubdomainResult -Above @([pscustomobject]@{ name = 'example.com'; records = @(); error = 'timeout' })).Status | Should -BeExactly 'NotAvailable'
+    }
+    It 'takes the main domain, not the name in between' {
+        $above = @([pscustomobject]@{ name = 'b.example.com'; records = @('v=DMARC1; p=reject'); error = $null }, [pscustomobject]@{ name = 'example.com'; records = @('v=DMARC1; p=none'); error = $null })
+        (Get-SubdomainResult -Above $above).Status | Should -BeExactly 'Warning'
+        $above[0].records = @('v=DMARC1; p=reject; psd=n')
+        (Get-SubdomainResult -Above $above).Status | Should -BeExactly 'Pass'
+    }
+    It 'takes the name just below an ending that others register under' {
+        $above = @([pscustomobject]@{ name = 'example.bank'; records = @('v=DMARC1; p=reject'); error = $null }, [pscustomobject]@{ name = 'bank'; records = @('v=DMARC1; p=none; psd=y'); error = $null })
+        (Get-SubdomainResult -Above $above).Status | Should -BeExactly 'Pass'
+        $above[0].records = @()
+        (Get-SubdomainResult -Above $above).Status | Should -BeExactly 'Warning'
+    }
+    It 'finds the main domain among the domains of a snapshot from before' {
+        (Get-SubdomainResult).Status | Should -BeExactly 'Pass'
+        (Get-SubdomainResult -MainRecord 'v=DMARC1; p=reject; sp=none').Status | Should -BeExactly 'Warning'
+    }
+}
+
+Describe 'What the read looks up above a domain, and whom it counts in an excluded group' {
+    AfterEach { Uninstall-CollectorStub }
+    It 'looks up the names above a domain that has no DMARC record, and no others' {
+        . (Join-Path -Path $PSScriptRoot -ChildPath 'CollectorStubs.ps1')
+        Install-CollectorStub
+        function global:Resolve-DnsName {
+            param($Name, $Type, [switch]$DnsOnly, $Server)
+            $global:M365StubCalls.Add([pscustomobject]@{ Command = 'Resolve-DnsName'; Name = [string]$Name })
+            if (@('_dmarc.example.com', '_dmarc.example.net') -contains $Name) { return [pscustomobject]@{ Type = 'TXT'; Section = 'Answer'; Strings = @('v=DMARC1; p=reject') } }
+            throw (New-Object System.ComponentModel.Win32Exception 9003)
+        }
+        $section = [pscustomobject]@{ status = 'Ok'; data = @([pscustomobject]@{ id = 'mail.example.com' }, [pscustomobject]@{ id = 'example.net' }) }
+        $data = @(& (Get-Module -Name M365ChecklistReader) { param($s) (Get-DnsSectionSet -DomainSection $s).dns.data } $section)
+        $sub = @($data | Where-Object { $_.domain -eq 'mail.example.com' })[0]
+        (@($sub.dmarc.parents | ForEach-Object { $_.name }) -join ',') | Should -BeExactly 'example.com,com'
+        @($sub.dmarc.parents)[0].records | Should -BeExactly 'v=DMARC1; p=reject'
+        @(@($data | Where-Object { $_.domain -eq 'example.net' })[0].dmarc.parents) | Should -HaveCount 0
+        @($global:M365StubCalls | Where-Object { $_.Name -eq '_dmarc.net' }) | Should -HaveCount 0
+    }
+    It 'counts the people in an excluded group, not the groups inside it' {
+        . (Join-Path -Path $PSScriptRoot -ChildPath 'CollectorStubs.ps1')
+        Install-CollectorStub
+        $global:M365StubPolicy = (Get-TestSnapshot).sections.conditionalAccess.data.policies[0]
+        $global:M365StubPolicy.conditions.users.excludeUsers = @()
+        $global:M365StubPolicy.conditions.users.excludeGroups = @('emergency')
+        $global:M365StubOther = (Get-Command -Name Invoke-MgGraphRequest).ScriptBlock
+        function global:Invoke-MgGraphRequest {
+            [CmdletBinding()]
+            param($Method, $Uri, $OutputType)
+            if ($Uri -like '*conditionalAccess/policies*') { return [pscustomobject]@{ value = @($global:M365StubPolicy) } }
+            if ($Uri -like '*/groups/emergency/transitiveMembers*') {
+                return [pscustomobject]@{ value = @(
+                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.group'; id = 'inner' }
+                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = 'one' }
+                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = 'two' }
+                    )
+                }
+            }
+            & $global:M365StubOther @PSBoundParameters
+        }
+        $data = (& (Get-Module -Name M365ChecklistReader) { Get-GraphSectionSet }).conditionalAccess.data
+        (@($data.excludedGroupMembers)[0].memberIds -join ',') | Should -BeExactly 'one,two'
+        # The policy as the read keeps it, with what Microsoft Graph sends beside it.
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.conditionalAccess.data = $data | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+        (Get-TestResult -Snapshot $snapshot -Id 'A5')[0].Status | Should -BeExactly 'Pass'
+        Remove-Variable -Name M365StubPolicy, M365StubOther -Scope Global
+    }
+}
+
+# The whole answers from Microsoft's own pages, through the read and then the check.
+# The addresses are in the file. The example for a list of service principals holds
+# four fields and no ID, so it is no use for a test.
+Describe 'Checks 6 and 12 on the answers that Microsoft documents' {
+    BeforeAll {
+        function Get-DocumentedResult {
+            param([string]$Id, [string]$Section, $Answer)
+            . (Join-Path -Path $PSScriptRoot -ChildPath 'CollectorStubs.ps1')
+            Install-CollectorStub
+            try {
+                $global:M365StubAnswer = @{ Name = $Section; Value = $Answer; Other = (Get-Command -Name Invoke-MgGraphRequest).ScriptBlock }
+                function global:Invoke-MgGraphRequest {
+                    [CmdletBinding()]
+                    param($Method, $Uri, $OutputType)
+                    if ($Uri -like "/v1.0/policies/$($global:M365StubAnswer.Name)*") { return $global:M365StubAnswer.Value }
+                    & $global:M365StubAnswer.Other @PSBoundParameters
+                }
+                $data = & (Get-Module -Name M365ChecklistReader) { Get-GraphSectionSet }
+            }
+            finally { Uninstall-CollectorStub; Remove-Variable -Name M365StubAnswer -Scope Global }
+            $snapshot = Get-TestSnapshot
+            $snapshot.sections.$Section = $data.$Section | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+            return (Get-TestResult -Snapshot $snapshot -Id $Id)[0]
+        }
+        $path = Join-Path -Path $PSScriptRoot -ChildPath 'fixtures\microsoft-answers.json'
+        $answers = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    }
+    It 'check 6 does not pass the example as it stands: groups are left out, and the move has not begun' {
+        (Get-DocumentedResult -Id 'A6' -Section 'authenticationMethodsPolicy' -Answer $answers.authenticationMethodsPolicy).Status | Should -Not -Be 'Pass'
+    }
+    It 'check 6 passes it once nobody is left out and the move is complete' {
+        $policy = $answers.authenticationMethodsPolicy | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+        $policy.policyMigrationState = 'migrationComplete'
+        foreach ($method in $policy.authenticationMethodConfigurations) { $method.excludeTargets = @() }
+        (Get-DocumentedResult -Id 'A6' -Section 'authenticationMethodsPolicy' -Answer $policy).Status | Should -BeExactly 'Pass'
+    }
+    It 'check 12 does not pass the example as it stands: people may approve applications' {
+        (Get-DocumentedResult -Id 'B12' -Section 'authorizationPolicy' -Answer $answers.authorizationPolicy).Status | Should -Not -Be 'Pass'
+    }
+    It 'check 12 passes it once no consent policy applies to people' {
+        $policy = $answers.authorizationPolicy | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+        $policy.defaultUserRolePermissions.permissionGrantPoliciesAssigned = @()
+        (Get-DocumentedResult -Id 'B12' -Section 'authorizationPolicy' -Answer $policy).Status | Should -BeExactly 'Pass'
+    }
+}
+
+Describe 'What was not read is said: checks 9, 11 and 18' {
+    It 'says that the application permissions of a Microsoft application were not read, not that there are none' {
+        $snapshot = Get-TestSnapshot
+        $app = $snapshot.sections.servicePrincipals.data.items[0]
+        $app.isMicrosoftOwned = $true
+        $app.applicationPermissions = @()
+        foreach ($id in @('B9', 'B11')) { (Get-TestResult -Snapshot $snapshot -Id $id)[0].ToConfirm | Should -Match "does not read the application permissions of Microsoft's own applications" }
+        $results = @(Test-M365Checklist -Snapshot $snapshot)
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown) -join "`n" | Should -Match '\| Not read \|'
+        (ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Html) -join "`n" | Should -Match '<td>Not read</td>'
+    }
+    It 'says in check 18 how many of the two settings were read: <Says>' -ForEach @(
+        @{ Says = 'The two settings that the tool tests are in order'; Links = $true; Spoof = $true }
+        @{ Says = 'only one could be read'; Links = $false; Spoof = $true }
+        @{ Says = 'only one could be read'; Links = $true; Spoof = $null }
+        @{ Says = 'Neither of the two settings'; Links = $false; Spoof = $null }
+    ) {
+        $snapshot = Get-TestSnapshot
+        $snapshot.sections.exoSafeLinks.data.available = $Links
+        $snapshot.sections.exoAntiPhish.data[0].enableSpoofIntelligence = $Spoof
+        $result = (Get-TestResult -Snapshot $snapshot -Id 'C18')[0]
+        $result.Status | Should -BeExactly 'Manual'
+        $result.Detail | Should -Match $Says
     }
 }
 
@@ -416,6 +664,10 @@ Describe 'No next step tells anyone to switch off, remove or restore without the
                 $denied = $sentence -match '(?i)\b(do not|never|before you|nothing|has no right)\b'
                 if ($order -and -not $denied) {
                     $safe = ($before + ' ' + $sentence) -match '(?i)\b(first|test that|find out|move (what|anyone|people|anything)|only after that|confirm that nothing)\b'
+                    # An account that may be broken into is blocked at once. That is the one
+                    # case where waiting does the harm. The rule itself is recorded first.
+                    if ($sentence -match '^Block sign-in for that account and sign it out') { $safe = ($before -match 'treat it as a possible break-in') }
+                    if ($sentence -match '^Record the rule or setting.*, and then switch it off') { $safe = $true }
                     if ($sentence -match '(?i)\brestore\b') { $safe = ($Text -match 'to a separate place, never over') }
                     if (-not $safe) { $sentence }
                 }

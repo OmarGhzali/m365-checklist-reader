@@ -196,7 +196,7 @@ Describe 'No sentence is made in the code' {
     }
     It 'passes as many values to a text as the text has numbered places' {
         # These IDs are given their values as one variable that holds a list. Reviewed by hand.
-        $listVariable = @('a1.fail.few', 'a1.fail.fewUsable', 'a1.fail.many', 'a1.warning.others', 'a1.warning.blocked', 'a1.pass')
+        $listVariable = @('a1.fail.few', 'a1.fail.fewUsable', 'a1.fail.many', 'a1.warning.others', 'a1.warning.blocked', 'a1.manual.group', 'a1.pass')
         $checked = 0
         foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1')) {
             $ast = Get-TestSourceAst -Path $file.FullName

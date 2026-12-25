@@ -22,6 +22,14 @@ function Get-GraphHostName {
 # and not by a live sign-in. The app and the documents give these to install.
 $script:TestedModule = @{ Graph = '2.41.2'; Exchange = '3.11.1' }
 
+# The lowest versions that the tool takes, because Microsoft stops older ones:
+# - Microsoft Graph PowerShell 2.36.0 and older cannot sign in through a browser
+#   from 23 February 2027.
+#   https://devblogs.microsoft.com/microsoft365dev/upcoming-security-change-to-microsoft-graph-powershell-interactive-sign-in/
+# - Exchange Online PowerShell needs 3.10.1 or newer from 31 March 2027.
+#   https://techcommunity.microsoft.com/blog/exchange/action-required-upgrade-exchangeonlinemanagement-powershell-module-to-version-3-/4561418
+$script:LowestModule = @{ Graph = '2.37.0'; Exchange = '3.10.1' }
+
 # Pairs, Graph then Exchange Online, that cannot sign in to Exchange Online in
 # Windows PowerShell 5.1. Each was tested on 23 December 2026: with that Graph
 # version loaded first, .NET cannot compile the method that signs in.
@@ -107,22 +115,22 @@ function Get-ModuleInstallCommand {
 }
 
 function Get-ModuleVersionProblem {
-    # Says, in plain words, that a module is older than the README asks for.
+    # Says, in plain words, that a module is older than the lowest version above.
     # Returns '' when the version is new enough, or is not known.
     param(
         [Parameter(Mandatory = $true)][string]$ModuleName,
-        $Version,
-        [Parameter(Mandatory = $true)][int]$MinimumMajor
+        $Version
     )
 
     if ($null -eq $Version -or [string]$Version -eq '' -or [int]$Version.Major -eq 0) {
         return ''
     }
-    if ([int]$Version.Major -ge $MinimumMajor) {
+    $key = $(if ($ModuleName -eq 'ExchangeOnlineManagement') { 'Exchange' } else { 'Graph' })
+    if ($Version -ge $script:LowestModule[$key]) {
         return ''
     }
-    $command = Get-ModuleInstallCommand -Name $(if ($ModuleName -eq 'ExchangeOnlineManagement') { 'Exchange' } else { 'Graph' }) -Beside
-    return (Get-Text -Id 'failure.moduleVersion' -Value (ConvertTo-LtrValue -Text $ModuleName), ([string]$Version), ([string]$MinimumMajor), (ConvertTo-LtrValue -Text $command))
+    $command = Get-ModuleInstallCommand -Name $key -Beside
+    return (Get-Text -Id 'failure.moduleVersion' -Value (ConvertTo-LtrValue -Text $ModuleName), ([string]$Version), $script:LowestModule[$key], (ConvertTo-LtrValue -Text $command))
 }
 
 function Test-GraphSessionOpen {
@@ -162,7 +170,7 @@ function Connect-GraphReadOnly {
     if ($null -eq (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
         throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.graphModuleMissing' -Value (ConvertTo-LtrValue -Text (Get-ModuleInstallCommand -Name Graph))))
     }
-    $versionProblem = Get-ModuleVersionProblem -ModuleName 'Microsoft.Graph.Authentication' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue)) -MinimumMajor 2
+    $versionProblem = Get-ModuleVersionProblem -ModuleName 'Microsoft.Graph.Authentication' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue))
     if ($versionProblem -ne '') {
         throw (Get-ToolFailure -Code ModuleVersion -Message $versionProblem)
     }
@@ -283,7 +291,7 @@ function Connect-ExchangeReadOnly {
     if ($null -eq (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) {
         throw (Get-ToolFailure -Code ModuleMissing -Message (Get-Text -Id 'failure.exchangeModuleMissing' -Value (ConvertTo-LtrValue -Text (Get-ModuleInstallCommand -Name Exchange))))
     }
-    $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue)) -MinimumMajor 3
+    $versionProblem = Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version (Get-CommandVersion -Command (Get-Command -Name 'Connect-ExchangeOnline' -ErrorAction SilentlyContinue))
     if ($versionProblem -ne '') {
         throw (Get-ToolFailure -Code ModuleVersion -Message $versionProblem)
     }

@@ -1008,7 +1008,7 @@ Describe 'The snapshot keeps only what the checks use' {
         $six = @($privacyResults | Where-Object { $_.Id -eq 'A6' })[0]
         ($six.Evidence -join "`n") | Should -Match 'Users with a mobile phone registered as a sign-in method: 1 of 3\.'
         $eight = @($privacyResults | Where-Object { $_.Id -eq 'A8' })[0]
-        ($eight.Evidence -join "`n") | Should -Match 'Interactive sign-ins read: 3\. Failed: 1\.'
+        ($eight.Evidence -join "`n") | Should -Match 'Interactive sign-ins read: 3\. Ended with an error code: 1\.'
         ($eight.Evidence -join "`n") | Should -Match 'Countries seen: GB \(3\)\.'
     }
     It 'names no address of a sign-in anywhere in the output files' {
@@ -1079,20 +1079,23 @@ Describe 'The versions of the two Microsoft modules' {
         $module = Get-Module -Name M365ChecklistReader
     }
     It 'accepts <Name> <Version>' -ForEach @(
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.0.0'; Minimum = 2 }
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.25.0'; Minimum = 2 }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '3.11.1'; Minimum = 3 }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '4.0.0'; Minimum = 3 }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.37.0' }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.41.2' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.10.1' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.11.1' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '4.0.0' }
     ) {
-        & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum | Should -BeNullOrEmpty
+        & $module { param($n, $v) Get-ModuleVersionProblem -ModuleName $n -Version $v } $Name ([version]$Version) | Should -BeNullOrEmpty
     }
     It 'refuses <Name> <Version> in plain words' -ForEach @(
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = 2; Tested = '2.41.2' }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = 3; Tested = '3.11.1' }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = '2.37.0'; Tested = '2.41.2' }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.36.1'; Minimum = '2.37.0'; Tested = '2.41.2' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = '3.10.1'; Tested = '3.11.1' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.10.0'; Minimum = '3.10.1'; Tested = '3.11.1' }
     ) {
-        $problem = & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum
+        $problem = & $module { param($n, $v) Get-ModuleVersionProblem -ModuleName $n -Version $v } $Name ([version]$Version)
         $problem | Should -Match ([regex]::Escape("The $Name module is version $Version."))
-        $problem | Should -Match "This tool needs version $Minimum or later"
+        $problem | Should -Match "This tool needs version $([regex]::Escape($Minimum)) or later"
         # A window that has loaded the old module keeps it.
         $problem | Should -Match 'open a new PowerShell window'
         $problem | Should -Match (': ' + [regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser -Force") + '$')
@@ -1117,8 +1120,8 @@ Describe 'The versions of the two Microsoft modules' {
         $plain | Should -Match (': ' + [regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser") + '$')
     }
     It 'does not refuse a version that is not known' {
-        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null -MinimumMajor 3 } | Should -BeNullOrEmpty
-        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version ([version]'0.0') -MinimumMajor 3 } | Should -BeNullOrEmpty
+        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null } | Should -BeNullOrEmpty
+        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version ([version]'0.0') } | Should -BeNullOrEmpty
     }
     It 'stops before the sign-in when the Microsoft Graph module is too old' {
         Install-CollectorStub -NotConnected

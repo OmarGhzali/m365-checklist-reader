@@ -13,7 +13,7 @@ Licence: Eligible (just in time) role assignments need Microsoft Entra ID P2. Th
 ListTitle: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
 Method: Partly automated. Data source: Microsoft Graph: directory role assignments and eligible assignments.
 Muted: False
-NextStep: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.
+NextStep: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
 Number: 1
 SearchText: 1. Everyone with full admin rights is listed, and cut to the people who should hold them.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -25,9 +25,9 @@ ToConfirm:
 
 AccessibleName: Check 2. Every other admin role is listed and cut to need. Status: Warning.
 CisReference: 
-Detail: A guest, or a principal the tool could not identify, holds an admin role. Review these first. The tool cannot tell whether a role is still needed. A person must confirm each one.
+Detail: A guest or another outside account, or a principal the tool could not identify, holds an admin role. Review these first. The tool cannot tell whether a role is still needed. A person must confirm each one.
 Evidence: Other admin roles held by people, groups or applications of this tenant: 2. Assignments: 2. || Helpdesk Administrator: 99999999-9999-9999-9999-999999999999 [active, not identified in this tenant] || User Administrator: Outside Helper (helper_example.net#EXT#@fabrikam.onmicrosoft.com) [active, guest] || Roles held by Microsoft's own services: 2. Microsoft sets these up so that its services work. They are not counted above. || A role that Microsoft Graph gives no name for (ID ffffffff): Example Portal Service [Microsoft service] || Directory Readers: Example Sync Service [Microsoft service] || Eligible assignments were not read.
-Finding: A guest, or a principal the tool could not identify, holds an admin role. Review these first.
+Finding: A guest or another outside account, or a principal the tool could not identify, holds an admin role. Review these first.
 Group: A
 GroupHeading: A. Accounts and sign-in
 Id: A2
@@ -101,7 +101,7 @@ Licence: Conditional Access needs Microsoft Entra ID P1. Without it, security de
 ListTitle: 5. Multi-factor sign-in is required for everyone.
 Method: Automated. Data source: Microsoft Graph: security defaults and Conditional Access policies.
 Muted: False
-NextStep: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.
+NextStep: First test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
 Number: 5
 SearchText: 5. Multi-factor sign-in is required for everyone.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -113,7 +113,7 @@ ToConfirm: The tool does not read the older per-user multi-factor settings. Look
 
 AccessibleName: Check 6. Text-message codes are off, and an authenticator app or passkey is on. Status: Fail.
 CisReference: CIS 5.2.3
-Detail: Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off. Microsoft says that it stops sending its own text-message and voice codes on 1 February 2027, and on 1 July 2027 for Global Administrators and external users. Help people to register another method before then. Dates as published in December 2026: check them with Microsoft.
+Detail: Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off. Microsoft starts to end its own text-message and voice codes on 1 February 2027, in stages, and on 1 July 2027 for Global Administrators and external users. Guest accounts made inside the tenant, and people who may become Global Administrator but have not switched the role on, belong to the February group. Help people to register another method before then. When the change has reached a tenant, the codes stop counting for a forgotten password after 50 days. Dates as published in December 2026: check them with Microsoft.
 Evidence: Text-message codes (SMS): enabled. || Voice calls: enabled. || Microsoft Authenticator app: enabled. || Passkeys (FIDO2 security keys): disabled. || Move from the older method settings: not started. The older multi-factor and password reset settings still apply as well, so a method that is off in this policy may still be allowed there. || The registration report was not read. The tenant licence does not include this data. Microsoft Entra ID P1 or P2 is needed. || Security defaults are off.
 Finding: Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off.
 Group: A
@@ -123,7 +123,7 @@ Licence: The registration report needs Microsoft Entra ID P1. The policy itself 
 ListTitle: 6. Text-message codes are off, and an authenticator app or passkey is on.
 Method: Automated. Data source: Microsoft Graph: authentication methods policy and the user registration report.
 Muted: False
-NextStep: Move people to an authenticator app or a passkey, and test that the emergency account can sign in. Only then switch text-message codes off, and only if security defaults will stay off. If you switch security defaults on, leave every method on.
+NextStep: Move people to an authenticator app or a passkey. Test that each person, and the emergency account, can sign in with it, and that people can still reset a forgotten password. Only then switch text-message codes off, and only if security defaults will stay off. From 1 February 2027, Microsoft ends its own codes in stages. After that, leave the setting on while anyone has only a phone number: they need it to register a passkey. If you switch security defaults on, leave every method on.
 Number: 6
 SearchText: 6. Text-message codes are off, and an authenticator app or passkey is on.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -131,7 +131,7 @@ ShapeName: status.fail
 Status: Fail
 StatusLabel: Fail
 Title: Text-message codes are off, and an authenticator app or passkey is on.
-ToConfirm: Microsoft says that it stops sending its own text-message and voice codes on 1 February 2027, and on 1 July 2027 for Global Administrators and external users. Help people to register another method before then. Dates as published in December 2026: check them with Microsoft.
+ToConfirm: Microsoft starts to end its own text-message and voice codes on 1 February 2027, in stages, and on 1 July 2027 for Global Administrators and external users. Guest accounts made inside the tenant, and people who may become Global Administrator but have not switched the role on, belong to the February group. Help people to register another method before then. When the change has reached a tenant, the codes stop counting for a forgotten password after 50 days. Dates as published in December 2026: check them with Microsoft.
 
 AccessibleName: Check 7. Older sign-in methods that skip multi-factor are blocked. Status: Fail.
 CisReference: CIS 5.2.2.3
@@ -145,7 +145,7 @@ Licence: Conditional Access and sign-in logs need Microsoft Entra ID P1. Without
 ListTitle: 7. Older sign-in methods that skip multi-factor are blocked.
 Method: Automated. Data source: Microsoft Graph: security defaults, Conditional Access policies and sign-in logs.
 Muted: False
-NextStep: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends.
+NextStep: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.
 Number: 7
 SearchText: 7. Older sign-in methods that skip multi-factor are blocked.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -179,7 +179,7 @@ ToConfirm:
 
 AccessibleName: Check 9. Every registered application is listed with its permissions. Status: Manual check.
 CisReference: CIS 5.1.5 (related section, not an exact match)
-Detail: The tool lists the applications and what they can reach. The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+Detail: The tool lists the applications and what they can reach. The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 Evidence: App registrations created in this tenant: 1. || Applications listed: 9. Of these, Microsoft's own: 2. Other Microsoft applications, with no delegated permissions, are not listed: 180. || Applications with application permissions: 2. || Applications with delegated permissions for all users: 5. With delegated permissions for single users: 1. || [Microsoft application] Graph Explorer (ID de8bc8b5): delegated permissions on Microsoft Graph, for all users by an administrator: openid, profile, Sites.ReadWrite.All. || Old Mail Migration (ID cccccccc): application permissions on Microsoft Graph: Mail.ReadWrite; application permissions on Office 365 Exchange Online: full_access_as_app. || [Microsoft application. This tool signs in through it.] Microsoft Graph Command Line Tools (ID 14d82eec): delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, offline_access, openid, Directory.Read.All, Directory.AccessAsUser.All, Directory.ReadWrite.All, Policy.Read.All. || Microsoft Graph Explorer Helper (ID cccc0008): delegated permissions on Microsoft Graph, for all users by an administrator: Files.Read.All, offline_access. || Sales Connector (ID cccc0005): application permissions on Microsoft Graph: Mail.Send, User.Read.All; application permissions on Office 365 Exchange Online: Mail.Send, full_access_as_app; application permissions on Windows Azure Active Directory: a permission the resource no longer names (ID eeeeeeee); delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, openid, profile, offline_access, Calendars.Read, Calendars.Read.Shared, Contacts.Read, Contacts.Read.Shared, Tasks.Read, Tasks.Read.Shared, People.Read, Notes.Read, Notes.Read.All, Group.Read.All, Team.ReadBasic.All, Channel.ReadBasic.All, Chat.ReadBasic, Presence.Read, Presence.Read.All, MailboxSettings.Read, OnlineMeetings.Read, Place.Read.All, Reports.Read.All, Organization.Read.All. || Sales Connector (ID cccccccc): delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, openid. || Calendar Helper (ID cccccccc): delegated permissions on Microsoft Graph, for 2 users by each of them: Mail.Read, offline_access. || Applications with no permissions granted: 2. Old Notes Tool (ID cccc0006); Team Wiki (ID cccc0007).
 Finding: The tool lists the applications and what they can reach.
 Group: B
@@ -197,7 +197,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every registered application is listed with its permissions.
-ToConfirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+ToConfirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 AccessibleName: Check 10. Unused applications are removed. Status: Warning.
 CisReference: CIS 5.1.5 (related section, not an exact match)
@@ -223,7 +223,7 @@ ToConfirm: Before removing one, confirm that nothing depends on it, switch its s
 
 AccessibleName: Check 11. Permissions are cut to what each app uses. Status: Warning.
 CisReference: CIS 5.1.5 (related section, not an exact match)
-Detail: Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves. The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+Detail: Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves. The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 Evidence: Applications with a broad tenant-wide permission: 5. Of these, Microsoft's own: 2. || [Microsoft application] Graph Explorer (ID de8bc8b5): delegated permissions on Microsoft Graph, for all users by an administrator: Sites.ReadWrite.All. || Old Mail Migration (ID cccccccc): application permissions on Microsoft Graph: Mail.ReadWrite; application permissions on Office 365 Exchange Online: full_access_as_app. || [Microsoft application. This tool signs in through it.] Microsoft Graph Command Line Tools (ID 14d82eec): delegated permissions on Microsoft Graph, for all users by an administrator: Directory.AccessAsUser.All, Directory.ReadWrite.All. || Microsoft Graph Explorer Helper (ID cccc0008): delegated permissions on Microsoft Graph, for all users by an administrator: Files.Read.All. || Sales Connector (ID cccc0005): application permissions on Microsoft Graph: Mail.Send; application permissions on Office 365 Exchange Online: Mail.Send, full_access_as_app. || A Microsoft application is listed when it holds a broad permission for all users. The application is Microsoft's, but the grant was made in this tenant, and anyone who signs in through the application can use it. || Applications with a broad permission that single users gave for themselves: 1. || Calendar Helper (ID cccccccc): delegated permissions on Microsoft Graph, for 2 users by each of them: Mail.Read.
 Finding: Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves.
 Group: B
@@ -241,7 +241,7 @@ ShapeName: status.warning
 Status: Warning
 StatusLabel: Warning
 Title: Permissions are cut to what each app uses.
-ToConfirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+ToConfirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 AccessibleName: Check 12. User consent to new apps is restricted. Status: Fail.
 CisReference: CIS 5.1.5 (related section, not an exact match)
@@ -255,7 +255,7 @@ Licence:
 ListTitle: 12. User consent to new apps is restricted.
 Method: Automated. Data source: Microsoft Graph: authorization policy and admin consent request policy.
 Muted: False
-NextStep: Stop users approving applications on their own, and send requests to an administrator.
+NextStep: First switch on requests to an administrator, and name who answers them. Then stop users approving applications on their own.
 Number: 12
 SearchText: 12. User consent to new apps is restricted.
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -267,17 +267,17 @@ ToConfirm: Restricting new consent does not remove access already given. See che
 
 AccessibleName: Check 13. The domain lists which servers may send its mail (SPF). Status: Fail.
 CisReference: 
-Detail: SPF is missing, or allows any server, for: example.org. The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+Detail: SPF is missing, holds a mistake, or allows any server, for: example.org. The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.
 Evidence: [Fail] example.org: no SPF record.
-Finding: SPF is missing, or allows any server, for: example.org.
+Finding: SPF is missing, holds a mistake, or allows any server, for: example.org.
 Group: C
 GroupHeading: C. Mail
 Id: C13
 Licence: 
 ListTitle: 13. The domain lists which servers may send its mail (SPF).
-Method: Automated. Data source: DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.
+Method: Automated. Data source: DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, that the record holds no mistake that receivers treat as an error, and that it does not allow a very large range of addresses.
 Muted: False
-NextStep: List every service that sends mail for the domain. Then publish one SPF record that names them all and ends in -all or ~all. Keep the record to 10 DNS lookups or fewer: above that, mail can be rejected.
+NextStep: Each domain needs exactly one SPF record. First list every service that sends mail for the domain. If there is no record, publish one. If there is one, change it. If there are several, put everything into one and remove the others. Do not add a second record: receivers treat two as an error, and mail can be rejected. The record names every service and ends in -all or ~all. Keep it to 10 DNS lookups or fewer.
 Number: 13
 SearchText: 13. The domain lists which servers may send its mail (SPF).
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -285,7 +285,7 @@ ShapeName: status.fail
 Status: Fail
 StatusLabel: Fail
 Title: The domain lists which servers may send its mail (SPF).
-ToConfirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+ToConfirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.
 
 AccessibleName: Check 14. Outgoing mail is signed (DKIM). Status: Fail.
 CisReference: 
@@ -297,9 +297,9 @@ GroupHeading: C. Mail
 Id: C14
 Licence: 
 ListTitle: 14. Outgoing mail is signed (DKIM).
-Method: Automated. Data source: DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.
+Method: Automated. Data source: DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key that receivers use and Exchange Online says that signing is switched on for it.
 Muted: False
-NextStep: Switch DKIM signing on for each domain.
+NextStep: For each domain that sends mail, open the Microsoft Defender portal and copy the two DKIM records that it shows. Publish both, wait until they can be found, and then switch signing on.
 Number: 14
 SearchText: 14. Outgoing mail is signed (DKIM).
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
@@ -309,7 +309,7 @@ StatusLabel: Fail
 Title: Outgoing mail is signed (DKIM).
 ToConfirm: A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.
 
-AccessibleName: Check 15. Fake email in the business's name is rejected, switched on in two steps (DMARC). Status: Fail.
+AccessibleName: Check 15. Fake email in the business's name is rejected, switched on in stages (DMARC). Status: Fail.
 CisReference: 
 Detail: There is no usable DMARC record for: example.org. Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
 Evidence: [Fail] example.org: no DMARC record.
@@ -318,17 +318,17 @@ Group: C
 GroupHeading: C. Mail
 Id: C15
 Licence: 
-ListTitle: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
-Method: Automated. Data source: DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.
+ListTitle: 15. Fake email in the business's name is rejected, switched on in stages (DMARC).
+Method: Automated. Data source: DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail, for every subdomain, and the record is not in test mode. A policy of none or quarantine is a step on the way, so it is reported as a warning.
 Muted: False
-NextStep: Publish a DMARC record. Start with p=none and a report address.
+NextStep: If this is a subdomain, look first at the DMARC record of the main domain. It covers the subdomain too, so do not add a weaker record here. If there is no record for either, publish one for the main domain. Start with p=none and a report address.
 Number: 15
-SearchText: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
+SearchText: 15. Fake email in the business's name is rejected, switched on in stages (DMARC).
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.2,4 L8,6.8 L10.8,4 L12,5.2 L9.2,8 L12,10.8 L10.8,12 L8,9.2 L5.2,12 L4,10.8 L6.8,8 L4,5.2 Z
 ShapeName: status.fail
 Status: Fail
 StatusLabel: Fail
-Title: Fake email in the business's name is rejected, switched on in two steps (DMARC).
+Title: Fake email in the business's name is rejected, switched on in stages (DMARC).
 ToConfirm: Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
 
 AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Warning.
@@ -343,7 +343,7 @@ Licence:
 ListTitle: 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
 Method: Partly automated. Data source: Exchange Online: mailbox forwarding settings, inbox rules, transport rules and outbound spam policy.
 Muted: False
-NextStep: Confirm with the owner of each mailbox that the forwarding is wanted.
+NextStep: Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.
 Number: 16
 SearchText: 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
 Shape: F0 M7.3,1.6 A0.8,0.8 0 0 1 8.7,1.6 L15.3,13.2 A0.8,0.8 0 0 1 14.6,14.4 L1.4,14.4 A0.8,0.8 0 0 1 0.7,13.2 Z M7.2,5.6 L8.8,5.6 L8.8,10 L7.2,10 Z M7.2,11 L8.8,11 L8.8,12.6 L7.2,12.6 Z
@@ -509,7 +509,7 @@ ToConfirm: Confirm that the daily signal and failure messages go to an address t
 
 AccessibleName: Check 24. One mailbox is restored with the business, and the date is recorded. Status: Manual check.
 CisReference: 
-Detail: The tool cannot check this. Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.
+Detail: The tool cannot check this. Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it.
 Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
 Finding: The tool cannot check this.
 Group: D
@@ -527,4 +527,4 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: One mailbox is restored with the business, and the date is recorded.
-ToConfirm: Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.
+ToConfirm: Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it.
