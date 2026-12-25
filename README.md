@@ -1,12 +1,12 @@
 # Microsoft 365 Checklist Reader
 
-Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`.
-
-The tool only reads. It never creates, changes or removes anything in a tenant.
+Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`. The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.2, 24 December 2026. If you used 0.2.0, read the [changelog](CHANGELOG.md) first: check 6 gave unsafe advice. **In 0.2.0 to 0.2.2, do not follow the next steps of checks 5, 13 and 24 word for word. Seven checks can show a wrong `Pass`, three more can pass without all their data, and a saved file can keep a token that stands in a name: [what to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** Version 0.2.0 was run against one live tenant. Versions 0.2.1 and 0.2.2 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.2, 24 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 and 0.2.2 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+
+**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5 (multi-factor sign-in), 13 (SPF) and 24 (restore test) word for word. They can lock people out, cause mail to be rejected, or lead to a restore over a live mailbox. Ten checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
 There are two ways to use it. Both do the same work and write the same files.
 
