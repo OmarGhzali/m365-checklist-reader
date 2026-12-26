@@ -46,7 +46,7 @@ The small part, and:
 - **Files:** `src/Private/Save-TextFile.ps1`, `src/Public/Invoke-M365ChecklistReader.ps1`, and in `src/Ui` the files `UiMemory.ps1`, `UiSettings.ps1` and `Open-UiLocalPath.ps1`.
 - **The app window:** `src/Ui/UiRun.ps1`, which runs a read in a second runspace, and the launcher: `Start-M365ChecklistReader.cmd` and `tools/Start-M365ChecklistReaderApp.ps1`.
 - **The other checks:** `GroupA.ps1` to `GroupC.ps1` and `Applications.ps1`. Checks 13 to 18 read mail and DNS.
-- **The release:** `tools/New-ReleasePackage.ps1`, `.github/workflows` and [Check your download](check-your-download.md).
+- **The release:** `tools/New-ReleasePackage.ps1`, `tools/Set-ReleaseDate.ps1`, `.github/workflows` and [Check your download](check-your-download.md).
 - **The [threat model](threat-model.md):** what is missing, and what is accepted there that should not be.
 
 Not asked for: a test of Microsoft's modules or services, and a view on whether the 24 checks are the right ones. Say it if you have one.

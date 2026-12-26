@@ -123,7 +123,7 @@ Describe 'The README says what the launcher does' {
 Describe 'The documents link to each other' {
     BeforeAll {
         $root = Get-TestRepositoryRoot
-        $files = @('README.md', 'CHANGELOG.md') + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md' | ForEach-Object { 'docs/' + $_.Name })
+        $files = @('README.md', 'CHANGELOG.md', 'ROADMAP.md') + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md' | ForEach-Object { 'docs/' + $_.Name })
         $anchors = @{}
         $texts = @{}
         foreach ($file in $files) {
@@ -289,12 +289,20 @@ Describe 'The documents link to each other' {
     It 'has one entry in the changelog for each release, with its date, the newest first' {
         $log = $texts['CHANGELOG.md']
         $headings = @([regex]::Matches($log, '(?m)^## (.+)$') | ForEach-Object { $_.Groups[1].Value })
-        ($headings -join '|') | Should -BeExactly '0.2.3 (Not released yet)|0.2.2 (24 December 2026)|0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
+        $headings[0] | Should -Match '^0\.2\.3 \((Not released yet|\d{1,2} [A-Z][a-z]+ 20\d\d)\)$'
+        (@($headings | Select-Object -Skip 1) -join '|') | Should -BeExactly '0.2.2 (24 December 2026)|0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
         # The fault that could lock someone out comes before everything else.
         $log | Should -Match '(?m)^## 0\.2\.1 .*\n\n\*\*If you used 0\.2\.0, read this first\.\*\*'
         $log | Should -Match 'It only reads\.'
         $texts['docs/development-notes.md'] | Should -Match 'After a review of the code before release'
         $texts['docs/development-notes.md'] | Should -Match 'not a review from outside'
+    }
+    It 'gives the same day for this version in the changelog, the README and the roadmap' {
+        $day = [regex]::Match($texts['CHANGELOG.md'], '(?m)^## 0\.2\.3 \((.+)\)').Groups[1].Value
+        $day | Should -Not -BeNullOrEmpty
+        if ($day -eq 'Not released yet') { $day = 'not released yet' }
+        $texts['README.md'] | Should -Match ('(?m)^Status: version 0\.2\.3, ' + [regex]::Escape($day) + '\.')
+        $texts['ROADMAP.md'] | Should -Match ('(?m)^- \*\*0\.2\.3\*\*, ' + [regex]::Escape($day) + '\.')
     }
     It 'uses plain characters only' {
         foreach ($file in $files) {
