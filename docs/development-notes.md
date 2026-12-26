@@ -41,7 +41,7 @@ Nothing here changes what the tool reads, how it signs in or what a check report
 
 This was the project's own review of its code, not a review from outside.
 
-A review of the code found places where a check could pass although the data it rests on was not read, or was read too kindly. A wrong pass is the worst thing this tool can say, so each of these now gives `NotAvailable`, `Manual` or `Warning`. README, "What a check needs before it can pass", lists the rules.
+A review of the code found places where a check could pass although the data it rests on was not read, or was read too kindly. A wrong pass is the worst thing this tool can say, so each of these now gives `NotAvailable`, `Manual` or `Warning`. README, "What a check needs before it can pass", lists the rules. On 25 December 2026 we found more such places: see [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).
 
 - Check 1: an account that is blocked from signing in no longer counts towards the lower limit of 2. One that still holds the role gives a `Warning`.
 - Checks 1 to 4: if the users or the applications could not be read, the role assignments are not read either. Before, every admin was then listed as "not identified in this tenant", which gave a wrong `Fail` on check 1 and a wrong `Warning` on check 3.

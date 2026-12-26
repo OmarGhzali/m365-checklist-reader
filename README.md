@@ -1,12 +1,12 @@
 # Microsoft 365 Checklist Reader
 
-Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`.
-
-The tool only reads. It never creates, changes or removes anything in a tenant.
+Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`. The tool only reads. It never creates, changes or removes anything in a tenant.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.2, 24 December 2026. If you used 0.2.0, read the [changelog](CHANGELOG.md) first: check 6 gave unsafe advice. Version 0.2.0 was run against one live tenant. Versions 0.2.1 and 0.2.2 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.2, 24 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 and 0.2.2 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+
+**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5 (multi-factor sign-in), 13 (SPF), 15 (DMARC) and 24 (restore test) word for word. They can lock people out, cause mail to be rejected, weaken a domain's protection against fake mail, or lead to a restore over a live mailbox. In 0.2.0 and 0.2.1, the next steps of checks 1, 7 and 10 leave out a safety step too. Eleven checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -17,7 +17,7 @@ There are two ways to use it. Both do the same work and write the same files.
 
 The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
 
-The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
+The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown. The pictures of the results screen and of the report show the old next step of check 5. Do not follow it: see [What to do](docs/limitations.md#do-not-follow-four-next-steps-word-for-word).
 
 ![The start screen of the app, with a button to read a tenant and a button to open a saved snapshot](docs/images/app-start.png)
 
@@ -251,7 +251,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
 
-A check does not pass on data that was not read. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
+A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 1, 5, 6, 7, 10, 16 and 17 can. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
 
 ## Permissions
 
@@ -266,7 +266,7 @@ The tool signs in as you, with delegated permissions. It asks Microsoft Graph fo
 
 A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it. When the account that made the read holds Global Administrator, the report says so once, under "About this read" and on check 1.
 
-For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. We have not tested this. If a read is refused, the check is reported as `NotAvailable` with the reason.
+For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. We have not tested this. If a read is refused, the check is reported as `NotAvailable` with the reason. If the answer is an empty list, check 16 can say `Pass`: see [Limitations](docs/limitations.md#a-pass-that-can-be-wrong).
 
 Two things to know about sign-in:
 

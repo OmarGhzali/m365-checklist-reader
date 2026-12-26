@@ -22,7 +22,7 @@ All paths in this page are under `src/M365ChecklistReader`.
 
 ## The snapshot
 
-The snapshot is the only thing that passes from Collect to Evaluate. It is one object, written as JSON, with a schema version. It holds what was read, which steps were not read and why, and the facts of the read. It holds no token, password or secret. [Output and privacy](output-and-privacy.md) lists what it keeps and what it drops.
+The snapshot is the only thing that passes from Collect to Evaluate. It is one object, written as JSON, with a schema version. It holds what was read, which steps were not read and why, and the facts of the read. It holds no token, password or secret of the tool's own. One that stands in a name in the tenant can stay in it. [Output and privacy](output-and-privacy.md) lists what it keeps and what it drops.
 
 This split has three uses.
 
