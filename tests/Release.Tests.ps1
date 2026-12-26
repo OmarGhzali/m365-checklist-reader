@@ -33,6 +33,14 @@ Describe 'The day of a release' {
         [System.IO.File]::ReadAllText("$folder\README.md") | Should -BeExactly "Status: version 9.8.7, 3 February 2027. More.`r`n"
         [System.IO.File]::ReadAllText("$folder\ROADMAP.md") | Should -BeExactly "Dates. Last updated 3 February 2027.`r`n`r`n- **9.8.7**, 3 February 2027. Text.`r`n- **9.8.6**, 1 May 2026. Text.`r`n"
     }
+    It 'finds its own repository when it is started as a file, without -Root' {
+        $folder = New-TestReleaseFolder
+        [void](New-Item -ItemType Directory -Path "$folder\tools")
+        Copy-Item -LiteralPath $dateScript -Destination "$folder\tools"
+        & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$folder\tools\Set-ReleaseDate.ps1" -Date '2027-02-03' | Out-Null
+        $LASTEXITCODE | Should -Be 0
+        [System.IO.File]::ReadAllText("$folder\README.md") | Should -BeExactly "Status: version 9.8.7, 3 February 2027. More.`r`n"
+    }
     It 'is not set at all when one file does not have its line, or when it was set before' {
         $folder = New-TestReleaseFolder -Readme 'Status: something else.'
         $hash = @($files | ForEach-Object { (Get-FileHash -LiteralPath "$folder\$_").Hash }) -join ','

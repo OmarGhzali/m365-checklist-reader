@@ -24,10 +24,12 @@ The folder of the repository. The default is the one that holds this script.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Date,
-    [string]$Root = (Split-Path -Path $PSScriptRoot -Parent)
+    [string]$Root
 )
 
 $ErrorActionPreference = 'Stop'
+# Not as a default above: Windows PowerShell 5.1 does not know $PSScriptRoot there.
+if (-not $Root) { $Root = Split-Path -Path $PSScriptRoot -Parent }
 # The day is written in English, whatever the language of this PC.
 $english = [System.Globalization.CultureInfo]::InvariantCulture
 $parsed = [datetime]::MinValue
