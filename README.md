@@ -4,7 +4,7 @@ Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Micro
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.3, not released yet. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.3, 30 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
 
 **Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5, 13, 15 and 24 word for word, and do not rely on every `Pass`. A saved file can also keep a token that stands in a name. In 0.2.0 and 0.2.1, the next steps of checks 1, 7 and 10 leave out a safety step too. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 

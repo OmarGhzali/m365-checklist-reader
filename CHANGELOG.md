@@ -2,7 +2,7 @@
 
 All notable changes to this tool are listed here.
 
-## 0.2.3 (Not released yet)
+## 0.2.3 (30 December 2026)
 
 **If you used 0.2.2 or earlier, read this first.** Four next steps were unsafe to follow word for word, and eleven checks could show a `Pass` that is wrong or incomplete. We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. **Read the tenant again with this version.** An old `snapshot.json` opens, but it does not hold everything that this version reads. [What to look at in an old report](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one of its next steps.
 
