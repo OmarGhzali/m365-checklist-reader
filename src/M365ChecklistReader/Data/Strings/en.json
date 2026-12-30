@@ -530,7 +530,7 @@
   "a5.enabledFull": "Enabled policy for all users and all apps: '{0}', {1}.",
   "a5.reportOnly": "Report-only policy, not enforced: '{0}'.",
   "a5.partial": "Enabled policies that require multi-factor sign-in for some users or apps only: {0}.",
-  "a5.gap.olderClients": "'{0}' does not cover older mail programs (Exchange ActiveSync and other older clients), and no policy without a gap blocks them for everyone. They can sign in with a password alone.",
+  "a5.gap.olderClients": "'{0}' does not cover older mail programs (Exchange ActiveSync and other older clients), and no policy without a gap blocks them for everyone. This policy does not ask them for a second step. Microsoft has already switched off sign-in with a password alone for most of them. Devices and programs that send mail (SMTP AUTH) may still be able to use it. See also check 7.",
   "a5.pass.detail": "An enabled policy requires multi-factor sign-in for all users and all apps.",
   "a5.pass.confirm": "Any account left out is a gap. Review each exclusion, and confirm that it is recorded and protected in another way.",
   "a5.warning.detail": "A policy requires multi-factor sign-in for all users and all apps, but it has gaps. It may exclude admin roles, applications, guests, more than {0} accounts or an account that is not an emergency account, leave out older mail programs, apply only in some places or on some devices, carry a condition the tool does not know, or accept another control or a single step in place of multi-factor sign-in. Review the policy.",
