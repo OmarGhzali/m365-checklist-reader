@@ -4,11 +4,11 @@ Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Micro
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.3, 31 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.3, 31 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief). A `Pass` can still be wrong: see [Known gaps](docs/limitations.md#known-gaps).
 
 **Before you act on a report from 0.2.0 to 0.2.2:** do not follow its next steps word for word, and do not rely on every `Pass`. A saved file can also keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
-There are two ways to use it. Both do the same work and write the same files.
+**New here?** Start the app and choose **See an Example**. It shows a made-up tenant and needs no sign-in. After that, read a test tenant only. If you have none, stop there for now. Do not try it on a client's tenant. If you used 0.2.0 to 0.2.2, undo first what needs it. Then you can read the same tenant again with this version. There are two ways to use the tool. Both do the same work and write the same files.
 
 - [Use the app](#use-the-app): a window with buttons. No commands to type.
 - [Use the command line](#use-the-command-line): PowerShell commands, for people who are used to them.
