@@ -17,6 +17,8 @@ In version 0.2.0, check 6 also gave unsafe advice: see the [changelog](../CHANGE
 
 ### If you have already followed one of them
 
+**This list does not cover everything yet.** For checks 2, 3, 16, 19, 21 and 22, for text messages and the move to the new sign-in settings in check 6, and for a role taken from an application or an account in check 1, read "Already done?" at the top of the [0.2.2 release page](https://github.com/OmarGhzali/m365-checklist-reader/releases/tag/v0.2.2). It also says whom to call when no administrator can sign in. Read both before you begin.
+
 Work from the top. Skip what you did not change.
 
 1. **Sign-in (checks 5, 6 and 7).** Do this before any administrator signs out. Keep one administrator window open. In a private browser window, test that every administrator and the emergency account can sign in.
