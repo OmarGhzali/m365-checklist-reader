@@ -366,18 +366,52 @@ function Get-PolicyExclusion {
             if ($key -ne '') { $ids[$key] = $true }
         }
     }
-    return [pscustomobject]@{ Count = $ids.Count; UnreadGroups = $unread }
+    return [pscustomobject]@{ Count = $ids.Count; UnreadGroups = $unread; Ids = @($ids.Keys | Sort-Object) }
+}
+
+function Get-NotEmergencyLine {
+    # The line that names the accounts a policy leaves out and that are not emergency
+    # accounts. Microsoft says that an emergency account holds Global Administrator all
+    # the time, so an account counts as one only with an active assignment. The
+    # account that synchronises a directory is left out as Microsoft recommends.
+    # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    param($Name, [string[]]$Id, $Snapshot)
+
+    $left = @($Id | Where-Object { $_ })
+    if ($left.Count -eq 0) { return }
+    $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
+    if (-not (Test-SectionOk $section)) {
+        return (Get-Message -Id 'a.gap.rolesNotRead' -Value $Name)
+    }
+    $rows = @(Get-ItemList $section.data.assignments)
+    $accepted = @($rows | Where-Object { $_.assignmentType -ne 'Eligible' -and ((Test-IsGlobalAdminRow $_) -or $_.roleTemplateId -eq $script:DirectorySyncRoleId) } | ForEach-Object { ([string]$_.principalId).ToLowerInvariant() })
+    $mailboxes = @()
+    $mailboxSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoMailboxes'
+    if (Test-SectionOk $mailboxSection) { $mailboxes = @(Get-ItemList $mailboxSection.data) }
+    $others = @(
+        foreach ($one in @($left | Where-Object { $accepted -notcontains $_ })) {
+            # The address, from a role or a mailbox that was read. The ID otherwise.
+            $address = [string](@($rows | Where-Object { [string]$_.principalId -eq $one }) | Select-Object -First 1).principalUpn
+            if ($address.Trim() -eq '') { $address = [string](@($mailboxes | Where-Object { [string]$_.externalDirectoryObjectId -eq $one }) | Select-Object -First 1).primarySmtpAddress }
+            if ($address.Trim() -eq '') { $address = $one }
+            ConvertTo-LtrValue -Text $address
+        }
+    )
+    if ($others.Count -gt 0) { Get-Message -Id 'a.gap.notEmergency' -Value $Name, (ConvertTo-ListValue -Item $others -Join comma) }
 }
 
 function Get-PolicyGapLine {
     # The lines of evidence that say why an enabled policy for all users has a
     # gap in who or what it covers. Nothing is returned for a policy without one.
-    param($Summary, $GroupMember)
+    param($Summary, $GroupMember, $Snapshot)
 
     $name = ConvertTo-NameValue -Text ([string]$Summary.Name)
     $exclusion = Get-PolicyExclusion -Policy $Summary.Policy -GroupMember $GroupMember
     if ($exclusion.Count -gt $script:PolicyExclusionMaximum) {
         Get-Message -Id 'a.gap.excluded' -Value $name, $exclusion.Count, $script:PolicyExclusionMaximum
+    }
+    else {
+        Get-NotEmergencyLine -Name $name -Id $exclusion.Ids -Snapshot $Snapshot
     }
     if ($exclusion.UnreadGroups -ge 1) {
         Get-Message -Id 'a.gap.unreadGroups' -Value $name, $exclusion.UnreadGroups -Count $exclusion.UnreadGroups
@@ -409,6 +443,43 @@ function Test-CoversModernClient {
         return $true
     }
     return (($types -contains 'browser') -and ($types -contains 'mobileAppsAndDesktopClients'))
+}
+
+function Test-HasPolicyGap {
+    # True when an enabled policy leaves out something or someone it should cover.
+    param($Summary, $GroupMember, $Snapshot)
+
+    return ($Summary.Scoped -or $Summary.ExcludedRoles -gt 0 -or $Summary.ExcludedApps -gt 0 -or $Summary.ExcludesGuests -or @(Get-PolicyGapLine -Summary $Summary -GroupMember $GroupMember -Snapshot $Snapshot).Count -gt 0)
+}
+
+function Get-OlderClientBlock {
+    # The policies that block older sign-in methods for all users and all apps, and
+    # what they cover. Checks 5 and 7 both rest on it.
+    param($Summary, $GroupMember, $Snapshot)
+
+    $blocking = @($Summary | Where-Object {
+            $_.Blocks -and $_.AllUsers -and $_.AllApps -and (($_.ClientAppTypes -contains 'exchangeActiveSync') -or ($_.ClientAppTypes -contains 'other'))
+        })
+    $enabled = @($blocking | Where-Object { $_.State -eq 'enabled' })
+    $covered = @($enabled | ForEach-Object { $_.ClientAppTypes } | Where-Object { $_ -eq 'exchangeActiveSync' -or $_ -eq 'other' } | Select-Object -Unique)
+    $loose = @($enabled | Where-Object { Test-HasPolicyGap -Summary $_ -GroupMember $GroupMember -Snapshot $Snapshot })
+    return [pscustomobject]@{
+        Blocking = $blocking
+        Enabled  = $enabled
+        Covered  = $covered
+        Loose    = $loose
+        Whole    = ($covered.Count -ge 2 -and $loose.Count -eq 0)
+    }
+}
+
+function Test-CoversOlderClient {
+    # True when a policy applies to older mail programs too, and not only to
+    # browsers and modern apps.
+    param($Summary)
+
+    $types = @($Summary.ClientAppTypes)
+    if ($types.Count -eq 0 -or $types -contains 'all') { return $true }
+    return (($types -contains 'exchangeActiveSync') -and ($types -contains 'other'))
 }
 
 function Get-ExclusionMessage {
@@ -757,7 +828,11 @@ function Test-CheckA5 {
     $full = @($mfa | Where-Object { $_.AllUsers -and $_.AllApps -and (Test-CoversModernClient $_) })
     $enabledFull = @($full | Where-Object { $_.State -eq 'enabled' })
     $members = $caSection.data.excludedGroupMembers
-    $strict = @($enabledFull | Where-Object { -not $_.Scoped -and -not $_.MfaOrOther -and $_.ExcludedRoles -eq 0 -and $_.ExcludedApps -eq 0 -and -not $_.ExcludesGuests -and @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -eq 0 })
+    $noGap = @($enabledFull | Where-Object { -not $_.MfaOrOther -and -not (Test-HasPolicyGap -Summary $_ -GroupMember $members -Snapshot $Snapshot) })
+    # A policy for browsers and modern apps leaves older mail programs with one step,
+    # unless they are blocked in a way that would let check 7 pass.
+    $olderBlocked = (Get-OlderClientBlock -Summary $summaries -GroupMember $members -Snapshot $Snapshot).Whole
+    $strict = @($noGap | Where-Object { $olderBlocked -or (Test-CoversOlderClient $_) })
     $reportOnly = @($full | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
     $partial = @($mfa | Where-Object { $_.State -eq 'enabled' -and -not ($_.AllUsers -and $_.AllApps) })
 
@@ -766,7 +841,11 @@ function Test-CheckA5 {
     foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a5.reportOnly' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
     if ($partial.Count -gt 0) { $evidence += Get-Message -Id 'a5.partial' -Value $partial.Count }
     foreach ($summary in $enabledFull) {
-        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
+        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members -Snapshot $Snapshot)) { $evidence += $line }
+    }
+
+    if ($strict.Count -eq 0 -and -not $olderBlocked) {
+        foreach ($summary in @($enabledFull | Where-Object { -not (Test-CoversOlderClient $_) })) { $evidence += Get-Message -Id 'a5.gap.olderClients' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
     }
 
     if ($strict.Count -gt 0) {
@@ -1011,14 +1090,13 @@ function Test-CheckA7 {
     else {
         $evidence += $defaults.Message
         $summaries = @(Get-ItemList $caSection.data.policies | ForEach-Object { Get-CaPolicySummary $_ })
-        $blocking = @($summaries | Where-Object {
-                $_.Blocks -and $_.AllUsers -and $_.AllApps -and (($_.ClientAppTypes -contains 'exchangeActiveSync') -or ($_.ClientAppTypes -contains 'other'))
-            })
-        $enabled = @($blocking | Where-Object { $_.State -eq 'enabled' })
-        $reportOnly = @($blocking | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
-        $covered = @($enabled | ForEach-Object { $_.ClientAppTypes } | Where-Object { $_ -eq 'exchangeActiveSync' -or $_ -eq 'other' } | Select-Object -Unique)
         $members = $caSection.data.excludedGroupMembers
-        $loose = @($enabled | Where-Object { $_.Scoped -or $_.ExcludedRoles -gt 0 -or $_.ExcludedApps -gt 0 -or $_.ExcludesGuests -or @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -gt 0 })
+        $block = Get-OlderClientBlock -Summary $summaries -GroupMember $members -Snapshot $Snapshot
+        $blocking = @($block.Blocking)
+        $enabled = @($block.Enabled)
+        $reportOnly = @($blocking | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
+        $covered = @($block.Covered)
+        $loose = @($block.Loose)
 
         foreach ($summary in $enabled) {
             $types = ConvertTo-ListValue -Item @($summary.ClientAppTypes | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
@@ -1026,7 +1104,7 @@ function Test-CheckA7 {
         }
         foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a7.reportOnly' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
         foreach ($summary in $enabled) {
-            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
+            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members -Snapshot $Snapshot)) { $evidence += $line }
         }
 
         if ($covered.Count -ge 2) {

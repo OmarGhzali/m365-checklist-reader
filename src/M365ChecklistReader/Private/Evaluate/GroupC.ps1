@@ -1021,6 +1021,11 @@ function Test-CheckC17 {
     if ($own.Count -eq 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c.noMailbox')
     }
+    # Rooms and equipment only: nothing that Microsoft records was looked at.
+    # https://learn.microsoft.com/en-us/purview/audit-mailboxes
+    if (@($own | Where-Object { @('RoomMailbox', 'EquipmentMailbox') -notcontains [string]$_.recipientTypeDetails }).Count -eq 0) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.roomsOnly')
+    }
     if ($notSaid.Count -gt 0) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Evidence $evidence -Licence $licence -Detail (Get-Message -Id 'c17.notComplete.notSaid' -Value $notSaid.Count)
     }

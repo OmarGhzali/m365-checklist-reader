@@ -510,15 +510,15 @@ Describe 'What the read looks up above a domain, and whom it counts in an exclud
             if ($Uri -like '*/groups/emergency/transitiveMembers*') {
                 return [pscustomobject]@{ value = @(
                         [pscustomobject]@{ '@odata.type' = '#microsoft.graph.group'; id = 'inner' }
-                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = 'one' }
-                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = 'two' }
+                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = '11111111-1111-1111-1111-111111111111' }
+                        [pscustomobject]@{ '@odata.type' = '#microsoft.graph.user'; id = '22222222-2222-2222-2222-222222222222' }
                     )
                 }
             }
             & $global:M365StubOther @PSBoundParameters
         }
         $data = (& (Get-Module -Name M365ChecklistReader) { Get-GraphSectionSet }).conditionalAccess.data
-        (@($data.excludedGroupMembers)[0].memberIds -join ',') | Should -BeExactly 'one,two'
+        (@($data.excludedGroupMembers)[0].memberIds -join ',') | Should -BeExactly '11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222'
         # The policy as the read keeps it, with what Microsoft Graph sends beside it.
         $snapshot = Get-TestSnapshot
         $snapshot.sections.conditionalAccess.data = $data | ConvertTo-Json -Depth 30 | ConvertFrom-Json
@@ -731,12 +731,67 @@ Describe 'Check 16 with an account that may not read inbox rules' {
     }
 }
 
+Describe 'Checks 5 and 7: older mail programs, and who is left out' {
+    # https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-conditional-access-conditions
+    # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    BeforeAll {
+        $modern = @('browser', 'mobileAppsAndDesktopClients')
+        $ada = '11111111-1111-1111-1111-111111111111'
+        $ben = '33333333-3333-3333-3333-333333333333'
+        $scanner = '77777777-7777-7777-7777-777777777777'
+        function Get-Two {
+            # The policy for multi-factor sign-in and the one that blocks, of the good example.
+            param($Snapshot)
+            $all = @($Snapshot.sections.conditionalAccess.data.policies)
+            return @{ Mfa = $all[0]; Block = $all[1] }
+        }
+    }
+    It 'gives check 5 as <Status> when the policy covers <Case>' -ForEach @(
+        @{ Case = 'browsers and modern apps, and nothing blocks the older ones'; Status = 'Warning'; Named = $true; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern; $b.state = 'disabled' } }
+        @{ Case = 'browsers and modern apps, and the block is report-only'; Status = 'Warning'; Named = $true; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern; $b.state = 'enabledForReportingButNotEnforced' } }
+        @{ Case = 'browsers and modern apps, and the block leaves out Exchange ActiveSync'; Status = 'Warning'; Named = $true; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern; $b.conditions.clientAppTypes = @('other') } }
+        @{ Case = 'browsers and modern apps, and the block leaves out an application'; Status = 'Warning'; Named = $true; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern; $b.conditions.applications.excludeApplications = @('x') } }
+        @{ Case = 'browsers and modern apps, and the block leaves out a scanner'; Status = 'Warning'; Named = $true; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern; $b.conditions.users.excludeUsers = @($scanner) } }
+        @{ Case = 'browsers and modern apps, and a whole policy blocks the older ones'; Status = 'Pass'; Named = $false; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern; $null = $b } }
+        @{ Case = 'all types, and nothing blocks the older ones'; Status = 'Pass'; Named = $false; Change = { param($m, $b) $null = $m; $b.state = 'disabled' } }
+        @{ Case = 'the four types by name'; Status = 'Pass'; Named = $false; Change = { param($m, $b) $m.conditions.clientAppTypes = $modern + @('exchangeActiveSync', 'other'); $b.state = 'disabled' } }
+    ) {
+        $snapshot = Get-PassingSnapshot -Id 'A5'
+        $two = Get-Two -Snapshot $snapshot
+        & $Change $two.Mfa $two.Block
+        $result = (Get-TestResult -Snapshot $snapshot -Id 'A5')[0]
+        $result.Status | Should -BeExactly $Status
+        (($result.Evidence -join "`n") -match 'does not cover older mail programs') | Should -Be $Named
+    }
+    It 'gives check <Id> as <Status> when the policy leaves out <Case>' -ForEach @(
+        foreach ($id in @('A5', 'A7')) {
+            @{ Id = $id; Case = 'a scanner that no role names'; Status = 'Warning'; Says = '77777777-7777-7777-7777-777777777777'; Change = { param($s, $u) $null = $s; $u.excludeUsers = @($scanner) } }
+            @{ Id = $id; Case = 'a scanner with a mailbox'; Status = 'Warning'; Says = 'scanner@example\.com'; Change = { param($s, $u) $u.excludeUsers = @($scanner.ToUpperInvariant()); $s.sections.exoMailboxes.data[0].externalDirectoryObjectId = $scanner; $s.sections.exoMailboxes.data[0].primarySmtpAddress = 'scanner@example.com' } }
+            @{ Id = $id; Case = 'an administrator with a smaller role'; Status = 'Warning'; Says = 'ben@example\.com'; Change = { param($s, $u) $null = $s; $u.excludeUsers = @($ben) } }
+            @{ Id = $id; Case = 'a member of a group'; Status = 'Warning'; Says = 'ben@example\.com'; Change = { param($s, $u) $u.excludeUsers = @(); $u.excludeGroups = @('g'); $s.sections.conditionalAccess.data.excludedGroupMembers = @([pscustomobject]@{ groupId = 'g'; read = $true; hidesMembers = $false; memberIds = @($ben) }) } }
+            @{ Id = $id; Case = 'an administrator who is only eligible'; Status = 'Warning'; Says = 'ada@example\.com'; Change = { param($s, $u) $u.excludeUsers = @($ada); @($s.sections.roleAssignments.data.assignments)[0].assignmentType = 'Eligible' } }
+            @{ Id = $id; Case = 'someone, and the roles were not read'; Status = 'Warning'; Says = 'administrator roles were not read'; Change = { param($s, $u) $u.excludeUsers = @($ada); $s.sections.roleAssignments = [pscustomobject]@{ status = 'failed'; reason = 'x'; code = 'Permission'; data = $null } } }
+            @{ Id = $id; Case = 'two Global Administrators'; Status = 'Pass'; Says = ''; Change = { param($s, $u) $null = $s; $u.excludeUsers = @($ada, '22222222-2222-2222-2222-222222222222') } }
+            @{ Id = $id; Case = 'the account of the directory synchronisation'; Status = 'Pass'; Says = ''; Change = { param($s, $u) $u.excludeUsers = @($ben); @($s.sections.roleAssignments.data.assignments)[2].roleTemplateId = 'd29b2b05-8046-44ba-8758-1e26182fcf32' } }
+            @{ Id = $id; Case = 'nobody'; Status = 'Pass'; Says = ''; Change = { param($s, $u) $null = $s; $u.excludeUsers = @() } }
+        }
+    ) {
+        $snapshot = Get-PassingSnapshot -Id $Id
+        $two = Get-Two -Snapshot $snapshot
+        & $Change $snapshot $(if ($Id -eq 'A5') { $two.Mfa } else { $two.Block }).conditions.users
+        $result = (Get-TestResult -Snapshot $snapshot -Id $Id)[0]
+        $result.Status | Should -BeExactly $Status
+        if ($Says) { ($result.Evidence -join "`n") | Should -Match $Says }
+    }
+}
+
 Describe 'From a pass: check 17, mailbox auditing' {
     It 'does not pass with <Case>' -ForEach @(
         @{ Case = 'only a discovery mailbox'; Status = 'NotAvailable'; Change = { param($s) $s.sections.exoMailboxes.data = @([pscustomobject]@{ primarySmtpAddress = 'DiscoverySearchMailbox{1}@example.com'; recipientTypeDetails = 'DiscoveryMailbox'; auditEnabled = $true }) } }
         @{ Case = 'no mailbox'; Status = 'NotAvailable'; Change = { param($s) $s.sections.exoMailboxes.data = @() } }
         @{ Case = 'a mailbox that did not say'; Status = 'NotAvailable'; Change = { param($s) $s.sections.exoMailboxes.data[0].auditEnabled = $null } }
         @{ Case = 'a mailbox of a new kind with auditing off'; Status = 'Warning'; Change = { param($s) $s.sections.exoMailboxes.data[0].recipientTypeDetails = 'SomethingNew'; $s.sections.exoMailboxes.data[0].auditEnabled = $false } }
+        @{ Case = 'only room and equipment mailboxes'; Status = 'NotAvailable'; Change = { param($s) $s.sections.exoMailboxes.data = @($s.sections.exoMailboxes.data | Select-Object -First 2); $s.sections.exoMailboxes.data[0].recipientTypeDetails = 'RoomMailbox'; $s.sections.exoMailboxes.data[1].recipientTypeDetails = 'EquipmentMailbox' } }
         @{ Case = 'an account that bypasses auditing'; Status = 'Warning'; Change = { param($s) $s.sections.exoAuditBypass.data = @('svc') } }
         @{ Case = 'an organisation that did not say'; Status = 'NotAvailable'; Change = { param($s) $s.sections.exoOrganizationConfig.data.auditDisabled = $null } }
     ) {

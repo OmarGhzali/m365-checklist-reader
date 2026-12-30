@@ -2,7 +2,7 @@
 
 All notable changes to this tool are listed here.
 
-## 0.2.3 (30 December 2026)
+## 0.2.3 (31 December 2026)
 
 **If you used 0.2.2 or earlier, read this first.** Some of the advice was unsafe to follow word for word, and several checks could show a `Pass` that is wrong or incomplete. We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. **Read the tenant again with this version.** An old `snapshot.json` opens, but it does not hold everything that this version reads. [What to look at in an old report](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one of its next steps.
 
@@ -28,6 +28,8 @@ All notable changes to this tool are listed here.
 - **Check 1 (full admin rights)** is `Manual`, not `Pass`, when someone holds the role through a group. Accounts from outside that were changed to members count as guests. Not corrected: the tool still does not read who owns that group, or who may make themselves a member of it. It is also `NotAvailable`, not `Pass`, for an old snapshot that does not say why eligible assignments were not read.
 - **Checks 5 and 7 (multi-factor sign-in, older methods)** no longer pass on a policy with a control, a condition or a value that the tool does not know, or that accepts terms of use or a custom control in place of a second step. They now accept a policy that leaves out the role of Microsoft's directory synchronisation, and count the people in an excluded group without the groups inside it.
 - **Checks 5 and 7** give a `Warning`, not a `Pass`, when a policy excludes a group that hides its members. The tool may not list those, and an empty answer counted as "nobody". An empty group in a snapshot from an older version gets a `Warning` too: read the tenant again.
+- **Check 5** gives a `Warning`, not a `Pass`, when the policy covers only browsers and modern apps, and nothing that check 7 accepts blocks older mail programs. Those programs were not asked for a second step.
+- **Checks 5 and 7** give a `Warning`, not a `Pass`, when a policy leaves out an account that does not hold Global Administrator all the time, such as the account of a scanner. The evidence names it. If the administrator roles were not read, the evidence says so.
 - **Check 6 (sign-in methods)** no longer passes when passkeys were on for everyone, the authenticator app was not, and security defaults were on or were not read. With security defaults on and the app on for everyone, a weaker method gives `Manual`: there is nothing to switch off. From 1 February 2027, text messages and voice calls give `Manual` too, because Microsoft ends its own codes and leaves the setting on for people who still have to register a passkey.
 - **Check 10 (unused applications)** is `NotAvailable` when the read brought back no list of applications.
 - **Check 12 (users approving applications)** warns when the only consent policy is of a form that the tool does not know, and shows it.
@@ -35,7 +37,7 @@ All notable changes to this tool are listed here.
 - **Check 14 (DKIM)** warns on a key in test mode and on a record with a mistake. Not corrected: a damaged or too short key can still pass.
 - **Check 15 (DMARC)** no longer passes on a record that does not start with `v=DMARC1`, that is in test mode, or that is weaker for subdomains or for names that do not exist.
 - **Check 16 (forwarding)** never passes now. The tool does not read hidden inbox rules, so it is `Manual` when nothing was found, and `NotAvailable` when Exchange Online did not say whether a mailbox forwards. The Global Reader role, the one we suggest, cannot read inbox rules at all, as Microsoft documents. So the tool will not read hidden rules. The report says what was not read, and gives the command with which a person can look.
-- **Check 17 (mailbox records)** no longer passes when no mailbox of the business came back. Not corrected: the tool does not read which actions are recorded.
+- **Check 17 (mailbox records)** no longer passes when no mailbox of the business came back, or only room and equipment mailboxes. Not corrected: the tool does not read which actions are recorded.
 - **Checks 9 and 11 (applications)** say "Not read", not "None", for the application permissions of Microsoft's own applications. They are still not read.
 - **Check 18 (link protection)** says how many of its two settings were read.
 
