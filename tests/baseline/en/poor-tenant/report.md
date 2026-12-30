@@ -6,9 +6,9 @@ Example Supplies Ltd. Read on 30 November 2026, 09:00 UTC.
 
 9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.
 
-First, check 5: Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
+First, check 5: Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. If there is no emergency account, set one up first. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. A backup or a script that signs in with a person's account and password stops too, whichever way you choose. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
 
-Then, check 1: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
+Then, check 1: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you take the role from anyone, find out what the account is used for: a backup or your IT provider may depend on it, and a smaller role may be enough. Test that you and the emergency account can sign in, and that both hold the role. Then change one account at a time.
 
 13 more checks need attention. They are listed under "What to look at first".
 
@@ -44,11 +44,11 @@ A passing report does not mean that the tenant is secure. The checklist is a pro
 
 ## What to look at first
 
-- **Check 5 failed: multi-factor sign-in is not required for everyone.** Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
-- **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
-- **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.
-- **Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.** Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.
-- **Check 2 needs a look: a guest or an unidentified holder has an admin role.** Review the guest or unidentified holder of an admin role first.
+- **Check 5 failed: multi-factor sign-in is not required for everyone.** Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. If there is no emergency account, set one up first. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. A backup or a script that signs in with a person's account and password stops too, whichever way you choose. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
+- **Check 1 failed: the number of Global Administrators is outside the range the tool uses.** Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you take the role from anyone, find out what the account is used for: a backup or your IT provider may depend on it, and a smaller role may be enough. Test that you and the emergency account can sign in, and that both hold the role. Then change one account at a time.
+- **Check 7 failed: older sign-in methods that skip multi-factor are not blocked.** Move what still uses an older sign-in method to a newer one. Look in the sign-in logs, and ask about scanners and about programs that send or fetch mail. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Then block the older methods in one of two ways. A Conditional Access policy: leave the emergency account out, as Microsoft recommends, start in report-only mode, read the result, and only then switch it on. Or security defaults: they also ask everyone for a second step, so follow the steps of check 5 first.
+- **Check 16 needs a look: mail is forwarded outside the business, or to a place the tool could not identify.** Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, or if nobody knows, treat it as a possible break-in and work in this order. 1. Record the rule or setting, for example with a screenshot. 2. Block sign-in for that account, but not if it is your only administrator account: for that one, see below. A program or a scanner that signs in with it will stop. 3. Sign it out of every session. 4. Switch the rule off, but do not delete it. 5. Save the sign-in logs and get help. Look again the same day and the next day whether the forwarding has come back. Delete nothing until you have help. If it is your only administrator account, do not block it, or you may lock yourselves out. If you have an emergency account that works, first sign in with that one, and then block the other. If not, use a device you trust: change the password, record and then remove the sign-in methods and app passwords you do not know, sign the account out of every session, and then switch the rule off. Look for administrators and applications you do not know, and get help the same day. A transport rule belongs to no mailbox: record it, look in the audit log who made or changed it, check who holds an administrator role, and then switch it off.
+- **Check 2 needs a look: a guest or an unidentified holder has an admin role.** Find out who the guest or unidentified holder of an admin role is, and what the role is used for. It may be your IT provider. Take a role away only after that, one at a time, and write down which one it was.
 
 ### Also needs attention
 
@@ -107,7 +107,7 @@ The report is not complete. These parts were not read, so the checks named here 
 
 Fewer than 2 users hold Global Administrator. Losing one account could lock the business out. The tool uses the range 2 to 4, as in the related CIS recommendation.
 
-Next step: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you remove anyone, test that the emergency account can sign in.
+Next step: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you take the role from anyone, find out what the account is used for: a backup or your IT provider may depend on it, and a smaller role may be enough. Test that you and the emergency account can sign in, and that both hold the role. Then change one account at a time.
 
 Evidence:
 
@@ -126,7 +126,7 @@ Evidence:
 
 A guest or another outside account, or a principal the tool could not identify, holds an admin role. Review these first.
 
-Next step: Review the guest or unidentified holder of an admin role first.
+Next step: Find out who the guest or unidentified holder of an admin role is, and what the role is used for. It may be your IT provider. Take a role away only after that, one at a time, and write down which one it was.
 
 Evidence:
 
@@ -148,7 +148,7 @@ Evidence:
 
 Signs of provider access were found. Confirm that each one is justified.
 
-Next step: Confirm with the business that each sign of provider access is justified.
+Next step: Ask the business what each provider does, and whether that is still wanted. Before you remove any access, make sure that at least one person in the business holds a Global Administrator account, and test that this account can sign in. Agree the date with the provider, and ask what stops when its access ends. Only then remove it.
 
 Evidence:
 
@@ -183,7 +183,7 @@ Evidence:
 
 Security defaults are off, and no enabled Conditional Access policy requires multi-factor sign-in for all users and all apps. A report-only policy does not require anything.
 
-Next step: Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
+Next step: Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. If there is no emergency account, set one up first. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. A backup or a script that signs in with a person's account and password stops too, whichever way you choose. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.
 
 Evidence:
 
@@ -202,7 +202,7 @@ Evidence:
 
 Text-message codes are enabled in the authentication methods policy. Move people to an authenticator app or passkey in groups, and test that the emergency account can sign in, so that nobody is locked out. Switch text messages off only after that, and only if security defaults will stay off.
 
-Next step: Move people to an authenticator app or a passkey. Test that each person, and the emergency account, can sign in with it, and that people can still reset a forgotten password. Only then switch text-message codes off, and only if security defaults will stay off. From 1 February 2027, Microsoft ends its own codes in stages. After that, leave the setting on while anyone has only a phone number: they need it to register a passkey. If you switch security defaults on, leave every method on.
+Next step: Move people to an authenticator app or a passkey. A passkey can also be a security key, for a person with no smartphone. Look in the policy that the new method is on for that person, or for a group that the person is in. Test that each person, and each emergency account, can sign in with it everywhere they work: also the VPN and Remote Desktop, where a passkey may not work. Test that people can still reset a forgotten password. Only then switch text-message codes off, and only if security defaults will stay off. From 1 February 2027, Microsoft ends its own codes in stages. After that, leave the setting on while anyone has only a phone number: they need it to register a passkey. If you switch security defaults on, leave every method on.
 
 Evidence:
 
@@ -224,7 +224,7 @@ Evidence:
 
 Security defaults are off, and no enabled Conditional Access policy blocks both Exchange ActiveSync and other older clients for all users. Before blocking, look for anything that still uses them, such as an office scanner.
 
-Next step: Move what still uses an older sign-in method to a newer one, then block the older methods. Leave the emergency account out of a Conditional Access policy, as Microsoft recommends. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Start a Conditional Access policy in report-only mode.
+Next step: Move what still uses an older sign-in method to a newer one. Look in the sign-in logs, and ask about scanners and about programs that send or fetch mail. Microsoft starts to switch off password sign-in for devices and programs that send mail (SMTP AUTH) at the end of January 2027, so a scanner can stop without anyone changing a setting: look for such devices now. Then block the older methods in one of two ways. A Conditional Access policy: leave the emergency account out, as Microsoft recommends, start in report-only mode, read the result, and only then switch it on. Or security defaults: they also ask everyone for a second step, so follow the steps of check 5 first.
 
 Evidence:
 
@@ -312,7 +312,7 @@ Each application is in the table "Applications in this tenant".
 
 Some applications hold permissions that reach mail, files or the directory across the whole tenant. Review these first. Some also hold a broad permission that single users gave for themselves.
 
-Next step: Compare what each application has with what it needs. Start at the top of the application table.
+Next step: Start at the top of the application table. First ask the supplier of each application what it needs, and compare. Before you take a permission away, record all the permissions that the application has: the admin center takes one away with a click, but cannot put it back. Take away one at a time, and test the application afterwards. A backup or a business program can stop without a message. If nobody knows the application, treat it as a possible break-in: record it, switch its sign-in off and get help. Do not delete it.
 
 Evidence:
 
@@ -355,7 +355,7 @@ Evidence:
 
 SPF is missing, holds a mistake, or allows any server, for: example.org.
 
-Next step: Each domain needs exactly one SPF record. First list every service that sends mail for the domain. If there is no record, publish one. If there is one, change it. If there are several, put everything into one and remove the others. Do not add a second record: receivers treat two as an error, and mail can be rejected. The record names every service and ends in -all or \~all. Keep it to 10 DNS lookups or fewer.
+Next step: Each domain needs exactly one SPF record. First list every service that sends mail for the domain. If there is no record, publish one. If there is one, change it. If there are several, put everything into one and remove the others. Do not add a second record: receivers treat two as an error, and mail can be rejected. The record names every service and ends in -all or \~all. Use \~all until you are sure that no service is missing. Keep it to 10 DNS lookups or fewer.
 
 Evidence:
 
@@ -400,7 +400,7 @@ Evidence:
 
 Mail is forwarded outside the business. Confirm with the owner of each mailbox that the forwarding is wanted. Some mail is also forwarded to a recipient that the tool could not place. Find out where each one leads.
 
-Next step: Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, treat it as a possible break-in. Block sign-in for that account and sign it out of every session. Record the rule or setting, for example with a screenshot, and then switch it off, so that no more mail leaves. Save the sign-in logs and get help. Delete nothing until then.
+Next step: Ask the owner of each mailbox, by phone or in person, not by email, whether the forwarding is wanted. If it is not, or if nobody knows, treat it as a possible break-in and work in this order. 1. Record the rule or setting, for example with a screenshot. 2. Block sign-in for that account, but not if it is your only administrator account: for that one, see below. A program or a scanner that signs in with it will stop. 3. Sign it out of every session. 4. Switch the rule off, but do not delete it. 5. Save the sign-in logs and get help. Look again the same day and the next day whether the forwarding has come back. Delete nothing until you have help. If it is your only administrator account, do not block it, or you may lock yourselves out. If you have an emergency account that works, first sign in with that one, and then block the other. If not, use a device you trust: change the password, record and then remove the sign-in methods and app passwords you do not know, sign the account out of every session, and then switch the rule off. Look for administrators and applications you do not know, and get help the same day. A transport rule belongs to no mailbox: record it, look in the audit log who made or changed it, check who holds an administrator role, and then switch it off.
 
 Evidence:
 
@@ -418,7 +418,7 @@ Evidence:
   - Inbox rule 'Orders' on cara@example.org sends mail to Warehouse (mail contact, warehouse@example.org), All Staff (group, staff@example.org).
 - A group is counted as inside the business. The tool does not read the members of a group, so a member outside the business would not show here.
 - Outbound spam policy 'Default': automatic forwarding to outside addresses is not blocked by this policy (mode On).
-- Outbound spam policy 'Finance': automatic forwarding to outside addresses is left to Microsoft (mode Automatic). Microsoft documents that this acts as Off, which blocks it, in most tenants, but that it can still act as On in a tenant that already used it before 2021. The tool cannot tell which applies here. Microsoft advises setting On or Off.
+- Outbound spam policy 'Finance': automatic forwarding to outside addresses is left to Microsoft (mode Automatic). Microsoft documents that this acts as Off, which blocks it, in most tenants, but that it can still act as On in a tenant that already used it before 2021. The tool cannot tell which applies here. Microsoft advises setting On or Off. Off sends mail that is forwarded outside back to its sender. So first find each mailbox whose forwarding is wanted, and give those mailboxes a policy of their own with On. Then set the default policy to Off.
 
 - How it is checked: Partly automated. Exchange Online: mailbox forwarding settings, inbox rules, transport rules and outbound spam policy.
 - Related CIS reference: CIS 6.2.1
@@ -454,7 +454,7 @@ Evidence:
 
 Spoof intelligence is off in the default anti-phishing policy.
 
-Next step: Review the anti-phishing and link protection settings that the tool points at.
+Next step: Look at who each policy covers, because only the first policy that covers a person counts. If spoof intelligence is off, ask why before you switch it on. When mail passes another filter before Microsoft 365, set up Enhanced Filtering for Connectors first, and test it with a few people. With a mail server of your own, ask whoever runs it before you start. After you switch spoof intelligence on, look in the Junk folders for genuine mail. If your licence does not include Safe Links, there is nothing to switch on.
 
 Evidence:
 
@@ -478,10 +478,10 @@ To sign this table on paper, print the HTML report, report.html. It prints the t
 
 | Check | Status | What to confirm | Confirmed by | Date | Note |
 | --- | --- | --- | --- | --- | --- |
-| 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual check | In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage. |  |  |  |
+| 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual check | In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage. If there is no lock yet, ask the maker of the backup product first how to set it: some products cannot write to locked storage. After the change, confirm that the next copy finished. |  |  |  |
 | 20. The storage account is in the business's name, and its country is written in the scope. | Manual check | Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept. |  |  |  |
-| 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual check | In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. |  |  |  |
-| 22. SharePoint and OneDrive are covered the same way. | Manual check | In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail. |  |  |  |
+| 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual check | In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24. |  |  |  |
+| 22. SharePoint and OneDrive are covered the same way. | Manual check | In the backup product, confirm that SharePoint sites and OneDrive accounts are included, that their copies are locked like those of mail, and that they are kept at least as long. If they are kept longer than mail, leave that as it is. |  |  |  |
 | 23. A daily signal and any failures are sent to an address outside Microsoft 365. | Manual check | Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them. |  |  |  |
 | 24. One mailbox is restored with the business, and the date is recorded. | Manual check | Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it. |  |  |  |
 

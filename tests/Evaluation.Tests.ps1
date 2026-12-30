@@ -1823,13 +1823,13 @@ Describe 'Wording: a next step that is followed word for word cuts nobody off' {
     }
     It 'gives what must come first in <Id>' -ForEach @(
         # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
-        @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)^Before you change anything, test that every administrator, and the emergency account, can sign in with a second step\. Move anything.*Then choose one way.*leave out the emergency account.*report-only mode.*only then switch the policy on' }
+        @{ Id = 'check.A5.next.Fail'; Pattern = '(?s)^Before you change anything, test that every administrator, and the emergency account, can sign in with a second step\. If there is no emergency account, set one up first\. Move anything.*Then choose one way.*leave out the emergency account.*report-only mode.*only then switch the policy on' }
         @{ Id = 'check.A5.next.Warning'; Pattern = '(?s)^Find out why.*Keep the emergency account left out.*report-only mode first' }
-        @{ Id = 'check.A1.next.Fail'; Pattern = '(?s)between 2 and 4\. Emergency accounts count, and they stay.*Before you remove anyone, test that the emergency account can sign in' }
+        @{ Id = 'check.A1.next.Fail'; Pattern = '(?s)between 2 and 4\. Emergency accounts count, and they stay.*Before you take the role from anyone, find out what the account is used for.*Test that you and the emergency account can sign in, and that both hold the role' }
         @{ Id = 'a6.next.defaultsOn'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person, administrators first, has registered it' }
         @{ Id = 'a6.next.defaultsNotRead'; Pattern = '(?s)authenticator app is switched on for everyone, and that every person has registered it' }
         # https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-block-legacy-authentication
-        @{ Id = 'check.A7.next.Fail'; Pattern = '(?s)^Move what still uses.*then block.*Leave the emergency account out of a Conditional Access policy' }
+        @{ Id = 'check.A7.next.Fail'; Pattern = '(?s)^Move what still uses.*Then block.*A Conditional Access policy: leave the emergency account out.*only then switch it on' }
         @{ Id = 'c15.next.many'; Pattern = '(?s)starts to count when the others are gone.*Set it to p=none.*first.*Then remove the others' }
         @{ Id = 'c15.next.mixed'; Pattern = '(?s)keep one, set it to p=none first.*then remove the others' }
         @{ Id = 'failure.modulePair'; Pattern = '(?s)if they are not there yet.*close this window, open a new one' }
@@ -1838,7 +1838,7 @@ Describe 'Wording: a next step that is followed word for word cuts nobody off' {
         @{ Id = 'check.B10.next.Warning'; Pattern = '(?s)nothing depends on.*[Ss]witch its sign-in off first.*wait at least a month.*Then remove it' }
         @{ Id = 'b10.warning.confirm'; Pattern = '(?s)switch its sign-in off first and wait' }
         # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-dmarc-configure
-        @{ Id = 'check.C15.next.Warning'; Pattern = '(?s)p=none to p=quarantine and then to p=reject.*once genuine senders pass' }
+        @{ Id = 'check.C15.next.Warning'; Pattern = '(?s)^Read the DMARC reports first.*p=none to p=quarantine and then to p=reject.*at each step' }
         # https://learn.microsoft.com/en-us/defender-office-365/email-authentication-spf-configure
         @{ Id = 'check.C13.next.Fail'; Pattern = '(?s)^Each domain needs exactly one SPF record\. First list every service that sends mail.*If there is one, change it.*Do not add a second record' }
         @{ Id = 'check.C13.next.Warning'; Pattern = '(?s)^Check that the SPF record names every service.*Then change that record.*Do not add a second one' }
@@ -2161,7 +2161,7 @@ Describe 'Checks 13, 14, 15 and 18 lead with what was found' {
         $warned.Finding | Should -BeExactly 'Spoof intelligence is off in the default anti-phishing policy.'
         $listed = @($good | Where-Object { $_.Number -eq 18 })[0]
         $listed.Status | Should -Be 'Manual'
-        $listed.Finding | Should -Match '^The two settings that the tool tests are in order'
+        $listed.Finding | Should -Match '^Spoof intelligence is on in the default anti-phishing policy, and at least one Safe Links policy has email on\. This does not show that everybody is covered'
     }
     It 'names only the domains with the worst status' {
         $module = Get-Module -Name M365ChecklistReader

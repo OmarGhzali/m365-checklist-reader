@@ -6,7 +6,7 @@ Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Micro
 
 Status: version 0.2.3, 30 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
 
-**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5, 13, 15 and 24 word for word, and do not rely on every `Pass`. A saved file can also keep a token that stands in a name. In 0.2.0 and 0.2.1, the next steps of checks 1, 7 and 10 leave out a safety step too. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
+**Before you act on a report from 0.2.0 to 0.2.2:** do not follow its next steps word for word, and do not rely on every `Pass`. A saved file can also keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -66,10 +66,10 @@ The app signs in through an application of Microsoft's own, "Microsoft Graph Com
 
 **Who can approve.** Microsoft's documentation names the Privileged Role Administrator role for any permission, and the Cloud Application Administrator and Application Administrator roles for permissions of this kind. A Global Administrator can approve as well.
 
-**Two ways to do it.**
+**Before you approve, in either way,** look at what the application already has, and write it down. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and a script or a backup of yours may rely on them. [The page for the administrator](docs/for-the-administrator.md#before-you-approve) says where to look. **Two ways to do it:**
 
 1. **At sign-in.** The administrator starts the app once, chooses **Read** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
-2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it. **Before you approve,** look at what the application already has. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and other scripts may rely on them. The page for the administrator says where to look.
+2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it.
 
 **After that.** Later reads work with an account that holds only Global Reader, apart from the inbox rules that check 16 uses (see [Permissions](#permissions)). Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
 
@@ -175,7 +175,7 @@ On Windows, PowerShell does not run scripts by default. If `Import-Module` fails
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
-This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the folder.
+This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the extracted folder of the tool, and nowhere else.
 
 ## Use the command line
 
@@ -184,7 +184,7 @@ Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
 Invoke-M365ChecklistReader -OutputPath .\output\example -Html
 ```
 
-Every parameter, the other commands, the output files and the tests are in [Use the command line](docs/command-line.md).
+`.\output` is inside the folder of the tool. For a real tenant, name a folder outside it: if you delete the old version later, everything inside it goes too. Every parameter, the other commands, the output files and the tests are in [Use the command line](docs/command-line.md).
 
 ## What it does
 
@@ -220,7 +220,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 ## The 24 checks
 
-"Automated" means the tool can give `Pass` or `Fail`. "Partly automated" means the tool reads facts and may warn, but a person decides. "Manual" means the tool reads nothing.
+**The titles are goals, not steps.** Do not act on a title alone. The report says what to test, ask or save first. "Automated" means the tool can give `Pass` or `Fail`. "Partly automated" means the tool reads facts and may warn, but a person decides. "Manual" means the tool reads nothing.
 
 | Check | Title | How it is checked | Data source | Related CIS reference |
 | --- | --- | --- | --- | --- |
@@ -229,7 +229,7 @@ These are the values in `results.json`. The reports and the app window show them
 | A3 | Standing access held by an IT provider or reseller is listed, and removed where unjustified. | Partly automated. Looks for signs of provider access. Never passes. | Graph: cross-tenant partners, role assignments | |
 | A4 | An emergency account is created and handed to the business. | Partly automated. Inferred only. Never passes. | Graph: role assignments, Conditional Access | CIS 1.1.2 |
 | A5 | Multi-factor sign-in is required for everyone. | Automated | Graph: security defaults, Conditional Access | CIS 5.2.2 |
-| A6 | Text-message codes are off, and an authenticator app or passkey is on. | Automated | Graph: authentication methods policy | CIS 5.2.3 |
+| A6 | Text-message codes are off, and an authenticator app or passkey is on. | Automated. If security defaults are on, leave every method on: the tool then does not ask you to switch one off. | Graph: authentication methods policy | CIS 5.2.3 |
 | A7 | Older sign-in methods that skip multi-factor are blocked. | Automated | Graph: security defaults, Conditional Access, sign-in logs | CIS 5.2.2.3 |
 | A8 | Sign-in logs are read for the period the licence covers. | Partly automated. Gives a summary. Never passes. | Graph: sign-in logs | |
 | B9 | Every registered application is listed with its permissions. | Partly automated. Lists applications. Never passes. | Graph: applications, service principals, grants | CIS 5.1.5 (related section) |
@@ -270,7 +270,7 @@ For Exchange Online, the tool uses whatever the signed-in account may do. It cal
 
 Two things to know about sign-in:
 
-- The first time these scopes are used in a tenant, an administrator must approve them. [Step 3](#step-3-before-the-first-read) says who can, and how. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. Remove it afterwards if you do not want to keep it.
+- The first time these scopes are used in a tenant, an administrator must approve them. [Step 3](#step-3-before-the-first-read) says who can, and how. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. To remove it afterwards, follow [How to remove it](docs/for-the-administrator.md#how-to-remove-it). Do not delete the application, and do not remove permissions that were there before.
 - If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that may allow more than reading, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
 
 Some data also depends on the licence of the tenant. See [Licences](docs/limitations.md#licences).

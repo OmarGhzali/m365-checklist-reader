@@ -159,7 +159,7 @@ Describe 'The documents link to each other' {
     }
     It 'keeps the heading "<Heading>", because the release pages and the website link to it' -ForEach @(
         @{ Heading = '## Wrong advice and wrong results in versions 0.2.0 to 0.2.2'; Holds = 'Check 13|Check 5|Check 6|Check 24' }
-        @{ Heading = '### Do not follow four next steps word for word'; Holds = 'Check 13|Check 5|Check 15|Check 24' }
+        @{ Heading = '### Do not follow these next steps word for word'; Holds = 'Check 13|Check 5|Check 15|Check 24|Check 6|Check 16|Check 18|Checks 1, 2, 3 and 11|Check 7|Checks 19, 21 and 22' }
         @{ Heading = '### If you have already followed one of them'; Holds = 'checks 5, 6 and 7|check 13|check 24|checks 1 and 10|check 15' }
         @{ Heading = '### A `Pass` that can be wrong'; Holds = 'Check 5|Check 6|Check 10|Check 12|Check 13|Check 14|Check 15|Check 1 |Check 16|Checks 16 and 17|Check 9|Check 11' }
         @{ Heading = '### A token can stay in a saved file'; Holds = 'snapshot\.json' }
@@ -173,6 +173,9 @@ Describe 'The documents link to each other' {
         foreach ($name in $Holds.Split('|')) { ($under -join "`n") | Should -Match $name }
         # Each fault says whether this version corrects it.
         foreach ($point in @($under | Where-Object { $_ -match '^- \*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
+    }
+    It 'keeps the old address of the renamed heading on the unsafe next steps' {
+        $texts['docs/limitations.md'] | Should -Match '<a id="do-not-follow-four-next-steps-word-for-word"></a>\s+### Do not follow these next steps word for word'
     }
     It 'keeps the long parts out of the README, in files of their own' {
         foreach ($name in @('command-line.md', 'output-and-privacy.md', 'read-only.md', 'limitations.md', 'exchange-sign-in.md', 'development-notes.md')) {

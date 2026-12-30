@@ -105,7 +105,7 @@ Evidence:
 ### 2. Every other admin role is listed and cut to need.
 
 - Status: **Manual check**
-- Still to confirm: The tool cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.
+- Still to confirm: The tool cannot tell whether a role is still needed. Confirm each holder with the business. Do not take a role from an application, or from an account that no person uses, before you know what it does: the service behind it can stop. Leave the role Directory Synchronization Accounts alone if you synchronise your directory from a server in the office. Then remove the roles that are no longer needed, one at a time, and write down each one, so that you can give it back.
 
 The tool lists the roles.
 
@@ -205,7 +205,7 @@ Evidence:
 ### 8. Sign-in logs are read for the period the licence covers.
 
 - Status: **Manual check**
-- Still to confirm: A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.
+- Still to confirm: A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened. If you find a sign-in that nobody can explain, download the logs the same day, because Microsoft deletes them after 30 days, or after seven without Microsoft Entra ID P1 or P2. Do not delete the account.
 
 The tool gives a summary of interactive sign-ins only.
 
@@ -384,7 +384,7 @@ Evidence:
 - Status: **Manual check**
 - Still to confirm: A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.
 
-The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review.
+Spoof intelligence is on in the default anti-phishing policy, and at least one Safe Links policy has email on. This does not show that everybody is covered: a custom or preset policy comes before the default one, and the tool does not read to whom a policy applies. Look at each policy in the list that has one of the two off.
 
 Evidence:
 
@@ -408,10 +408,10 @@ To sign this table on paper, print the HTML report, report.html. It prints the t
 
 | Check | Status | What to confirm | Confirmed by | Date | Note |
 | --- | --- | --- | --- | --- | --- |
-| 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual check | In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage. |  |  |  |
+| 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual check | In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage. If there is no lock yet, ask the maker of the backup product first how to set it: some products cannot write to locked storage. After the change, confirm that the next copy finished. |  |  |  |
 | 20. The storage account is in the business's name, and its country is written in the scope. | Manual check | Confirm with the storage provider that the account belongs to the business. Confirm that the scope document names the country where the copies are kept. |  |  |  |
-| 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual check | In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. |  |  |  |
-| 22. SharePoint and OneDrive are covered the same way. | Manual check | In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail. |  |  |  |
+| 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. | Manual check | In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24. |  |  |  |
+| 22. SharePoint and OneDrive are covered the same way. | Manual check | In the backup product, confirm that SharePoint sites and OneDrive accounts are included, that their copies are locked like those of mail, and that they are kept at least as long. If they are kept longer than mail, leave that as it is. |  |  |  |
 | 23. A daily signal and any failures are sent to an address outside Microsoft 365. | Manual check | Confirm that the daily signal and failure messages go to an address that is not hosted in this Microsoft 365 tenant. Confirm that someone reads them. |  |  |  |
 | 24. One mailbox is restored with the business, and the date is recorded. | Manual check | Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it. |  |  |  |
 

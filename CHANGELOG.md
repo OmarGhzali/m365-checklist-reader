@@ -4,15 +4,24 @@ All notable changes to this tool are listed here.
 
 ## 0.2.3 (30 December 2026)
 
-**If you used 0.2.2 or earlier, read this first.** Four next steps were unsafe to follow word for word, and eleven checks could show a `Pass` that is wrong or incomplete. We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. **Read the tenant again with this version.** An old `snapshot.json` opens, but it does not hold everything that this version reads. [What to look at in an old report](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one of its next steps.
+**If you used 0.2.2 or earlier, read this first.** Some of the advice was unsafe to follow word for word, and several checks could show a `Pass` that is wrong or incomplete. We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. **Read the tenant again with this version.** An old `snapshot.json` opens, but it does not hold everything that this version reads. [What to look at in an old report](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one of its next steps.
 
 **Next steps that were unsafe:**
 
-- **Check 5 (multi-factor sign-in)** now says to test every administrator and the emergency account first, to have the authenticator app on for everyone before security defaults are switched on, to stay with Conditional Access if you already have policies there, and to try a policy in report-only mode.
+- **Check 5 (multi-factor sign-in)** now says to test every administrator and the emergency account first, to have the authenticator app on for everyone before security defaults are switched on, to stay with Conditional Access if you already have policies there, and to try a new policy in report-only mode.
 - **Check 13 (SPF)** now says to change the record that is there, and never to add a second one.
 - **Check 15 (DMARC)** now looks at the main domain when a subdomain has no record of its own. Before, it gave a `Fail` and could lead you to publish a weaker record.
 - **Check 24 (restore test)** now says to restore to a separate place, never over the live mailbox.
-- **Checks 1, 4, 6, 7, 12, 14 and 16** are clearer about what comes first. Check 16 says what to do when the forwarding is not wanted.
+- **Check 6 (sign-in methods)** now says to compare the older settings with the new policy before the move is finished, to switch the older methods off one by one, and to test the VPN and Remote Desktop, where a passkey may not work.
+- **Check 16 (forwarding)** now says what the setting Off does to wanted forwarding: the mail goes back to its sender. It gives the order of steps when the forwarding is not wanted, says that a program which uses the account stops too, and tells an only administrator what to do in place of blocking the account.
+- **Check 18 (link protection)** no longer says that the settings are "in order". A policy that comes before the default one may have them off. It now says what to look at before spoof intelligence is switched on.
+- **Checks 1, 2, 3 and 11 (administrators, providers, applications)** now say to find out what depends on a role, an access or a permission before it is taken away. Check 2 names the role of the directory synchronisation as one to leave alone.
+- **Check 7 (older methods)** now says to try a change in a copy of the policy, so that the present one stays on.
+- **Check 8 (sign-in logs)** now says to download the logs the same day, before Microsoft deletes them.
+- **Check 15 (DMARC)** also says to read the reports for some weeks before each step.
+- **Checks 19, 21 and 22 (the backup)** now say to ask the maker of the product before storage is locked or a key loses rights, and not to shorten the time that copies are kept.
+- **Checks 4, 12 and 14** are clearer about what comes first.
+- **The documents** were read with the same question. They now warn before a permission, a synchronisation, a saved file or a folder with reports is lost. The first is in the README, step 3: write down what the application already has before you approve, in either way.
 
 **Results that change:**
 

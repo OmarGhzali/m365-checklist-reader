@@ -1,6 +1,6 @@
 ---
 name: Report a fault
-about: Something went wrong, or a result looks wrong
+about: Something went wrong. If a check says Pass and should not, report it privately, see SECURITY.md
 title: ''
 labels: bug
 assignees: ''

@@ -40,7 +40,7 @@ What the snapshot does not keep:
 - Not who signed in, when, from which IP address or to which application. Of each sign-in it keeps the kind of client, the country and the error code, which is all that checks 7 and 8 use.
 - Not which sign-in methods each user has registered. It keeps two numbers: how many users are in that report, and how many have a mobile phone registered.
 
-A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care, or delete it and read again.
+A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care. Read the tenant again first, and delete the old file only when you are sure that you do not need it. If you suspect a break-in, keep it in a safe place: Microsoft deletes sign-in logs after 7 or 30 days, and this file may be the only record that is left.
 
 The tool never asks for a token, password or application secret, and stores none of its own. **But a token, password or secret that someone typed into a name in the tenant is read with that name, and can stand in the saved files.** The file for the remembered tenant holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 
@@ -71,7 +71,7 @@ If you read the same tenant often, tick **Remember this tenant on this computer*
 - **What is not kept:** no password, no token and no sign-in. You still sign in each time, and the app still signs out after each read.
 - **Where:** one small file, `remembered-tenant.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It is for your Windows account only and is not copied to OneDrive. It is plain text, UTF-8 with no byte order mark. A file with one, written by an earlier version, is still read. Anyone who can read your Windows profile can read it.
 - **What it does:** at the next start the Tenant box holds the tenant ID, and a strip under "Ready to read" says which tenant was read last and by which account. The tenant ID is given to the Microsoft Graph sign-in, as a tenant that you type is. The account name is only shown. It is not passed to either sign-in.
-- **How to forget:** choose **Forget** at the end of that strip, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time.
+- **How to forget:** choose **Forget** at the end of that strip, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time. Look at the address before you delete: a folder with the same name in Documents, or in your user folder, holds your reports.
 
 If the app cannot write to that folder, it says so in one line under the box and carries on. The read and the report are not affected.
 
@@ -84,7 +84,7 @@ The app window has a language pop-up button in its toolbar: English, French and 
 - **What is kept:** the code of the language you chose, such as `fr`, and the number of the file format. Nothing about a tenant, an account or a report.
 - **Where:** one small file, `settings.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`, beside the remembered tenant and apart from it. Plain text, UTF-8 with no byte order mark.
 - **When:** only when you choose a language there. Starting the app writes nothing.
-- **How to remove it:** delete the file. The app then starts in the display language of Windows when that is one of its languages, and in English otherwise.
+- **How to remove it:** delete the file. Look at the address before you delete: a folder with the same name in Documents, or in your user folder, holds your reports. The app then starts in the display language of Windows when that is one of its languages, and in English otherwise.
 
 The app checks the file each time it reads it. A file that is not exactly what the app writes is ignored as a whole. If the app cannot write to the folder, the choice lasts until the window is closed. The command line never reads or writes this file: there the language is `-Language`.
 

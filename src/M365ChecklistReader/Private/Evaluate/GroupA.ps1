@@ -597,7 +597,7 @@ function Test-CheckA2 {
     $evidence += Get-Message -Id 'a2.count' -Value $roleGroups.Count, $rows.Count
     foreach ($group in $roleGroups) {
         $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { Get-PrincipalMessage -Row $_ })
-        $evidence += Get-Message -Id 'a2.role' -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
+        $evidence += Get-Message -Id $(if ($group.Group[0].roleTemplateId -eq $script:DirectorySyncRoleId) { 'a2.syncRole' } else { 'a2.role' }) -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
     }
     if ($serviceRows.Count -gt 0) {
         $evidence += Get-Message -Id 'a2.services' -Value $serviceRows.Count

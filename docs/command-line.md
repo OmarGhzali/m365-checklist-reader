@@ -6,7 +6,7 @@ On Windows, PowerShell does not run scripts by default. If `Import-Module` fails
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
-This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the folder.
+This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the extracted folder of the tool, and nowhere else.
 
 ```powershell
 Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
@@ -24,6 +24,8 @@ Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\exa
 $document = Invoke-M365ChecklistReader -SnapshotPath .\output\example\snapshot.json -NoFiles
 $document.results | Format-Table Number, Status, Title
 ```
+
+`.\output` is inside the folder of the tool. For a real tenant, name a folder outside it: if you delete the old version later, everything inside it goes too.
 
 | Parameter | Meaning |
 | --- | --- |

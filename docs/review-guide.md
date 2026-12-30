@@ -8,6 +8,8 @@ This page belongs to version 0.2.3, tag `v0.2.3`. Name the commit you read in yo
 
 ## The small part
 
+**Ask this first:** for each next step, what happens if a small company does exactly this? The steps are the lines with `.next.` in `src/M365ChecklistReader/Data/Strings/en.json`.
+
 Two questions. If that is too much, take the first one only.
 
 If you have only a few hours, read in this order: `Invoke-GraphGetRequest.ps1`, `Connect.ps1`, `Exchange.ps1`, then `tests/ReadOnlyScan.ps1`. Then change a copy of the good fixture and try to get a wrong `Pass` from check 5, 6 or 12. We do not know how long this takes. Nobody outside has followed this page yet.
@@ -34,7 +36,7 @@ If you have only a few hours, read in this order: `Invoke-GraphGetRequest.ps1`, 
 | 7. Older sign-in blocked | `Test-CheckA7`, same file | Client types, exclusions, security defaults |
 | 12. Users cannot approve applications | `Test-CheckB12` in `src/Private/Evaluate/GroupB.ps1` | An empty list that was not really returned, a policy of a kind we do not know |
 
-Eleven checks could give a wrong or incomplete `Pass` in 0.2.2: see [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022). `tests/Pass.Tests.ps1` starts from a pass and adds one value at a time. A value that is missing there is the best thing you can find. If you have time for one check more, take 13 or 15.
+Several checks could give a wrong or incomplete `Pass` in 0.2.2: see [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022). `tests/Pass.Tests.ps1` starts from a pass and adds one value at a time. A value that is missing there is the best thing you can find. If you have time for one check more, take 13 or 15.
 
 What each check needs before it can pass is in [Limitations](limitations.md#what-a-check-needs-before-it-can-pass). These five checks read Microsoft Graph only, so `-SkipExchange` leaves out the second sign-in.
 
@@ -76,7 +78,7 @@ $snapshot.sections.conditionalAccess.data.policies[0].state = 'disabled'
 Test-M365Checklist -Snapshot $snapshot | Format-Table Number, Status, Title
 ```
 
-To try the scan, add a line that should be refused to a file in `src/Private/Collect` and run `ReadOnly.Tests.ps1`. A line that does harm and is not refused is a finding.
+To try the scan, add a line that should be refused to a file in `src/Private/Collect` and run `ReadOnly.Tests.ps1`. Do this in a copy of the repository. Put the line inside a function, do not load the module or start the app from that copy, and delete the copy afterwards. A line that does harm and is not refused is a finding.
 
 **With a sign-in,** use a test tenant of your own, never one that belongs to someone else. The first read needs an administrator to approve four read permissions. The [page for the administrator](for-the-administrator.md) says what that leaves in the tenant.
 
