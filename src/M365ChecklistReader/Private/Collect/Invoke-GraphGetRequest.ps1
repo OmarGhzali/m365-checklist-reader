@@ -17,7 +17,10 @@ function Invoke-GraphGetRequest {
     $path = @($Uri -split '[?#]', 2)[0]
     if ($path -match '(?i)(^|/)(\.|%2e){2}(/|$)' -or $path.Contains('\')) { $ok = $false }
     if (-not $ok) {
-        throw "Refusing to request '$Uri'. Only Microsoft Graph paths, and next-page links on the Microsoft Graph host of this session, are allowed."
+        # The address may be one that a service sent, so it is not in the message,
+        # which a report can show.
+        Write-Verbose "Refused address: $Uri"
+        throw 'Refusing to request an address. Only Microsoft Graph paths, and next-page links on the Microsoft Graph host of this session, are allowed.'
     }
     return Invoke-MgGraphRequest -Method GET -Uri $Uri -OutputType PSObject -ErrorAction Stop
 }

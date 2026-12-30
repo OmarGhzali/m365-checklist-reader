@@ -61,6 +61,25 @@ Describe 'Reading a tenant through stand-ins' {
         $viaGroup[0].principalUpn | Should -Be 'ben@example.com'
         @($rows | Where-Object { $_.principalType -eq 'unknown' }) | Should -HaveCount 1
     }
+    It 'keeps the ID of a group that came back without a name: <Case>' -ForEach @(
+        @{ Case = 'with a member'; Member = 'user-1' }
+        @{ Case = 'with no member'; Member = '' }
+    ) {
+        $rows = @(& (Get-Module -Name M365ChecklistReader) {
+                param($Member)
+                function Get-GraphObject { param($Uri) $null = $Uri; [pscustomobject]@{ id = 'group-1'; displayName = $null } }
+                function Get-GraphCollection { param($Uri) $null = $Uri; if ($Member -ne '') { [pscustomobject]@{ id = $Member } } }
+                $user = [pscustomobject]@{ displayName = 'Ben'; userPrincipalName = 'ben@example.com'; userType = 'Member'; accountEnabled = $true; onPremisesSyncEnabled = $null }
+                $assignment = [pscustomobject]@{ principalId = 'group-1'; roleDefinitionId = 'role-1'; directoryScopeId = '/' }
+                Get-RoleAssignmentRow -Assignment $assignment -AssignmentType 'active' -RoleMap @{} -UserMap @{ 'user-1' = $user } -ServicePrincipalMap @{} -GroupCache @{}
+            } $Member)
+        $rows | Should -HaveCount 1
+        if ($Member -ne '') { $rows[0].viaGroup | Should -BeExactly 'group-1' }
+        else {
+            $rows[0].principalType | Should -BeExactly 'group'
+            $rows[0].principalDisplayName | Should -BeExactly 'group-1'
+        }
+    }
     It 'turns a missing licence into a reason, not a crash' {
         $snapshot.sections.roleAssignments.status | Should -Be 'Ok'
         $snapshot.sections.roleAssignments.data.eligibleRead | Should -Be $false
@@ -164,7 +183,7 @@ Describe 'Reading a tenant through stand-ins' {
     It 'keeps the names and IDs of each mailbox, so that a forwarding target can be matched to it' {
         $mailboxes = @($snapshot.sections.exoMailboxes.data)
         $mailboxes | Should -HaveCount 2
-        (@($mailboxes[0].PSObject.Properties.Name) -join ',') | Should -Be 'primarySmtpAddress,displayName,name,alias,identity,guid,exchangeGuid,externalDirectoryObjectId,legacyExchangeDN,recipientTypeDetails,forwardingSmtpAddress,forwardingAddress,deliverToMailboxAndForward,auditEnabled'
+        (@($mailboxes[0].PSObject.Properties.Name) -join ',') | Should -Be 'primarySmtpAddress,displayName,name,alias,identity,guid,exchangeGuid,externalDirectoryObjectId,legacyExchangeDN,recipientTypeDetails,forwardingSmtpAddress,forwardingAddress,forwardingRead,deliverToMailboxAndForward,auditEnabled'
         $mailboxes[0].displayName | Should -Be 'Ada Example'
         $mailboxes[0].name | Should -Be 'Ada Example20250101101010'
         $mailboxes[0].guid | Should -Be 'cccccccc-0000-0000-0000-000000000001'
@@ -183,7 +202,8 @@ Describe 'Reading a tenant through stand-ins' {
     It 'evaluates the data it read' {
         $status = @{}
         foreach ($result in @($resultDocument.results)) { $status[$result.Id] = $result.Status }
-        $status['A1'] | Should -Be 'Pass'
+        # The role is held through a group, and the licence has no eligible assignments.
+        $status['A1'] | Should -Be 'Manual'
         $status['A3'] | Should -Be 'Warning'
         $status['A5'] | Should -Be 'Pass'
         $status['A6'] | Should -Be 'Pass'
@@ -821,7 +841,7 @@ Describe 'Reading mail contacts, mail users and groups' {
         $sixteen = @($results | Where-Object { $_.Id -eq 'C16' })[0]
         ($sixteen.Evidence -join "`n") | Should -Match 'Mail contacts, mail users and groups were not read\.'
         $markdown = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result $results -Format Markdown
-        $markdown | Should -Match 'Not read: Exchange Online settings\.'
+        $markdown | Should -Match 'Not read: [^.]*Exchange Online settings'
     }
     It 'keeps the rest when only the Microsoft 365 groups cannot be read' {
         Install-CollectorStub -NoGroups
@@ -1008,7 +1028,7 @@ Describe 'The snapshot keeps only what the checks use' {
         $six = @($privacyResults | Where-Object { $_.Id -eq 'A6' })[0]
         ($six.Evidence -join "`n") | Should -Match 'Users with a mobile phone registered as a sign-in method: 1 of 3\.'
         $eight = @($privacyResults | Where-Object { $_.Id -eq 'A8' })[0]
-        ($eight.Evidence -join "`n") | Should -Match 'Interactive sign-ins read: 3\. Failed: 1\.'
+        ($eight.Evidence -join "`n") | Should -Match 'Interactive sign-ins read: 3\. Ended with an error code: 1\.'
         ($eight.Evidence -join "`n") | Should -Match 'Countries seen: GB \(3\)\.'
     }
     It 'names no address of a sign-in anywhere in the output files' {
@@ -1079,25 +1099,49 @@ Describe 'The versions of the two Microsoft modules' {
         $module = Get-Module -Name M365ChecklistReader
     }
     It 'accepts <Name> <Version>' -ForEach @(
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.0.0'; Minimum = 2 }
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.25.0'; Minimum = 2 }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '3.11.1'; Minimum = 3 }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '4.0.0'; Minimum = 3 }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.37.0' }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.41.2' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.10.1' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.11.1' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '4.0.0' }
     ) {
-        & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum | Should -BeNullOrEmpty
+        & $module { param($n, $v) Get-ModuleVersionProblem -ModuleName $n -Version $v } $Name ([version]$Version) | Should -BeNullOrEmpty
     }
     It 'refuses <Name> <Version> in plain words' -ForEach @(
-        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = 2 }
-        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = 3 }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '1.28.0'; Minimum = '2.37.0'; Tested = '2.41.2' }
+        @{ Name = 'Microsoft.Graph.Authentication'; Version = '2.36.1'; Minimum = '2.37.0'; Tested = '2.41.2' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '2.0.5'; Minimum = '3.10.1'; Tested = '3.11.1' }
+        @{ Name = 'ExchangeOnlineManagement'; Version = '3.10.0'; Minimum = '3.10.1'; Tested = '3.11.1' }
     ) {
-        $problem = & $module { param($n, $v, $m) Get-ModuleVersionProblem -ModuleName $n -Version $v -MinimumMajor $m } $Name ([version]$Version) $Minimum
+        $problem = & $module { param($n, $v) Get-ModuleVersionProblem -ModuleName $n -Version $v } $Name ([version]$Version)
         $problem | Should -Match ([regex]::Escape("The $Name module is version $Version."))
-        $problem | Should -Match "This tool needs version $Minimum or later"
-        $problem | Should -Match ([regex]::Escape("Update-Module $Name"))
+        $problem | Should -Match "This tool needs version $([regex]::Escape($Minimum)) or later"
+        # A window that has loaded the old module keeps it.
+        $problem | Should -Match 'open a new PowerShell window'
+        $problem | Should -Match (': ' + [regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser -Force") + '$')
+    }
+    It 'gives the command for the tested version when a module is missing: <Name>, <Language>' -ForEach @(
+        foreach ($code in @('en', 'fr', 'ar')) {
+            @{ Language = $code; Name = 'Microsoft.Graph.Authentication'; Step = 'Connect-GraphReadOnly'; Gone = 'Invoke-MgGraphRequest'; Tested = '2.41.2'; Other = '-SnapshotPath' }
+            @{ Language = $code; Name = 'ExchangeOnlineManagement'; Step = 'Connect-ExchangeReadOnly'; Gone = 'Connect-ExchangeOnline'; Tested = '3.11.1'; Other = '-SkipExchange' }
+        }
+    ) {
+        $message = & $module {
+            param($step, $gone, $code)
+            # Only inside this block: one command is not there, and nothing is loaded.
+            function Get-Command { param($Name, [switch]$ListImported, $ErrorAction) if ($Name -ne $gone) { [pscustomobject]@{ Name = $Name; Version = [version]'9.0' } } }
+            function Invoke-TestedModuleImport { param($Name) }
+            $before = $script:Language
+            $script:Language = $code
+            try { & $step | Out-Null; '' } catch { [string]$_.Exception.Message } finally { $script:Language = $before }
+        } $Step $Gone $Language
+        $message | Should -Match ([regex]::Escape($Other))
+        $plain = $message -replace '[\u2066\u2069]', ''
+        $plain | Should -Match (': ' + [regex]::Escape("Install-Module $Name -RequiredVersion $Tested -Repository PSGallery -Scope CurrentUser") + '$')
     }
     It 'does not refuse a version that is not known' {
-        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null -MinimumMajor 3 } | Should -BeNullOrEmpty
-        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version ([version]'0.0') -MinimumMajor 3 } | Should -BeNullOrEmpty
+        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version $null } | Should -BeNullOrEmpty
+        & $module { Get-ModuleVersionProblem -ModuleName 'ExchangeOnlineManagement' -Version ([version]'0.0') } | Should -BeNullOrEmpty
     }
     It 'stops before the sign-in when the Microsoft Graph module is too old' {
         Install-CollectorStub -NotConnected
@@ -1139,6 +1183,9 @@ Describe 'Two Microsoft modules that do not work together' {
         @{ Graph = '2.41.2'; Exchange = '3.11.1'; Edition = 'Core'; State = 'Tested' }
         @{ Graph = '2.42.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
         @{ Graph = '2.40.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.36.1'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.38.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'Fails' }
+        @{ Graph = '2.38.0'; Exchange = '3.11.1'; Edition = 'Core'; State = 'NotTried' }
         @{ Graph = '2.41.2'; Exchange = '3.9.2'; Edition = 'Desktop'; State = 'Fails' }
         @{ Graph = '2.42.0'; Exchange = '3.11.1'; Edition = 'Core'; State = 'NotTried' }
         @{ Graph = '2.43.0'; Exchange = '3.11.1'; Edition = 'Desktop'; State = 'NotTried' }
@@ -1241,9 +1288,92 @@ Describe 'Collector: a failed read is told apart by a name or a code, not by Eng
         $section.code | Should -Be 'Dependent'
         $section.reason | Should -Be 'The module is needed.'
     }
-    It 'still keeps the plain words of a failure thrown as text' {
-        $section = & $module { Invoke-CollectorStep -ScriptBlock { throw 'Mailboxes could not be read, so inbox rules were not read.' } }
-        $section.code | Should -Be 'Dependent'
-        $section.reason | Should -Be 'Mailboxes could not be read, so inbox rules were not read.'
+    It 'still keeps the plain words of a failure that the tool threw as text' {
+        Install-CollectorStub -NoOrganizationConfig
+        try {
+            $sections = (Get-M365ChecklistSnapshot -SkipDns -WarningAction SilentlyContinue).sections
+        }
+        finally { Uninstall-CollectorStub }
+        $sections.exoOrganizationConfig.code | Should -Be 'Dependent'
+        $sections.exoOrganizationConfig.reason | Should -Be 'Exchange Online returned no organisation configuration.'
+    }
+    It 'does not take text that a Microsoft module threw for its own words' {
+        # This text is thrown from a test file, so it is not from a file of the tool.
+        $section = & $module { param($step) Invoke-CollectorStep -ScriptBlock $step } { throw 'The mailbox ann@example.com is in ring 7.' }
+        $section.code | Should -Be 'Failed'
+        $section.reason | Should -Be 'The read failed.'
+        $section.serviceMessage | Should -Be 'The mailbox ann@example.com is in ring 7.'
+        (& $module { param($s) Get-SectionProblem -Section $s } $section).Full | Should -Not -Match 'ring 7'
+    }
+    It 'does not put the address of a refused request into the reason' {
+        $section = & $module { Invoke-CollectorStep -ScriptBlock { Invoke-GraphGetRequest -Uri 'https://other.example/v1.0/users' } }
+        $section.status | Should -Be 'Unavailable'
+        $section.reason | Should -Match '^Refusing'
+        $section.reason | Should -Not -Match 'other\.example'
+    }
+}
+
+Describe 'A Microsoft Graph session that may do more than read' {
+    BeforeAll {
+        Install-CollectorStub
+        $module = Get-Module -Name M365ChecklistReader
+        function Get-TestScopeWarning {
+            # What the tool warns of when the open session holds one more scope.
+            param([string]$Scope)
+
+            $global:M365TestExtraScope = $Scope
+            function global:Get-MgContext {
+                return [pscustomobject]@{
+                    TenantId = '00000000-0000-0000-0000-00000000aaaa'
+                    Account  = 'reader@example.com'
+                    Scopes   = @('Directory.Read.All', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'AuditLog.Read.All', $global:M365TestExtraScope)
+                }
+            }
+            $found = @()
+            & $module { Connect-GraphReadOnly } -WarningAction SilentlyContinue 3>&1 | ForEach-Object { $found += [string]$_ }
+            return ($found -join "`n")
+        }
+    }
+    AfterAll {
+        Remove-Variable -Name M365TestExtraScope -Scope Global -ErrorAction SilentlyContinue
+        Uninstall-CollectorStub
+    }
+    It 'warns of <_>' -ForEach @(
+        'Directory.ReadWrite.All', 'Sites.FullControl.All', 'Mail.Send', 'Exchange.Manage'
+        'Directory.AccessAsUser.All', 'User.Invite.All', 'User.EnableDisableAccount.All', 'User.RevokeSessions.All', 'Group.Create'
+        'EWS.AccessAsUser.All', 'A.Scope.Nobody.Knows'
+    ) {
+        Get-TestScopeWarning -Scope $_ | Should -Match ('more than read.*' + [regex]::Escape($_))
+    }
+    It 'does not warn of <_>' -ForEach @('Files.Read.All', 'User.Read', 'User.ReadBasic.All', 'Policy.Read.PermissionGrant', 'openid', 'profile', 'email', 'offline_access') {
+        Get-TestScopeWarning -Scope $_ | Should -BeExactly ''
+    }
+}
+
+Describe 'The saved snapshot holds no token that stands in a name' {
+    It 'takes a token out of the text before it is saved, and leaves the rest of the name' {
+        $module = Get-Module -Name M365ChecklistReader
+        $token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXBhcnQ'
+        $made = [pscustomobject]@{ schemaVersion = 1; tool = 'x'; sections = [pscustomobject]@{ servicePrincipals = [pscustomobject]@{ status = 'Ok'; data = @(
+                        [pscustomobject]@{ displayName = "Sync $token tool" }
+                        [pscustomobject]@{ displayName = 'Job Bearer abcdefghijkl0123456789' }
+                        [pscustomobject]@{ displayName = "Two lines Bearer`r`nabcdefghijkl0123456789" }
+                        [pscustomobject]@{ displayName = 'Password: reset portal' }
+                    ) } } }
+        $global:M365TestSnapshot = $made
+        $folder = Join-Path -Path $TestDrive -ChildPath 'token-in-name'
+        try {
+            Mock -ModuleName M365ChecklistReader Get-M365ChecklistSnapshot { return $global:M365TestSnapshot }
+            Invoke-M365ChecklistReader -OutputPath $folder | Out-Null
+        }
+        finally { Remove-Variable -Name M365TestSnapshot -Scope Global }
+        $text = [System.IO.File]::ReadAllText((Join-Path -Path $folder -ChildPath 'snapshot.json'))
+        $text | Should -Not -Match 'eyJ'
+        $text | Should -Not -Match 'abcdefghijkl'
+        $names = @((ConvertFrom-Json -InputObject $text).sections.servicePrincipals.data | ForEach-Object { $_.displayName })
+        $names[0] | Should -BeExactly 'Sync [removed] tool'
+        $names[1] | Should -BeExactly 'Job [removed]'
+        $names[2] | Should -BeExactly 'Two lines [removed]'
+        $names[3] | Should -BeExactly 'Password: reset portal'
     }
 }

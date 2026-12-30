@@ -46,7 +46,7 @@ function Get-ReadOnlyCommandRule {
         # -ListImported ask only about what is loaded already, and load nothing.
         'Get-Command'                        = @{ File = @(); Pattern = "^Get-Command -Name ('[A-Za-z]+-[A-Za-z]+' -ErrorAction SilentlyContinue|'(Connect-MgGrap\[h\]|Connect-ExchangeOnlin\[e\])' -ListImported -ErrorAction SilentlyContinue|\('Test-Check' \+ \`$definition\.Id\) -CommandType Function -ErrorAction Stop)`$" }
         # Local files: the module's own function files, and a file the person named.
-        'Get-ChildItem'                      = @{ File = @('M365ChecklistReader.psm1'); Pattern = "^Get-ChildItem -Path \`$folderPath -Filter '\*\.ps1' -Recurse`$" }
+        'Get-ChildItem'                      = @{ File = @('M365ChecklistReader.psm1'); Pattern = "^Get-ChildItem -LiteralPath \`$folderPath -Filter '\*\.ps1' -Recurse`$" }
         'Get-Content'                        = @{ File = @('Save-TextFile.ps1', 'Strings.ps1'); Pattern = '^Get-Content -LiteralPath \$Path -Raw -Encoding UTF8$' }
         'New-Item'                           = @{ File = @('Invoke-M365ChecklistReader.ps1'); Pattern = '^New-Item -ItemType Directory -Path \$OutputPath$' }
         'New-Object'                         = @{ File = @(); Pattern = "^New-Object 'System\.Collections\.Generic\.List\[(string|object)\]'`$" }

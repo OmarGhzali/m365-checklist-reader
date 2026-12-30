@@ -6,7 +6,7 @@ $script:ModuleRoot = $PSScriptRoot
 $script:ToolName = 'm365-checklist-reader'
 # The name people know the tool by. The reports and the app window show this one.
 $script:ProductName = 'Microsoft 365 Checklist Reader'
-$script:ToolVersion = '0.2.2'
+$script:ToolVersion = '0.2.3'
 $script:SnapshotSchemaVersion = 1
 # How deep results.json is written. A message can hold a list of messages that
 # hold values, so the results are deeper than they look.
@@ -30,7 +30,7 @@ $script:GraphHost = 'graph.microsoft.com'
 # The Ui folder holds the desktop window. It is loaded last and has its own rules in the read-only scan.
 foreach ($folder in @('Private', 'Public', 'Ui')) {
     $folderPath = Join-Path -Path $PSScriptRoot -ChildPath $folder
-    $files = Get-ChildItem -Path $folderPath -Filter '*.ps1' -Recurse | Sort-Object -Property FullName
+    $files = Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -Recurse | Sort-Object -Property FullName
     foreach ($file in $files) {
         . $file.FullName
     }

@@ -54,6 +54,11 @@ function Test-CheckB10 {
     if (-not (Test-SectionOk $spSection)) {
         return Get-NotAvailableResult -Definition $Definition -Section $spSection -WhatId 'notAvailable.servicePrincipals' -Licence $licence
     }
+    # Every tenant holds applications of Microsoft. A read that brought back none
+    # at all, or no list, did not work, whatever its status says.
+    if ($null -eq $spSection.data.items -or (@(Get-ItemList $spSection.data.items).Count -eq 0 -and -not ($spSection.data.microsoftOwnedCount -gt 0))) {
+        return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Licence $licence -Detail (Get-Message -Id 'notAvailable.servicePrincipals')
+    }
     $signIn = Get-AppSignInData -Snapshot $Snapshot
     if (-not $signIn.Read) {
         return Get-NotAvailableResult -Definition $Definition -Section $signIn.Section -WhatId 'notAvailable.appSignIns' -Licence $licence
@@ -103,7 +108,7 @@ function Test-CheckB10 {
     $evidence += Get-Message -Id 'b10.unused' -Value $script:UnusedAppDays, $unused.Count
     $summary = @($evidence) + (Get-Message -Id 'b10.dateNote')
     if ($null -ne $expiredLine) { $summary += $expiredLine }
-    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-MessageText -Message $_ }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
+    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $_) -KeepIsolate }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
     $signInDate = @{}
     foreach ($key in $signIn.LastSeen.Keys) { $signInDate[$key] = $signIn.LastSeen[$key] }
     foreach ($row in $unused) {
@@ -151,7 +156,7 @@ function Test-CheckB11 {
     foreach ($row in $forUser) {
         $evidence += Get-AppLineMessage -Row $row -BroadForUserOnly
     }
-    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-MessageText -Message $_ }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
+    $data = [pscustomobject][ordered]@{ Summary = @($summary | ForEach-Object { ConvertTo-SafeText -Text (ConvertTo-MessageText -Message $_) -KeepIsolate }); SummaryMessages = @(ConvertTo-CleanMessage -Message $summary) }
 
     $closing = Get-Message -Id 'b11.closing'
     if ($flagged.Count -gt 0) {
@@ -198,7 +203,9 @@ function Test-CheckB12 {
     if (-not $returned) {
         return ConvertTo-CheckResult -Definition $Definition -Status 'NotAvailable' -Detail (Get-Message -Id 'b12.notReturned')
     }
-    $selfConsent = @($assigned | Where-Object { $_ -like 'ManagePermissionGrantsForSelf.*' })
+    # Everything counts as consent by users, except the one other form that is
+    # known. A form that Microsoft adds later is then shown, and does not pass.
+    $selfConsent = @($assigned | Where-Object { $_ -notlike 'ManagePermissionGrantsForOwnedResource.*' })
 
     $evidence = @()
     if ($selfConsent.Count -eq 0) {

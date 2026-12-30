@@ -17,8 +17,10 @@ What to do:
 1. Open Windows PowerShell and install 2.41.2 beside the version you have. Nothing is removed, and your other scripts still find the newer version:
 
    ```powershell
-   Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force
+   Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser -Force
    ```
+
+   PowerShell may say that the repository PSGallery is untrusted. Answer Yes: it is the PowerShell Gallery, where Microsoft publishes these modules. If PowerShell cannot find the repository PSGallery, type `Register-PSRepository -Default` first. On a work computer, ask your IT administrator before you do.
 
 2. Close the app and start it again. A PowerShell that has loaded one version keeps it until it is closed.
 3. Read again.

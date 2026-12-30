@@ -505,7 +505,7 @@ Describe 'What the reports say near the top' {
     It 'lists the failed checks and the warnings first, each with its next step' {
         foreach ($text in @($poorHtml, $poorMarkdown)) {
             $text | Should -Match 'What to look at first'
-            $text | Should -Match 'Bring the number of Global Administrators to between 2 and 4, and keep the emergency account\.'
+            $text | Should -Match 'Bring the number of Global Administrators to between 2 and 4\.'
             $text | Should -Match 'Stop users approving applications on their own'
         }
         $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
@@ -527,9 +527,9 @@ Describe 'What the reports say near the top' {
         $poorMarkdown | Should -Match '(?s)## What to look at first\n\n(- \*\*Check \d+ [^\n]+\n){5}\n### Also needs attention\n\n(- Check \d+ [^\n]+\n){10}'
     }
     It 'words each entry by its result, not by the title of the check' {
-        $poorHtml | Should -Match '<a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone\.</a><p>Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner'
+        $poorHtml | Should -Match '<a href="#check-5">Check 5 failed: multi-factor sign-in is not required for everyone\.</a><p>Before you change anything, test that every administrator, and the emergency account, can sign in with a second step'
         $poorHtml | Should -Match '<a href="#check-16">Check 16 needs a look: mail is forwarded outside the business'
-        $poorMarkdown | Should -Match '(?m)^- \*\*Check 5 failed: multi-factor sign-in is not required for everyone\.\*\* Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner'
+        $poorMarkdown | Should -Match '(?m)^- \*\*Check 5 failed: multi-factor sign-in is not required for everyone\.\*\* Before you change anything, test that every administrator, and the emergency account, can sign in with a second step'
         $first = [regex]::Match($poorHtml, '(?s)<section class="card" aria-labelledby="first-title">.*?</section>').Value
         # The title of check 5 says that the goal is met. It is not put beside a failure.
         $first | Should -Not -Match 'Multi-factor sign-in is required for everyone\.'
@@ -559,8 +559,8 @@ Describe 'What the reports say near the top' {
         $lines = @(& $module { param($r) Get-ReportPlainText -Result $r -Attention @(Get-AttentionList -Result $r) -MissedCount 2 } $poorResults)
         $lines | Should -HaveCount 5
         $lines[0] | Should -BeExactly '9 checks failed, 6 need a look, 1 could not be read and 8 need a person to check.'
-        $lines[1] | Should -BeExactly 'First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner. Then require multi-factor sign-in for everyone, with security defaults or a Conditional Access policy. Security defaults also block older methods. Leave the emergency account out of a Conditional Access policy.'
-        $lines[2] | Should -BeExactly 'Then, check 1: Bring the number of Global Administrators to between 2 and 4, and keep the emergency account. Before you remove anyone, test that the emergency account can sign in.'
+        $lines[1] | Should -BeExactly 'First, check 5: Before you change anything, test that every administrator, and the emergency account, can sign in with a second step. If there is no emergency account, set one up first. Move anything that signs in with an older method, such as an office scanner. Look also for devices and programs where you type a code on another device to sign in. Security defaults block both. A backup or a script that signs in with a person''s account and password stops too, whichever way you choose. Then choose one way. If you already have Conditional Access policies, stay with Conditional Access: do not switch them off for security defaults. Security defaults, which need no extra licence: make sure that the Microsoft Authenticator app is on for everyone, and leave every other method on. Tell people that they must set up a second step at their next sign-in. Then switch security defaults on. They cover the emergency account too. Or a Conditional Access policy, which needs Microsoft Entra ID P1: leave out the emergency account, and the account that synchronises your directory if you have one. Start in report-only mode, look at the result, and only then switch the policy on.'
+        $lines[2] | Should -BeExactly 'Then, check 1: Bring the number of Global Administrators to between 2 and 4. Emergency accounts count, and they stay: Microsoft recommends two. If there is none, set one up first. Before you take the role from anyone, find out what the account is used for: a backup or your IT provider may depend on it, and a smaller role may be enough. Test that you and the emergency account can sign in, and that both hold the role. Then change one account at a time.'
         $lines[3] | Should -BeExactly '13 more checks need attention. They are listed under "What to look at first".'
         $lines[4] | Should -BeExactly 'Parts of the read were missed, so this report is not complete.'
         # It is the first thing after the title, before the facts of the read.
@@ -568,7 +568,7 @@ Describe 'What the reports say near the top' {
         $poorHtml.IndexOf('id="plain-title"') | Should -BeLessThan $poorHtml.IndexOf('id="facts-title"')
         $poorHtml.IndexOf('id="plain-title"') | Should -BeLessThan $poorHtml.IndexOf('Store it privately')
         $poorMarkdown.IndexOf('## In plain words') | Should -BeLessThan $poorMarkdown.IndexOf('## About this read')
-        $poorMarkdown | Should -Match '(?m)^First, check 5: Make sure that every administrator can use multi-factor sign-in, and move anything that signs in with an older method, such as an office scanner'
+        $poorMarkdown | Should -Match '(?m)^First, check 5: Before you change anything, test that every administrator, and the emergency account, can sign in with a second step'
     }
     It 'lists what is still to do by hand when nothing failed and nothing needs a look' {
         $snapshot = Get-TestSnapshot
@@ -578,10 +578,10 @@ Describe 'What the reports say near the top' {
         $html | Should -Match '<h2 id="hand-title">Still to do by hand</h2>'
         $start = $html.IndexOf('id="hand-title"')
         $hand = $html.Substring($start, $html.IndexOf('id="all-title"') - $start)
-        @([regex]::Matches($hand, 'href="#check-\d+"')).Count | Should -Be 13
-        $markdown | Should -Match '(?s)## Still to do by hand\n\n[^\n]+\n\n(- \d+\. [^\n]+\n){13}'
+        @([regex]::Matches($hand, 'href="#check-\d+"')).Count | Should -Be 14
+        $markdown | Should -Match '(?s)## Still to do by hand\n\n[^\n]+\n\n(- \d+\. [^\n]+\n){14}'
         foreach ($text in @($html, $markdown)) {
-            $text | Should -Match '13 checks are for a person to confirm\. They are listed under (&quot;|")Still to do by hand(&quot;|")\.'
+            $text | Should -Match '14 checks are for a person to confirm\. They are listed under (&quot;|")Still to do by hand(&quot;|")\.'
         }
     }
     It 'says which version read the tenant and which one worked out the results, by the name people know' {
@@ -651,7 +651,7 @@ Describe 'What the reports say near the top' {
         $snapshot = Get-TestSnapshot
         $html = ConvertTo-M365ChecklistReport -Snapshot $snapshot -Result @(Test-M365Checklist -Snapshot $snapshot) -Format Html
         $html | Should -Not -Match 'What to look at first'
-        $html | Should -Match 'No check failed\. 13 still need a person to check\.'
+        $html | Should -Match 'No check failed\. 14 still need a person to check\.'
     }
     It 'says near the top which checks an unfinished sign-in affects, and what to try' {
         foreach ($text in @($partialHtml, $partialMarkdown)) {
@@ -897,7 +897,7 @@ Describe 'What the reports say about each check' {
         @([regex]::Matches($table, '<tr id="check-\d+">')).Count | Should -Be 6
         @([regex]::Matches($table, '<td class="fill"></td>')).Count | Should -Be 18
         $table | Should -Match 'Confirmed by</th><th scope="col">Date</th><th scope="col">Note'
-        $table | Should -Match 'Restore one mailbox with the business and record the date'
+        $table | Should -Match 'Restore one mailbox with the business to a separate place, never over the live mailbox'
         $goodMarkdown | Should -Match '(?m)^\| Check \| Status \| What to confirm \| Confirmed by \| Date \| Note \|$'
         $goodMarkdown | Should -Match '(?m)^\| 24\. One mailbox is restored with the business, and the date is recorded\. \| Manual check \| Restore one mailbox.* \|  \|  \|  \|$'
     }

@@ -43,7 +43,10 @@ function Get-RoleAssignmentRow {
             try {
                 $group = Get-GraphObject -Uri ('/v1.0/groups/{0}?$select=id,displayName' -f $principalId)
                 $members = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $principalId) | ForEach-Object { [string]$_.id })
-                $entry = [pscustomobject]@{ displayName = [string]$group.displayName; memberIds = $members }
+                # A group without a name keeps its ID, so that it is still seen as a group.
+                $name = [string]$group.displayName
+                if ([string]::IsNullOrWhiteSpace($name)) { $name = $principalId }
+                $entry = [pscustomobject]@{ displayName = $name; memberIds = $members }
             }
             catch {
                 Write-Verbose "Principal $principalId is not a user, an application or a readable group in this tenant."
@@ -240,13 +243,26 @@ function Get-GraphSectionSet {
             foreach ($groupId in $groupIds) {
                 $memberIds = @()
                 $read = $true
+                $hidden = $null
                 try {
-                    $memberIds = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $groupId) | ForEach-Object { [string]$_.id })
+                    # A Microsoft 365 group can hide its members. Microsoft Graph lists
+                    # those only with a permission that the tool does not ask for, so
+                    # what comes back for such a group is not "its members".
+                    # https://learn.microsoft.com/en-us/graph/api/group-list-transitivemembers
+                    $group = Get-GraphObject -Uri ('/v1.0/groups/{0}?$select=id,visibility' -f $groupId)
+                    if (Test-HasProperty -InputObject $group -Name visibility) { $hidden = ([string]$group.visibility -eq 'HiddenMembership') }
+                    # The answer holds the groups inside the group beside the people in
+                    # them. Only a person can be left out of a policy, so a group, a
+                    # device or an application is not counted. One of no known kind is.
+                    # https://learn.microsoft.com/en-us/graph/api/group-list-transitivemembers
+                    $memberIds = @(Get-GraphCollection -Uri ('/v1.0/groups/{0}/transitiveMembers?$select=id' -f $groupId) | Where-Object { @('#microsoft.graph.group', '#microsoft.graph.device', '#microsoft.graph.servicePrincipal', '#microsoft.graph.orgContact') -notcontains [string]$_.'@odata.type' } | ForEach-Object { [string]$_.id })
                 }
                 catch {
                     $read = $false
                 }
-                [pscustomobject][ordered]@{ groupId = [string]$groupId; read = $read; memberIds = $memberIds }
+                # Hidden, or no answer to that question: the members count as not read.
+                if ($hidden -ne $false) { $read = $false }
+                [pscustomobject][ordered]@{ groupId = [string]$groupId; read = $read; hidesMembers = $hidden; memberIds = $memberIds }
             }
         )
         [pscustomobject][ordered]@{

@@ -373,6 +373,8 @@ function Get-ApplicationRow {
             NoteShort              = $noteShort
             Enabled                = ($app.accountEnabled -ne $false)
             ApplicationPermissions = $applicationPermissions
+            # The read does not ask for those of an application that Microsoft owns.
+            ApplicationPermissionsRead = ($app.isMicrosoftOwned -ne $true)
             DelegatedPermissions   = $delegatedPermissions
             HasPermissions         = $hasPermissions
             HasBroadPermission     = $hasBroad

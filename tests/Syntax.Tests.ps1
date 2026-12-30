@@ -23,7 +23,7 @@ Describe 'PowerShell syntax' {
     }
     It 'has a valid module manifest that exports the entry command' {
         $manifest = Test-ModuleManifest -Path (Get-TestModuleManifest)
-        $manifest.Version.ToString() | Should -Be '0.2.2'
+        $manifest.Version.ToString() | Should -Be '0.2.3'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Invoke-M365ChecklistReader'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Test-M365Checklist'
         $manifest.ExportedFunctions.Keys | Should -Contain 'Show-M365ChecklistReader'
@@ -123,7 +123,7 @@ Describe 'The README says what the launcher does' {
 Describe 'The documents link to each other' {
     BeforeAll {
         $root = Get-TestRepositoryRoot
-        $files = @('README.md', 'CHANGELOG.md') + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md' | ForEach-Object { 'docs/' + $_.Name })
+        $files = @('README.md', 'CHANGELOG.md', 'ROADMAP.md') + @(Get-ChildItem -LiteralPath (Join-Path -Path $root -ChildPath 'docs') -Filter '*.md' | ForEach-Object { 'docs/' + $_.Name })
         $anchors = @{}
         $texts = @{}
         foreach ($file in $files) {
@@ -156,6 +156,26 @@ Describe 'The documents link to each other' {
             }
         }
         $checked | Should -BeGreaterThan 30
+    }
+    It 'keeps the heading "<Heading>", because the release pages and the website link to it' -ForEach @(
+        @{ Heading = '## Wrong advice and wrong results in versions 0.2.0 to 0.2.2'; Holds = 'Check 13|Check 5|Check 6|Check 24' }
+        @{ Heading = '### Do not follow these next steps word for word'; Holds = 'Check 13|Check 5|Check 15|Check 24|Check 6|Check 16|Check 18|Checks 1, 2, 3 and 11|Check 7|Checks 19, 21 and 22' }
+        @{ Heading = '### If you have already followed one of them'; Holds = 'checks 5, 6 and 7|check 13|check 24|checks 1 and 10|check 15' }
+        @{ Heading = '### A `Pass` that can be wrong'; Holds = 'Check 5|Check 6|Check 10|Check 12|Check 13|Check 14|Check 15|Check 1 |Check 16|Checks 16 and 17|Check 9|Check 11' }
+        @{ Heading = '### A token can stay in a saved file'; Holds = 'snapshot\.json' }
+    ) {
+        $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
+        @($lines | Where-Object { $_ -ceq $Heading }) | Should -HaveCount 1
+        # What stands under it, down to the next heading of the same size or larger.
+        $level = $Heading.IndexOf(' ')
+        $under = @()
+        for ($index = [array]::IndexOf($lines, $Heading) + 1; $index -lt $lines.Count -and $lines[$index] -notmatch "^#{1,$level} "; $index++) { $under += $lines[$index] }
+        foreach ($name in $Holds.Split('|')) { ($under -join "`n") | Should -Match $name }
+        # Each fault says whether this version corrects it.
+        foreach ($point in @($under | Where-Object { $_ -match '^- \*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
+    }
+    It 'keeps the old address of the renamed heading on the unsafe next steps' {
+        $texts['docs/limitations.md'] | Should -Match '<a id="do-not-follow-four-next-steps-word-for-word"></a>\s+### Do not follow these next steps word for word'
     }
     It 'keeps the long parts out of the README, in files of their own' {
         foreach ($name in @('command-line.md', 'output-and-privacy.md', 'read-only.md', 'limitations.md', 'exchange-sign-in.md', 'development-notes.md')) {
@@ -222,11 +242,31 @@ Describe 'The documents link to each other' {
         $form | Should -Match 'not a permission'
         $texts['README.md'] | Should -Match ([regex]::Escape('](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml)'))
     }
+    It 'names the PowerShell Gallery in every command that installs or saves a module' {
+        # Without it, a PC with a repository of its own can take the module from there.
+        # https://learn.microsoft.com/en-us/powershell/module/powershellget/install-module
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force -Include '*.md', '*.json', '*.ps1', '*.psm1', '*.psd1', '*.yml', '*.cmd' |
+                Where-Object { $_.FullName.Substring($root.Length) -notmatch '^[\\/](tests|\.git)[\\/]' })
+        $found = 0
+        foreach ($file in $files) {
+            foreach ($match in [regex]::Matches((Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8), '(?i)\b(Install|Save|Update)-(Module|PSResource) +[^`"\r\n]+')) {
+                $found++
+                $match.Value | Should -Match ' -Repository PSGallery( |$)' -Because $file.Name
+            }
+        }
+        $found | Should -BeGreaterThan 7
+    }
+    It 'says what to do when PowerShell asks about the Gallery, or does not find it, where a command stands' {
+        foreach ($name in @('README.md', 'docs/command-line.md', 'docs/exchange-sign-in.md')) {
+            $texts[$name] | Should -Match 'PSGallery is untrusted'
+            $texts[$name] | Should -Match "cannot find the repository PSGallery.{0,80}``Register-PSRepository -Default``"
+        }
+    }
     It 'gives the exact versions of the two modules to install, and says how they were tested' {
         # https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576
         foreach ($name in @('README.md', 'docs/command-line.md')) {
-            $texts[$name] | Should -Match ([regex]::Escape('Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser'))
-            $texts[$name] | Should -Match ([regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser'))
+            $texts[$name] | Should -Match ([regex]::Escape('Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser'))
+            $texts[$name] | Should -Match ([regex]::Escape('Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser'))
             $texts[$name] | Should -Match 'tested by loading, not by a live sign-in'
             $texts[$name] | Should -Not -Match 'Install-Module [A-Za-z.]+ -Scope'
             # Without -Force the command stops when another version is installed.
@@ -243,7 +283,7 @@ Describe 'The documents link to each other' {
     }
     It 'names the tools that do more, links each one, and says what this one lacks' {
         $part = [regex]::Match($texts['README.md'], '(?s)\n## Other tools, and when to use them instead\n(.*?)\n## ').Groups[1].Value
-        foreach ($address in @('https://github.com/cisagov/ScubaGear', 'https://maester.dev', 'https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score')) {
+        foreach ($address in @('https://github.com/cisagov/ScubaGear', 'https://github.com/Galvnyz/M365-Assess', 'https://maester.dev', 'https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score')) {
             $part | Should -Match ([regex]::Escape("]($address"))
         }
         $part | Should -Match 'one live tenant'
@@ -252,12 +292,20 @@ Describe 'The documents link to each other' {
     It 'has one entry in the changelog for each release, with its date, the newest first' {
         $log = $texts['CHANGELOG.md']
         $headings = @([regex]::Matches($log, '(?m)^## (.+)$') | ForEach-Object { $_.Groups[1].Value })
-        ($headings -join '|') | Should -BeExactly '0.2.2 (24 December 2026)|0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
+        $headings[0] | Should -Match '^0\.2\.3 \((Not released yet|\d{1,2} [A-Z][a-z]+ 20\d\d)\)$'
+        (@($headings | Select-Object -Skip 1) -join '|') | Should -BeExactly '0.2.2 (24 December 2026)|0.2.1 (23 December 2026)|0.2.0 (23 December 2026)'
         # The fault that could lock someone out comes before everything else.
         $log | Should -Match '(?m)^## 0\.2\.1 .*\n\n\*\*If you used 0\.2\.0, read this first\.\*\*'
         $log | Should -Match 'It only reads\.'
         $texts['docs/development-notes.md'] | Should -Match 'After a review of the code before release'
         $texts['docs/development-notes.md'] | Should -Match 'not a review from outside'
+    }
+    It 'gives the same day for this version in the changelog, the README and the roadmap' {
+        $day = [regex]::Match($texts['CHANGELOG.md'], '(?m)^## 0\.2\.3 \((.+)\)').Groups[1].Value
+        $day | Should -Not -BeNullOrEmpty
+        if ($day -eq 'Not released yet') { $day = 'not released yet' }
+        $texts['README.md'] | Should -Match ('(?m)^Status: version 0\.2\.3, ' + [regex]::Escape($day) + '\.')
+        $texts['ROADMAP.md'] | Should -Match ('(?m)^- \*\*0\.2\.3\*\*, ' + [regex]::Escape($day) + '\.')
     }
     It 'uses plain characters only' {
         foreach ($file in $files) {

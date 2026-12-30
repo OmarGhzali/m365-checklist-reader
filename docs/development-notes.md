@@ -11,6 +11,8 @@ Tested on 23 December 2026 in Windows PowerShell 5.1.26100, each pair in a new P
 | Microsoft.Graph.Authentication | Exchange 3.9.2 | Exchange 3.10.1 | Exchange 3.11.1 |
 | --- | --- | --- | --- |
 | 2.35.1 | fails | compiles | fails |
+| 2.36.1 | not tested | not tested | fails |
+| 2.38.0 | not tested | not tested | fails |
 | 2.40.0 | fails | compiles | fails |
 | 2.41.1 | fails | compiles | compiles |
 | 2.41.2 | fails | compiles | compiles |

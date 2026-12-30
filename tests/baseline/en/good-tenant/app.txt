@@ -1,5 +1,5 @@
-Summary: No check failed. 13 still need a person to check.
-First: Nothing failed or needs a look. 13 checks are still to do by hand.
+Summary: No check failed. 14 still need a person to check.
+First: Nothing failed or needs a look. 14 checks are still to do by hand.
 
 AccessibleName: Check 1. Everyone with full admin rights is listed, and cut to the people who should hold them. Status: Pass: the part the tool can measure.
 CisReference: CIS 1.1.3
@@ -25,7 +25,7 @@ ToConfirm: The tool cannot tell whether each person should hold the role. Review
 
 AccessibleName: Check 2. Every other admin role is listed and cut to need. Status: Manual check.
 CisReference: 
-Detail: The tool lists the roles. The tool cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.
+Detail: The tool lists the roles. The tool cannot tell whether a role is still needed. Confirm each holder with the business. Do not take a role from an application, or from an account that no person uses, before you know what it does: the service behind it can stop. Leave the role Directory Synchronization Accounts alone if you synchronise your directory from a server in the office. Then remove the roles that are no longer needed, one at a time, and write down each one, so that you can give it back.
 Evidence: Other admin roles held by people, groups or applications of this tenant: 1. Assignments: 1. || Exchange Administrator: Ben Example (ben@example.com) [active]
 Finding: The tool lists the roles.
 Group: A
@@ -43,7 +43,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every other admin role is listed and cut to need.
-ToConfirm: The tool cannot tell whether a role is still needed. Confirm each holder with the business, and remove roles that are no longer needed.
+ToConfirm: The tool cannot tell whether a role is still needed. Confirm each holder with the business. Do not take a role from an application, or from an account that no person uses, before you know what it does: the service behind it can stop. Leave the role Directory Synchronization Accounts alone if you synchronise your directory from a server in the office. Then remove the roles that are no longer needed, one at a time, and write down each one, so that you can give it back.
 
 AccessibleName: Check 3. Standing access held by an IT provider or reseller is listed, and removed where unjustified. Status: Manual check.
 CisReference: 
@@ -157,8 +157,8 @@ ToConfirm: Review any excluded account, such as one used by an office scanner.
 
 AccessibleName: Check 8. Sign-in logs are read for the period the licence covers. Status: Manual check.
 CisReference: 
-Detail: The tool gives a summary of interactive sign-ins only. A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.
-Evidence: Period requested: 2026-10-31T09:00:00Z to 2026-11-30T09:00:00Z. || Interactive sign-ins read: 3. Failed: 1. || Countries seen: GB (3). || Sign-ins with an older method: 0.
+Detail: The tool gives a summary of interactive sign-ins only. A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened. If you find a sign-in that nobody can explain, download the logs the same day, because Microsoft deletes them after 30 days, or after seven without Microsoft Entra ID P1 or P2. Do not delete the account.
+Evidence: Period requested: 2026-10-31T09:00:00Z to 2026-11-30T09:00:00Z. || Interactive sign-ins read: 3. Ended with an error code: 1. || Countries seen: GB (3). || Sign-ins with an older method: 0.
 Finding: The tool gives a summary of interactive sign-ins only.
 Group: A
 GroupHeading: A. Accounts and sign-in
@@ -175,11 +175,11 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Sign-in logs are read for the period the licence covers.
-ToConfirm: A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened.
+ToConfirm: A person must read the logs and look for sign-ins from unexpected places or apps. Finding nothing does not prove that nothing happened. If you find a sign-in that nobody can explain, download the logs the same day, because Microsoft deletes them after 30 days, or after seven without Microsoft Entra ID P1 or P2. Do not delete the account.
 
 AccessibleName: Check 9. Every registered application is listed with its permissions. Status: Manual check.
 CisReference: CIS 5.1.5 (related section, not an exact match)
-Detail: The tool lists the applications and what they can reach. The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+Detail: The tool lists the applications and what they can reach. The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 Evidence: App registrations created in this tenant: 1. || Applications listed: 1. Of these, Microsoft's own: 0. Other Microsoft applications, with no delegated permissions, are not listed: 212. || Applications with application permissions: 0. || Applications with delegated permissions for all users: 1. With delegated permissions for single users: 0. || Invoice Sync (ID cccccccc): delegated permissions on Microsoft Graph, for all users by an administrator: User.Read, openid, profile.
 Finding: The tool lists the applications and what they can reach.
 Group: B
@@ -197,7 +197,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every registered application is listed with its permissions.
-ToConfirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there.
+ToConfirm: The tool does not show who approved each application. Record that with the business. A person must judge whether each application should be there. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 AccessibleName: Check 10. Unused applications are removed. Status: Pass: the part the tool can measure.
 CisReference: CIS 5.1.5 (related section, not an exact match)
@@ -223,7 +223,7 @@ ToConfirm: A recent sign-in does not show that the application is still wanted. 
 
 AccessibleName: Check 11. Permissions are cut to what each app uses. Status: Manual check.
 CisReference: CIS 5.1.5 (related section, not an exact match)
-Detail: No permission on the tool's list of broad permissions was found. The list is not complete. The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+Detail: No permission on the tool's list of broad permissions was found. The list is not complete. The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 Evidence: Applications with a broad tenant-wide permission: 0. Of these, Microsoft's own: 0. || Applications with a broad permission that single users gave for themselves: 0.
 Finding: No permission on the tool's list of broad permissions was found. The list is not complete.
 Group: B
@@ -241,13 +241,13 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Permissions are cut to what each app uses.
-ToConfirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs.
+ToConfirm: The tool cannot see which permissions an application uses. A person must compare what each application has with what it needs. The tool does not read the application permissions of Microsoft's own applications. It lists only what they may do in the name of a user.
 
 AccessibleName: Check 12. User consent to new apps is restricted. Status: Pass.
 CisReference: CIS 5.1.5 (related section, not an exact match)
-Detail: Users cannot give an application access on their own. Requests go to an administrator. Restricting new consent does not remove access already given. See checks 9 to 11.
+Detail: Users cannot approve an application for themselves. Restricting new consent does not remove access already given. See checks 9 to 11.
 Evidence: User consent policies assigned: none. || Users can ask an administrator to approve an application: yes. The admin consent request workflow is on.
-Finding: Users cannot give an application access on their own. Requests go to an administrator.
+Finding: Users cannot approve an application for themselves.
 Group: B
 GroupHeading: B. Applications
 Id: B12
@@ -267,7 +267,7 @@ ToConfirm: Restricting new consent does not remove access already given. See che
 
 AccessibleName: Check 13. The domain lists which servers may send its mail (SPF). Status: Pass.
 CisReference: 
-Detail: Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers. The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+Detail: Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers. The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.
 Evidence: [Pass] example.com: v=spf1 include:spf.protection.outlook.com -all
 Finding: Every domain that was checked has one SPF record, and the record tells receivers to distrust other servers.
 Group: C
@@ -275,7 +275,7 @@ GroupHeading: C. Mail
 Id: C13
 Licence: 
 ListTitle: 13. The domain lists which servers may send its mail (SPF).
-Method: Automated. Data source: DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, and that the record does not allow a very large range of addresses.
+Method: Automated. Data source: DNS: TXT records of each verified domain. The tool checks that each domain has one SPF record that ends in -all or ~all, that the record holds no mistake that receivers treat as an error, and that it does not allow a very large range of addresses.
 Muted: False
 NextStep: 
 Number: 13
@@ -285,7 +285,7 @@ ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: The domain lists which servers may send its mail (SPF).
-ToConfirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see.
+ToConfirm: The tool cannot tell whether the record lists every service the business uses to send email. SPF alone does not protect the sender address that people see. The tool does not open the records that this one includes. A fault in one of them, or more than 10 DNS lookups in all, can make receivers treat the whole record as an error.
 
 AccessibleName: Check 14. Outgoing mail is signed (DKIM). Status: Pass.
 CisReference: 
@@ -297,7 +297,7 @@ GroupHeading: C. Mail
 Id: C14
 Licence: 
 ListTitle: 14. Outgoing mail is signed (DKIM).
-Method: Automated. Data source: DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key and Exchange Online says that signing is switched on for it.
+Method: Automated. Data source: DNS: selector1 and selector2 records of each verified domain. Exchange Online: DKIM signing configuration. The tool looks only for the two Microsoft 365 selectors, selector1 and selector2. A domain passes only when both publish a key that receivers use and Exchange Online says that signing is switched on for it.
 Muted: False
 NextStep: 
 Number: 14
@@ -309,7 +309,7 @@ StatusLabel: Pass
 Title: Outgoing mail is signed (DKIM).
 ToConfirm: A domain that sends through another service may sign with other selectors, which the tool does not see. A signature does not prove that a message is safe.
 
-AccessibleName: Check 15. Fake email in the business's name is rejected, switched on in two steps (DMARC). Status: Pass.
+AccessibleName: Check 15. Fake email in the business's name is rejected, switched on in stages (DMARC). Status: Pass.
 CisReference: 
 Detail: Every domain that was checked tells receivers to reject fake mail: the DMARC policy is reject for all mail. Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
 Evidence: [Pass] example.com: p=reject. Record: v=DMARC1; p=reject; rua=mailto:dmarc@example.com
@@ -318,24 +318,24 @@ Group: C
 GroupHeading: C. Mail
 Id: C15
 Licence: 
-ListTitle: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
-Method: Automated. Data source: DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail. A policy of none or quarantine is a step on the way, so it is reported as a warning.
+ListTitle: 15. Fake email in the business's name is rejected, switched on in stages (DMARC).
+Method: Automated. Data source: DNS: _dmarc TXT record of each verified domain. The check passes only when the policy is reject for all mail, for every subdomain, and the record is not in test mode. A policy of none or quarantine is a step on the way, so it is reported as a warning.
 Muted: False
 NextStep: 
 Number: 15
-SearchText: 15. Fake email in the business's name is rejected, switched on in two steps (DMARC).
+SearchText: 15. Fake email in the business's name is rejected, switched on in stages (DMARC).
 Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
 ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
-Title: Fake email in the business's name is rejected, switched on in two steps (DMARC).
+Title: Fake email in the business's name is rejected, switched on in stages (DMARC).
 ToConfirm: Fix genuine senders before asking receivers to reject. DMARC does not stop lookalike domains, and each receiver decides how to act on it.
 
-AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Pass: the part the tool can measure.
+AccessibleName: Check 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed. Status: Manual check.
 CisReference: CIS 6.2.1
-Detail: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
+Detail: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Inbox rules can be hidden, and the tool does not read those, so this is not a pass. The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Microsoft documents that the command for inbox rules does not work with the Global Reader role. With that role, an empty answer does not show that there are no rules. To look, a person with the Exchange Administrator role can run this in Exchange Online PowerShell for each mailbox, with its own address: Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo. It only reads. A hidden rule is not by itself a sign of an attack: look at where it sends mail. Record a suspicious rule as evidence before removing it.
 Evidence: Mailboxes read: 4. || Forwarding to an address outside the business: 0. || Forwarding to a recipient the tool could not place: 0. || Forwarding inside the business: 0. || Outbound spam policy 'Default': automatic forwarding to outside addresses is blocked by this policy (mode Off).
-Finding: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read.
+Finding: No forwarding was found in the mailbox settings, inbox rules or transport rules that the tool read. Inbox rules can be hidden, and the tool does not read those, so this is not a pass.
 Group: C
 GroupHeading: C. Mail
 Id: C16
@@ -346,16 +346,16 @@ Muted: False
 NextStep: 
 Number: 16
 SearchText: 16. Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
-Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M5.05,7.35 L6.95,9.25 L10.88,4.67 L12.17,5.77 L7.05,11.75 L3.85,8.55 Z
-ShapeName: status.pass
-Status: Pass
-StatusLabel: Pass: the part the tool can measure
+Shape: F0 M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M8,3.4 A2.1,2.1 0 1 0 8,7.6 A2.1,2.1 0 1 0 8,3.4 Z M4.3,12.9 C4.3,10.5 6,9.3 8,9.3 C10,9.3 11.7,10.5 11.7,12.9 C10.7,13.9 9.4,14.4 8,14.4 C6.6,14.4 5.3,13.9 4.3,12.9 Z
+ShapeName: status.manual
+Status: Manual
+StatusLabel: Manual check
 Title: Every forwarding rule on every mailbox is listed, and suspicious ones are removed.
-ToConfirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Record a suspicious rule as evidence before removing it.
+ToConfirm: The tool does not ask Exchange Online for hidden inbox rules, so it does not see them. Microsoft documents that the command for inbox rules does not work with the Global Reader role. With that role, an empty answer does not show that there are no rules. To look, a person with the Exchange Administrator role can run this in Exchange Online PowerShell for each mailbox, with its own address: Get-InboxRule -Mailbox person@example.com -IncludeHidden | Format-List Name, Enabled, ForwardTo, ForwardAsAttachmentTo, RedirectTo. It only reads. A hidden rule is not by itself a sign of an attack: look at where it sends mail. Record a suspicious rule as evidence before removing it.
 
 AccessibleName: Check 17. A record is kept of who opens each mailbox. Status: Pass.
 CisReference: CIS 6.1
-Detail: Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it. The tool does not check how long the records are kept.
+Detail: Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it. The tool does not check which actions are recorded, or how long the records are kept. Microsoft does not support this record for room and equipment mailboxes.
 Evidence: Mailbox auditing is on for the organisation. || Mailboxes read: 4. Mailboxes of the business, such as people's and shared ones: 3. Mailboxes that Microsoft 365 makes for itself: 1. || Mailboxes of the business with auditing switched off on the mailbox: 0 of 3. || Mailboxes that Microsoft 365 makes for itself with auditing switched off on the mailbox: 1 of 1. These do not count against this check. || DiscoverySearchMailbox{BBBBBBBB-1111-2222-3333-444444444444}@contoso.onmicrosoft.com (discovery search mailbox) || Accounts whose mailbox access is not recorded (audit bypass): 0.
 Finding: Mailbox auditing is on for the organisation, no mailbox of the business that the tool read has it switched off, and no account bypasses it.
 Group: C
@@ -373,13 +373,13 @@ ShapeName: status.pass
 Status: Pass
 StatusLabel: Pass
 Title: A record is kept of who opens each mailbox.
-ToConfirm: The tool does not check how long the records are kept.
+ToConfirm: The tool does not check which actions are recorded, or how long the records are kept. Microsoft does not support this record for room and equipment mailboxes.
 
 AccessibleName: Check 18. Anti-phishing and link protection are reviewed. Status: Manual check.
 CisReference: CIS 2.1
-Detail: The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review. A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.
+Detail: Spoof intelligence is on in the default anti-phishing policy, and at least one Safe Links policy has email on. This does not show that everybody is covered: a custom or preset policy comes before the default one, and the tool does not read to whom a policy applies. Look at each policy in the list that has one of the two off. A person must review them against what the licence offers, and say if something needs a different one. No filter catches everything.
 Evidence: Anti-phishing policies: 1. || Anti-phishing policy 'Office365 AntiPhish Default' (the default policy): spoof intelligence on, mailbox intelligence on, phishing threshold 1 (standard). || Mailbox intelligence and the phishing threshold are used only with Microsoft Defender for Office 365. || Safe Links policies: 1. || Safe Links policy 'Built-In Protection Policy': email on, Teams on, Office apps on, people may not open the original address from the warning page.
-Finding: The two settings that the tool tests are in order, as far as they were read. The other settings are listed for a person to review.
+Finding: Spoof intelligence is on in the default anti-phishing policy, and at least one Safe Links policy has email on. This does not show that everybody is covered: a custom or preset policy comes before the default one, and the tool does not read to whom a policy applies. Look at each policy in the list that has one of the two off.
 Group: C
 GroupHeading: C. Mail
 Id: C18
@@ -399,7 +399,7 @@ ToConfirm: A person must review them against what the licence offers, and say if
 
 AccessibleName: Check 19. Every mailbox is copied every 15 minutes to locked storage outside Microsoft. Status: Manual check.
 CisReference: 
-Detail: The tool cannot check this. In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.
+Detail: The tool cannot check this. In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage. If there is no lock yet, ask the maker of the backup product first how to set it: some products cannot write to locked storage. After the change, confirm that the next copy finished.
 Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
 Finding: The tool cannot check this.
 Group: D
@@ -417,7 +417,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: Every mailbox is copied every 15 minutes to locked storage outside Microsoft.
-ToConfirm: In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage.
+ToConfirm: In the backup product, confirm that every mailbox is included, that copies run every 15 minutes, that the storage is outside Microsoft, and that a lock period is set on the storage. If there is no lock yet, ask the maker of the backup product first how to set it: some products cannot write to locked storage. After the change, confirm that the next copy finished.
 
 AccessibleName: Check 20. The storage account is in the business's name, and its country is written in the scope. Status: Manual check.
 CisReference: 
@@ -443,7 +443,7 @@ ToConfirm: Confirm with the storage provider that the account belongs to the bus
 
 AccessibleName: Check 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. Status: Manual check.
 CisReference: 
-Detail: The tool cannot check this. In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.
+Detail: The tool cannot check this. In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes, and before you have restored one mailbox, to a separate place, from a copy that stays. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24.
 Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
 Finding: The tool cannot check this.
 Group: D
@@ -461,11 +461,11 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: The time that copies are kept is set, and the key that writes them cannot read or delete them.
-ToConfirm: In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection.
+ToConfirm: In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes, and before you have restored one mailbox, to a separate place, from a copy that stays. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24.
 
 AccessibleName: Check 22. SharePoint and OneDrive are covered the same way. Status: Manual check.
 CisReference: 
-Detail: The tool cannot check this. In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.
+Detail: The tool cannot check this. In the backup product, confirm that SharePoint sites and OneDrive accounts are included, that their copies are locked like those of mail, and that they are kept at least as long. If they are kept longer than mail, leave that as it is.
 Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
 Finding: The tool cannot check this.
 Group: D
@@ -483,7 +483,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: SharePoint and OneDrive are covered the same way.
-ToConfirm: In the backup product, confirm that SharePoint sites and OneDrive accounts are included, with the same storage, lock and retention as mail.
+ToConfirm: In the backup product, confirm that SharePoint sites and OneDrive accounts are included, that their copies are locked like those of mail, and that they are kept at least as long. If they are kept longer than mail, leave that as it is.
 
 AccessibleName: Check 23. A daily signal and any failures are sent to an address outside Microsoft 365. Status: Manual check.
 CisReference: 
@@ -509,7 +509,7 @@ ToConfirm: Confirm that the daily signal and failure messages go to an address t
 
 AccessibleName: Check 24. One mailbox is restored with the business, and the date is recorded. Status: Manual check.
 CisReference: 
-Detail: The tool cannot check this. Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.
+Detail: The tool cannot check this. Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it.
 Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
 Finding: The tool cannot check this.
 Group: D
@@ -527,4 +527,4 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: One mailbox is restored with the business, and the date is recorded.
-ToConfirm: Restore one mailbox with the business and record the date. A restore test covers that mailbox on that date only, so repeat it.
+ToConfirm: Restore one mailbox with the business to a separate place, never over the live mailbox. Open some messages to see that they are complete, and record the date. A restore test covers that mailbox on that date only, so repeat it.

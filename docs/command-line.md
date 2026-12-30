@@ -6,7 +6,7 @@ On Windows, PowerShell does not run scripts by default. If `Import-Module` fails
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
-This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the folder.
+This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the extracted folder of the tool, and nowhere else.
 
 ```powershell
 Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
@@ -24,6 +24,8 @@ Invoke-M365ChecklistReader -OutputPath .\output\again -SnapshotPath .\output\exa
 $document = Invoke-M365ChecklistReader -SnapshotPath .\output\example\snapshot.json -NoFiles
 $document.results | Format-Table Number, Status, Title
 ```
+
+`.\output` is inside the folder of the tool. For a real tenant, name a folder outside it: if you delete the old version later, everything inside it goes too.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -66,8 +68,8 @@ Disconnect-ExchangeOnline -Confirm:$false
 ## Prerequisites
 
 - Windows PowerShell 5.1, or PowerShell 7.2 or later. The app launcher uses Windows PowerShell 5.1 unless the Microsoft Graph module is found only in a PowerShell 7 that is installed in its usual place.
-- To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2 or later.
-- For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3 or later.
+- To read a live tenant: the `Microsoft.Graph.Authentication` module, version 2.37.0 or later. From 23 February 2027, Microsoft no longer lets an older one sign in through a browser.
+- For checks 16 to 18: the `ExchangeOnlineManagement` module, version 3.10.1 or later. Microsoft asks for that from 31 March 2027.
 - The tool checks both versions before it signs in. With an older Microsoft Graph module it stops and says which version it found. With an older Exchange Online module it reads the rest and reports the mail checks as not read, with the reason.
 - For checks 13 to 15: Windows, because the tool uses `Resolve-DnsName`.
 - To evaluate a saved snapshot: nothing else. No modules, no sign-in, no network.
@@ -75,9 +77,11 @@ Disconnect-ExchangeOnline -Confirm:$false
 The tool does not install anything. Install the modules yourself if you need them:
 
 ```powershell
-Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser
-Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser
+Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser
+Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser
 ```
+
+PowerShell may say that the repository PSGallery is untrusted. Answer Yes: it is the PowerShell Gallery, where Microsoft publishes these modules. If PowerShell cannot find the repository PSGallery, type `Register-PSRepository -Default` first. On a work computer, ask your IT administrator before you do.
 
 Use these exact versions in Windows PowerShell 5.1. They were tested by loading, not by a live sign-in. The newest Microsoft Graph module on 23 December 2026, 2.42.0, breaks the sign-in to Exchange Online there. See [Method not found](exchange-sign-in.md#if-the-message-says-method-not-found).
 

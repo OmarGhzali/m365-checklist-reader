@@ -51,6 +51,8 @@ function Get-ExchangeSectionSet {
                 recipientTypeDetails       = [string]$_.RecipientTypeDetails
                 forwardingSmtpAddress      = [string]$_.ForwardingSmtpAddress
                 forwardingAddress          = [string]$_.ForwardingAddress
+                # False when a field did not come back. That is not "no forwarding".
+                forwardingRead             = (Test-HasProperty -InputObject $_ -Name ForwardingSmtpAddress, ForwardingAddress)
                 deliverToMailboxAndForward = (Get-YesNoValue $_.DeliverToMailboxAndForward)
                 auditEnabled               = (Get-YesNoValue $_.AuditEnabled)
             }
@@ -102,6 +104,7 @@ function Get-ExchangeSectionSet {
                     $forwardTo = @(Get-RecipientText $rule.ForwardTo)
                     $forwardAsAttachmentTo = @(Get-RecipientText $rule.ForwardAsAttachmentTo)
                     $redirectTo = @(Get-RecipientText $rule.RedirectTo)
+                    if (-not (Test-HasProperty -InputObject $rule -Name ForwardTo, ForwardAsAttachmentTo, RedirectTo) -and -not $failed.Contains($address)) { $failed.Add($address) }
                     if (($forwardTo.Count + $forwardAsAttachmentTo.Count + $redirectTo.Count) -eq 0) { continue }
                     $rules.Add([pscustomobject][ordered]@{
                             mailbox               = $address
@@ -114,7 +117,7 @@ function Get-ExchangeSectionSet {
                 }
             }
             catch {
-                $failed.Add($address)
+                if (-not $failed.Contains($address)) { $failed.Add($address) }
             }
         }
         [pscustomobject][ordered]@{
@@ -126,8 +129,10 @@ function Get-ExchangeSectionSet {
     $sections.exoTransportRules = Invoke-CollectorStep -AsList -ScriptBlock {
         Get-TransportRule -ErrorAction Stop | ForEach-Object {
             $targets = @(Get-RecipientText $_.RedirectMessageTo) + @(Get-RecipientText $_.BlindCopyTo) + @(Get-RecipientText $_.CopyTo) + @(Get-RecipientText $_.AddToRecipients)
-            if ($targets.Count -gt 0) {
-                [pscustomobject][ordered]@{ name = [string]$_.Name; state = [string]$_.State; targets = $targets }
+            # A rule is kept when it sends mail on, or when it did not say.
+            $whole = Test-HasProperty -InputObject $_ -Name RedirectMessageTo, BlindCopyTo, CopyTo, AddToRecipients
+            if ($targets.Count -gt 0 -or -not $whole) {
+                [pscustomobject][ordered]@{ name = [string]$_.Name; state = [string]$_.State; targets = $targets; targetsRead = $whole }
             }
         }
     }

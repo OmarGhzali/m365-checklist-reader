@@ -210,7 +210,9 @@ function Invoke-ChecklistRun {
                 }
             }
             Invoke-StepNote -Step SaveSnapshot
-            $json = ConvertTo-Json -InputObject $live -Depth 30 -Compress
+            # A name in the tenant can hold a token by mistake. It is taken out before
+            # the file is written, not only when the name is shown.
+            $json = ConvertTo-TokenFreeText -Text (ConvertTo-Json -InputObject $live -Depth 30 -Compress)
             Save-TextFile -Path $snapshotFile -Text $json -Force:$Force
             # Evaluate what was saved, so that a later run from the file gives the same answer.
             $snapshot = ConvertFrom-Json -InputObject $json

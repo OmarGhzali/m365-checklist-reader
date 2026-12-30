@@ -17,11 +17,14 @@ Four files are written to -OutputFolder:
   m365-checklist-reader-<version>.contents.txt   every file, with its size and SHA-256
   m365-checklist-reader-<version>.spdx.json      the SBOM, in SPDX 2.3
 
+The version is read from the commit too. A version that has no day in CHANGELOG.md
+is refused: tools\Set-ReleaseDate.ps1 sets it.
+
 The tool bundles no code from others. The SBOM names the two modules of
 Microsoft that a read needs. They are not in the ZIP: the person installs them.
 
 .PARAMETER Ref
-The commit or tag to pack, such as v0.2.2. The default is HEAD.
+The commit or tag to pack, such as v0.2.3. The default is HEAD.
 
 .PARAMETER OutputFolder
 Where the four files go. It must be outside the repository.
@@ -30,7 +33,7 @@ Where the four files go. It must be outside the repository.
 The full path of git.exe, when git is not on the path.
 
 .EXAMPLE
-.\tools\New-ReleasePackage.ps1 -Ref v0.2.2 -OutputFolder C:\Temp\release
+.\tools\New-ReleasePackage.ps1 -Ref v0.2.3 -OutputFolder C:\Temp\release
 #>
 [CmdletBinding()]
 param(
@@ -53,10 +56,27 @@ function Invoke-Git {
     return $output
 }
 
-$manifest = Import-PowerShellDataFile -LiteralPath (Join-Path -Path $root -ChildPath 'src\M365ChecklistReader\M365ChecklistReader.psd1')
-$version = [string]$manifest.ModuleVersion
+function Get-CommittedValue {
+    # One value from a file of the commit that is packed, never from the working folder.
+    param(
+        [Parameter(Mandatory = $true)][string]$File,
+        [Parameter(Mandatory = $true)][string]$Pattern
+    )
+    $text = (Invoke-Git -Argument @('show', "${commit}:$File")) -join "`n"
+    $found = [regex]::Matches($text, $Pattern)
+    if ($found.Count -ne 1) { throw "Expected one match in $File of $commit, and found $($found.Count): $Pattern" }
+    return $found[0].Groups[1].Value
+}
 
 $commit = [string](Invoke-Git -Argument @('rev-parse', '--verify', "$Ref^{commit}"))
+$version = Get-CommittedValue -File 'src/M365ChecklistReader/M365ChecklistReader.psd1' -Pattern "(?m)^\s*ModuleVersion\s*=\s*'([\d.]+)'"
+$connect = 'src/M365ChecklistReader/Private/Collect/Connect.ps1'
+$lowestGraph = Get-CommittedValue -File $connect -Pattern "(?m)^\`$script:LowestModule = @\{ Graph = '([\d.]+)'"
+$lowestExchange = Get-CommittedValue -File $connect -Pattern "(?m)^\`$script:LowestModule = .*; Exchange = '([\d.]+)' \}"
+$day = Get-CommittedValue -File 'CHANGELOG.md' -Pattern ('(?m)^## ' + [regex]::Escape($version) + ' \((.+)\)')
+if ($day -notmatch '^\d{1,2} [A-Z][a-z]+ \d{4}$') {
+    throw "Version $version has no day in CHANGELOG.md of $commit. Run tools\Set-ReleaseDate.ps1 and commit first."
+}
 $committed = [string](Invoke-Git -Argument @('show', '-s', '--format=%cI', $commit))
 $gitVersion = [string](Invoke-Git -Argument @('--version'))
 
@@ -101,7 +121,7 @@ finally {
     $sha.Dispose()
 }
 # The app opens this file for 'See an Example'. A release without it is refused.
-$example = "$base/tests/fixtures/poor-tenant.json"
+$example = "$base/src/M365ChecklistReader/Examples/poor-tenant.json"
 if (@($lines | Where-Object { $_.EndsWith("  $example", [System.StringComparison]::Ordinal) }).Count -ne 1) {
     throw "The example is not in the ZIP: $example"
 }
@@ -144,26 +164,26 @@ $sbom = [ordered]@{
         [ordered]@{
             SPDXID           = 'SPDXRef-Package-GraphAuthentication'
             name             = 'Microsoft.Graph.Authentication'
-            versionInfo      = '2 or later'
+            versionInfo      = "$lowestGraph or later"
             supplier         = 'Organization: Microsoft Corporation'
             downloadLocation = 'https://www.powershellgallery.com/packages/Microsoft.Graph.Authentication'
             filesAnalyzed    = $false
             licenseConcluded = 'NOASSERTION'
             licenseDeclared  = 'NOASSERTION'
             copyrightText    = 'NOASSERTION'
-            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The version is not pinned.'
+            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The README names the exact version that was tested.'
         }
         [ordered]@{
             SPDXID           = 'SPDXRef-Package-ExchangeOnlineManagement'
             name             = 'ExchangeOnlineManagement'
-            versionInfo      = '3 or later'
+            versionInfo      = "$lowestExchange or later"
             supplier         = 'Organization: Microsoft Corporation'
             downloadLocation = 'https://www.powershellgallery.com/packages/ExchangeOnlineManagement'
             filesAnalyzed    = $false
             licenseConcluded = 'NOASSERTION'
             licenseDeclared  = 'NOASSERTION'
             copyrightText    = 'NOASSERTION'
-            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The version is not pinned.'
+            comment          = 'Not in the ZIP. Needed to read a tenant. The person installs it. The README names the exact version that was tested.'
         }
     )
     relationships     = @(

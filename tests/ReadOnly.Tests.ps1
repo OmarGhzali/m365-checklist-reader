@@ -39,7 +39,8 @@ Describe 'The module source is read-only' {
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
         $names = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
-        $local = @('Invoke-CollectorStep', 'Invoke-StepNote', 'ForEach-Object', 'Where-Object', 'Write-Verbose', 'New-Object')
+        # Test-HasProperty is the tool's own. It looks at an answer that is already here.
+        $local = @('Invoke-CollectorStep', 'Invoke-StepNote', 'Test-HasProperty', 'ForEach-Object', 'Where-Object', 'Write-Verbose', 'New-Object')
         $other = @($names | Where-Object { $_ -notmatch '^Get-' -and $local -notcontains $_ })
         ($other -join ', ') | Should -BeNullOrEmpty
     }
@@ -564,7 +565,9 @@ function Get-Example { Invoke-MgRestMethod -Uri '/v1.0/users' }
         $strings = Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Data\Strings'
         $other = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object {
                 @('.ps1', '.psm1', '.psd1', '.xaml') -notcontains $_.Extension -and
-                -not ($_.DirectoryName -eq $strings -and @('en.json', 'fr.json', 'ar.json') -contains $_.Name)
+                -not ($_.DirectoryName -eq $strings -and @('en.json', 'fr.json', 'ar.json') -contains $_.Name) -and
+                # The made-up tenant of 'See an Example', and the licence, which goes with every copy.
+                @((Join-Path -Path (Get-TestSourceFolder) -ChildPath 'Examples\poor-tenant.json'), (Join-Path -Path (Get-TestSourceFolder) -ChildPath 'LICENSE')) -notcontains $_.FullName
             })
         (@($other | ForEach-Object { $_.Name }) -join ', ') | Should -BeNullOrEmpty
         @(Get-ChildItem -LiteralPath $strings -File | Where-Object { $_.Extension -ne '.json' }) | Should -HaveCount 0
@@ -768,10 +771,10 @@ Describe 'The module manifest' {
         # No ScriptsToProcess, NestedModules, RequiredModules, RequiredAssemblies,
         # TypesToProcess, FormatsToProcess or ModuleList: each of those would load
         # code or files that the scan does not read.
-        $expected = @('AliasesToExport', 'Author', 'CmdletsToExport', 'CompanyName', 'Copyright', 'Description', 'FunctionsToExport', 'GUID', 'ModuleVersion', 'PowerShellVersion', 'PrivateData', 'RootModule', 'VariablesToExport')
+        $expected = @('AliasesToExport', 'Author', 'CmdletsToExport', 'CompanyName', 'CompatiblePSEditions', 'Copyright', 'Description', 'FunctionsToExport', 'GUID', 'ModuleVersion', 'PowerShellVersion', 'PrivateData', 'RootModule', 'VariablesToExport')
         (@($manifest.Keys | Sort-Object) -join ',') | Should -BeExactly ($expected -join ',')
         (@($manifest.PrivateData.Keys) -join ',') | Should -BeExactly 'PSData'
-        (@($manifest.PrivateData.PSData.Keys | Sort-Object) -join ',') | Should -BeExactly 'LicenseUri,ProjectUri,Tags'
+        (@($manifest.PrivateData.PSData.Keys | Sort-Object) -join ',') | Should -BeExactly 'LicenseUri,ProjectUri,ReleaseNotes,Tags'
     }
     It 'loads the one module file, and exports functions only' {
         $manifest.RootModule | Should -BeExactly 'M365ChecklistReader.psm1'
@@ -785,5 +788,25 @@ Describe 'The module manifest' {
         $found = @([regex]::Matches($text, "(?m)^\`$script:ToolVersion = '([^']+)'\s*`$"))
         $found | Should -HaveCount 1
         $found[0].Groups[1].Value | Should -BeExactly ([string]$manifest.ModuleVersion)
+    }
+}
+
+Describe 'The module loads the scripts of its own folder and of no other' {
+    It 'loads from a folder with square brackets in its name, and nothing from a folder beside it' {
+        # A download is often saved in a folder such as 'tool[1]'. As a pattern, that
+        # name also means 'tool1'.
+        $place = Join-Path -Path $TestDrive -ChildPath 'brackets'
+        [void][System.IO.Directory]::CreateDirectory("$place\tool[1]")
+        Copy-Item -LiteralPath (Get-TestSourceFolder) -Destination "$place\copy" -Recurse
+        [System.IO.Directory]::Move("$place\copy", "$place\tool[1]\M365ChecklistReader")
+        [void][System.IO.Directory]::CreateDirectory("$place\tool1\M365ChecklistReader\Private")
+        [System.IO.File]::WriteAllText("$place\tool1\M365ChecklistReader\Private\Other.ps1", 'Write-Output "from the other folder"')
+        $program = (Get-Process -Id $PID).Path
+        $manifest = [System.Management.Automation.WildcardPattern]::Escape("$place\tool[1]\M365ChecklistReader\M365ChecklistReader.psd1")
+        $script = Join-Path -Path $place -ChildPath 'load.ps1'
+        [System.IO.File]::WriteAllText($script, "Import-Module -Name '$manifest'; 'commands: ' + @(Get-Command -Module M365ChecklistReader).Count")
+        $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script) -join "`n"
+        $said | Should -Match 'commands: 7'
+        $said | Should -Not -Match 'from the other folder'
     }
 }

@@ -84,8 +84,11 @@ BeforeAll {
     function Invoke-TestStaScript {
         # Runs a script on a single-threaded thread of its own, which WPF needs,
         # whatever kind of thread the tests run on.
-        param([string]$Script, [object[]]$ArgumentList = @())
+        # A window can wait for something that never comes. After -TimeoutSeconds the
+        # test fails and says so, and the other tests go on.
+        param([string]$Script, [object[]]$ArgumentList = @(), [int]$TimeoutSeconds = 300)
 
+        $ended = $true
         $runspace = [runspacefactory]::CreateRunspace()
         $runspace.ApartmentState = 'STA'
         $runspace.ThreadOptions = 'ReuseThread'
@@ -95,16 +98,38 @@ BeforeAll {
         try {
             [void]$shell.AddScript($Script)
             foreach ($argument in $ArgumentList) { [void]$shell.AddArgument($argument) }
-            $output = @($shell.Invoke())
+            $run = $shell.BeginInvoke()
+            $ended = $run.AsyncWaitHandle.WaitOne($TimeoutSeconds * 1000)
+            if (-not $ended) {
+                throw "The window did not finish within $TimeoutSeconds seconds. Close other windows of the app and other test runs, then try again."
+            }
+            $output = @($shell.EndInvoke($run))
             if ($shell.Streams.Error.Count -gt 0) {
                 throw "The script wrote an error: $($shell.Streams.Error[0])"
             }
             return $output
         }
         finally {
-            $shell.Dispose()
-            $runspace.Dispose()
+            # Dispose waits for a script that still runs, so it would wait for ever too.
+            if ($ended) {
+                $shell.Dispose()
+                $runspace.Dispose()
+            }
+            else { [void]$shell.BeginStop($null, $null) }
         }
+    }
+}
+
+Describe 'App window: the time limit of these tests' {
+    It 'fails, and does not wait for ever, when a script on the thread of a window does not end' {
+        $watch = [System.Diagnostics.Stopwatch]::StartNew()
+        { Invoke-TestStaScript -Script '[System.Threading.Thread]::Sleep(20000)' -TimeoutSeconds 1 } | Should -Throw '*did not finish within 1 seconds*'
+        $watch.Elapsed.TotalSeconds | Should -BeLessThan 15
+    }
+    It 'still gives the output, and the error, of a script that ends' {
+        @(Invoke-TestStaScript -Script 'param($Value) $Value; 2' -ArgumentList 1) | Should -Be @(1, 2)
+        { Invoke-TestStaScript -Script 'throw "the reason"' } | Should -Throw '*the reason*'
+        { Invoke-TestStaScript -Script 'Write-Error "written"' } | Should -Throw '*The script wrote an error: written*'
     }
 }
 
@@ -438,11 +463,11 @@ Describe 'App window: prerequisites' {
             [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.3.0' }
             [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' }
         )
-        $graphOnly = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.25.0' })
-        $exchangeOnly = @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' })
+        $graphOnly = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.41.2' })
+        $exchangeOnly = @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' })
         $oldGraph = @(
             [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'1.28.0' }
-            [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.6.0' }
+            [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' }
         )
     }
 
@@ -467,15 +492,15 @@ Describe 'App window: prerequisites' {
     ) {
         $rows = @(& $module { Get-UiPrerequisite -AvailableModule @() })
         $row = @($rows | Where-Object { $_.Name -eq $Name })[0]
-        $row.InstallCommand | Should -BeExactly "Install-Module $Name -RequiredVersion $Version -Scope CurrentUser"
+        $row.InstallCommand | Should -BeExactly "Install-Module $Name -RequiredVersion $Version -Repository PSGallery -Scope CurrentUser"
         # The documents and the app give the same command.
         foreach ($file in @('README.md', 'docs\command-line.md')) {
             Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath $file) -Raw | Should -Match ([regex]::Escape($row.InstallCommand))
         }
     }
     It 'names two versions that do not work together, before a read, and offers a way on: <Case>' -ForEach @(
-        @{ Case = 'the newest Graph'; Graph = '2.42.0'; Exchange = '3.11.1'; Missing = 'Graph'; Command = 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force' }
-        @{ Case = 'an older Exchange'; Graph = '2.41.2'; Exchange = '3.9.2'; Missing = 'Exchange'; Command = 'Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser -Force' }
+        @{ Case = 'the newest Graph'; Graph = '2.42.0'; Exchange = '3.11.1'; Missing = 'Graph'; Command = 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser -Force' }
+        @{ Case = 'an older Exchange'; Graph = '2.41.2'; Exchange = '3.9.2'; Missing = 'Exchange'; Command = 'Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser -Force' }
     ) {
         $list = @([pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]$Graph }, [pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]$Exchange })
         $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Desktop } $list)
@@ -489,14 +514,16 @@ Describe 'App window: prerequisites' {
         $ready.OfferSkip | Should -BeTrue
         $ready.Intro | Should -Match 'Nothing is removed'
         $message = & $module { param($rows) Get-UiMissingModuleMessage -Missing @(Get-UiMissingPrerequisite -Prerequisite $rows) } $rows
-        $message.Title | Should -Match 'do not work together'
-        $message.Advice | Should -Not -Match '^Missing'
+        # A version that is too old as well is only that: too old.
+        $message.Title | Should -Match $(if ($Missing -eq 'Exchange') { 'needed first' } else { 'do not work together' })
+        if ($Missing -ne 'Exchange') { $message.Advice | Should -Not -Match '^Missing' }
         (@($message.Action) -join ',') | Should -Be 'CheckAgain,SkipMail'
         # Without the mail checks the pair does no harm.
         (& $module { param($rows) Get-UiReadyState -Prerequisite $rows -SkipExchange } $rows).State | Should -Be 'Ready'
-        # In PowerShell 7 the pair is not known to fail.
+        # In PowerShell 7 the pair is not known to fail. A version that Microsoft
+        # stops is too old there too.
         $seven = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list -Edition Core } $list)
-        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows } $seven).State | Should -Be 'Ready'
+        (& $module { param($rows) Get-UiReadyState -Prerequisite $rows } $seven).State | Should -Be $(if ($Missing -eq 'Exchange') { 'SetupNeeded' } else { 'Ready' })
     }
     It 'is ready when the tested versions are installed beside newer ones' {
         $list = @(foreach ($version in @('2.42.0', '2.41.2')) { [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]$version } }) + @([pscustomobject]@{ Name = 'ExchangeOnlineManagement'; Version = [version]'3.11.1' })
@@ -516,8 +543,8 @@ Describe 'App window: prerequisites' {
         $rows = @(& $module { param($list) Get-UiPrerequisite -AvailableModule $list } $oldGraph)
         $rows[0].Found | Should -BeTrue
         $rows[0].Ready | Should -BeFalse
-        $rows[0].StatusText | Should -Match 'Version 2\.0\.0 or later is needed'
-        $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser -Force'
+        $rows[0].StatusText | Should -Match 'Version 2\.37\.0 or later is needed'
+        $rows[0].InstallCommand | Should -BeExactly 'Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser -Force'
         $rows[1].Ready | Should -BeTrue
     }
     It 'stops a read when Microsoft.Graph.Authentication is missing, even if Exchange Online is skipped' {
@@ -1105,7 +1132,7 @@ Describe 'App window: results as rows' {
         $row.Licence | Should -BeNullOrEmpty
     }
     It 'sums up the good example as: <Expected>' -ForEach @(
-        @{ Expected = 'No check failed. 13 still need a person to check.' }
+        @{ Expected = 'No check failed. 14 still need a person to check.' }
     ) {
         (& $module { param($results) Get-UiSummarySentence -Result $results } $goodResults) | Should -BeExactly $Expected
     }
@@ -1156,9 +1183,9 @@ Describe 'App window: results as rows' {
         # The same rows are in the pop-up button that stands in for the sidebar in a narrow window.
         (@($rows | Select-Object -First 3 | ForEach-Object { $_.Name }) -join ';') | Should -Be 'Summary;All (24);Fail (9)'
     }
-    It 'counts the good example as 11 Pass and 13 Manual' {
+    It 'counts the good example as 10 Pass and 14 Manual' {
         $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $goodResults)
-        (@($rows | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Summary=24,All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=13,Pass=11'
+        (@($rows | ForEach-Object { "$($_.Status)=$($_.Count)" }) -join ',') | Should -Be 'Summary=24,All=24,Fail=0,Warning=0,Error=0,NotAvailable=0,Manual=14,Pass=10'
     }
     It 'mutes a sidebar row with no checks' {
         $rows = @(& $module { param($results) Get-UiSidebarRow -Result $results } $poorResults)
@@ -1322,8 +1349,8 @@ Describe 'App window: results as rows' {
 
 Describe 'App window: messages in plain words' {
     It 'explains <Kind> for: <Message>' -ForEach @(
-        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
-        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks. Install it, or pass -SkipExchange.' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant.' }
+        @{ Code = 'ModuleMissing'; Kind = 'MissingModule'; Message = 'The ExchangeOnlineManagement module is needed for the mail checks.' }
         @{ Kind = 'SignInCancelled'; Message = 'InteractiveBrowserCredential authentication failed: User canceled authentication.' }
         @{ Kind = 'SignInCancelled'; Message = 'A task was canceled.' }
         @{ Kind = 'SignInCancelled'; Message = 'authentication_canceled: User cancelled the sign-in.' }
@@ -1353,7 +1380,7 @@ Describe 'App window: messages in plain words' {
         @{ Code = 'SnapshotNotJson'; Action = 'ChooseFile'; Message = "The snapshot file 'C:\x\notes.json' is not valid JSON." }
         @{ Action = 'ChangeFolder'; Message = "Access to the path 'C:\Windows\output' is denied." }
         @{ Code = 'FileExists'; Action = 'ChangeFolder'; Message = "The file 'C:\out\results.json' already exists. Choose another output folder, or pass -Force to replace it." }
-        @{ Code = 'ModuleMissing'; Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant. Install it, or pass -SnapshotPath to evaluate a saved snapshot.' }
+        @{ Code = 'ModuleMissing'; Action = 'CheckAgain'; Message = 'The Microsoft.Graph.Authentication module is needed to read a tenant.' }
         @{ Action = ''; Message = 'A task was canceled.' }
         @{ Action = ''; Message = 'Object reference not set to an instance of an object.' }
     ) {
@@ -1884,13 +1911,29 @@ Describe 'App window: the window code' {
         }
     }
     It 'never installs a module, and never changes the script setting of the computer' {
-        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -in @('.ps1', '.psm1') }) + @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools') -File -Filter '*.ps1')
+        $files = @(Get-ChildItem -LiteralPath (Get-TestSourceFolder) -Recurse -File | Where-Object { $_.Extension -in @('.ps1', '.psm1') }) + @(Get-ChildItem -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools') -Recurse -File -Filter '*.ps1')
         foreach ($file in $files) {
-            $tokens = $null
-            $errors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
-            $names = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
-            @($names | Where-Object { $_ -match '^(Install|Update|Save|Uninstall)-(Module|Script|Package|PSResource)$|^Set-ExecutionPolicy$|^Set-PSRepository$' }) | Should -HaveCount 0
+            Get-TestInstallCall -Path $file.FullName | Should -BeNullOrEmpty -Because $file.FullName
+        }
+    }
+    It 'allows the one script that tests two modules to save them, in two exact calls, and refuses <Case>' -ForEach @(
+        @{ Case = 'nothing else in that script'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 0 }
+        @{ Case = 'the same name in the app'; File = 'src\M365ChecklistReader\Private\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'the same name in a folder under tools'; File = 'tools\other\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'the same name in another repository'; File = '..\elsewhere\tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'another script in tools'; File = 'tools\Invoke-LocalCheck.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'another module'; File = 'tools\Test-ModulePair.ps1'; Name = "'Another.Module'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'a module name from a variable'; File = 'tools\Test-ModulePair.ps1'; Name = '$name'; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'the version of the other module'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $graph -Repository PSGallery -Path $folder'; Refused = 1 }
+        @{ Case = 'another repository of modules'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository Other -Path $folder'; Refused = 1 }
+        @{ Case = 'another path'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $HOME'; Refused = 1 }
+        @{ Case = 'one more switch'; File = 'tools\Test-ModulePair.ps1'; Name = "'ExchangeOnlineManagement'"; Rest = '-RequiredVersion $exchange -Repository PSGallery -Path $folder -Force'; Refused = 1 }
+    ) {
+        # The text is only read. Nothing here is run or written to the path.
+        $path = Join-Path -Path (Get-TestRepositoryRoot) -ChildPath $File
+        @(Get-TestInstallCall -Path $path -Text "Save-Module -Name $Name $Rest") | Should -HaveCount $Refused
+        foreach ($command in @('Install-Module', 'Update-Module', 'Save-PSResource', 'PowerShellGet\Save-Module', 'inmo', 'Set-ExecutionPolicy', 'Set-PSRepository')) {
+            @(Get-TestInstallCall -Path $path -Text "$command -Name $Name $Rest") | Should -HaveCount 1 -Because $command
         }
     }
     It 'signs out only through the tool, never in the window code' {
@@ -2280,6 +2323,41 @@ Describe 'App window: the launcher' {
         for ($try = 0; $try -lt 240 -and -not (Test-Path -LiteralPath $marker); $try++) { Start-Sleep -Milliseconds 250 }
         Test-Path -LiteralPath $marker | Should -BeTrue
         (Get-Content -LiteralPath $marker -Raw).Trim() | Should -Be (Join-Path -Path $folder -ChildPath 'tools')
+    }
+    It 'does not start from a folder with square brackets in its name, and loads nothing from a folder beside it' {
+        # PowerShell reads such a name as a pattern: 'tool[1]' also means 'tool1'.
+        # With -File, Windows PowerShell 5.1 even starts the script of the other
+        # folder. So the launcher and the script each say what to do, and stop.
+        $place = Join-Path -Path $TestDrive -ChildPath 'launch'
+        foreach ($name in @('tool[1]', 'tool1')) {
+            [void][System.IO.Directory]::CreateDirectory("$place\$name\tools")
+            [void][System.IO.Directory]::CreateDirectory("$place\$name\src\M365ChecklistReader")
+            # A stand-in for the module. It opens no window.
+            [System.IO.File]::WriteAllText("$place\$name\src\M365ChecklistReader\M365ChecklistReader.psm1", "function Show-M365ChecklistReader { 'opened from $name' }")
+            [System.IO.File]::WriteAllText("$place\$name\src\M365ChecklistReader\M365ChecklistReader.psd1", "@{ ModuleVersion = '1.0'; RootModule = 'M365ChecklistReader.psm1'; FunctionsToExport = 'Show-M365ChecklistReader' }")
+            # The real script, without the message box, which would wait for a person.
+            $text = [System.IO.File]::ReadAllText($startScript)
+            $quiet = $text -replace '(?m)^\s*\[void\]\[System\.Windows\.MessageBox\]::Show\(.*\)\s*$', ''
+            $quiet | Should -Not -BeExactly $text
+            [System.IO.File]::WriteAllText("$place\$name\tools\Start-M365ChecklistReaderApp.ps1", $quiet)
+            Copy-Item -LiteralPath $launcher -Destination "$place\$name"
+        }
+        $program = (Get-Process -Id $PID).Path
+        # Windows PowerShell 5.1 takes a path after & as a pattern. PowerShell 7 takes it as it is written.
+        $script = "$place\tool[1]\tools\Start-M365ChecklistReaderApp.ps1"
+        if ($PSVersionTable.PSVersion.Major -lt 6) { $script = [System.Management.Automation.WildcardPattern]::Escape($script) }
+        $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& '$script'; exit `$LASTEXITCODE") -join "`n"
+        $LASTEXITCODE | Should -Be 10
+        $said | Should -Match 'square bracket'
+        $said | Should -Not -Match 'opened from'
+        $said = (& $program -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$place\tool1\tools\Start-M365ChecklistReaderApp.ps1") -join "`n"
+        $LASTEXITCODE | Should -Be 0
+        $said | Should -Match 'opened from tool1'
+        # The launcher stops before it starts anything. An empty line answers "pause".
+        $said = ('' | & (Join-Path -Path $env:SystemRoot -ChildPath 'System32\cmd.exe') /d /c "$place\tool[1]\Start-M365ChecklistReader.cmd") -join "`n"
+        $LASTEXITCODE | Should -Be 1
+        $said | Should -Match 'square bracket'
+        $said | Should -Match 'Nothing was started'
     }
     It 'changes no setting of the computer or the user' {
         $launcherText | Should -Not -Match '(?i)Set-ExecutionPolicy|reg(\.exe)? add|setx|-Scope\s+(LocalMachine|CurrentUser)|runas|-Verb'
@@ -3600,7 +3678,9 @@ Describe 'App window: an earlier read is looked at without writing anything' {
         (ConvertTo-Json -InputObject $viewed.results -Depth 30) | Should -BeExactly (ConvertTo-Json -InputObject $written.results -Depth 30)
     }
     It 'does not take -NoFiles without a snapshot, or together with a folder to write to' {
-        { Invoke-M365ChecklistReader -NoFiles } | Should -Throw
+        # Read from the command and not run: in a window that a person opened, PowerShell
+        # would ask for the snapshot and the tests would wait for an answer.
+        (Get-Command -Name Invoke-M365ChecklistReader).Parameters['SnapshotPath'].ParameterSets['View'].IsMandatory | Should -BeTrue
         { Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -OutputPath (Join-Path -Path $TestDrive -ChildPath 'never') } | Should -Throw
         { Invoke-M365ChecklistReader -SnapshotPath $fixture -NoFiles -Html } | Should -Throw
         Test-Path -LiteralPath (Join-Path -Path $TestDrive -ChildPath 'never') | Should -BeFalse
@@ -3871,7 +3951,7 @@ Describe 'App window: the summary names the checks to look at first, in the orde
         ($order -join ',') | Should -Be '5,1,7,16,2'
     }
     It 'says so when nothing failed, and counts what is still to do by hand' {
-        (& $module { param($r) Get-AttentionOrderText -Result $r } $goodResults) | Should -BeExactly 'Nothing failed or needs a look. 13 checks are still to do by hand.'
+        (& $module { param($r) Get-AttentionOrderText -Result $r } $goodResults) | Should -BeExactly 'Nothing failed or needs a look. 14 checks are still to do by hand.'
     }
     It 'names one check on its own' {
         $one = @($poorResults | Where-Object { $_.Number -eq 12 })
@@ -3926,6 +4006,7 @@ Describe 'App window: what the first read of a tenant needs' {
         $missing = & $module { Get-UiReadyState -Prerequisite @(Get-UiPrerequisite -AvailableModule @()) -ShellName 'Windows PowerShell' -ShellVersion '5.1' }
         $missing.Intro | Should -Match 'NuGet provider'
         $missing.Intro | Should -Match 'PSGallery is untrusted'
+        $missing.Intro | Should -Match 'Register-PSRepository -Default'
         $missing.Intro | Should -Match 'Answer Yes to both'
     }
 }
@@ -4652,14 +4733,16 @@ Describe 'App window: the example' {
         $raw = Get-TestXamlRawDocument
         $rawElements = @($raw.SelectNodes('//*'))
     }
-    It 'is the made-up poor tenant of the tests, which every release holds' {
+    It 'is the made-up poor tenant of the tests, in the module folder, which every release holds' {
         $path = & $module { Get-UiExamplePath }
-        $path | Should -BeExactly (Join-Path -Path $repository -ChildPath 'tests\fixtures\poor-tenant.json')
+        $path | Should -BeExactly (Join-Path -Path $repository -ChildPath 'src\M365ChecklistReader\Examples\poor-tenant.json')
         Test-Path -LiteralPath $path -PathType Leaf | Should -BeTrue
+        # A copy of the test data, byte for byte. Change both together.
+        (Get-FileHash -LiteralPath $path).Hash | Should -BeExactly (Get-FileHash -LiteralPath (Join-Path -Path $repository -ChildPath 'tests\fixtures\poor-tenant.json')).Hash
         # Nothing may take it out of the ZIP, and the script that makes the ZIP looks for it there.
         (Get-Content -LiteralPath (Join-Path -Path $repository -ChildPath '.gitattributes') -Raw) | Should -Not -Match 'export-ignore'
         $package = Get-Content -LiteralPath (Join-Path -Path $repository -ChildPath 'tools\New-ReleasePackage.ps1') -Raw
-        $package | Should -Match "tests/fixtures/poor-tenant\.json"
+        $package | Should -Match "src/M365ChecklistReader/Examples/poor-tenant\.json"
         $package | Should -Match 'throw "The example is not in the ZIP'
     }
     It 'is told apart from every other snapshot by its path' {
@@ -4773,7 +4856,7 @@ Describe 'App window: the example' {
             $one.Fixtures | Should -BeTrue
         }
     }
-    It 'is not offered when its file is not there, such as in a copy of the module alone' -Skip:$NoWpf {
+    It 'is offered in a copy of the module alone, and not when its file is not there' -Skip:$NoWpf {
         $script = {
             param($Manifest, $Folder)
             $ErrorActionPreference = 'Stop'
@@ -4789,7 +4872,10 @@ Describe 'App window: the example' {
         $alone = Join-Path -Path $TestDrive -ChildPath ('alone-' + [guid]::NewGuid().ToString('N'))
         Copy-Item -LiteralPath (Get-TestSourceFolder) -Destination (Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader') -Recurse
         $copy = Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader\M365ChecklistReader.psd1'
-        @(Invoke-TestStaScript -Script $script -ArgumentList @($copy, (Join-Path -Path $alone -ChildPath 'memory')))[0] | Should -Be 'Collapsed'
+        $arguments = @($copy, (Join-Path -Path $alone -ChildPath 'memory'))
+        @(Invoke-TestStaScript -Script $script -ArgumentList $arguments)[0] | Should -Be 'Visible'
+        Remove-Item -LiteralPath (Join-Path -Path $alone -ChildPath 'src\M365ChecklistReader\Examples\poor-tenant.json')
+        @(Invoke-TestStaScript -Script $script -ArgumentList $arguments)[0] | Should -Be 'Collapsed'
     }
     It 'keeps both buttons, the example, the folder and Options in view in a window of the usual size, in <_>' -Skip:$NoWpf -ForEach @('en', 'fr', 'ar') {
         $script = {

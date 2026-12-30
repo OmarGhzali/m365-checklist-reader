@@ -366,18 +366,12 @@ function Get-UiSnapshotFilter {
 }
 
 function Get-UiExamplePath {
-    # The made-up tenant that 'See an Example' opens. It is the poor example of
-    # the tests, in the folder the app was extracted to. Returns '' when it is not
-    # there, such as in a copy of the module alone, and it is then not offered.
+    # The made-up tenant that 'See an Example' opens. It is a copy of the poor
+    # example of the tests, inside the module, so that a copy of the module alone
+    # has it too. Returns '' when it is not there, and it is then not offered.
     param()
 
-    $top = $script:ModuleRoot
-    $top = Split-Path -Path $top -Parent
-    $top = Split-Path -Path $top -Parent
-    if ([string]::IsNullOrWhiteSpace($top)) {
-        return ''
-    }
-    $path = Join-Path -Path $top -ChildPath 'tests\fixtures\poor-tenant.json'
+    $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Examples\poor-tenant.json'
     if (Test-Path -LiteralPath $path -PathType Leaf) {
         return $path
     }
@@ -498,8 +492,8 @@ function Get-UiPrerequisite {
     )
 
     $wanted = @(
-        @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = '2.0.0' }
-        @{ Key = 'Exchange'; Name = 'ExchangeOnlineManagement'; MinimumVersion = '3.0.0' }
+        @{ Key = 'Graph'; Name = 'Microsoft.Graph.Authentication'; MinimumVersion = $script:LowestModule.Graph }
+        @{ Key = 'Exchange'; Name = 'ExchangeOnlineManagement'; MinimumVersion = $script:LowestModule.Exchange }
     )
     if (-not $PSBoundParameters.ContainsKey('AvailableModule')) {
         $AvailableModule = @(Get-Module -ListAvailable -Name @($wanted | ForEach-Object { $_.Name }) -ErrorAction SilentlyContinue)
@@ -527,11 +521,7 @@ function Get-UiPrerequisite {
         $ready = ($found -and $newest -ge [version]$entry.MinimumVersion)
         # Two versions that fail together. The one that was not tested is to blame.
         $conflict = ($pair -eq 'Fails' -and [string]$newest -ne $script:TestedModule[$entry.Key])
-        $command = "Install-Module $($entry.Name) -RequiredVersion $($script:TestedModule[$entry.Key]) -Scope CurrentUser"
-        if ($found -and ($conflict -or -not $ready)) {
-            # With -Force the version is installed beside the one that is there.
-            $command = "$command -Force"
-        }
+        $command = Get-ModuleInstallCommand -Name $entry.Key -Beside:($found -and ($conflict -or -not $ready))
 
         $version = $(if ($found) { [string]$newest } else { '' })
         $other = @($wanted | Where-Object { $_.Key -ne $entry.Key })[0]

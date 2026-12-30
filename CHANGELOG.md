@@ -2,7 +2,66 @@
 
 All notable changes to this tool are listed here.
 
-**Known faults in 0.2.0, 0.2.1 and 0.2.2, found on 25 December 2026.** Four next steps are unsafe to follow word for word. In 0.2.0 and 0.2.1, the next steps of checks 1, 7 and 10 leave out a safety step too. Eleven checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. [What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one. Where an entry below says that a missing value never gives a pass, that is not true of every check.
+## 0.2.3 (31 December 2026)
+
+**If you used 0.2.2 or earlier, read this first.** Some of the advice was unsafe to follow word for word, and several checks could show a `Pass` that is wrong or incomplete. We found this ourselves, with made-up data. We do not know whether it has happened in a real tenant. **Read the tenant again with this version.** An old `snapshot.json` opens, but it does not hold everything that this version reads. [What to look at in an old report](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022), and [what to undo](docs/limitations.md#if-you-have-already-followed-one-of-them) if you followed one of its next steps.
+
+**Next steps that were unsafe:**
+
+- **Check 5 (multi-factor sign-in)** now says to test every administrator and the emergency account first, to have the authenticator app on for everyone before security defaults are switched on, to stay with Conditional Access if you already have policies there, and to try a new policy in report-only mode.
+- **Check 13 (SPF)** now says to change the record that is there, and never to add a second one.
+- **Check 15 (DMARC)** now looks at the main domain when a subdomain has no record of its own. Before, it gave a `Fail` and could lead you to publish a weaker record.
+- **Check 24 (restore test)** now says to restore to a separate place, never over the live mailbox.
+- **Check 6 (sign-in methods)** now says to compare the older settings with the new policy before the move is finished, to switch the older methods off one by one, and to test the VPN and Remote Desktop, where a passkey may not work.
+- **Check 16 (forwarding)** now says what the setting Off does to wanted forwarding: the mail goes back to its sender. It gives the order of steps when the forwarding is not wanted, says that a program which uses the account stops too, and tells you what to do when no Global Administrator could sign in without that account.
+- **Check 18 (link protection)** no longer says that the settings are "in order". A policy that comes before the default one may have them off. It now says what to look at before spoof intelligence is switched on.
+- **Checks 1, 2, 3 and 11 (administrators, providers, applications)** now say to find out what depends on a role, an access or a permission before it is taken away. Check 2 names the role of the directory synchronisation as one to leave alone.
+- **Check 7 (older methods)** now says to try a change in a copy of the policy, so that the present one stays on.
+- **Check 8 (sign-in logs)** now says to download the logs the same day, before Microsoft deletes them.
+- **Check 15 (DMARC)** also says to read the reports for some weeks before each step.
+- **Checks 19, 21 and 22 (the backup)** now say to ask the maker of the product before storage is locked or a key loses rights, and not to shorten the time that copies are kept.
+- **Checks 4, 12 and 14** are clearer about what comes first.
+- **The documents** were read with the same question. They now warn before a permission, a synchronisation, a saved file or a folder with reports is lost. The first is in the README, step 3: write down what the application already has before you approve, in either way.
+
+**Results that change:**
+
+- **Check 1 (full admin rights)** is `Manual`, not `Pass`, when someone holds the role through a group. Accounts from outside that were changed to members count as guests. Not corrected: the tool still does not read who owns that group, or who may make themselves a member of it. It is also `NotAvailable`, not `Pass`, for an old snapshot that does not say why eligible assignments were not read.
+- **Checks 5 and 7 (multi-factor sign-in, older methods)** no longer pass on a policy with a control, a condition or a value that the tool does not know, or that accepts terms of use or a custom control in place of a second step. They now accept a policy that leaves out the role of Microsoft's directory synchronisation, and count the people in an excluded group without the groups inside it.
+- **Checks 5 and 7** give a `Warning`, not a `Pass`, when a policy excludes a group that hides its members. The tool may not list those, and an empty answer counted as "nobody". An empty group in a snapshot from an older version gets a `Warning` too: read the tenant again.
+- **Check 5** gives a `Warning`, not a `Pass`, when the policy covers only browsers and modern apps, and nothing that check 7 accepts blocks older mail programs. Those programs were not asked for a second step.
+- **Checks 5 and 7** give a `Warning`, not a `Pass`, when a policy leaves out an account that does not hold Global Administrator all the time, such as the account of a scanner. The evidence names it. If the administrator roles were not read, the evidence says so.
+- **Check 6 (sign-in methods)** no longer passes when passkeys were on for everyone, the authenticator app was not, and security defaults were on or were not read. With security defaults on and the app on for everyone, a weaker method gives `Manual`: there is nothing to switch off. From 1 February 2027, text messages and voice calls give `Manual` too, because Microsoft ends its own codes and leaves the setting on for people who still have to register a passkey.
+- **Check 10 (unused applications)** is `NotAvailable` when the read brought back no list of applications.
+- **Check 12 (users approving applications)** warns when the only consent policy is of a form that the tool does not know, and shows it.
+- **Check 13 (SPF)** gives a `Fail` on a record with a mistake that makes receivers ignore all of it, such as `ipv4:`, or a part of it, such as `include=`. It warns on `?all` before the end, on more than 10 DNS lookups in the record itself, on very large ranges together, and on `exists:` with a fixed name. Not corrected: the tool does not open the records that this one includes.
+- **Check 14 (DKIM)** warns on a key in test mode and on a record with a mistake. Not corrected: a damaged or too short key can still pass.
+- **Check 15 (DMARC)** no longer passes on a record that does not start with `v=DMARC1`, that is in test mode, or that is weaker for subdomains or for names that do not exist.
+- **Check 16 (forwarding)** never passes now. The tool does not read hidden inbox rules, so it is `Manual` when nothing was found, and `NotAvailable` when Exchange Online did not say whether a mailbox forwards. The Global Reader role, the one we suggest, cannot read inbox rules at all, as Microsoft documents. So the tool will not read hidden rules. The report says what was not read, and gives the command with which a person can look.
+- **Check 17 (mailbox records)** no longer passes when no mailbox of the business came back, or only room and equipment mailboxes. Not corrected: the tool does not read which actions are recorded.
+- **Checks 9 and 11 (applications)** say "Not read", not "None", for the application permissions of Microsoft's own applications. They are still not read.
+- **Check 18 (link protection)** says how many of its two settings were read.
+
+We found and fixed these. Others may remain. Nobody outside has reviewed the tool, and it has read one real tenant, with version 0.2.0. The cases that we know and left open are listed under [Known gaps](docs/limitations.md#known-gaps).
+
+**If you shared a `snapshot.json` or a `results.json`, look for a token in it.** The privacy page said that a token standing in a name, such as the name of an application, is taken out before anything is stored. In versions 0.2.0 to 0.2.2 that was not true of `snapshot.json`, nor of one part of `results.json`. It is now. The tool never stored a token of its own: this is about a token that someone typed into a name. [How to look, and what to do](docs/limitations.md#a-token-can-stay-in-a-saved-file).
+
+**Older versions of Microsoft's modules are no longer accepted.** The tool now asks for `Microsoft.Graph.Authentication` 2.37.0 and `ExchangeOnlineManagement` 3.10.1, or later. Microsoft says that Graph PowerShell 2.36.0 and older [cannot sign in through a browser](https://devblogs.microsoft.com/microsoft365dev/upcoming-security-change-to-microsoft-graph-powershell-interactive-sign-in/) from 23 February 2027, and that Exchange Online [needs 3.10.1](https://techcommunity.microsoft.com/blog/exchange/action-required-upgrade-exchangeonlinemanagement-powershell-module-to-version-3-/4561418) from 31 March 2027. The message gives the exact command. The versions to install are still 2.41.2 and 3.11.1.
+
+Also corrected:
+
+- **The warning about a session that may do more than read names every such scope.** The tool looked for words such as `ReadWrite`, so it said nothing about `Directory.AccessAsUser.All`, `User.Invite.All` and others. It now names every scope that is not known to be for reading. It never used them.
+- **Text that a Microsoft module throws no longer reaches a report.** Some of its failures were taken for the tool's own words. The report now says that the read failed, and the text stays in the snapshot.
+- **The tool loads its scripts from its own folder only.** In a folder with square brackets in its name, such as `tool[1]`, it could load the scripts of a folder named `tool1` beside it. The app now says so and does not start from such a folder. On the command line, use a folder without square brackets.
+- **Check 13 does not end in `Error` on an address range with an impossible size.**
+- **Version 0.2.2 gave wrong advice in some messages.** When a module was too old, the command line said to type `Update-Module`. That takes the newest version, and in Windows PowerShell 5.1 the newest Microsoft Graph module breaks the sign-in to Exchange Online. Checks 16 to 18 are then not read. If you followed it, install the tested version beside the newer one: see [Method not found](docs/exchange-sign-in.md#if-the-message-says-method-not-found). Nothing has to be removed. The message now gives the command for the tested version, and says to read again in a new window. Three other messages said to update or install a module without naming a version. They now give the exact command too. A fourth said to keep the modules up to date. It now points to the versions in the README.
+- **Two more pairs of Microsoft's modules are named as failing** in Windows PowerShell 5.1: `Microsoft.Graph.Authentication` 2.36.1 and 2.38.0, each with `ExchangeOnlineManagement` 3.11.1. With 0.2.2 the app says that they were not tried, and goes on. Tested by loading, not by a live sign-in.
+- **The install commands name the PowerShell Gallery,** with `-Repository PSGallery`. Before this, a PC with a repository of its own could take the modules from there. The app and the documents also say what to do when PowerShell does not find the Gallery.
+- **"See an Example" works from a copy of the module alone.** The made-up tenant is now inside the module folder, with the licence. Before this, a copy without the rest of the download did not offer the example.
+- **The SBOM of a release names the lowest versions of Microsoft's modules that the tool accepts.** Before, it said "2 or later" and "3 or later".
+- **The module's own description is complete,** so that it can be published in the PowerShell Gallery. It is not there yet.
+- **Steps to remove the approval of one person,** and of nobody else: [Remove the approval of one person](docs/remove-one-approval.md). For an administrator, to run by hand. The tool does not hold these commands. Not tried on a tenant yet.
+- **New: a [review guide](docs/review-guide.md)** for someone who checks the code, with the weak points that we know. The [threat model](docs/threat-model.md) now lists what the tool can reach and what a hostile value, module, ZIP or PC could do. The README names M365-Assess among the other tools.
+- **A test for new versions of Microsoft's two modules,** by hand and once a week. See [New versions of Microsoft's two modules](docs/module-versions.md). For people who work on the tool.
 
 ## 0.2.2 (24 December 2026)
 

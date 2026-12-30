@@ -5,6 +5,35 @@ function Get-TestRepositoryRoot {
     return (Split-Path -Path $PSScriptRoot -Parent)
 }
 
+function Get-TestInstallCall {
+    # Every call in a script that installs or saves a module, or changes the script
+    # setting of the computer. One file has an exception, by its full path: the tool
+    # that tests two modules saves them into its own temporary folder, in two exact
+    # calls. -Text gives the script as text, so that the rule itself can be tested.
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$Text
+    )
+
+    if (-not $PSBoundParameters.ContainsKey('Text')) { $Text = [System.IO.File]::ReadAllText($Path) }
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tokens, [ref]$errors)
+    $allowed = @()
+    $exception = [System.IO.Path]::GetFullPath((Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'tools\Test-ModulePair.ps1'))
+    if ([System.IO.Path]::GetFullPath($Path) -eq $exception) {
+        $allowed = @(
+            'Save-Module -Name ''Microsoft.Graph.Authentication'' -RequiredVersion $graph -Repository PSGallery -Path $folder'
+            'Save-Module -Name ''ExchangeOnlineManagement'' -RequiredVersion $exchange -Repository PSGallery -Path $folder'
+        )
+    }
+    $commands = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))
+    return @($commands | Where-Object {
+            $_.GetCommandName() -match '^(.*\\)?((Install|Update|Save|Uninstall)-(Module|Script|Package|PSResource)|Set-ExecutionPolicy|Set-PSRepository|inmo|upmo|svmo)$' -and
+            $allowed -cnotcontains $_.Extent.Text
+        } | ForEach-Object { $_.Extent.Text })
+}
+
 function Get-TestSourceFolder {
     return (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'src\M365ChecklistReader')
 }

@@ -82,6 +82,22 @@ function Get-DnsSectionSet {
             Write-Verbose "Looking up DNS records for $name."
             $spf = Get-DnsTxtAnswer -Name $name -DnsServer $DnsServer
             $dmarc = Get-DnsTxtAnswer -Name "_dmarc.$name" -DnsServer $DnsServer
+            # A domain with no DMARC record of its own is covered by the one of the main
+            # domain, so the names above it are looked up too. A receiver looks at no
+            # more than seven of them.
+            # https://www.rfc-editor.org/rfc/rfc9989.txt, section 4.10
+            $above = @(
+                if ([string]::IsNullOrWhiteSpace([string]$dmarc.error) -and @(Get-ValidDmarcRecord -Record $dmarc.records).Count -eq 0) {
+                    $labels = @($name.Split('.'))
+                    $first = $labels.Count - 7
+                    if ($first -lt 1) { $first = 1 }
+                    for ($index = $first; $index -lt $labels.Count; $index++) {
+                        $parentName = $labels[$index..($labels.Count - 1)] -join '.'
+                        $answer = Get-DnsTxtAnswer -Name "_dmarc.$parentName" -DnsServer $DnsServer
+                        [pscustomobject][ordered]@{ name = $parentName; records = $answer.records; error = $answer.error }
+                    }
+                }
+            )
             $dkim = @(
                 foreach ($selector in @('selector1', 'selector2')) {
                     $answer = Get-DnsTxtAnswer -Name "$selector._domainkey.$name" -DnsServer $DnsServer
@@ -91,7 +107,7 @@ function Get-DnsSectionSet {
             [pscustomobject][ordered]@{
                 domain = $name
                 spf    = [pscustomobject][ordered]@{ records = $spf.records; error = $spf.error }
-                dmarc  = [pscustomobject][ordered]@{ records = $dmarc.records; error = $dmarc.error }
+                dmarc  = [pscustomobject][ordered]@{ records = $dmarc.records; error = $dmarc.error; parents = $above }
                 dkim   = $dkim
             }
         }

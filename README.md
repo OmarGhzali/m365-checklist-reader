@@ -4,9 +4,9 @@ Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Micro
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
-Status: version 0.2.2, 24 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 and 0.2.2 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
+Status: version 0.2.3, 31 December 2026. Version 0.2.0 was run against one live tenant. Versions 0.2.1 to 0.2.3 have not been. Nobody from outside Nexa Core Security has reviewed the tool yet. See [Limits in brief](#limits-in-brief).
 
-**Before you act on a report from 0.2.0 to 0.2.2:** do not follow the next steps of checks 5 (multi-factor sign-in), 13 (SPF), 15 (DMARC) and 24 (restore test) word for word. They can lock people out, cause mail to be rejected, weaken a domain's protection against fake mail, or lead to a restore over a live mailbox. In 0.2.0 and 0.2.1, the next steps of checks 1, 7 and 10 leave out a safety step too. Eleven checks can show a `Pass` that is wrong or incomplete, and a saved file can keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
+**Before you act on a report from 0.2.0 to 0.2.2:** do not follow its next steps word for word, and do not rely on every `Pass`. A saved file can also keep a token that stands in a name. **[What to do](docs/limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022).** **Already changed something because of a report?** [Start here](docs/limitations.md#if-you-have-already-followed-one-of-them), with sign-in first. If you used 0.2.0, also read the [changelog](CHANGELOG.md): check 6 gave unsafe advice.
 
 There are two ways to use it. Both do the same work and write the same files.
 
@@ -15,9 +15,9 @@ There are two ways to use it. Both do the same work and write the same files.
 
 ## Use the app
 
-The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains. You can skip the DNS lookups in the options.
+The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains, and for a domain without a DMARC record the names above it. You can skip the DNS lookups in the options.
 
-The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown. The pictures of the results screen and of the report show the old next step of check 5. Do not follow it: see [What to do](docs/limitations.md#do-not-follow-four-next-steps-word-for-word).
+The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
 
 ![The start screen of the app, with a button to read a tenant and a button to open a saved snapshot](docs/images/app-start.png)
 
@@ -66,10 +66,10 @@ The app signs in through an application of Microsoft's own, "Microsoft Graph Com
 
 **Who can approve.** Microsoft's documentation names the Privileged Role Administrator role for any permission, and the Cloud Application Administrator and Application Administrator roles for permissions of this kind. A Global Administrator can approve as well.
 
-**Two ways to do it.**
+**Before you approve, in either way,** look at what the application already has, and write it down. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and a script or a backup of yours may rely on them. [The page for the administrator](docs/for-the-administrator.md#before-you-approve) says where to look. **Two ways to do it:**
 
 1. **At sign-in.** The administrator starts the app once, chooses **Read** and signs in. Microsoft's window lists the four permissions and has a box, "Consent on behalf of your organization". The administrator ticks the box and accepts. Without the tick, the approval counts for that administrator alone. Microsoft documents that the box is shown to a Privileged Role Administrator or a higher role, and not to the two application administrator roles. The read can then finish or be cancelled. Either way the approval stays.
-2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it. **Before you approve,** look at what the application already has. Microsoft says that a new approval for the whole organisation may remove earlier ones for the same application, and other scripts may rely on them. The page for the administrator says where to look.
+2. **By request.** If the tenant has the admin consent workflow switched on, the person who will make the reads signs in from the app. Microsoft's window then offers to ask for approval. An administrator reviews the request in the Microsoft Entra admin center and approves it.
 
 **After that.** Later reads work with an account that holds only Global Reader, apart from the inbox rules that check 16 uses (see [Permissions](#permissions)). Microsoft documents that people are not asked again once an administrator has approved for the organisation, unless an application asks for something new. The application can read only what the signed-in account may read, so the role still matters.
 
@@ -82,7 +82,7 @@ The start screen is one column. Its first group has two rows, "Read a tenant" an
 **Read** signs in and reads the settings. It takes a few minutes.
 
 1. Look at the line at the foot of the column. It says "Ready to read", or "Set-up needed".
-2. If set-up is needed, a group named "Set-up for reading a tenant" appears under the two buttons, with the command to install each missing module and a **Copy** button beside it. **The commands name exact versions:** `Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Scope CurrentUser` and `Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Scope CurrentUser`. Do not leave the versions out. The newest on 23 December 2026 were 2.42.0 and 3.11.1, and in Windows PowerShell 5.1 that pair breaks the sign-in to Exchange Online ([Microsoft's issue](https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576)). The versions named here were tested by loading, not by a live sign-in. If you have another version already, keep it and add `-Force` to the end of the command. The version named here is then installed beside it, and the app uses it. See [Method not found](docs/exchange-sign-in.md#if-the-message-says-method-not-found). The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste each command and press Enter. PowerShell may ask to install the NuGet provider, and may say that the repository PSGallery is untrusted. Answer Yes to both: PSGallery is the PowerShell Gallery, where Microsoft publishes these modules. Then choose **Check Again**. If only the Exchange Online module is missing, you can choose **Skip the Mail Checks** in place of installing it.
+2. If set-up is needed, a group named "Set-up for reading a tenant" appears under the two buttons, with the command to install each missing module and a **Copy** button beside it. **The commands name exact versions:** `Install-Module Microsoft.Graph.Authentication -RequiredVersion 2.41.2 -Repository PSGallery -Scope CurrentUser` and `Install-Module ExchangeOnlineManagement -RequiredVersion 3.11.1 -Repository PSGallery -Scope CurrentUser`. Do not leave the versions out. The newest on 23 December 2026 were 2.42.0 and 3.11.1, and in Windows PowerShell 5.1 that pair breaks the sign-in to Exchange Online ([Microsoft's issue](https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/3576)). The versions named here were tested by loading, not by a live sign-in. If you have another version already, keep it and add `-Force` to the end of the command. The version named here is then installed beside it, and the app uses it. See [Method not found](docs/exchange-sign-in.md#if-the-message-says-method-not-found). The app does not install anything itself. Open the PowerShell named on the screen from the Start menu, paste each command and press Enter. PowerShell may ask to install the NuGet provider, and may say that the repository PSGallery is untrusted. Answer Yes to both: PSGallery is the PowerShell Gallery, where Microsoft publishes these modules. If PowerShell cannot find the repository PSGallery, type `Register-PSRepository -Default` first. On a work computer, ask your IT administrator before you do. Then choose **Check Again**. If only the Exchange Online module is missing, you can choose **Skip the Mail Checks** in place of installing it.
 3. Check "Save the report in". See [Where the report is saved](#where-the-report-is-saved).
 4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, ask the app to remember the tenant, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The words at the end of the "Options" row say which settings differ from the standard ones.
 5. Choose **Read**. If a box holds something that cannot be used, the app says so under that box and reads nothing.
@@ -150,7 +150,7 @@ On the command line, `-Language` chooses the language of the reports. See [the c
 - **"The file tools\Start-M365ChecklistReaderApp.ps1 was not found."** The launcher was moved out of its folder. Keep all the extracted files together.
 - **A message says that scripts are blocked by policy.** The launcher starts PowerShell with `-ExecutionPolicy Bypass`, for that one run only. This lets the app's own scripts run on a PC where scripts are off by default, which is the usual state of Windows. It changes no setting of the computer or of your account. It cannot override a policy that your organisation set through Group Policy, or a rule of App Control or AppLocker. If you see this message, one of those is in force. Ask your IT administrator, and do not try to work round it.
 - **The app says that a module is missing after you installed it.** Install the module from the PowerShell that the app names. Modules installed in PowerShell 7 are not seen by Windows PowerShell, and the other way round.
-- **Nothing happens, and the folder has an unusual name.** Windows changes some folder names before the launcher starts, so the launcher cannot put this right. A name with a word between two percent signs, such as `%TEMP%`, is one. Move the extracted folder to a place with a plain name, such as `C:\Tools\m365-checklist-reader`. Names with spaces, brackets, `&`, `^`, `!`, `'`, `,`, `;`, `=` or a single `%` were tested and work.
+- **Nothing happens, and the folder has an unusual name.** With square brackets in the name, a message says what to do. Windows also changes some folder names before the launcher starts, so the launcher cannot put this right. A name with a word between two percent signs, such as `%TEMP%`, is one. Move the extracted folder to a place with a plain name, such as `C:\Tools\m365-checklist-reader`. Names with spaces, brackets, `&`, `^`, `!`, `'`, `,`, `;`, `=` or a single `%` were tested and work.
 - **A message names "ConstrainedLanguage", or says that a type or a method is not allowed.** Some organisations lock PowerShell down with App Control or AppLocker. PowerShell then runs in a mode called Constrained Language, in which only a short list of types may be used. The app draws its window with types that are not on that list, so it cannot run there. To see the mode, open PowerShell and type `$ExecutionContext.SessionState.LanguageMode`. If the answer is `ConstrainedLanguage`, ask your IT administrator. Do not try to work round it. We have not tried the app on such a PC.
 - **`Install-Module` fails with a message about a connection or a secure channel.** The PowerShell Gallery needs TLS 1.2 or later. An older Windows PowerShell may not use it by default. Microsoft gives this command, which lasts for the open window only: `[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12`. Type it, then run the install command again.
 - **A console window says "Microsoft 365 Checklist Reader could not start".** PowerShell could not run the app, and the app could not show a message box. The reason is in the other console window, which is minimised on the taskbar.
@@ -175,7 +175,7 @@ On Windows, PowerShell does not run scripts by default. If `Import-Module` fails
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
-This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the folder.
+This lasts until you close the window. It does not change the setting for the computer. If the files were downloaded as a ZIP, also run `Get-ChildItem -Recurse | Unblock-File` in the extracted folder of the tool, and nowhere else.
 
 ## Use the command line
 
@@ -184,7 +184,7 @@ Import-Module .\src\M365ChecklistReader\M365ChecklistReader.psd1
 Invoke-M365ChecklistReader -OutputPath .\output\example -Html
 ```
 
-Every parameter, the other commands, the output files and the tests are in [Use the command line](docs/command-line.md).
+`.\output` is inside the folder of the tool. For a real tenant, name a folder outside it: if you delete the old version later, everything inside it goes too. Every parameter, the other commands, the output files and the tests are in [Use the command line](docs/command-line.md).
 
 ## What it does
 
@@ -220,26 +220,26 @@ These are the values in `results.json`. The reports and the app window show them
 
 ## The 24 checks
 
-"Automated" means the tool can give `Pass` or `Fail`. "Partly automated" means the tool reads facts and may warn, but a person decides. "Manual" means the tool reads nothing.
+**The titles are goals, not steps.** Do not act on a title alone. The report says what to test, ask or save first. "Automated" means the tool can give `Pass` or `Fail`. "Partly automated" means the tool reads facts and may warn, but a person decides. "Manual" means the tool reads nothing.
 
 | Check | Title | How it is checked | Data source | Related CIS reference |
 | --- | --- | --- | --- | --- |
-| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users, of whom at least 2 can sign in. | Graph: role assignments | CIS 1.1.3 |
+| A1 | Everyone with full admin rights is listed, and cut to the people who should hold them. | Partly automated. Counts Global Administrators. Passes for 2 to 4 users, of whom at least 2 can sign in, and never when a group holds the role. | Graph: role assignments | CIS 1.1.3 |
 | A2 | Every other admin role is listed and cut to need. | Partly automated. Lists roles. Never passes. | Graph: role assignments | |
 | A3 | Standing access held by an IT provider or reseller is listed, and removed where unjustified. | Partly automated. Looks for signs of provider access. Never passes. | Graph: cross-tenant partners, role assignments | |
 | A4 | An emergency account is created and handed to the business. | Partly automated. Inferred only. Never passes. | Graph: role assignments, Conditional Access | CIS 1.1.2 |
 | A5 | Multi-factor sign-in is required for everyone. | Automated | Graph: security defaults, Conditional Access | CIS 5.2.2 |
-| A6 | Text-message codes are off, and an authenticator app or passkey is on. | Automated | Graph: authentication methods policy | CIS 5.2.3 |
+| A6 | Text-message codes are off, and an authenticator app or passkey is on. | Automated. If security defaults are on, leave every method on: the tool then does not ask you to switch one off. | Graph: authentication methods policy | CIS 5.2.3 |
 | A7 | Older sign-in methods that skip multi-factor are blocked. | Automated | Graph: security defaults, Conditional Access, sign-in logs | CIS 5.2.2.3 |
 | A8 | Sign-in logs are read for the period the licence covers. | Partly automated. Gives a summary. Never passes. | Graph: sign-in logs | |
 | B9 | Every registered application is listed with its permissions. | Partly automated. Lists applications. Never passes. | Graph: applications, service principals, grants | CIS 5.1.5 (related section) |
 | B10 | Unused applications are removed. | Partly automated. Warns about applications with no recent sign-in. | Graph: application sign-in activity (beta) | CIS 5.1.5 (related section) |
 | B11 | Permissions are cut to what each app uses. | Partly automated. Warns about broad permissions, for all users or for single users. Never passes. | Graph: application permissions, grants | CIS 5.1.5 (related section) |
 | B12 | User consent to new apps is restricted. | Automated | Graph: authorization policy | CIS 5.1.5 (related section) |
-| C13 | The domain lists which servers may send its mail (SPF). | Automated. A record that hands the decision to another domain is `Manual`. | DNS | |
-| C14 | Outgoing mail is signed (DKIM). | Automated. Passes only when both keys are in DNS and Exchange Online says that signing is on. | DNS, Exchange Online | |
-| C15 | Fake email in the business's name is rejected, switched on in two steps (DMARC). | Automated. Passes only for `p=reject`. | DNS | |
-| C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Passes only when no forwarding is found. | Exchange Online | CIS 6.2.1 |
+| C13 | The domain lists which servers may send its mail (SPF). | Automated. A mistake in the record is a `Fail`. A record that hands the decision to another domain is `Manual`. | DNS | |
+| C14 | Outgoing mail is signed (DKIM). | Automated. Passes only when both keys are in DNS and usable, and Exchange Online says that signing is on. | DNS, Exchange Online | |
+| C15 | Fake email in the business's name is rejected, switched on in stages (DMARC). | Automated. Passes only for `p=reject`, for subdomains too. A subdomain without a record is judged by the main domain's. | DNS | |
+| C16 | Every forwarding rule on every mailbox is listed, and suspicious ones are removed. | Partly automated. Lists forwarding. Never passes, because hidden rules are not read. | Exchange Online | CIS 6.2.1 |
 | C17 | A record is kept of who opens each mailbox. | Automated | Exchange Online | CIS 6.1 |
 | C18 | Anti-phishing and link protection are reviewed. | Partly automated. Lists settings. Never passes. | Exchange Online | CIS 2.1 |
 | D19 | Every mailbox is copied every 15 minutes to locked storage outside Microsoft. | Manual | None | |
@@ -251,7 +251,7 @@ These are the values in `results.json`. The reports and the app window show them
 
 Check 4 can only be inferred. The tool looks for a cloud-only Global Administrator that is excluded from the Conditional Access policies that require multi-factor sign-in. That pattern suggests an emergency account. It does not prove that one exists, that it is stored safely, or that it has been handed to the business.
 
-A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 1, 5, 6, 7, 10, 16 and 17 can. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
+A check should not pass on data that was not read. In 0.2.0 to 0.2.2, checks 1, 5, 6, 7, 10, 16 and 17 could. The rules are in [What a check needs before it can pass](docs/limitations.md#what-a-check-needs-before-it-can-pass).
 
 ## Permissions
 
@@ -266,24 +266,25 @@ The tool signs in as you, with delegated permissions. It asks Microsoft Graph fo
 
 A scope is not enough on its own. The account that signs in must also hold a role that can read the data. The Global Reader role is the one we suggest. Do not use a Global Administrator account to run the tool if you can avoid it. When the account that made the read holds Global Administrator, the report says so once, under "About this read" and on check 1.
 
-For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. We have not tested this. If a read is refused, the check is reported as `NotAvailable` with the reason. If the answer is an empty list, check 16 can say `Pass`: see [Limitations](docs/limitations.md#a-pass-that-can-be-wrong).
+For Exchange Online, the tool uses whatever the signed-in account may do. It calls `Get-` cmdlets only. Global Reader should be enough for most of them, but Microsoft documents that it [is not enough for inbox rules](https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/get-inboxrule), which check 16 uses. We have not tested this. If a read is refused, the check is reported as `NotAvailable` with the reason. An empty answer for the inbox rules proves nothing, and the report says so.
 
 Two things to know about sign-in:
 
-- The first time these scopes are used in a tenant, an administrator must approve them. [Step 3](#step-3-before-the-first-read) says who can, and how. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. Remove it afterwards if you do not want to keep it.
-- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that allow changes, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
+- The first time these scopes are used in a tenant, an administrator must approve them. [Step 3](#step-3-before-the-first-read) says who can, and how. Microsoft Entra then records a permission grant for the application "Microsoft Graph Command Line Tools". Sign-in makes that record, not the tool. The grant will appear in the tool's own list for check 9. To remove it afterwards, follow [How to remove it](docs/for-the-administrator.md#how-to-remove-it). Do not delete the application, and do not remove permissions that were there before.
+- If you are already connected to Microsoft Graph or Exchange Online in the same PowerShell session, the tool uses that session and does not sign in again. If that session holds scopes that may allow more than reading, the tool warns you. It still sends read requests only. The tool never signs out of a session that it did not open.
 
 Some data also depends on the licence of the tenant. See [Licences](docs/limitations.md#licences).
 
 ## Other tools, and when to use them instead
 
-These three tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them.
+These four tools check more than this one does. If you are at ease with PowerShell or with Microsoft's admin portals, start with one of them. We have not run them side by side. What we say here comes from their own pages.
 
 - **[Microsoft Secure Score](https://learn.microsoft.com/en-us/defender-xdr/microsoft-secure-score)** is in the Microsoft Defender portal, so there is nothing to install. It follows your score over time and compares it with similar organisations. Use it if you want Microsoft's own list of what to do next.
 - **[ScubaGear](https://github.com/cisagov/ScubaGear)** comes from CISA, a United States government agency, and checks a tenant against CISA's published baselines. It also covers Teams, SharePoint, Power Platform and Power BI, and can show what changed between two runs. It has an app of its own, which can run the assessment and show the report. Use it if you want those services checked, or a published standard to answer to.
-- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several.
+- **[M365-Assess](https://github.com/Galvnyz/M365-Assess)** is the closest to this tool, and it covers much more: 333 checks on 25 December 2026, with Teams, SharePoint, Intune and Power BI among them. It can look for signs of a break-in if you ask for that, and it makes a summary for a client. It does not change settings, its Microsoft Graph permissions are for reading only, and it sends no usage data. It runs in PowerShell 7.6 or later, with more modules to install and more permissions to approve. Use it if you are at ease with a console and want the fuller picture.
+- **[Maester](https://maester.dev)** is a framework for tests. You can add your own, run them in a pipeline and send the results by email, Teams or Slack. Use it if you look after a tenant over time, or after several. It sends usage data unless you [switch that off](https://maester.dev/docs/faq). For now that includes the ID of the tenant. It does not include test results or what is in the tenant.
 
-This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the three.
+This tool is for a smaller need: one look at a small business, with a report in plain sentences in English, French or Arabic. It has an app for the whole run, four read permissions in Microsoft Graph, and six questions about the backup for a person to answer. It has been run against one live tenant, and nobody from outside Nexa Core Security has reviewed it. You can use it beside any of the four.
 
 ## Limits in brief
 
@@ -308,7 +309,7 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 - [Limitations](docs/limitations.md): every known limit, what a check needs before it can pass, licences, and the relation to CIS.
 - [If the sign-in to Exchange Online does not finish](docs/exchange-sign-in.md).
 - [Architecture](docs/architecture.md): the four stages of a run, the snapshot, the folders and the tests.
-- [Threat model](docs/threat-model.md): what could go wrong with the tool, what it does about it, and what is left to you.
+- [Threat model](docs/threat-model.md): what could go wrong with the tool, what it does about it, and what is left to you. The [review guide](docs/review-guide.md) is for someone who checks the code.
 - [Roadmap](ROADMAP.md): what is planned, with dates, and what is not planned.
 - [Development notes](docs/development-notes.md): how the tool got to this version.
 
@@ -333,6 +334,4 @@ To report a security problem in this tool privately, see [SECURITY.md](SECURITY.
 
 MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Nexa Core Security.
 
-Microsoft 365 Checklist Reader is made and owned by Nexa Core Security. It is not made, endorsed or supported by Microsoft.
-
-Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.
+Microsoft 365 Checklist Reader is made and owned by Nexa Core Security. It is not made, endorsed or supported by Microsoft. Microsoft 365, Microsoft Entra, Exchange Online and Microsoft Graph are names that belong to Microsoft.

@@ -52,13 +52,15 @@ By default, an approval for the whole organisation lets every user use the appli
 2. On the page of the application, open **Users and groups** and assign the people who need it, yourself included if you use it. Assigning a group needs Microsoft Entra ID P1 or P2, and people in a group inside that group do not count.
 3. Open **Properties**, set **Assignment required** to **Yes** and save.
 
+If a script or a person can no longer sign in, set it back to **No**, assign who is missing, and try again.
+
 Microsoft's pages: [Manage users and groups assignment](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal), [Properties of an application](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/application-properties) and [Requiring user assignment](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/what-is-access-management). The last one says that the setting is not shown for some applications. We do not know whether it is shown for this one.
 
 ## How to remove it
 
 1. Open the same page: **Entra ID**, **Enterprise apps**, "Microsoft Graph Command Line Tools", **Permissions**.
-2. Under **Admin consent**, find each of the four permissions, choose **...** and then **Revoke permission**. Leave a permission that your list from before the approval already held.
-3. A permission that one person approved for themselves is under **User consent**. Microsoft says that the portal cannot remove those, and [gives the commands](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions). **Do not run the full script on that page as it stands.** It removes every permission of the application, for everyone, and other scripts may need them. It also signs in with permissions that can make changes.
+2. Under **Admin consent**, find each of the four permissions, choose **...** and then **Revoke permission**. Leave a permission that your list from before the approval already held. If you have no such list, or somebody has started to use the application since, first ask everyone who runs PowerShell scripts for the business which permissions they need. Leave those. The admin center cannot give a revoked permission back.
+3. A permission that one person approved for themselves is under **User consent**. Microsoft [says](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions) that the portal cannot remove those. **Do not run the PowerShell script on that page for this.** It removes every permission of the application, for everyone. [Remove the approval of one person](remove-one-approval.md) has the commands that remove that approval and no other. We have not tried them on a tenant.
 
 Do not delete the application to remove the approval: other scripts may use it. The next read by the tool will need approval again. Removing the approval does not delete reports that were already saved.
 

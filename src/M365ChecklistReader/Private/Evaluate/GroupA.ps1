@@ -13,6 +13,21 @@ $script:PolicyExclusionMaximum = 2
 # that carries any other condition applies in fewer cases than the tool can
 # tell, so it is treated as one with a gap.
 $script:KnownPolicyConditions = @('users', 'applications', 'clientAppTypes', 'locations', 'platforms', 'devices', 'signInRiskLevels', 'userRiskLevels')
+# The fields of who and what a policy covers that the tool reads. Any other field
+# that is set may leave someone or something out.
+$script:KnownPolicyFields = @{
+    users        = @('includeUsers', 'excludeUsers', 'includeGroups', 'excludeGroups', 'includeRoles', 'excludeRoles', 'includeGuestsOrExternalUsers', 'excludeGuestsOrExternalUsers')
+    applications = @('includeApplications', 'excludeApplications', 'applicationFilter')
+}
+# The role of the account that synchronises a directory. Microsoft says to leave it
+# out of a policy for everyone, because nobody signs in with it.
+# https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-all-users-mfa-strength
+# https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference
+$script:DirectorySyncRoleId = 'd29b2b05-8046-44ba-8758-1e26182fcf32'
+# From this day Microsoft ends its own text-message codes, in stages, and keeps the
+# setting on, so that people who have only a phone number can register a passkey.
+# https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sms-voice-retirement-experience
+$script:SmsChangeDate = '2027-02-01T00:00:00Z'
 # The authentication strengths that Microsoft ships. Each one asks for more
 # than one step, or for a method that is strong by itself.
 $script:BuiltInStrengthIds = @(
@@ -48,6 +63,16 @@ function Test-ReaderHoldsGlobalAdmin {
     return ($held.Count -gt 0)
 }
 
+function Test-IsOutsideAccount {
+    # True for a guest, and for an account from outside whose type was changed to
+    # member. Microsoft Entra ID puts #EXT# in the sign-in name of an account that
+    # was invited, and leaves it there.
+    # https://learn.microsoft.com/en-us/entra/external-id/user-properties
+    param($Row)
+
+    return ($Row.userType -eq 'Guest' -or [string]$Row.principalUpn -like '*#EXT#*')
+}
+
 function Get-PrincipalMessage {
     # One line that describes who holds a role assignment: the name, the address
     # where there is one, and in square brackets the facts about the assignment
@@ -67,6 +92,7 @@ function Get-PrincipalMessage {
         default { $flags += Get-Message -Id 'role.tag.notIdentified' }
     }
     if ($Row.userType -eq 'Guest') { $flags += Get-Message -Id 'role.tag.guest' }
+    elseif (Test-IsOutsideAccount $Row) { $flags += Get-Message -Id 'role.tag.outside' }
     if ($Row.accountEnabled -eq $false) { $flags += Get-Message -Id 'role.tag.blocked' }
     if ($Row.onPremisesSyncEnabled -eq $true) { $flags += Get-Message -Id 'role.tag.synced' }
     if (-not [string]::IsNullOrWhiteSpace([string]$Row.viaGroup)) { $flags += Get-Message -Id 'role.tag.viaGroup' -Value (ConvertTo-NameValue -Text ([string]$Row.viaGroup)) }
@@ -212,6 +238,24 @@ function Test-IsStrongStrength {
     return $true
 }
 
+function Get-SetFieldName {
+    # The names of the fields of an object that are set and are not in -Known. An
+    # empty list and an empty text are not set. A name that holds @ is a note of
+    # the service about a field, such as authenticationStrength@odata.context, which
+    # Microsoft Graph sends with every policy. It is not a setting.
+    # https://learn.microsoft.com/en-us/graph/api/conditionalaccessroot-list-policies
+    param([AllowNull()]$InputObject, [string[]]$Known)
+
+    if ($null -eq $InputObject) { return }
+    foreach ($property in @($InputObject.PSObject.Properties)) {
+        $name = [string]$property.Name
+        if ($name.Contains('@') -or $Known -contains $name) { continue }
+        if ($null -eq $property.Value) { continue }
+        if (@(Get-ItemList $property.Value | Where-Object { -not ($_ -is [string]) -or $_.Trim() -ne '' }).Count -eq 0) { continue }
+        $name
+    }
+}
+
 function Get-CaPolicySummary {
     # Reduces a Conditional Access policy to the facts the checks need.
     param($Policy)
@@ -224,8 +268,17 @@ function Get-CaPolicySummary {
     # A strength that allows one weak step, or that cannot be read, still marks
     # the policy as one about multi-factor sign-in. It does not let it pass.
     $weakStrength = ($hasStrength -and ($controls -notcontains 'mfa') -and -not (Test-IsStrongStrength $Policy.grantControls.authenticationStrength))
-    $otherControls = @($controls | Where-Object { $_ -ne 'mfa' })
     $operator = [string]$Policy.grantControls.operator
+    # Everything else that the policy accepts: another built-in control, terms of
+    # use, a custom control, or a kind that Microsoft adds later. Unless the policy
+    # asks for all of them, each is a way round what the check looks for.
+    $wanted = $(if ($controls -contains 'block') { 'block' } else { 'mfa' })
+    $otherControls = @(
+        $controls | Where-Object { $_ -ne $wanted }
+        Get-SetFieldName -InputObject $Policy.grantControls -Known @('operator', 'builtInControls', 'authenticationStrength')
+        if ($hasStrength -and ($controls -contains 'mfa') -and -not (Test-IsStrongStrength $Policy.grantControls.authenticationStrength)) { 'authenticationStrength' }
+    )
+    if ($operator -eq 'AND') { $otherControls = @() }
 
     $scoped = $false
     $locations = $Policy.conditions.locations
@@ -241,18 +294,11 @@ function Get-CaPolicySummary {
     if (@(Get-ItemList $Policy.conditions.userRiskLevels).Count -gt 0) { $scoped = $true }
     if ($null -ne $apps.applicationFilter) { $scoped = $true }
     # Any other condition that is set. An empty list is not a condition.
-    $unknownConditions = @()
-    if ($null -ne $Policy.conditions) {
-        foreach ($property in @($Policy.conditions.PSObject.Properties)) {
-            $conditionName = [string]$property.Name
-            if ($conditionName.StartsWith('@') -or $script:KnownPolicyConditions -contains $conditionName) { continue }
-            $value = $property.Value
-            if ($null -eq $value) { continue }
-            # An empty list and an empty text both leave nothing here.
-            if (@(Get-ItemList $value | Where-Object { -not ($_ -is [string]) -or $_.Trim() -ne '' }).Count -eq 0) { continue }
-            $unknownConditions += $conditionName
-        }
-    }
+    $unknownConditions = @(
+        Get-SetFieldName -InputObject $Policy.conditions -Known $script:KnownPolicyConditions
+        Get-SetFieldName -InputObject $users -Known $script:KnownPolicyFields.users | ForEach-Object { "users.$_" }
+        Get-SetFieldName -InputObject $apps -Known $script:KnownPolicyFields.applications | ForEach-Object { "applications.$_" }
+    )
     if ($unknownConditions.Count -gt 0) { $scoped = $true }
 
     # The list of excluded users can hold the entry for guests in place of an ID.
@@ -275,7 +321,8 @@ function Get-CaPolicySummary {
         AllUsers        = (@(Get-ItemList $users.includeUsers) -contains 'All')
         AllApps         = (@(Get-ItemList $apps.includeApplications) -contains 'All')
         RequiresMfa     = $requiresMfa
-        MfaOrOther      = ($requiresMfa -and $operator -ne 'AND' -and $otherControls.Count -gt 0)
+        MfaOrOther      = ($requiresMfa -and $otherControls.Count -gt 0)
+        OtherControls   = $otherControls
         Blocks          = ($controls -contains 'block')
         ClientAppTypes  = @(Get-ItemList $Policy.conditions.clientAppTypes)
         Scoped          = $scoped
@@ -285,7 +332,8 @@ function Get-CaPolicySummary {
         StrengthName    = [string]$Policy.grantControls.authenticationStrength.displayName
         ExcludedUsers   = $excludedUserIds.Count
         ExcludedGroups  = @(Get-ItemList $users.excludeGroups).Count
-        ExcludedRoles   = @(Get-ItemList $users.excludeRoles).Count
+        ExcludedRoles   = @(Get-ItemList $users.excludeRoles | Where-Object { [string]$_ -ne $script:DirectorySyncRoleId }).Count
+        ExcludesSyncRole = (@(Get-ItemList $users.excludeRoles) -contains $script:DirectorySyncRoleId)
         ExcludedApps    = @(Get-ItemList $apps.excludeApplications).Count
         ExcludesGuests  = (($null -ne $users.excludeGuestsOrExternalUsers) -or $guestEntry)
         Policy          = $Policy
@@ -307,7 +355,9 @@ function Get-PolicyExclusion {
     $unread = 0
     foreach ($groupId in @(Get-ItemList $users.excludeGroups)) {
         $entry = @(Get-ItemList $GroupMember | Where-Object { [string]$_.groupId -eq [string]$groupId }) | Select-Object -First 1
-        if ($null -eq $entry -or $entry.read -ne $true) {
+        # No members, and not known whether the group hides them, is not "nobody".
+        $notShown = ($null -ne $entry -and @(Get-ItemList $entry.memberIds).Count -eq 0 -and $entry.hidesMembers -ne $false)
+        if ($null -eq $entry -or $entry.read -ne $true -or $notShown) {
             $unread++
             continue
         }
@@ -316,18 +366,52 @@ function Get-PolicyExclusion {
             if ($key -ne '') { $ids[$key] = $true }
         }
     }
-    return [pscustomobject]@{ Count = $ids.Count; UnreadGroups = $unread }
+    return [pscustomobject]@{ Count = $ids.Count; UnreadGroups = $unread; Ids = @($ids.Keys | Sort-Object) }
+}
+
+function Get-NotEmergencyLine {
+    # The line that names the accounts a policy leaves out and that are not emergency
+    # accounts. Microsoft says that an emergency account holds Global Administrator all
+    # the time, so an account counts as one only with an active assignment. The
+    # account that synchronises a directory is left out as Microsoft recommends.
+    # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    param($Name, [string[]]$Id, $Snapshot)
+
+    $left = @($Id | Where-Object { $_ })
+    if ($left.Count -eq 0) { return }
+    $section = Get-SnapshotSection -Snapshot $Snapshot -Name 'roleAssignments'
+    if (-not (Test-SectionOk $section)) {
+        return (Get-Message -Id 'a.gap.rolesNotRead' -Value $Name)
+    }
+    $rows = @(Get-ItemList $section.data.assignments)
+    $accepted = @($rows | Where-Object { $_.assignmentType -ne 'Eligible' -and ((Test-IsGlobalAdminRow $_) -or $_.roleTemplateId -eq $script:DirectorySyncRoleId) } | ForEach-Object { ([string]$_.principalId).ToLowerInvariant() })
+    $mailboxes = @()
+    $mailboxSection = Get-SnapshotSection -Snapshot $Snapshot -Name 'exoMailboxes'
+    if (Test-SectionOk $mailboxSection) { $mailboxes = @(Get-ItemList $mailboxSection.data) }
+    $others = @(
+        foreach ($one in @($left | Where-Object { $accepted -notcontains $_ })) {
+            # The address, from a role or a mailbox that was read. The ID otherwise.
+            $address = [string](@($rows | Where-Object { [string]$_.principalId -eq $one }) | Select-Object -First 1).principalUpn
+            if ($address.Trim() -eq '') { $address = [string](@($mailboxes | Where-Object { [string]$_.externalDirectoryObjectId -eq $one }) | Select-Object -First 1).primarySmtpAddress }
+            if ($address.Trim() -eq '') { $address = $one }
+            ConvertTo-LtrValue -Text $address
+        }
+    )
+    if ($others.Count -gt 0) { Get-Message -Id 'a.gap.notEmergency' -Value $Name, (ConvertTo-ListValue -Item $others -Join comma) }
 }
 
 function Get-PolicyGapLine {
     # The lines of evidence that say why an enabled policy for all users has a
     # gap in who or what it covers. Nothing is returned for a policy without one.
-    param($Summary, $GroupMember)
+    param($Summary, $GroupMember, $Snapshot)
 
     $name = ConvertTo-NameValue -Text ([string]$Summary.Name)
     $exclusion = Get-PolicyExclusion -Policy $Summary.Policy -GroupMember $GroupMember
     if ($exclusion.Count -gt $script:PolicyExclusionMaximum) {
         Get-Message -Id 'a.gap.excluded' -Value $name, $exclusion.Count, $script:PolicyExclusionMaximum
+    }
+    else {
+        Get-NotEmergencyLine -Name $name -Id $exclusion.Ids -Snapshot $Snapshot
     }
     if ($exclusion.UnreadGroups -ge 1) {
         Get-Message -Id 'a.gap.unreadGroups' -Value $name, $exclusion.UnreadGroups -Count $exclusion.UnreadGroups
@@ -335,6 +419,10 @@ function Get-PolicyGapLine {
     if (@(Get-ItemList $Summary.UnknownConditions).Count -gt 0) {
         $conditions = ConvertTo-ListValue -Item @(Get-ItemList $Summary.UnknownConditions | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
         Get-Message -Id 'a.gap.unknownCondition' -Value $name, $conditions
+    }
+    if (@(Get-ItemList $Summary.OtherControls).Count -gt 0) {
+        $others = ConvertTo-ListValue -Item @(Get-ItemList $Summary.OtherControls | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
+        Get-Message -Id 'a.gap.otherControl' -Value $name, $others
     }
     if (@(Get-ItemList $Summary.NotReported).Count -gt 0) {
         $missing = ConvertTo-ListValue -Item @(Get-ItemList $Summary.NotReported | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
@@ -357,6 +445,43 @@ function Test-CoversModernClient {
     return (($types -contains 'browser') -and ($types -contains 'mobileAppsAndDesktopClients'))
 }
 
+function Test-HasPolicyGap {
+    # True when an enabled policy leaves out something or someone it should cover.
+    param($Summary, $GroupMember, $Snapshot)
+
+    return ($Summary.Scoped -or $Summary.ExcludedRoles -gt 0 -or $Summary.ExcludedApps -gt 0 -or $Summary.ExcludesGuests -or @(Get-PolicyGapLine -Summary $Summary -GroupMember $GroupMember -Snapshot $Snapshot).Count -gt 0)
+}
+
+function Get-OlderClientBlock {
+    # The policies that block older sign-in methods for all users and all apps, and
+    # what they cover. Checks 5 and 7 both rest on it.
+    param($Summary, $GroupMember, $Snapshot)
+
+    $blocking = @($Summary | Where-Object {
+            $_.Blocks -and $_.AllUsers -and $_.AllApps -and (($_.ClientAppTypes -contains 'exchangeActiveSync') -or ($_.ClientAppTypes -contains 'other'))
+        })
+    $enabled = @($blocking | Where-Object { $_.State -eq 'enabled' })
+    $covered = @($enabled | ForEach-Object { $_.ClientAppTypes } | Where-Object { $_ -eq 'exchangeActiveSync' -or $_ -eq 'other' } | Select-Object -Unique)
+    $loose = @($enabled | Where-Object { Test-HasPolicyGap -Summary $_ -GroupMember $GroupMember -Snapshot $Snapshot })
+    return [pscustomobject]@{
+        Blocking = $blocking
+        Enabled  = $enabled
+        Covered  = $covered
+        Loose    = $loose
+        Whole    = ($covered.Count -ge 2 -and $loose.Count -eq 0)
+    }
+}
+
+function Test-CoversOlderClient {
+    # True when a policy applies to older mail programs too, and not only to
+    # browsers and modern apps.
+    param($Summary)
+
+    $types = @($Summary.ClientAppTypes)
+    if ($types.Count -eq 0 -or $types -contains 'all') { return $true }
+    return (($types -contains 'exchangeActiveSync') -and ($types -contains 'other'))
+}
+
 function Get-ExclusionMessage {
     # What a policy leaves out, to read on inside the line about the policy:
     # 'excludes 1 user, 2 groups'. Each kind is an entry with its plural forms.
@@ -366,6 +491,7 @@ function Get-ExclusionMessage {
     if ($Summary.ExcludedUsers -gt 0) { $parts += Get-Message -Id 'a.excluded.users' -Value ([int]$Summary.ExcludedUsers) -Count ([int]$Summary.ExcludedUsers) }
     if ($Summary.ExcludedGroups -gt 0) { $parts += Get-Message -Id 'a.excluded.groups' -Value ([int]$Summary.ExcludedGroups) -Count ([int]$Summary.ExcludedGroups) }
     if ($Summary.ExcludedRoles -gt 0) { $parts += Get-Message -Id 'a.excluded.roles' -Value ([int]$Summary.ExcludedRoles) -Count ([int]$Summary.ExcludedRoles) }
+    if ($Summary.ExcludesSyncRole) { $parts += Get-Message -Id 'a.excluded.syncRole' }
     if ($Summary.ExcludedApps -gt 0) { $parts += Get-Message -Id 'a.excluded.apps' -Value ([int]$Summary.ExcludedApps) -Count ([int]$Summary.ExcludedApps) }
     if ($Summary.ExcludesGuests) { $parts += Get-Message -Id 'a.excluded.guests' }
     if ($parts.Count -eq 0) {
@@ -442,7 +568,7 @@ function Test-CheckA1 {
     $rows = @(Get-ItemList $section.data.assignments | Where-Object { Test-IsGlobalAdminRow $_ })
     $userRows = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.principalType -eq 'user' }))
     $otherRows = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.principalType -ne 'user' }))
-    $guests = @($userRows | Where-Object { $_.userType -eq 'Guest' })
+    $guests = @($userRows | Where-Object { Test-IsOutsideAccount $_ })
     $count = $userRows.Count
     # An account that is blocked from signing in cannot be used to get back in,
     # so it does not count towards the lower limit. It still holds the role, and
@@ -497,11 +623,21 @@ function Test-CheckA1 {
         $status = 'NotAvailable'
         $detail = Get-Message -Id 'a1.notComplete.accounts' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
     }
-    elseif ($section.data.eligibleRead -ne $true -and @('Licence', 'NotRecorded') -notcontains [string](Get-EligibleProblem $section.data).Code) {
+    elseif ($section.data.eligibleRead -ne $true -and [string](Get-EligibleProblem $section.data).Code -ne 'Licence') {
         # Without the licence there are no eligible assignments. After any other
-        # failure there may be some, and they count towards the upper limit.
+        # failure, or when no reason was kept, there may be some, and they count
+        # towards the upper limit.
         $status = 'NotAvailable'
         $detail = Get-Message -Id 'a1.notComplete.eligible' -Value $script:GlobalAdminMinimum, $script:GlobalAdminMaximum
+    }
+    elseif (@($rows | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.viaGroup) }).Count -gt 0) {
+        # An owner of the group can add people to it, with any licence that allows
+        # such a group. With Microsoft Entra ID P2, people may also make themselves
+        # a member. The tool reads neither, so a group never gives a pass.
+        # https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept
+        $status = 'Manual'
+        $detail = Get-Message -Id 'a1.manual.group' -Value $range
+        $confirm = Get-Message -Id 'a1.manual.group.confirm'
     }
     else {
         $status = 'Pass'
@@ -532,7 +668,7 @@ function Test-CheckA2 {
     $evidence += Get-Message -Id 'a2.count' -Value $roleGroups.Count, $rows.Count
     foreach ($group in $roleGroups) {
         $holders = @(Get-DistinctPrincipalRow $group.Group | ForEach-Object { Get-PrincipalMessage -Row $_ })
-        $evidence += Get-Message -Id 'a2.role' -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
+        $evidence += Get-Message -Id $(if ($group.Group[0].roleTemplateId -eq $script:DirectorySyncRoleId) { 'a2.syncRole' } else { 'a2.role' }) -Value (Get-RoleNameMessage -Row $group.Group[0]), (ConvertTo-ListValue -Item $holders -Join semicolon)
     }
     if ($serviceRows.Count -gt 0) {
         $evidence += Get-Message -Id 'a2.services' -Value $serviceRows.Count
@@ -545,7 +681,7 @@ function Test-CheckA2 {
         $evidence += Get-EligibleEvidenceLine $section.data
     }
 
-    $flagged = @($rows | Where-Object { $_.userType -eq 'Guest' -or $_.principalType -eq 'unknown' })
+    $flagged = @($rows | Where-Object { (Test-IsOutsideAccount $_) -or $_.principalType -eq 'unknown' })
     if ($flagged.Count -gt 0) {
         $status = 'Warning'
         $detail = Get-Message -Id 'a2.warning.detail'
@@ -611,7 +747,7 @@ function Test-CheckA4 {
 
     $closing = Get-Message -Id 'a4.closing'
     $rows = @(Get-ItemList $roleSection.data.assignments | Where-Object { (Test-IsGlobalAdminRow $_) -and $_.principalType -eq 'user' -and $_.assignmentType -ne 'Eligible' })
-    $cloudOnly = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.onPremisesSyncEnabled -ne $true -and $_.userType -ne 'Guest' -and $_.accountEnabled -ne $false }))
+    $cloudOnly = @(Get-DistinctPrincipalRow ($rows | Where-Object { $_.onPremisesSyncEnabled -ne $true -and -not (Test-IsOutsideAccount $_) -and $_.accountEnabled -ne $false }))
 
     $evidence = @()
     $evidence += Get-Message -Id 'a4.cloudOnly' -Value $cloudOnly.Count
@@ -692,7 +828,11 @@ function Test-CheckA5 {
     $full = @($mfa | Where-Object { $_.AllUsers -and $_.AllApps -and (Test-CoversModernClient $_) })
     $enabledFull = @($full | Where-Object { $_.State -eq 'enabled' })
     $members = $caSection.data.excludedGroupMembers
-    $strict = @($enabledFull | Where-Object { -not $_.Scoped -and -not $_.MfaOrOther -and $_.ExcludedRoles -eq 0 -and $_.ExcludedApps -eq 0 -and -not $_.ExcludesGuests -and @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -eq 0 })
+    $noGap = @($enabledFull | Where-Object { -not $_.MfaOrOther -and -not (Test-HasPolicyGap -Summary $_ -GroupMember $members -Snapshot $Snapshot) })
+    # A policy for browsers and modern apps leaves older mail programs with one step,
+    # unless they are blocked in a way that would let check 7 pass.
+    $olderBlocked = (Get-OlderClientBlock -Summary $summaries -GroupMember $members -Snapshot $Snapshot).Whole
+    $strict = @($noGap | Where-Object { $olderBlocked -or (Test-CoversOlderClient $_) })
     $reportOnly = @($full | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
     $partial = @($mfa | Where-Object { $_.State -eq 'enabled' -and -not ($_.AllUsers -and $_.AllApps) })
 
@@ -701,7 +841,11 @@ function Test-CheckA5 {
     foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a5.reportOnly' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
     if ($partial.Count -gt 0) { $evidence += Get-Message -Id 'a5.partial' -Value $partial.Count }
     foreach ($summary in $enabledFull) {
-        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
+        foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members -Snapshot $Snapshot)) { $evidence += $line }
+    }
+
+    if ($strict.Count -eq 0 -and -not $olderBlocked) {
+        foreach ($summary in @($enabledFull | Where-Object { -not (Test-CoversOlderClient $_) })) { $evidence += Get-Message -Id 'a5.gap.olderClients' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
     }
 
     if ($strict.Count -gt 0) {
@@ -764,10 +908,12 @@ function Test-CheckA6 {
     }
     # A stronger method helps only the people it is on for.
     $reach = @()
+    $appReach = 'Part'
     foreach ($method in @($methods | Where-Object { @('MicrosoftAuthenticator', 'Fido2') -contains [string]$_.id -and [string]$_.state -eq 'enabled' })) {
         $name = [string]$method.id
         $one = Get-MethodReach -Method $method
         $reach += $one
+        if ($name -eq 'MicrosoftAuthenticator') { $appReach = $one }
         if ($one -eq 'NotRead') { $evidence += Get-Message -Id "a6.who.$name.notRead" }
         elseif ($one -eq 'Part' -and $method.allUsers) { $evidence += Get-Message -Id "a6.who.$name.except" -Value ([int]$method.excludedGroups) }
         elseif ($one -eq 'Part') { $evidence += Get-Message -Id "a6.who.$name.groups" -Value ([int]$method.includedGroups), ([int]$method.excludedGroups) }
@@ -823,13 +969,28 @@ function Test-CheckA6 {
             $detail = Get-Message -Id 'a6.warning.defaultsNotRead'
             $nextStep = Get-Message -Id 'a6.next.defaultsNotRead'
         }
+        elseif ($defaults.State -eq 'On' -and $appReach -eq 'Everyone') {
+            # All that Microsoft asks for is done, and there is nothing to switch off.
+            $status = 'Manual'
+            $detail = Get-Message -Id 'a6.manual.defaultsOn'
+            $nextStep = Get-Message -Id 'a6.next.defaultsOn'
+        }
         elseif ($defaults.State -eq 'On') {
             $status = 'Warning'
             $detail = Get-Message -Id 'a6.warning.defaultsOn'
             $nextStep = Get-Message -Id 'a6.next.defaultsOn'
         }
         else {
-            if ($smsOn) {
+            $readOn = ConvertTo-UtcDate $Snapshot.collectedAt
+            if (-not $migrationOpen -and $forEveryone -and $null -ne $readOn -and $readOn -ge (ConvertTo-UtcDate $script:SmsChangeDate)) {
+                # The day of the read decides, not the version of the tool. Microsoft
+                # leaves both settings on after the change, so that people can register
+                # a passkey. The tool cannot tell whether anyone still needs that.
+                $status = 'Manual'
+                $detail = Get-Message -Id 'a6.manual.afterChange'
+                $nextStep = Get-Message -Id 'check.A6.next.Fail'
+            }
+            elseif ($smsOn) {
                 $status = 'Fail'
                 $detail = Get-Message -Id 'a6.fail.sms'
             }
@@ -853,6 +1014,27 @@ function Test-CheckA6 {
         $status = 'Warning'
         $detail = Get-Message -Id 'a6.warning.groups'
         $nextStep = Get-Message -Id 'a6.next.groups'
+    }
+    elseif ($appReach -ne 'Everyone' -and (Get-SecurityDefaultsState -Snapshot $Snapshot).State -ne 'Off') {
+        # Passkeys alone are on for everyone. That is strong, but security defaults
+        # ask people for the app, and Microsoft warns against switching a method off
+        # while they are on. So it is a pass only when they were read and are off.
+        $defaults = Get-SecurityDefaultsState -Snapshot $Snapshot
+        $evidence += $defaults.Message
+        if ($appReach -eq 'NotRead') {
+            $status = 'NotAvailable'
+            $detail = Get-Message -Id 'a6.groupsNotRead'
+        }
+        elseif ($defaults.State -eq 'On') {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.passkeysDefaultsOn'
+            $nextStep = Get-Message -Id 'a6.next.defaultsOn'
+        }
+        else {
+            $status = 'Warning'
+            $detail = Get-Message -Id 'a6.warning.passkeysDefaultsNotRead'
+            $nextStep = Get-Message -Id 'a6.next.defaultsNotRead'
+        }
     }
     else {
         $status = 'Pass'
@@ -908,14 +1090,13 @@ function Test-CheckA7 {
     else {
         $evidence += $defaults.Message
         $summaries = @(Get-ItemList $caSection.data.policies | ForEach-Object { Get-CaPolicySummary $_ })
-        $blocking = @($summaries | Where-Object {
-                $_.Blocks -and $_.AllUsers -and $_.AllApps -and (($_.ClientAppTypes -contains 'exchangeActiveSync') -or ($_.ClientAppTypes -contains 'other'))
-            })
-        $enabled = @($blocking | Where-Object { $_.State -eq 'enabled' })
-        $reportOnly = @($blocking | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
-        $covered = @($enabled | ForEach-Object { $_.ClientAppTypes } | Where-Object { $_ -eq 'exchangeActiveSync' -or $_ -eq 'other' } | Select-Object -Unique)
         $members = $caSection.data.excludedGroupMembers
-        $loose = @($enabled | Where-Object { $_.Scoped -or $_.ExcludedRoles -gt 0 -or $_.ExcludedApps -gt 0 -or $_.ExcludesGuests -or @(Get-PolicyGapLine -Summary $_ -GroupMember $members).Count -gt 0 })
+        $block = Get-OlderClientBlock -Summary $summaries -GroupMember $members -Snapshot $Snapshot
+        $blocking = @($block.Blocking)
+        $enabled = @($block.Enabled)
+        $reportOnly = @($blocking | Where-Object { $_.State -eq 'enabledForReportingButNotEnforced' })
+        $covered = @($block.Covered)
+        $loose = @($block.Loose)
 
         foreach ($summary in $enabled) {
             $types = ConvertTo-ListValue -Item @($summary.ClientAppTypes | ForEach-Object { ConvertTo-LtrValue -Text ([string]$_) }) -Join comma
@@ -923,7 +1104,7 @@ function Test-CheckA7 {
         }
         foreach ($summary in $reportOnly) { $evidence += Get-Message -Id 'a7.reportOnly' -Value (ConvertTo-NameValue -Text ([string]$summary.Name)) }
         foreach ($summary in $enabled) {
-            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members)) { $evidence += $line }
+            foreach ($line in @(Get-PolicyGapLine -Summary $summary -GroupMember $members -Snapshot $Snapshot)) { $evidence += $line }
         }
 
         if ($covered.Count -ge 2) {

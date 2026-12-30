@@ -196,7 +196,7 @@ Describe 'No sentence is made in the code' {
     }
     It 'passes as many values to a text as the text has numbered places' {
         # These IDs are given their values as one variable that holds a list. Reviewed by hand.
-        $listVariable = @('a1.fail.few', 'a1.fail.fewUsable', 'a1.fail.many', 'a1.warning.others', 'a1.warning.blocked', 'a1.pass')
+        $listVariable = @('a1.fail.few', 'a1.fail.fewUsable', 'a1.fail.many', 'a1.warning.others', 'a1.warning.blocked', 'a1.manual.group', 'a1.pass')
         $checked = 0
         foreach ($file in @(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1')) {
             $ast = Get-TestSourceAst -Path $file.FullName
@@ -251,9 +251,8 @@ Describe 'No sentence is made in the code' {
             @(Get-ChildItem -LiteralPath (Join-Path -Path $source -ChildPath 'Ui') -File | Where-Object { $_.Extension -eq '.ps1' })
         $files.Count | Should -BeGreaterThan 15
         # The same for the window code: names that are the same in every language.
-        # The folder of the app, the name of the shell, an example of a path, and
-        # what is left of the install command when its values are taken out.
-        $data += @('M365 Checklist Reader', 'Windows PowerShell', 'C:\Users\you\Documents\M365 Checklist Reader', 'Install-Module   -RequiredVersion   -Scope CurrentUser')
+        # The folder of the app, the name of the shell and an example of a path.
+        $data += @('M365 Checklist Reader', 'Windows PowerShell', 'C:\Users\you\Documents\M365 Checklist Reader')
         $found = New-Object 'System.Collections.Generic.List[string]'
         foreach ($file in $files) {
             $ast = Get-TestSourceAst -Path $file.FullName
@@ -281,6 +280,39 @@ Describe 'No sentence is made in the code' {
             }
         }
         ($found.ToArray() -join "`n") | Should -BeNullOrEmpty
+    }
+    It 'never tells people to install or update a module without the exact command, or where it stands: <Code>' -ForEach @(
+        # What tells people to install or update, and the name of the group that shows the commands.
+        @{ Code = 'en'; Pattern = '(?i)(^|[.:,] )(install|update) (?!command)|to (install|update) (it|one|them|the module)\b|up to date|needs are installed'; Below = 'the command below'; Old = @('Update the ExchangeOnlineManagement module.', 'A module is needed. Install it, or pass -SkipExchange.', 'Check that the modules are installed and up to date.') }
+        @{ Code = 'fr'; Pattern = '(?i)\binstallez|mettez[^.]{0,12} \u00e0 jour|pour (en |l.)?installer|install\u00e9s et \u00e0 jour|besoin sont install\u00e9s'; Below = 'la commande ci-dessous'; Old = @("Mettez \u00e0 jour le module.", "Le module est n\u00e9cessaire. Installez-le.", "V\u00e9rifiez que les modules sont install\u00e9s et \u00e0 jour.") }
+        @{ Code = 'ar'; Pattern = '\u062b\u0628\u0651\u062a\u0648\u0627|\u062b\u0628\u0651\u062a\u0648\u0647|\u062d\u062f\u0651\u062b\u0648|\u0644\u062a\u062b\u0628\u064a\u062a|\u0648\u0645\u062d\u062f\u0651\u062b\u0629|\u0627\u0644\u0623\u062f\u0627\u0629 \u0645\u062b\u0628\u062a\u0629'; Below = '\u0628\u0627\u0644\u0623\u0645\u0631 \u0623\u062f\u0646\u0627\u0647'; Old = @("\u062d\u062f\u0651\u062b\u0648\u0627 \u0627\u0644\u0648\u062d\u062f\u0629.", "\u062b\u0628\u0651\u062a\u0648\u0647\u0627.", "\u0645\u062b\u0628\u062a\u0629 \u0648\u0645\u062d\u062f\u0651\u062b\u0629.") }
+    ) {
+        # The sentences that take the command itself, and the number of its place.
+        # The tests of the collector and of the results read them with the command in them.
+        $commandPlace = @{ 'failure.moduleVersion' = 3; 'failure.graphModuleMissing' = 0; 'failure.exchangeModuleMissing' = 0; 'problem.ExchangeTenantUnknown.remedy' = 0 }
+        $module = Get-Module -Name M365ChecklistReader
+        $table = & $module { param($language) Get-StringTable -Language $language } $Code
+        # The pattern finds the words of 0.2.2.
+        foreach ($sentence in $Old) { [regex]::Unescape($sentence) | Should -Match $Pattern }
+        $group = [regex]::Escape([string]$table['ui.setup.title'])
+        $found = New-Object 'System.Collections.Generic.List[string]'
+        $wrong = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($id in @($table.Keys)) {
+            $forms = $(if ($table[$id] -is [hashtable]) { @($table[$id].Values) } else { @($table[$id]) })
+            foreach ($form in $forms) {
+                if ([string]$form -notmatch $Pattern) { continue }
+                $found.Add($id)
+                if ($commandPlace.ContainsKey($id)) {
+                    if ([string]$form -notmatch "\{$($commandPlace[$id])\}$") { $wrong.Add($id) }
+                    continue
+                }
+                # This one stands in the row of its command and names the version.
+                if ($id -eq 'ui.module.conflict' -and [string]$form -match '\{2\}') { continue }
+                if ([string]$form -notmatch "README|$group|$Below") { $wrong.Add($id) }
+            }
+        }
+        foreach ($id in @($commandPlace.Keys) + @('failure.modulePair', 'problem.MissingCommand.remedy', 'ui.ready.intro.mail', 'ui.ready.intro.conflict')) { $found.ToArray() | Should -Contain $id }
+        ($wrong.ToArray() -join ', ') | Should -BeNullOrEmpty
     }
     It 'no longer has the helpers that made English by hand' {
         $code = (@(Get-ChildItem -LiteralPath $source -Recurse -Filter '*.ps1' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n")
