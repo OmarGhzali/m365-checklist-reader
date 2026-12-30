@@ -43,7 +43,7 @@ Work from the top. Skip what you did not change.
    - If you put a policy into report-only mode to try a change, take the change out first, make sure that the emergency account is left out of the policy, and then switch it on again. Try the change in a copy.
    - If a scanner or another service stopped, move it to a newer sign-in method. Do not leave security defaults off without Conditional Access policies in their place.
 2. **SPF (check 13).** Look whether the domain now has two SPF records. If so, put every sending service from both into one record, with 10 DNS lookups or fewer, and remove the other. If you ended a record in `-all` or `~all`, check that it names every service that sends mail for the domain.
-3. **Forwarding (check 16).** If you set automatic forwarding to Off and a wanted forwarding stopped, set it back to what it was, and ask the senders to send again: their mail came back to them. Then give the mailboxes whose forwarding is wanted an outbound spam policy of their own with On, before you set Off again.
+3. **Forwarding (check 16).** If you set automatic forwarding to Off and a wanted forwarding stopped, set it back to what it was, and ask the senders to send again: their mail came back to them. Then give the mailboxes whose forwarding is wanted an outbound spam policy of their own with On, before you set Off again. After that, send one test message through each wanted forwarding.
 4. **Phishing and links (check 18).** If you switched spoof intelligence on because of this check, look for genuine mail in the Junk folders and in quarantine. Do it today and release what is genuine: [Microsoft deletes mail in quarantine](https://learn.microsoft.com/en-us/defender-office-365/quarantine-about) for good after a set time, 30 days at most. If your mail passes another filter first, set up Enhanced Filtering for Connectors, and test it with a few people. If the report said "in order", look at each policy in the list that has one of the two settings off.
 5. **Restore (check 24).** If you restored over a live mailbox, change nothing more in it. Ask the people who run your backup whether the earlier state can be brought back.
 6. **Removed applications and accounts (checks 1 and 10).** Microsoft keeps a deleted application or user for 30 days. After that it cannot be restored. Bring back only what you removed because of this report and still need. For an application, follow [Microsoft's steps](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/restore-application). Conditional Access policies for it do not come back with it, so check them. For a user: **Entra ID**, **Users**, **Deleted users**. If you only took the administrator role away from the emergency account, give it back.
@@ -85,7 +85,7 @@ The reasons are under [What a check needs before it can pass](#what-a-check-need
 Select-String -Path .\snapshot.json, .\results.json -Pattern 'eyJ[\w-]{8,}\.[\w-]{8,}', 'bearer(\s|\\[nrt])+\S{8,}' -Quiet
 ```
 
-If the answer is `True`, open the file and look at the place. If it is a real token, replace it the same day. First find out which program uses it, give that program a new one, and then end the old one. If a stranger may have the file, end it at once, although the program stops. Take it out of the name, and ask for the shared file to be deleted. **In 0.2.3:** corrected for those two shapes, before anything is saved. Tested with a token in the names of applications. `False` means that neither shape was found. It does not mean that the file holds no other secret.
+If the answer is `True`, open the file and look at the place. If it is a real token, replace it the same day. First find out which program uses it, give that program a new one, see it work with the new one, and then end the old one. If a stranger may have the file, end it at once, although the program stops. Take it out of the name, and ask for the shared file to be deleted. **In 0.2.3:** corrected for those two shapes, before anything is saved. Tested with a token in the names of applications. `False` means that neither shape was found. It does not mean that the file holds no other secret.
 
 ## All limits
 
@@ -196,6 +196,13 @@ We found these, and the wrong `Fail` and `Warning` below, on 30 December 2026, b
 - **Check 7:** a `Fail`, when a policy requires multi-factor sign-in for everyone and for every type of client app. Older mail programs cannot do that, so [the policy blocks them](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-conditional-access-conditions). A `Warning`, when one policy blocks them for everyone and a second one has a gap. In that case the first one counts. The same `Warning` can then reach check 5.
 - **Check 14:** a `Fail` for a domain that sends no mail. Microsoft says not to publish DKIM for such a domain. If its SPF record is `v=spf1 -all` and its DMARC policy is reject, leave DKIM as it is.
 - **Check 1:** the `Warning` is right when a blocked account still holds the role, but its heading speaks of a guest, an application or an unidentified holder. The explanation under it is the right one.
+
+### A next step that leaves out a test
+
+We found these on 30 December 2026. We plan to correct the texts in the next version. Until then, do the test yourself:
+
+- **Check 5, when it says `Fail`:** "If there is no emergency account, set one up first." It does not say to test the new account. Sign in with it once, with its second step, before you go on.
+- **Check 16, when the setting is Automatic:** it says to give each mailbox whose forwarding is wanted a policy of its own with On, and then to set the default policy to Off. It does not say to test that this policy covers the mailbox. After Off, send one test message through each wanted forwarding. If it comes back, set the default policy back to what it was, and correct the other policy first.
 
 ## Licences
 
