@@ -443,7 +443,7 @@ ToConfirm: Confirm with the storage provider that the account belongs to the bus
 
 AccessibleName: Check 21. The time that copies are kept is set, and the key that writes them cannot read or delete them. Status: Manual check.
 CisReference: 
-Detail: The tool cannot check this. In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24.
+Detail: The tool cannot check this. In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes, and before you have restored one mailbox, to a separate place, from a copy that stays. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24.
 Evidence: Not read. This check is about a system outside the Microsoft 365 tenant.
 Finding: The tool cannot check this.
 Group: D
@@ -461,7 +461,7 @@ ShapeName: status.manual
 Status: Manual
 StatusLabel: Manual check
 Title: The time that copies are kept is set, and the key that writes them cannot read or delete them.
-ToConfirm: In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24.
+ToConfirm: In the storage settings, confirm the time that copies are kept. Confirm that the key used to write copies has no right to read or delete them. Confirm that the storage administrator account has strong sign-in protection. Do not take rights away from a key that is in use before the maker of the backup product says that it can work without them. Do not shorten the time that copies are kept before you know which copies that deletes, and before you have restored one mailbox, to a separate place, from a copy that stays. After any change, confirm that the next copy finished, and restore one mailbox to a separate place, never over the live mailbox, as in check 24.
 
 AccessibleName: Check 22. SharePoint and OneDrive are covered the same way. Status: Manual check.
 CisReference: 

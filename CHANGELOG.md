@@ -13,7 +13,7 @@ All notable changes to this tool are listed here.
 - **Check 15 (DMARC)** now looks at the main domain when a subdomain has no record of its own. Before, it gave a `Fail` and could lead you to publish a weaker record.
 - **Check 24 (restore test)** now says to restore to a separate place, never over the live mailbox.
 - **Check 6 (sign-in methods)** now says to compare the older settings with the new policy before the move is finished, to switch the older methods off one by one, and to test the VPN and Remote Desktop, where a passkey may not work.
-- **Check 16 (forwarding)** now says what the setting Off does to wanted forwarding: the mail goes back to its sender. It gives the order of steps when the forwarding is not wanted, says that a program which uses the account stops too, and tells an only administrator what to do in place of blocking the account.
+- **Check 16 (forwarding)** now says what the setting Off does to wanted forwarding: the mail goes back to its sender. It gives the order of steps when the forwarding is not wanted, says that a program which uses the account stops too, and tells you what to do when no Global Administrator could sign in without that account.
 - **Check 18 (link protection)** no longer says that the settings are "in order". A policy that comes before the default one may have them off. It now says what to look at before spoof intelligence is switched on.
 - **Checks 1, 2, 3 and 11 (administrators, providers, applications)** now say to find out what depends on a role, an access or a permission before it is taken away. Check 2 names the role of the directory synchronisation as one to leave alone.
 - **Check 7 (older methods)** now says to try a change in a copy of the policy, so that the present one stays on.

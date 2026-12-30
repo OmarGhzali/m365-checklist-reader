@@ -847,10 +847,11 @@ Describe 'Next steps that are followed word for word: checks 1 to 3, 5 to 8, 11,
     }
     It '<Id>: <Case>' -ForEach @(
         @{ Id = 'check.A1.next.Fail'; Case = 'what the account is used for comes before the change'; Part = @('set one up first', 'Before you take the role from anyone, find out what the account is used for', 'that both hold the role', 'Then change one account at a time') }
-        @{ Id = 'check.A1.next.Warning'; Case = 'who it is comes first, and an administrator stays'; Part = @('before you change anything', 'Before you take the role away, test that a Global Administrator in the business can sign in', 'block its sign-in and get help', 'Delete nothing until then') }
+        @{ Id = 'check.A1.next.Warning'; Case = 'who it is comes first, and an administrator stays'; Part = @('before you change anything', 'Before you take the role away, test that another Global Administrator, in the business, can sign in', 'make the same test, then block its sign-in and get help', 'Delete nothing until then') }
         @{ Id = 'check.A5.next.Fail'; Case = 'an emergency account, and programs with a password'; Part = @('If there is no emergency account, set one up first', 'whichever way you choose', 'Then choose one way') }
-        @{ Id = 'check.A7.next.Fail'; Case = 'report-only mode before the policy is on'; Part = @('Look in the sign-in logs', 'Then block the older methods in one of two ways', 'start in report-only mode', 'only then switch it on', 'follow the steps of check 5 first') }
-        @{ Id = 'check.A7.next.Warning'; Case = 'the present policy stays on'; Part = @('in a copy of the policy in report-only mode first, and leave the present policy on') }
+        @{ Id = 'check.A5.next.Warning'; Case = 'the emergency account works before the policy is changed'; Part = @('Keep the emergency account left out', 'test that it can sign in before you change the policy', 'in report-only mode first') }
+        @{ Id = 'check.A7.next.Fail'; Case = 'report-only mode before the policy is on'; Part = @('Look in the sign-in logs', 'Then block the older methods in one of two ways', 'start in report-only mode', 'test that the emergency account can sign in, and only then switch it on', 'follow the steps of check 5 first') }
+        @{ Id = 'check.A7.next.Warning'; Case = 'the present policy stays on'; Part = @('keep the emergency account left out, as Microsoft recommends, and test that it can sign in', 'in a copy of the policy in report-only mode first, and leave the present policy on') }
         @{ Id = 'check.B11.next.Warning'; Case = 'the permissions are recorded before one is taken away'; Part = @('First ask the supplier', 'record all the permissions', 'cannot put it back', 'Take away one at a time', 'Do not delete it') }
         @{ Id = 'check.C13.next.Fail'; Case = 'a service that was forgotten'; Part = @('ends in -all or ~all', 'Use ~all until you are sure that no service is missing') }
         @{ Id = 'check.C15.next.Warning'; Case = 'the reports come before each step'; Part = @('Read the DMARC reports first', 'must pass', 'for some weeks at each step', 'go back one step') }
@@ -859,12 +860,12 @@ Describe 'Next steps that are followed word for word: checks 1 to 3, 5 to 8, 11,
         @{ Id = 'check.A3.next.Warning'; Case = 'the business has an administrator of its own'; Part = @('holds a Global Administrator account, and test that this account can sign in', 'what stops when its access ends', 'Only then remove it') }
         @{ Id = 'a8.confirm'; Case = 'the logs are saved before they expire'; Part = @('download the logs the same day', 'after 30 days, or after seven', 'Do not delete the account') }
         @{ Id = 'check.D19.confirm'; Case = 'the maker is asked before a lock is set'; Part = @('If there is no lock yet, ask the maker of the backup product first', 'the next copy finished') }
-        @{ Id = 'check.D21.confirm'; Case = 'a key in use keeps its rights'; Part = @('Do not take rights away from a key that is in use before', 'Do not shorten the time', 'the next copy finished') }
+        @{ Id = 'check.D21.confirm'; Case = 'a key in use keeps its rights'; Part = @('Do not take rights away from a key that is in use before', 'Do not shorten the time', 'before you have restored one mailbox, to a separate place, from a copy that stays', 'the next copy finished') }
         @{ Id = 'check.D22.confirm'; Case = 'a longer time is not shortened'; Part = @('at least as long', 'If they are kept longer than mail, leave that as it is.') }
         @{ Id = 'check.A6.next.Fail'; Case = 'the VPN is tested before text messages go off'; Part = @('for a group that the person is in', 'also the VPN and Remote Desktop, where a passkey may not work', 'Only then switch text-message codes off') }
         @{ Id = 'check.A6.next.Warning'; Case = 'the older methods go off one by one, and the move is finished last'; Part = @("set it to 'in progress'", 'must be on in the new policy too', 'also another authenticator app', 'Then, if security defaults will stay off, switch the older methods off one by one', 'test after each one', 'Only then switch voice calls off and finish the move', "set the move back to 'in progress' and switch the older method on again") }
-        @{ Id = 'check.C16.next.Warning'; Case = 'record, block, end the sessions, switch the rule off'; Part = @('or if nobody knows, treat it as a possible break-in', '1. Record the rule', '2. Block sign-in for that account, but not if it is your only administrator account', '3. Sign it out of every session', '4. Switch the rule off, but do not delete it', '5. Save the sign-in logs') }
-        @{ Id = 'check.C16.next.Warning'; Case = 'the only administrator is not blocked'; Part = @('If it is your only administrator account, do not block it', 'first sign in with that one, and then block the other', 'change the password', 'sign the account out of every session, and then switch the rule off', 'A transport rule belongs to no mailbox') }
+        @{ Id = 'check.C16.next.Warning'; Case = 'record, block, end the sessions, switch the rule off'; Part = @('or if nobody knows, treat it as a possible break-in', '1. Record the rule', '2. Block sign-in for that account, but first test that a Global Administrator can still sign in without it. If not, see below.', '3. Sign it out of every session', '4. Switch the rule off, but do not delete it', '5. Save the sign-in logs') }
+        @{ Id = 'check.C16.next.Warning'; Case = 'the last administrator who can sign in is not blocked'; Part = @('If no Global Administrator can sign in without this account, do not block it', 'first sign in with that one, and then block the other', 'change the password', 'sign the account out of every session, and then switch the rule off', 'A transport rule belongs to no mailbox') }
         @{ Id = 'c16.auto.automatic'; Case = 'what Off does'; Part = @('Microsoft advises setting On or Off', 'back to its sender', 'So first find each mailbox whose forwarding is wanted', 'a policy of their own with On', 'Then set the default policy to Off') }
         @{ Id = 'check.C18.next.Warning'; Case = 'another filter comes first'; Part = @('only the first policy that covers a person counts', 'ask why before you switch it on', 'set up Enhanced Filtering for Connectors first', 'look in the Junk folders', 'nothing to switch on') }
     ) {
@@ -878,7 +879,7 @@ Describe 'Next steps that are followed word for word: checks 1 to 3, 5 to 8, 11,
     ) {
         foreach ($code in @('fr', 'ar')) { [string]$tables[$code][$Id] | Should -Match $Word -Because $code }
     }
-    It 'has as many sentences in each language: <_>' -ForEach @('check.A1.next.Fail', 'check.A1.next.Warning', 'check.A2.next.Warning', 'a2.manual.confirm', 'a2.syncRole', 'check.A3.next.Warning', 'check.A5.next.Fail', 'check.A7.next.Fail', 'a8.confirm', 'check.B11.next.Warning', 'check.C13.next.Fail', 'check.C15.next.Warning', 'check.D19.confirm', 'check.D21.confirm', 'check.D22.confirm', 'check.A6.next.Fail', 'check.A6.next.Warning', 'check.C16.next.Warning', 'check.C18.next.Warning', 'c18.manual.detail', 'c18.manual.one', 'c16.auto.automatic') {
+    It 'has as many sentences in each language: <_>' -ForEach @('check.A1.next.Fail', 'check.A1.next.Warning', 'check.A2.next.Warning', 'a2.manual.confirm', 'a2.syncRole', 'check.A3.next.Warning', 'check.A5.next.Fail', 'check.A5.next.Warning', 'check.A7.next.Fail', 'a8.confirm', 'check.B11.next.Warning', 'check.C13.next.Fail', 'check.C15.next.Warning', 'check.D19.confirm', 'check.D21.confirm', 'check.D22.confirm', 'check.A6.next.Fail', 'check.A6.next.Warning', 'check.C16.next.Warning', 'check.C18.next.Warning', 'c18.manual.detail', 'c18.manual.one', 'c16.auto.automatic') {
         $id = $_
         $counts = @(foreach ($code in @('en', 'fr', 'ar')) { @([regex]::Matches([string]$tables[$code][$id], '\.(\s|$)')).Count })
         $counts[0] | Should -BeGreaterThan 0
@@ -931,13 +932,32 @@ Describe 'No next step tells anyone to switch off, remove or restore without the
                     $safe = ($before + ' ' + $sentence) -match '(?i)\b(first|test that|find out|move (what|anyone|people|anything)|only after that|confirm that nothing)\b'
                     # An account that may be broken into is blocked at once. That is the one
                     # case where waiting does the harm. The rule itself is recorded first.
-                    if ($sentence -match '^Block sign-in for that account, but not if it is your only administrator account') { $safe = ($before -match 'treat it as a possible break-in') }
+                    if ($sentence -match '^Block sign-in for that account, but first test that a Global Administrator can still sign in without it') { $safe = ($before -match 'treat it as a possible break-in') }
                     if ($sentence -match '^Record the rule or setting.*, and then switch it off') { $safe = $true }
                     if ($sentence -match '(?i)\brestore\b') { $safe = ($Text -match 'to a separate place, never over') }
                     if (-not $safe) { $sentence }
                 }
                 $before += ' ' + $sentence
             }
+        }
+    }
+    It 'never speaks of an only administrator without asking whether another one can sign in' {
+        # A second account that nobody can sign in with does not help. The last one that
+        # works is the one that counts, whatever the number of accounts.
+        function Get-CountedAdministrator {
+            param([string]$Text)
+            if ($Text -match '(?i)\b(only|last|second|another|other) ((global )?administrators?|admin)\b' -and $Text -notmatch '(?i)\bcan (still )?sign in\b') { $Text }
+        }
+        @(Get-CountedAdministrator -Text 'Block it, but not if it is your only administrator account.') | Should -HaveCount 1
+        @(Get-CountedAdministrator -Text 'Take the role away if there is a second administrator.') | Should -HaveCount 1
+        @(Get-CountedAdministrator -Text 'Block it if another administrator can sign in.') | Should -HaveCount 0
+        $found = @(foreach ($id in $steps) { foreach ($value in @($table[$id])) { if (Get-CountedAdministrator -Text ([string]$value)) { $id } } })
+        ($found -join ', ') | Should -BeNullOrEmpty
+        # Nor in French or Arabic. The Arabic words are written as code points.
+        $arabic = -join (@(0x627, 0x644, 0x645, 0x633, 0x624, 0x648, 0x644, 0x20, 0x627, 0x644, 0x648, 0x62D, 0x64A, 0x62F) | ForEach-Object { [char]$_ })
+        foreach ($pair in @(@('fr', '(?i)seul (compte )?administrateur'), @('ar', $arabic))) {
+            $other = & (Get-Module -Name M365ChecklistReader) { param($code) Get-StringTable -Language $code } $pair[0]
+            foreach ($id in $steps) { [string]$other[$id] | Should -Not -Match $pair[1] -Because "$($pair[0]) $id" }
         }
     }
     It 'reads enough texts to mean something' {
