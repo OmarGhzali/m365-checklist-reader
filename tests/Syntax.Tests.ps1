@@ -161,14 +161,18 @@ Describe 'The documents link to each other' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
         $forwarding = @($lines | Where-Object { $_ -match '^3\. \*\*Forwarding \(check 16\)\.\*\* ' })
         $forwarding | Should -HaveCount 1
-        # What to do with a forwarding that nobody knows stands before the step that opens it again.
-        $forwarding[0] | Should -Match '\*\* If there is a forwarding that nobody can explain, leave automatic forwarding Off, treat it as a possible break-in and get help the same day\. .*set it back to what it was'
+        # What to do with a forwarding that nobody knows stands first, and the rest stays Off.
+        $forwarding[0] | Should -Match '\*\* If there is a forwarding that nobody can explain, leave automatic forwarding Off, treat it as a possible break-in and get help the same day\. If a wanted forwarding stopped, give that mailbox an outbound spam policy of its own with On, and leave the rest Off\. Set the default policy back to what it was only if you know every forwarding and want it:'
         $rights = @($lines | Where-Object { $_ -match '^7\. \*\*Roles, access and permissions' })
         $rights | Should -HaveCount 1
-        $rights[0] | Should -Match 'give that back first, but only if you know what it is and who uses it\. Never give a right back to an application or an account that nobody recognises: treat that as a possible break-in and get help the same day\.'
+        $rights[0] | Should -Match 'If a backup or a program stopped after you took something away, give that back first, but only if you know what it is and who uses it\. Never give a right back to an application or an account that nobody recognises: treat that as a possible break-in and get help the same day\.'
+        # The emergency account gets its role back in the first point, before anything is tested.
+        $first = @($lines | Where-Object { $_ -match '^1\. \*\*Sign-in \(checks 5, 6 and 7\)' })
+        $first | Should -HaveCount 1
+        $first[0] | Should -Match 'from your emergency account, give it back now\. Then test that it can sign in and that it holds the role\.'
         # The other places that bring something back.
         $text = $lines -join "`n"
-        $text | Should -Match 'a service that you know stopped, put back that one exception only\. If nobody can explain the exception, keep the gap closed'
+        $text | Should -Match 'a service that you know stopped, put back that one exception only\. Move the service to a newer sign-in method before you close the gap again\. If nobody can explain the exception, keep the gap closed'
         $text | Should -Match 'Bring back only what you know, .* do not bring it back: treat it as a possible break-in'
         $text | Should -Match 'Set the default policy back only if you know every forwarding and want it\. If there is one that nobody can explain, leave it Off'
         $page = Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\for-the-administrator.md') -Raw -Encoding UTF8
