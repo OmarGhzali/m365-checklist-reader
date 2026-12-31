@@ -133,6 +133,8 @@ Describe 'The documents link to each other' {
             $anchors[$file] = @([regex]::Matches(($text -replace '(?s)```.*?```', ''), '(?m)^#{1,4} (.+)$') | ForEach-Object {
                     (($_.Groups[1].Value.ToLowerInvariant() -replace '[^a-z0-9 -]', '') -replace ' ', '-')
                 })
+            # An anchor that the page sets itself, so that a link holds when the heading changes.
+            $anchors[$file] += @([regex]::Matches(($text -replace '(?s)```.*?```', ''), '(?m)^<a id="([a-z0-9-]+)"></a>$') | ForEach-Object { $_.Groups[1].Value })
         }
     }
     It 'has the product name as the title of the README' {
@@ -164,24 +166,43 @@ Describe 'The documents link to each other' {
     }
     It 'gives nothing back in the undo steps that nobody knows' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
-        $forwarding = @($lines | Where-Object { $_ -match '^3\. \*\*Forwarding \(check 16\)\.\*\* ' })
-        $forwarding | Should -HaveCount 1
-        # What to do with a forwarding that nobody knows stands first, and the rest stays Off.
-        $forwarding[0] | Should -Match '\*\* If there is a forwarding that nobody can explain, leave automatic forwarding Off, treat it as a possible break-in and get help the same day\. If a wanted forwarding stopped, give that mailbox an outbound spam policy of its own with On, and leave the rest Off\. Set the default policy back to what it was only if you know every forwarding and want it:'
-        $rights = @($lines | Where-Object { $_ -match '^7\. \*\*Roles, access and permissions' })
+        # What nobody can explain stands before everything that opens something again.
+        ($lines -join "`n") | Should -Match '\n2\. \*\*Something that nobody can explain [^\n]*\n   - \*\*A forwarding:\*\* leave automatic forwarding Off, treat it as a possible break-in and get help the same day\. [^\n]*\n   - \*\*An application or an account:\*\* never give a right back to one that nobody recognises\.[^\n]*\n3\. \*\*Backup and restore '
+        $wanted = @($lines | Where-Object { $_ -match '^   - \*\*Forwarding \(check 16\)\.\*\* ' })
+        $wanted | Should -HaveCount 1
+        $wanted[0] | Should -Match '\*\* If a wanted forwarding stopped, give that mailbox an outbound spam policy of its own with On, and leave the rest Off\. Set the default policy back to what it was only if you know every forwarding and want it:'
+        $rights = @($lines | Where-Object { $_ -match '^6\. \*\*A backup or a program stopped' })
         $rights | Should -HaveCount 1
-        $rights[0] | Should -Match 'If a backup or a program stopped after you took something away, give that back first, but only if you know what it is and who uses it\. Never give a right back to an application or an account that nobody recognises: treat that as a possible break-in and get help the same day\.'
+        $rights[0] | Should -Match 'If a backup or a program stopped after you took something away, give that back first, but only if you know what it is and who uses it\.'
+        # Copies are lost day by day, so the backup stands before mail and sign-in.
+        @($lines | Where-Object { $_ -match '^3\. \*\*Backup and restore ' }) | Should -HaveCount 1
         # The emergency account gets its role back in the first point, before anything is tested.
-        $first = @($lines | Where-Object { $_ -match '^1\. \*\*Sign-in \(checks 5, 6 and 7\)' })
+        $first = @($lines | Where-Object { $_ -match '^1\. \*\*Administrators and the emergency account ' })
         $first | Should -HaveCount 1
-        $first[0] | Should -Match 'from your emergency account, give it back now\. Then test that it can sign in and that it holds the role\.'
+        $first[0] | Should -Match 'from your emergency account, give it back now\. If you deleted that account, bring it back first: .* Then test that it can sign in and that it holds the role\.'
         # The other places that bring something back.
         $text = $lines -join "`n"
-        $text | Should -Match 'a service that you know stopped, put back that one exception only\. Move the service to a newer sign-in method before you close the gap again\. If nobody can explain the exception, keep the gap closed'
-        $text | Should -Match 'Bring back only what you know, .* do not bring it back: treat it as a possible break-in'
+        $text | Should -Match 'a service that you know stopped, put back that one exception only\. Move the service to a newer sign-in method before you close the gap again\. If nobody can explain the exception, keep the gap closed and \[find out today\]\(#nobody-knows-it\)'
+        $text | Should -Match 'Bring back only what you know, .* leave it deleted and \[find out today\]\(#nobody-knows-it\)'
         $text | Should -Match 'Set the default policy back only if you know every forwarding and want it\. If there is one that nobody can explain, leave it Off'
         $page = Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\for-the-administrator.md') -Raw -Encoding UTF8
-        $page | Should -Match 'a person that you know can no longer sign in, leave the setting on \*\*Yes\*\*, assign that one, .* If nobody knows who it is, do not assign them'
+        $page | Should -Match 'a person that you know can no longer sign in, leave the setting on \*\*Yes\*\*, assign that one, .* find out first, and do not assign it until you do'
+        $text | Should -Match '<a id="nobody-knows-it"></a>\s+### Nobody knows it: what now\?'
+    }
+    It 'says in the undo steps, wherever something comes back, that you must know it' {
+        $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
+        $from = [array]::IndexOf($lines, '### If you have already followed one of them')
+        $to = [array]::IndexOf($lines, '<a id="nobody-knows-it"></a>')
+        $from | Should -BeGreaterThan 0
+        $to | Should -BeGreaterThan $from
+        # These bring back a setting or an account of your own, and nothing that is unknown.
+        $exceptions = @('from your emergency account, give it back now', 'Or set the move back to "in progress"', 'the time that copies are kept, set it back today', 'set the record back to the step before', 'whether the earlier state can be brought back')
+        $back = @($lines[$from..$to] | Where-Object { $_ -match '\b(give|given|set|put|bring|brought|take|took)\b[^.]*\bback\b' })
+        $back.Count | Should -BeGreaterThan 5
+        foreach ($line in $back) {
+            if (@($exceptions | Where-Object { $line.Contains($_) }).Count -gt 0) { continue }
+            $line | Should -Match '\b(know|knows|explain|recognises)\b'
+        }
     }
     It 'keeps the heading "<Heading>", because the release pages and the website link to it' -ForEach @(
         @{ Heading = '## Wrong advice and wrong results in versions 0.2.0 to 0.2.2'; Holds = 'Check 13|Check 5|Check 6|Check 24' }

@@ -52,7 +52,7 @@ By default, an approval for the whole organisation lets every user use the appli
 2. On the page of the application, open **Users and groups** and assign the people who need it, yourself included if you use it. Assigning a group needs Microsoft Entra ID P1 or P2, and people in a group inside that group do not count.
 3. Open **Properties**, set **Assignment required** to **Yes** and save.
 
-If a script or a person that you know can no longer sign in, leave the setting on **Yes**, assign that one, and try again. If nobody knows who it is, do not assign them: treat it as a possible break-in and get help the same day.
+If a script or a person that you know can no longer sign in, leave the setting on **Yes**, assign that one, and try again. If you do not know who or what it is, find out first, and do not assign it until you do.
 
 Microsoft's pages: [Manage users and groups assignment](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal), [Properties of an application](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/application-properties) and [Requiring user assignment](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/what-is-access-management). The last one says that the setting is not shown for some applications. We do not know whether it is shown for this one.
 
