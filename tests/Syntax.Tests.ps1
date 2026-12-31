@@ -230,6 +230,17 @@ Describe 'The documents link to each other' {
         # Each fault says whether this version corrects it.
         foreach ($point in @($under | Where-Object { $_ -match '^- (<a id="[a-z-]+"></a>)?\*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
     }
+    It 'says first that the first page can look calmer than the read was, and names no stronger role for the read' {
+        $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
+        $first = @($lines[([array]::IndexOf($lines, '## Known gaps'))..($lines.Count - 1)] | Where-Object { $_ -match '^- ' })[0]
+        $first | Should -Match '^- \*\*The first page can look calmer than the read was\.\*\*'
+        $first | Should -Match 'open it in every report\.\*\*.*\[these three commands\]\(#look-at-forwarding\) this week, or today if something already looks wrong'
+        $readme = $texts['README.md']
+        $readme | Should -Not -Match 'covers everything except the inbox rules'
+        $readme | Should -Match 'Do not use a stronger role for the read because of that'
+        $readme | Should -Match 'Do not give anybody a new role just for this'
+        @([regex]::Matches($readme, '\(docs/limitations\.md#look-at-forwarding\)')).Count | Should -Be 2
+    }
     It 'names the two results that can leave out what matters most, and leads to three commands that only read' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
         $gaps = @($lines[([array]::IndexOf($lines, '## Known gaps'))..($lines.Count - 1)])
