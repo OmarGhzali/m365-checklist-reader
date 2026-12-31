@@ -2,7 +2,7 @@
 
 This page is for whoever writes or reviews a language file in `src/M365ChecklistReader/Data/Strings`. It says which words are fixed, which follow Microsoft, and which are ours. The French and Arabic forms of the terms are in [translation-glossary.json](translation-glossary.json), because this page, like every page here, is written in plain ASCII.
 
-The French file, `fr.json`, and the Arabic file, `ar.json`, are written. Neither has yet been reviewed by a second native reader. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
+The French file, `fr.json`, and the Arabic file, `ar.json`, are written. Not all of the French and Arabic has been read by a native speaker yet. The window takes all its words from the same table: its entries start with `ui.`, and the steps of a read start with `step.`.
 
 ## How a language file works
 
