@@ -1,6 +1,6 @@
 # Microsoft 365 Checklist Reader
 
-Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`. The tool only reads. It never creates, changes or removes anything in a tenant.
+Microsoft 365 Checklist Reader is a read-only tool for Windows. It reads a Microsoft 365 tenant and reports it against the 24-point Microsoft 365 checklist used by Nexa Core Security. It comes as an app with buttons, for people who would rather not type commands, and as a PowerShell module, `M365ChecklistReader`. This repository is called `m365-checklist-reader`. The tool only reads. Nothing in its code asks Microsoft 365 to change anything. [How read-only is kept](docs/read-only.md) says how we test this, and what the test cannot show.
 
 **A passing report does not mean that a tenant is secure.** The checklist is a procedure, not a result. The tool reads settings at one moment. It cannot see everything, and it does not show whether someone has already got in.
 
@@ -15,7 +15,7 @@ Status: version 0.2.3, 31 December 2026. Version 0.2.0 was run against one live 
 
 ## Use the app
 
-The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. It makes no update check and reports no usage data. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains, and for a domain without a DMARC record the names above it. You can skip the DNS lookups in the options.
+The app is called Microsoft 365 Checklist Reader. It is made and owned by Nexa Core Security, and says so in its toolbar, on its icon and under **About**. It runs on your own Windows PC. Our code makes no update check and reports no usage data. We have not looked at what Microsoft's modules send to Microsoft. It makes two kinds of connection, both needed to read your tenant. Microsoft's own PowerShell modules connect to Microsoft Graph and Exchange Online. And Windows looks up DNS records for the tenant's own domains, through the DNS server that this computer uses or the one you name in the options. That server sees the names of those domains, and for a domain without a DMARC record the names above it. You can skip the DNS lookups in the options.
 
 The pictures below show the app and the report with the made-up example data in `tests/fixtures`. No real tenant is shown.
 
@@ -118,7 +118,7 @@ The app suggests a new dated folder each time, such as `Documents\M365 Checklist
 - **Start**, at the top of the sidebar, goes back to the start screen. The report stays saved, and what you chose on the start screen is kept, so you can read again without closing the app. A new folder is suggested for the next report.
 - The line at the foot of the window says where the results were saved, or which snapshot was opened.
 
-After a read, the app signs out of Microsoft Graph and Exchange Online, and says so at the foot of the Summary. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. The sign-in to Microsoft Graph is kept inside the app and is not saved for later. This is meant to leave other PowerShell windows signed in; it has not yet been confirmed with a live sign-in.
+After a read, the app asks Microsoft's modules to sign out of Microsoft Graph and Exchange Online, and says so at the foot of the Summary. It warns you if that fails. We tested this with stand-ins only. It signs out only of sessions that it opened itself. It also signs out when a read is cancelled or fails. The app asks Microsoft Graph to keep its sign-in inside the app, and not to save it for later. This is meant to leave other PowerShell windows signed in; it has not yet been confirmed with a live sign-in.
 
 **The output holds details of the tenant.** Store it privately. See [Output and privacy](docs/output-and-privacy.md).
 
@@ -189,7 +189,7 @@ Invoke-M365ChecklistReader -OutputPath .\output\example -Html
 ## What it does
 
 - Reads the tenant through Microsoft Graph, Exchange Online and public DNS.
-- From Exchange Online it reads the accepted domains, the mailboxes, the inbox rules of each mailbox, the transport rules, the outbound spam policies, the mailbox auditing settings, the DKIM signing settings, and the anti-phishing and Safe Links policies. It also reads the mail contacts, mail users and groups, but only what is needed to name a forwarding target: names, IDs, addresses and the kind of recipient. It does not read who is in a group.
+- From Exchange Online it reads the accepted domains, the mailboxes, the inbox rules of each mailbox, the transport rules, the outbound spam policies, the mailbox auditing settings, the DKIM signing settings, and the anti-phishing and Safe Links policies. It also reads the mail contacts, mail users and groups, but only what is needed to name a forwarding target: names, IDs, addresses and the kind of recipient. It does not read who is in these mail groups. Through Microsoft Graph it does read the members of groups that hold an admin role or are left out of a policy.
 - Saves what it read as one JSON file, the snapshot.
 - Evaluates the snapshot against the 24 checks. This step works offline, so a saved snapshot can be evaluated again later.
 - Writes one result for each check, as JSON, as a Markdown report and, if asked, as one HTML file.
@@ -197,7 +197,7 @@ Invoke-M365ChecklistReader -OutputPath .\output\example -Html
 ## What it does not do
 
 - It keeps nothing between runs, unless you tick "Remember this tenant on this computer" in the app. It then keeps the tenant ID, its default domain and the account name in one small file, and never a password or a token. See [Remembering the tenant](docs/output-and-privacy.md#remembering-the-tenant). The app also keeps the language you choose for its window, once there is more than one to choose from.
-- It does not change anything. See [How read-only is kept](docs/read-only.md#how-read-only-is-kept).
+- Nothing in its code asks Microsoft 365 to change anything. See [How read-only is kept](docs/read-only.md#how-read-only-is-kept).
 - It does not fix findings.
 - It does not check the backup. Checks 19 to 24 are about a system outside the tenant, so they are always reported as `Manual`.
 - It does not replace a person. Many checks need a decision that a script cannot make, such as whether someone should still hold an admin role.

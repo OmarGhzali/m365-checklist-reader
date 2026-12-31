@@ -164,6 +164,12 @@ Describe 'The documents link to each other' {
         $texts['docs/threat-model.md'] | Should -Match 'The session may hold more, if more was approved earlier for the same Microsoft application\. If a session is open already, the tool uses it with the scopes that it has, and does not check what kind of session it is\.'
         $texts['docs/threat-model.md'] | Should -Not -Match 'can do no more than those scopes allow'
     }
+    It 'says beside the list of users that the list of mailboxes is kept' {
+        $line = @($texts['docs/output-and-privacy.md'] -split "`n" | Where-Object { $_ -match '^- .*list of users from Microsoft Entra' })
+        $line | Should -HaveCount 1
+        $line[0] | Should -Match 'the list of all mailboxes is kept, with names and addresses'
+        foreach ($file in $files) { if ($file -ne 'docs/limitations.md' -and $file -ne 'CHANGELOG.md') { $texts[$file] | Should -Not -Match '(?i)the list of all users|no list of all users' -Because $file } }
+    }
     It 'gives nothing back in the undo steps that nobody knows' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
         # What nobody can explain stands before everything that opens something again.

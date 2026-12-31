@@ -36,7 +36,7 @@ What the snapshot keeps, and the reports show:
 
 What the snapshot does not keep:
 
-- No list of all users. Users are read to name the holders of roles, and the list is then dropped.
+- Not the list of users from Microsoft Entra. Users are read to name the holders of roles, and the list is then dropped. **But the list of all mailboxes is kept, with names and addresses.** In many businesses that is nearly the same list.
 - Not who signed in, when, from which IP address or to which application. Of each sign-in it keeps the kind of client, the country and the error code, which is all that checks 7 and 8 use.
 - Not which sign-in methods each user has registered. It keeps two numbers: how many users are in that report, and how many have a mobile phone registered.
 
@@ -55,11 +55,11 @@ This is pattern matching. It cannot know every shape a secret may take. Read a s
 
 ### How names are shown
 
-In the Markdown report, an address in text from the tenant is written so that no viewer makes a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. `mailto:` at the start of a word becomes `mailto[:]`. A tilde is escaped, so that a name cannot strike text through. An email address is left as it is, and some viewers make a link of it that opens a new message to that same address.
+In the Markdown report, an address in text from the tenant is written so that a viewer should not make a link of it: `https://example.org` becomes `https[:]//example.org`, and `www.example.org` becomes `www[.]example.org`. `mailto:` at the start of a word becomes `mailto[:]`. A tilde is escaped, so that a name cannot strike text through. An email address is left as it is, and some viewers make a link of it that opens a new message to that same address.
 
 In the reports, in `results.json` and in the app window, characters that are not shown but change how text is shown are taken out of text from the tenant: the Unicode format characters, such as the marks that turn the direction of text round and the zero width space, and the control characters. With them a name could read as one thing and be another. So a name in the report can differ from the name in the tenant by such a character. `snapshot.json` keeps these characters, so that it holds each name as it was read.
 
-The words `[Microsoft application]` come before the name of an application and are the tool's own. The tool decides this from the application ID, never from the name. Square brackets in the name of an application are shown as round ones in that line, so a name cannot put those words there itself.
+The words `[Microsoft application]` come before the name of an application and are the tool's own. The tool decides this from the application ID, or from the tenant that owns the application, never from the name. Square brackets in the name of an application are shown as round ones in that line, so a name cannot put those words there itself.
 
 ## Remembering the tenant
 
@@ -68,8 +68,8 @@ The app keeps nothing between runs unless you ask it to. The Tenant box is empty
 If you read the same tenant often, tick **Remember this tenant on this computer** under Options. It is off by default.
 
 - **What is kept:** three values, after a read that got as far as knowing the tenant. They are the tenant ID, the tenant's default domain and the name of the account that read it. The tick itself is kept too.
-- **What is not kept:** no password, no token and no sign-in. You still sign in each time, and the app still signs out after each read.
-- **Where:** one small file, `remembered-tenant.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It is for your Windows account only and is not copied to OneDrive. It is plain text, UTF-8 with no byte order mark. A file with one, written by an earlier version, is still read. Anyone who can read your Windows profile can read it.
+- **What is not kept:** no password, no token and no sign-in. You still sign in each time, and after each read the app still asks Microsoft's modules to end the sessions that it opened itself.
+- **Where:** one small file, `remembered-tenant.json`, in the folder `M365 Checklist Reader` under `%LOCALAPPDATA%`. It is in your own Windows profile, in a folder that OneDrive does not normally copy. An administrator of the PC can read it, and a backup may copy it. It is plain text, UTF-8 with no byte order mark. A file with one, written by an earlier version, is still read. Anyone who can read your Windows profile can read it.
 - **What it does:** at the next start the Tenant box holds the tenant ID, and a strip under "Ready to read" says which tenant was read last and by which account. The tenant ID is given to the Microsoft Graph sign-in, as a tenant that you type is. The account name is only shown. It is not passed to either sign-in.
 - **How to forget:** choose **Forget** at the end of that strip, or untick the box. Both empty the values in the file at once. The app does not delete the file: you can delete it, or the folder, yourself at any time. Look at the address before you delete: a folder with the same name in Documents, or in your user folder, holds your reports.
 

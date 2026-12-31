@@ -71,7 +71,7 @@ An old account or an application of a former provider is often harmless. Find ou
 
 **Somebody can explain it?** Then it is not a break-in. If you no longer need it, follow the steps of its check.
 
-**Nobody can explain it by this evening, or it was added in the last few weeks and nobody in the business knows it?** Treat it as a possible break-in.
+**Nobody can explain it by this evening, or it was added in the last few weeks and the calls bring no explanation?** Treat it as a possible break-in.
 
 - **It is already deleted:** leave it deleted, and go straight to "Then get help".
 - **An account:** follow [these six steps](https://www.nexa-coresolutions.com/en/writing/is-microsoft-365-secure#alone).
@@ -204,6 +204,7 @@ We know these cases and left them open in 0.2.3. In each of them a result can be
 - **Checks 9 and 11:** the application permissions of Microsoft's own applications are not read. The report says so.
 - **Checks 5 and 7:** the members of a group that hides them are not read. When a policy excludes such a group, the check is a `Warning`.
 - **Check 5: another control in place of multi-factor sign-in.** When a policy accepts multi-factor sign-in or another control, such as a compliant device, the check gives a `Warning`. The report then still says that multi-factor sign-in "is required". It is not: the other control alone is enough. The evidence names it.
+- **The privacy page in the ZIP of 0.2.3** says that the snapshot keeps "no list of all users". It does keep the list of all mailboxes, with names and addresses. [The page here](output-and-privacy.md) is corrected. Do not share a snapshot because of the old sentence.
 - **Checks 5 and 7: "all apps".** The tool reads what the policy says. It does not test whether Microsoft applies the policy at each sign-in. Published research describes exceptions.
 - **Checks 1, 5, 7, 10, 13 to 15 and 17, in theory:** a list that Microsoft's service sends back too short, with no error, looks like a complete one. The same goes for a policy that comes back without its condition for guests, places or devices. We do not know that this ever happens. Compare the numbers and the domains in the evidence with what you have.
 

@@ -6,7 +6,7 @@ Please report a security problem in this tool privately. Do not open a public is
 
 Use one of these two ways.
 
-1. **GitHub private vulnerability reporting.** On this repository, open the Security tab and choose "Report a vulnerability". Only the maintainers can see the report.
+1. **GitHub private vulnerability reporting.** On this repository, open the Security tab and choose "Report a vulnerability". The report is not public. Besides you, we give nobody else access to it. GitHub runs the service.
 2. **Email.** Write to the contact in our security.txt file: <https://www.nexa-coresolutions.com/.well-known/security.txt>. At the time of writing, that contact is `security@nexa-coresolutions.com`. If the file and this page differ, the file is right.
 
 You can write in English, French or Arabic. Our wider policy is at <https://www.nexa-coresolutions.com/en/security>.

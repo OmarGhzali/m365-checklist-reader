@@ -70,7 +70,7 @@ The same review looked at the read-only scan. It found no forbidden call in the 
 
 The snapshot keeps less. No check used these, so they are no longer stored:
 
-- the list of all users. Users are still read, to name the holders of roles;
+- the list of users from Microsoft Entra. Users are still read, to name the holders of roles. The list of all mailboxes is kept, with names and addresses;
 - for each sign-in, the user, the IP address, the application and the time. The kind of client, the country and the error code are kept;
 - for each user, the registered sign-in methods. Two counts are kept.
 

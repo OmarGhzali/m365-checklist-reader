@@ -23,13 +23,13 @@ To report a problem that this page misses, see [SECURITY.md](../SECURITY.md).
 ## Where data crosses a line
 
 - From the PC to Microsoft Graph and Exchange Online, through Microsoft's modules, over their own connections.
-- From the PC to a DNS server, with `Resolve-DnsName`, for the tenant's verified domains.
+- From the PC to a DNS server, with `Resolve-DnsName`, for the tenant's own domains, and for a domain without a DMARC record also the names above it.
 - From the tenant into the snapshot, and from the snapshot into the reports and the app window.
 - From the tool to the disk: the output folder, and two small files under `%LOCALAPPDATA%` when the person asks for them.
 - From a saved snapshot file back into the tool.
 - From the internet to the PC: the download of the tool, and of Microsoft's modules from the PowerShell Gallery.
 
-The tool makes no other connection. It has no update check and sends no usage data. The script `tools/Test-ModulePair.ps1`, for maintainers, connects to the PowerShell Gallery when a person starts it.
+Our code makes no other connection, has no update check and sends no usage data. We have not looked at what Microsoft's modules send to Microsoft. The script `tools/Test-ModulePair.ps1`, for maintainers, connects to the PowerShell Gallery when a person starts it.
 
 ## What the tool can reach
 
@@ -37,7 +37,7 @@ The tool makes no other connection. It has no update check and sends no usage da
 | --- | --- | --- |
 | Microsoft Graph | `GET`, through Microsoft's module, on the host of the session | When the tool signs in, it asks for four read scopes, and the session may hold more from an earlier approval. An open session keeps the scopes that it has |
 | Exchange Online | 11 `Get-` cmdlets, and one that says which sessions are open | The roles of the account. There are no scopes here |
-| DNS | TXT lookups of the verified domains, and of three names under each | The DNS server of the PC, or the one you name |
+| DNS | TXT lookups of the tenant's own domains, of three names under each, and for a domain without a DMARC record also of the names above it | The DNS server of the PC, or the one you name |
 | Files it writes | Up to four in the output folder, and two small ones under `%LOCALAPPDATA%` | It replaces a report or a snapshot only with `-Force` |
 | Files it reads | Its own folder, a snapshot that you choose, and its two small files | The rights of the person |
 | The PC | It runs as the person, and never asks for more rights | None. PowerShell does not put a script in a sandbox |
@@ -51,7 +51,7 @@ A short way into the list below.
 | Hostile | Worst case | What stops it | What does not |
 | --- | --- | --- | --- |
 | **A value in the tenant**, such as the name of an application | It runs in the report, or misleads the reader | Cleaning, escaping, and a content policy that allows no script (T4) | A name that looks like another one in ordinary letters |
-| **Settings in the tenant**, made to look good | A wrong `Pass` | A part that is not known gives no pass (T5) | A combination that we did not think of |
+| **Settings in the tenant**, made to look good | A wrong `Pass` | A part that the tool sees is missing gives no pass. For what it does not see, read [Known gaps](limitations.md#known-gaps) (T5) | A combination that we did not think of |
 | **An answer from the service** | The token goes to another host through a next-page link | Only the Graph host of the session is asked (T1) | An answer that never ends. There is no limit on pages, so the person must cancel |
 | **A snapshot file** | The same as a value in the tenant | It is read as data, and cleaned like a tenant (T6) | The report is made up, like the file |
 | **A Microsoft module** that is not Microsoft's | Everything that the account may do, and everything that the person may do on the PC | Nothing in the tool, which only names the exact versions (T11) | The tool does not check the signature |
@@ -77,13 +77,13 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T3. The output reaches someone it should not
 
 - **How:** the output folder is in OneDrive or on a share, a report is sent by email, or output is committed to a repository or attached to an issue.
-- **Controls:** the output folder is on the PC unless the person chooses another, and the app warns of a folder in OneDrive or on a share. The command line gives no such warning. Each report says that it holds details of the tenant. `.gitignore` leaves out the usual output names. The issue templates and SECURITY.md ask for no tenant data. The snapshot drops what the checks do not need: the list of all users, who signed in from where, and each user's sign-in methods.
+- **Controls:** the output folder is on the PC unless the person chooses another, and the app warns of a folder in OneDrive or on a share, but not of a network drive with a letter. The command line gives no such warning. Each report says that it holds details of the tenant. `.gitignore` leaves out the usual output names. The issue templates and SECURITY.md ask for no tenant data. The snapshot drops what the checks do not need: the list of users from Microsoft Entra (the list of mailboxes stays, with names and addresses), who signed in from where, and each user's sign-in methods.
 - **Left over:** the files are plain text and are not encrypted. Anyone who can read the folder can read them. Where the files go after the run is the person's choice. Accepted.
 
 ### T4. Text from the tenant runs as code or misleads the reader
 
 - **How:** someone in the tenant gives an application, a rule or a mailbox a name that holds HTML, script, a link, or characters that change how text is shown.
-- **Controls:** the HTML report escapes all text from the tenant. It is one file with no scripts, and its content policy allows nothing but its own styles: no script, no picture, no connection and no form. The Markdown report writes addresses so that no viewer makes a link of them. Characters that are not shown but change the direction or the look of text are removed from the reports, `results.json` and the window. `snapshot.json` keeps them, so that it holds the name as it was read. The words `[Microsoft application]` are decided from the application ID, never from the name, and a name cannot put them there itself. The app window never opens text that was read from a tenant, and its markup can load nothing from an address.
+- **Controls:** the HTML report escapes all text from the tenant. It is one file with no scripts, and its content policy allows nothing but its own styles: no script, no picture, no connection and no form. The Markdown report writes addresses so that a viewer should not make a link of them. Characters that are not shown but change the direction or the look of text are removed from the reports, `results.json` and the window. `snapshot.json` keeps them, so that it holds the name as it was read. The words `[Microsoft application]` are decided from the application ID, or from the tenant that owns the application, never from the name, and a name cannot put them there itself. The app window never opens text that was read from a tenant, and its markup can load nothing from an address.
 - **Left over:** a Markdown viewer may still make a link of a bare email address. A name can still be chosen to look like another name with ordinary letters. Accepted.
 
 ### T5. A check passes when it should not
@@ -107,13 +107,13 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T8. The session outlives the run
 
 - **How:** the tool leaves the person signed in, and something else in the same PowerShell uses the session.
-- **Controls:** the Microsoft Graph sign-in is kept inside the PowerShell process. After a read, and when a read is cancelled, the app signs out of the sessions that the tool opened itself. The command line does so only with `-SignOut`. It does not end a session that was there before it.
+- **Controls:** the tool asks Microsoft Graph to keep its sign-in inside the PowerShell process. We have not confirmed this with a live sign-in. After a read, and when a read is cancelled, the app asks Microsoft's modules to end the sessions that the tool opened itself, and warns you if that fails. We tested this with stand-ins only. The command line does so only with `-SignOut`. It does not end a session that was there before it.
 - **Left over:** the token caches belong to Microsoft's modules and to Windows, and the tool does not manage them. A session that the person opened before the run stays open. So does one that the command line opened without `-SignOut`, until that PowerShell window is closed. Accepted.
 
 ### T9. DNS answers that are false
 
 - **How:** the DNS server that the PC uses gives wrong records for the tenant's domains.
-- **Controls:** the lookups are for the tenant's verified domains only. The evidence of each mail check shows the records that were read. The person can name another DNS server.
+- **Controls:** the lookups are for the tenant's own domains, and for a domain without a DMARC record also the names above it. The evidence of each mail check shows the records that were read. The person can name another DNS server.
 - **Left over:** the tool does not validate DNSSEC. A false answer can turn a mail check either way. Accepted.
 
 ### T10. A copy of the tool that has been changed
@@ -134,7 +134,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** the person signs in as a Global Administrator, and the session is then worth more to an attacker than a reader's.
 - **Controls:** when the tool signs in to Microsoft Graph itself, it asks for four read scopes only, with delegated permissions. The session may hold more, if more was approved earlier for the same Microsoft application. If a session is open already, the tool uses it with the scopes that it has, and does not check what kind of session it is. In both cases the tool sends `GET` requests only to Microsoft Graph, and the roles of the account still limit a delegated session. So use an account with read-only roles. Exchange Online has no scopes: that session can do whatever the roles of the account allow, and only our code keeps it to reading. The README suggests the Global Reader role.
-- **Left over:** the first read of a tenant needs an administrator once, to approve the four scopes for Microsoft's application "Microsoft Graph Command Line Tools". That approval is recorded in the tenant, and it is the administrator's act, not the tool's. It is the one lasting thing in a tenant that follows from using the tool. The README says so.
+- **Left over:** the first read of a tenant needs an administrator once, to approve the four scopes for Microsoft's application "Microsoft Graph Command Line Tools". That approval is recorded in the tenant, and it is the administrator's act, not the tool's. It stays until somebody removes it. The sign-ins also stand in Microsoft's sign-in logs, for 7 or 30 days, or longer if the business keeps a copy of them. The README says so.
 
 ## What this page does not cover
 
