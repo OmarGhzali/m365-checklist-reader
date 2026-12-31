@@ -106,7 +106,8 @@ Each was read in the code or tried by us. A finding that goes further than one o
 - One live tenant, read with 0.2.0. No live read since, and no comparison of each result with Microsoft's own screens.
 - An unusual Conditional Access policy may be read wrongly. We treat a condition that we do not know as a gap.
 - Check 10 rests on a beta endpoint of Microsoft Graph.
-- Version 0.2.0 gave advice in check 6 that could lock an administrator out. It was corrected in 0.2.1. Look for other next steps that do harm when followed word for word.
+- Many of our next steps were unsafe to follow word for word, in versions 0.2.0 to 0.2.2. [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022) names each check and what was corrected. In 0.2.3 [three steps](limitations.md#a-next-step-that-leaves-out-a-test) still leave out a test. Look for others.
+- Some results can still be wrong. For example, checks 5 and 7 can pass when a policy leaves out an administrator's everyday account. The list is under [Known gaps](limitations.md#known-gaps).
 
 **Files and the PC**
 
@@ -124,7 +125,7 @@ Each was read in the code or tried by us. A finding that goes further than one o
 
 ## Faults that we found while we wrote this page
 
-Eight. **Public version 0.2.2 has all of them.** They are corrected in the version that holds this page, except one part of number 4.
+These are not all the faults of 0.2.2. **Version 0.2.2 has each of them.** They are corrected in 0.2.3, except one part of number 4. Version 0.2.3 has faults of its own that we know: three next steps leave out a test, and a `Pass` can still be wrong. All that we know is in [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022) and under [Known gaps](limitations.md#known-gaps).
 
 1. The warning about a session that may do more than read missed some scopes, such as `Directory.AccessAsUser.All`.
 2. A token that stood in a name was kept in `snapshot.json`. Our privacy page said that it was not.
