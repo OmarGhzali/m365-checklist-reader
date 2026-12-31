@@ -230,6 +230,18 @@ Describe 'The documents link to each other' {
         # Each fault says whether this version corrects it.
         foreach ($point in @($under | Where-Object { $_ -match '^- (<a id="[a-z-]+"></a>)?\*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
     }
+    It 'says how to test a sign-in, for every check whose next step asks for that test' {
+        $page = $texts['docs/limitations.md']
+        $line = [regex]::Match($page, '(?m)^- \*\*Every step that says "test that somebody can sign in" \(checks ([^)]*)\)\.\*\*.*$')
+        $line.Success | Should -BeTrue
+        $line.Value | Should -Match 'private browser window, and keep the first window open'
+        $named = @([regex]::Matches($line.Groups[1].Value, '\d+') | ForEach-Object { [int]$_.Value })
+        $strings = ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'src\M365ChecklistReader\Data\Strings\en.json') -Raw -Encoding UTF8)
+        $asks = @(foreach ($entry in $strings.PSObject.Properties) {
+                if ($entry.Name -match '^check\.[A-D](\d+)\.next\.' -and [string]$entry.Value -match '(?i)\btest(ed)?\b[^.]*\bcan (still )?sign in\b') { [int]([regex]::Match($entry.Name, '\d+').Value) }
+            }) | Sort-Object -Unique
+        ($named -join ',') | Should -Be ($asks -join ',')
+    }
     It 'says first that the first page can look calmer than the read was, and names no stronger role for the read' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
         $first = @($lines[([array]::IndexOf($lines, '## Known gaps'))..($lines.Count - 1)] | Where-Object { $_ -match '^- ' })[0]

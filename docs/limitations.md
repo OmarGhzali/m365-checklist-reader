@@ -231,8 +231,9 @@ We found these, and the wrong `Fail` and `Warning` below, on 30 December 2026, b
 
 ### A next step that leaves out a test
 
-We found these on 30 December 2026. We plan to correct the texts in the next version. Until then, do the test yourself:
+We found these on 30 and 31 December 2026. We plan to correct the texts in the next version. Until then, do the test yourself:
 
+- **Every step that says "test that somebody can sign in" (checks 1, 3, 5, 6, 7 and 16).** Do it in a private browser window, and keep the first window open. A browser that is already signed in lets you through and shows nothing. For a second step, open [Security info](https://mysignins.microsoft.com/security-info) there: it asks everybody who has set one up. In check 6, do not use a text message for the test.
 - **Check 5, when it says `Fail`:** "If there is no emergency account, set one up first." It does not say to test the new account. Sign in with it once, with its second step, before you go on.
 - **Check 16, when the setting is Automatic:** it says to give each mailbox whose forwarding is wanted a policy of its own with On, and then to set the default policy to Off. It does not say to test that this policy covers the mailbox. After Off, send one test message through each wanted forwarding. If it comes back, leave the default policy on Off, and correct the policy of that mailbox. Set the default policy back only if you know every forwarding and want it. If there is one that nobody can explain, leave it Off, treat it as a possible break-in and get help the same day.
 - **Check 16, when no other Global Administrator can sign in without the account:** it says to remove the sign-in methods that you do not know, and then to sign the account out of every session. It does not say to check your own method first. Before you sign out, make sure that a second step of your own is in the list. Keep that window open, and test the sign-in in a private browser window. Only then sign the account out.
