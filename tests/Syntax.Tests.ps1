@@ -157,6 +157,23 @@ Describe 'The documents link to each other' {
         }
         $checked | Should -BeGreaterThan 30
     }
+    It 'gives nothing back in the undo steps that nobody knows' {
+        $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
+        $forwarding = @($lines | Where-Object { $_ -match '^3\. \*\*Forwarding \(check 16\)\.\*\* ' })
+        $forwarding | Should -HaveCount 1
+        # What to do with a forwarding that nobody knows stands before the step that opens it again.
+        $forwarding[0] | Should -Match '\*\* If there is a forwarding that nobody can explain, leave automatic forwarding Off, treat it as a possible break-in and get help the same day\. .*set it back to what it was'
+        $rights = @($lines | Where-Object { $_ -match '^7\. \*\*Roles, access and permissions' })
+        $rights | Should -HaveCount 1
+        $rights[0] | Should -Match 'give that back first, but only if you know what it is and who uses it\. Never give a right back to an application or an account that nobody recognises: treat that as a possible break-in and get help the same day\.'
+        # The other places that bring something back.
+        $text = $lines -join "`n"
+        $text | Should -Match 'a service that you know stopped, put back that one exception only\. If nobody can explain the exception, keep the gap closed'
+        $text | Should -Match 'Bring back only what you know, .* do not bring it back: treat it as a possible break-in'
+        $text | Should -Match 'Set the default policy back only if you know every forwarding and want it\. If there is one that nobody can explain, leave it Off'
+        $page = Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\for-the-administrator.md') -Raw -Encoding UTF8
+        $page | Should -Match 'a person that you know can no longer sign in, leave the setting on \*\*Yes\*\*, assign that one, .* If nobody knows who it is, do not assign them'
+    }
     It 'keeps the heading "<Heading>", because the release pages and the website link to it' -ForEach @(
         @{ Heading = '## Wrong advice and wrong results in versions 0.2.0 to 0.2.2'; Holds = 'Check 13|Check 5|Check 6|Check 24' }
         @{ Heading = '### Do not follow these next steps word for word'; Holds = 'Check 13|Check 5|Check 15|Check 24|Check 6|Check 16|Check 18|Checks 1, 2, 3 and 11|Check 7|Checks 19, 21 and 22' }
