@@ -35,7 +35,7 @@ The tool makes no other connection. It has no update check and sends no usage da
 
 | What | How | Limit |
 | --- | --- | --- |
-| Microsoft Graph | `GET`, through Microsoft's module, on the host of the session | Four read scopes when the tool signs in. An open session keeps the scopes that it has |
+| Microsoft Graph | `GET`, through Microsoft's module, on the host of the session | When the tool signs in, it asks for four read scopes, and the session may hold more from an earlier approval. An open session keeps the scopes that it has |
 | Exchange Online | 11 `Get-` cmdlets, and one that says which sessions are open | The roles of the account. There are no scopes here |
 | DNS | TXT lookups of the verified domains, and of three names under each | The DNS server of the PC, or the one you name |
 | Files it writes | Up to four in the output folder, and two small ones under `%LOCALAPPDATA%` | It replaces a report or a snapshot only with `-Force` |
@@ -66,7 +66,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 
 - **How:** a fault, or a later change to the code, adds a request that writes.
 - **Controls:** Microsoft Graph is called in one function with `GET` only. Exchange Online is read with `Get-` cmdlets only. A next-page link is followed only on the Graph host of the session. The sign-in asks for four read scopes, and a test fails if a scope is not a read scope. A scan of the source fails when the code uses a command, type or method that is not on its lists. See [How read-only is kept](read-only.md).
-- **Left over:** the scan is a guard, not a proof. It reads the source as text, and it does not read Microsoft's modules. What we know that it lets through is in the [review guide](review-guide.md#weak-points-that-we-know). If the person was already signed in with scopes that may allow more than reading, the tool uses that session, names those scopes in a warning, and does not use them; it cannot remove them. Use an account with read-only roles, such as Global Reader.
+- **Left over:** the scan is a guard, not a proof. It reads the source as text, and it does not read Microsoft's modules. What we know that it lets through is in the [review guide](review-guide.md#weak-points-that-we-know). If the session holds scopes that may allow more than reading, from an earlier sign-in or an earlier approval, the tool uses that session, names those scopes in a warning, and does not use them; it cannot remove them. Use an account with read-only roles, such as Global Reader.
 
 ### T2. A token, password or secret ends up in the output
 
@@ -133,7 +133,7 @@ Each threat has what the tool does, and what is left over. "Accepted" means that
 ### T12. The account that runs the tool can do more than read
 
 - **How:** the person signs in as a Global Administrator, and the session is then worth more to an attacker than a reader's.
-- **Controls:** in Microsoft Graph the tool asks for read scopes only, with delegated permissions, so a session that it opens can do no more than those scopes allow. Exchange Online has no scopes: that session can do whatever the roles of the account allow, and only our code keeps it to reading. The README suggests the Global Reader role.
+- **Controls:** when the tool signs in to Microsoft Graph itself, it asks for four read scopes only, with delegated permissions. The session may hold more, if more was approved earlier for the same Microsoft application. If a session is open already, the tool uses it with the scopes that it has, and does not check what kind of session it is. In both cases the tool sends `GET` requests only to Microsoft Graph, and the roles of the account still limit a delegated session. So use an account with read-only roles. Exchange Online has no scopes: that session can do whatever the roles of the account allow, and only our code keeps it to reading. The README suggests the Global Reader role.
 - **Left over:** the first read of a tenant needs an administrator once, to approve the four scopes for Microsoft's application "Microsoft Graph Command Line Tools". That approval is recorded in the tenant, and it is the administrator's act, not the tool's. It is the one lasting thing in a tenant that follows from using the tool. The README says so.
 
 ## What this page does not cover

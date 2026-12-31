@@ -157,6 +157,11 @@ Describe 'The documents link to each other' {
         }
         $checked | Should -BeGreaterThan 30
     }
+    It 'does not promise that a session holds the four permissions only' {
+        $texts['docs/read-only.md'] | Should -Match 'the session may hold more than the four, also when the tool opened it\.'
+        $texts['docs/threat-model.md'] | Should -Match 'The session may hold more, if more was approved earlier for the same Microsoft application\. If a session is open already, the tool uses it with the scopes that it has, and does not check what kind of session it is\.'
+        $texts['docs/threat-model.md'] | Should -Not -Match 'can do no more than those scopes allow'
+    }
     It 'gives nothing back in the undo steps that nobody knows' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
         $forwarding = @($lines | Where-Object { $_ -match '^3\. \*\*Forwarding \(check 16\)\.\*\* ' })

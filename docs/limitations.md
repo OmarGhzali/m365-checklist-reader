@@ -176,6 +176,8 @@ We know these cases and left them open in 0.2.3. In each of them a result can be
 - **Check 17:** the list of recorded actions is not read. A mailbox can have auditing on and record too little.
 - **Checks 9 and 11:** the application permissions of Microsoft's own applications are not read. The report says so.
 - **Checks 5 and 7:** the members of a group that hides them are not read. When a policy excludes such a group, the check is a `Warning`.
+- **Check 5: another control in place of multi-factor sign-in.** When a policy accepts multi-factor sign-in or another control, such as a compliant device, the check gives a `Warning`. The report then still says that multi-factor sign-in "is required". It is not: the other control alone is enough. The evidence names it.
+- **Checks 5 and 7: "all apps".** The tool reads what the policy says. It does not test whether Microsoft applies the policy at each sign-in. Published research describes exceptions.
 - **Checks 1, 5, 7, 10, 13 to 15 and 17, in theory:** a list that Microsoft's service sends back too short, with no error, looks like a complete one. The same goes for a policy that comes back without its condition for guests, places or devices. We do not know that this ever happens. Compare the numbers and the domains in the evidence with what you have.
 
 ### A `Pass` that can be wrong, or that says more than was read
