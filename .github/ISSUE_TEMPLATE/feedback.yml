@@ -1,14 +1,14 @@
 name: Tester feedback
-description: You ran the app, or only its example. Tell us what was wrong or unclear. It takes about two minutes.
+description: 'You finished a read, stopped halfway, or only opened the example. One sentence is enough. It takes about two minutes.'
 body:
   - type: markdown
     attributes:
       value: |
         Thank you for trying the app. This takes about two minutes. A few words are enough.
 
-        **Issues are public.** Leave out anything that names your tenant or a person: tenant name and ID, domain names, account names, email addresses and names of your own applications. Do not attach a snapshot, a report or a picture of either.
+        **Issues are public.** Leave out anything that names your tenant or a person: tenant name and ID, domain names, account names, email addresses and names of your own applications. Do not attach a snapshot, a report or a picture of either. Only we can delete an issue. If you edit it, the earlier text can stay visible in its history. If you named something by mistake, ask us in a comment to delete the issue, without repeating the name.
 
-        A security problem does not belong here. Report it privately, as [SECURITY.md](https://github.com/OmarGhzali/m365-checklist-reader/blob/main/SECURITY.md) says.
+        A security problem, or a check that says Pass and should not, does not belong here. Report it privately, as [SECURITY.md](https://github.com/OmarGhzali/m365-checklist-reader/blob/main/SECURITY.md) says.
   - type: input
     id: version
     attributes:
@@ -19,8 +19,8 @@ body:
   - type: textarea
     id: unclear
     attributes:
-      label: What was wrong or unclear?
-      description: The number of the check, or the step where you stopped, and what you expected. "Nothing" is a useful answer too.
+      label: 'How far did you get, and what was wrong or unclear?'
+      description: 'For example "Finished a read, nothing unclear", "Only the example" or "Stopped at the sign-in". If a check does not fit what you see in Microsoft''s pages, give its number and what you expected, without names. If it says Pass and should not, do not write it here. SECURITY.md says how to tell us in private.'
     validations:
       required: true
   - type: textarea
@@ -33,7 +33,7 @@ body:
     id: changed
     attributes:
       label: What did you change because of the report?
-      description: You can leave this empty and add it as a comment a week later. Say what kind of setting it was, not where.
+      description: 'Leave this empty if your GitHub profile shows where you work. People could learn what was weak there. Do not change anything in order to fill it in. If you do answer, now or later as a comment, name the kind of setting only.'
   - type: checkboxes
     id: private
     attributes:

@@ -45,7 +45,7 @@ The pictures below show the app and the report with the made-up example data in 
 1. Open the [Releases page](https://github.com/OmarGhzali/m365-checklist-reader/releases) and download the file `m365-checklist-reader-<version>.zip` of the latest release. To check that the file is the one we published, see [Check your download](docs/check-your-download.md).
 2. Find the ZIP file in your Downloads folder. Do not open it yet.
 3. Right-click the ZIP file and choose **Properties**.
-4. If there is an **Unblock** box at the bottom of the General tab, tick it and choose **OK**. Windows marks files that come from the internet, and this removes the mark. If there is no such box, carry on.
+4. If there is an **Unblock** box at the bottom of the General tab, we advise you to check first that the file is the one we published (point 1). Then tick the box and choose **OK**. Windows marks files that come from the internet. This removes the mark, so Windows may not ask in Step 2. If there is no such box, carry on.
 5. Right-click the ZIP file again, choose **Extract All**, and extract it to a folder you can find again, such as Documents.
 
 ### Step 2. Start the app
@@ -58,8 +58,9 @@ Windows may ask before it runs the file:
 
 - **"Windows protected your PC"** (Microsoft Defender SmartScreen). Choose **More info**, then **Run anyway**. This appears because the file came from the internet and is not signed by a publisher that Windows knows.
 - **"Open File - Security Warning"**. Choose **Open** or **Run**.
+- **Smart App Control** (some Windows 11 PCs). This one does not ask, it blocks. Microsoft's [list of file types](https://support.microsoft.com/en-us/topic/smart-app-control-has-blocked-an-app-with-a-dangerous-file-extension-60343058-66f2-4548-b978-e484e13abe89) that it blocks when they come from the internet names `.cmd` and `.ps1`, and this app uses both. Microsoft also says that a single app cannot be let through. If it blocks this app, leave it on and stop here. The pictures above show the app with made-up data. We have not tried the app on a PC where it is on.
 
-Choose these only if you downloaded the ZIP from this repository yourself. You will not be asked for an administrator password. If you are, stop: the app does not need one.
+Choose **Run anyway**, **Open** or **Run** only if you downloaded the ZIP from this repository yourself. You will not be asked for an administrator password. If you are, stop: the app does not need one.
 
 The launcher starts PowerShell for this one run. It does not change the script setting of your PC or of your account.
 
@@ -322,10 +323,11 @@ Our list, check by check, is in [Limitations](docs/limitations.md#limitations).
 
 ## Getting help and reporting a fault
 
-The tool is given as it is, with no support promise. Faults are still worth reporting, and we read every report.
-- **Where:** open an issue at <https://github.com/OmarGhzali/m365-checklist-reader/issues>. Issues are public.
-- **You tried the app and nothing broke:** the [tester feedback form](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml) takes about two minutes. It also helps if you only opened the example, or stopped at a step.
-- **A security problem:** do not open an issue. See [SECURITY.md](SECURITY.md).
+The tool is given as it is, with no support promise. Faults are still worth reporting, and we read every report. We do not promise a date for a correction.
+- **Where, except for a wrong `Pass` (see below):** open an issue at <https://github.com/OmarGhzali/m365-checklist-reader/issues>. Issues are public.
+- **You finished a read, stopped halfway, or only opened the example:** the [tester feedback form](https://github.com/OmarGhzali/m365-checklist-reader/issues/new?template=feedback.yml) takes about two minutes. "Finished, nothing unclear" is a useful answer. You can write in English, French or Arabic.
+- **A check says `Pass` and should not, or a security problem:** do not open an issue. [Write in private](https://github.com/OmarGhzali/m365-checklist-reader/security/advisories/new). See [SECURITY.md](SECURITY.md). By email you need no GitHub account. Until we answer, do not rely on that `Pass`: go by what Microsoft's own page shows. If you have seen something that nobody can explain, such as an unknown forwarding, do not wait for us: treat it as [a possible break-in](docs/limitations.md#nobody-knows-it) and get help the same day. Is it under [Known gaps](docs/limitations.md#known-gaps) already? Then you need not report it.
+- **You want to change something in the code:** see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **How we behave here:** see the [code of conduct](CODE_OF_CONDUCT.md).
 - **What to say:** what you did, what you expected, what happened, the version from **About**, and which PowerShell the app ran in. In the app, a message has **Technical details**, which you can copy.
 - **What to leave out:** anything that names your tenant or a person. That means the tenant name and ID, domain names, account names and email addresses, names of applications of your own, and every output file: `snapshot.json`, `results.json`, `report.md` and `report.html`. Do not attach a picture of the results screen of a real tenant. Never send a password, a code or a token. The tool never asks for one.

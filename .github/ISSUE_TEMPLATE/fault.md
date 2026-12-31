@@ -12,7 +12,8 @@ tenant name and ID, domain names, account names, email addresses, names of
 your own applications. Do not attach snapshot.json, results.json, report.md,
 report.html or a picture of them.
 
-A security problem does not belong here. See SECURITY.md.
+A security problem, or a check that says Pass and should not, does not belong
+here. See SECURITY.md.
 -->
 
 **What you did**

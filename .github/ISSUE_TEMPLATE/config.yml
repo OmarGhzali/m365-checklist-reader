@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Report a security problem
     url: https://github.com/OmarGhzali/m365-checklist-reader/security/advisories/new
-    about: Privately. Do not open a public issue for a security problem. See SECURITY.md.
+    about: In private. Also for a check that says Pass and should not. Do not open a public issue for these. See SECURITY.md.
