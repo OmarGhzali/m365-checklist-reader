@@ -40,7 +40,7 @@ What the snapshot does not keep:
 - Not who signed in, when, from which IP address or to which application. Of each sign-in it keeps the kind of client, the country and the error code, which is all that checks 7 and 8 use.
 - Not which sign-in methods each user has registered. It keeps two numbers: how many users are in that report, and how many have a mobile phone registered.
 
-A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care. Read the tenant again first, and delete the old file only when you are sure that you do not need it. If you suspect a break-in, keep it in a safe place: Microsoft deletes sign-in logs after 7 or 30 days, and this file may be the only record that is left.
+A snapshot saved by an earlier version does hold those three things. It still evaluates. Treat it with more care. Read the tenant again first, if it belongs to your own business, and delete the old file only when you are sure that you do not need it. If you suspect a break-in, keep it in a safe place: Microsoft deletes sign-in logs after 7 or 30 days, and this file may be the only record that is left.
 
 The tool never asks for a token, password or application secret, and stores none of its own. **But a token, password or secret that someone typed into a name in the tenant is read with that name, and can stand in the saved files.** The file for the remembered tenant holds a tenant ID, a domain and an account name, and nothing that could sign anyone in. For application credentials it keeps only the name, type and end date. Two kinds of cleaning are done before text is stored or shown.
 

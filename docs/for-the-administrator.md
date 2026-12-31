@@ -2,7 +2,7 @@
 
 Someone asked you to approve four read permissions, so that they can run Microsoft 365 Checklist Reader on your tenant. This page says what you approve, for whom, how to limit it to named people and how to remove it.
 
-Most of this page is **not tried by us**. We ran the tool on one tenant. We have not tried the steps to approve, limit or remove on a tenant where nothing was approved before. They come from Microsoft's documentation as it stood in December 2026, and each part links to its page. Nobody from outside the project has reviewed the tool.
+Most of this page is **not tried by us**. We ran the tool on one tenant, with version 0.2.0. Version 0.2.3 has not read a live tenant yet. We advise a first read on a test tenant only. If this is a real one and nobody here has used the tool before, do not approve for now. We have not tried the steps to approve, limit or remove on a tenant where nothing was approved before. They come from Microsoft's documentation as it stood in December 2026, and each part links to its page. Nobody from outside the project has reviewed the tool.
 
 ## In short
 

@@ -250,13 +250,18 @@ Describe 'The documents link to each other' {
             }) | Sort-Object -Unique
         ($named -join ',') | Should -Be ($asks -join ',')
     }
-    It 'says first that the first page can look calmer than the read was, and names no stronger role for the read' {
+    It 'says first that check 16 gives the steps against a break-in in the wrong order, then that the first page can look calmer, and names no stronger role for the read' {
         $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
-        $first = @($lines[([array]::IndexOf($lines, '## Known gaps'))..($lines.Count - 1)] | Where-Object { $_ -match '^- ' })[0]
+        $gaps = @($lines[([array]::IndexOf($lines, '## Known gaps'))..($lines.Count - 1)] | Where-Object { $_ -match '^- ' })
+        $gaps[0] | Should -Match '^- \*\*Check 16, when a forwarding is not wanted: the order is wrong\.\*\*'
+        $gaps[0] | Should -Match 'private browser window.*new password.*Sign it out of every session\. Block its sign-in\..*do not block it'
+        $gaps[1] | Should -Match '\[find out today\]\(#nobody-knows-it\)'
+        $first = $gaps[2]
         $first | Should -Match '^- \*\*The first page can look calmer than the read was\.\*\*'
         $first | Should -Match 'open it in every report\.\*\*.*\[these three commands\]\(#look-at-forwarding\) this week, or today if something already looks wrong'
         $readme = $texts['README.md']
         $readme | Should -Not -Match 'covers everything except the inbox rules'
+        $readme | Should -Match '(?s)1\. Changed something because of one\? \[Undo that first\].*\n3\. Then put 0\.2\.3 in a new folder and read the same tenant again, if it belongs to your own business\. Do not read a client''s tenant again for now'
         $readme | Should -Match 'Do not use a stronger role for the read because of that'
         $readme | Should -Match 'Do not give anybody a new role just for this'
         @([regex]::Matches($readme, '\(docs/limitations\.md#look-at-forwarding\)')).Count | Should -Be 2
@@ -286,7 +291,7 @@ Describe 'The documents link to each other' {
             $files | Should -Contain "docs/$name"
             $texts['README.md'] | Should -Match ([regex]::Escape("docs/$name"))
         }
-        @($texts['README.md'] -split "`n").Count | Should -BeLessThan 340
+        @($texts['README.md'] -split "`n").Count | Should -BeLessThan 350
     }
     It 'says what the first read of a tenant needs, and where to report a fault' {
         $readme = $texts['README.md']
