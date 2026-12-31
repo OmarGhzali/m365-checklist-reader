@@ -6,12 +6,12 @@
 
 The Markdown and HTML reports hold the same content, in this order.
 
-1. "In plain words": three to five sentences for someone who reads no further. They give the counts, the first two things to do, and whether part of the read was missed.
+1. "In plain words": three to five sentences for someone who reads no further. They give the counts, the first two things to do, and whether a whole step of the read was missed.
 2. A line that says the report holds details of the tenant, and that a passing report does not mean the tenant is secure.
 3. The facts of the read: the tenant, the date and time in UTC, the account that made the read, the tool, the options, and any step that was not read. The "Tool" line names the product, the version that read the tenant, and the version that worked out the results and on which day. The two versions differ when a saved snapshot is evaluated again later. A snapshot saved by an older version does not hold the account, so the report says "not recorded".
 4. The results in one sentence, the same sentence as in the app window, and the number of checks with each status.
 5. "What to look at first": the checks that failed or need a look, in a fixed order of importance. Sign-in and admin checks and mail forwarded outside the business come first. The first five have their next step beside them. The rest follow under "Also needs attention". Each entry says what is wrong, for example "Check 5 failed: multi-factor sign-in is not required for everyone." The order is in `Data/Checklist.psd1`, as `Priority`. When nothing failed and nothing needs a look, this part is "Still to do by hand" and lists the manual checks.
-6. If part of the read was missed, a note that says which part, why, which checks it affects and how to get them.
+6. If a whole step of the read was missed, a note that says which step, why, which checks it affects and how to get them. A step that was read only in part is not always named: see [Known gaps](limitations.md#known-gaps).
 7. A table of all 24 checks. In the HTML report each row links to its check, and each check links back.
 8. The checks, group by group. Each check leads with what was found. How the check works is under "How it is checked". Evidence lines that belong to a count are listed under that count. Checks 9 to 11 share one table of applications. It gives each application's name, the start of its application ID, its publisher, its application permissions, its delegated permissions with who consented, and its last sign-in. Applications with broad access across the tenant and no recent sign-in come first. Applications with no permissions are in one line.
 9. Checks 19 to 24 as one sign-off table, with room to write who confirmed each one, the date and a note. To sign it on paper, print the HTML report.
@@ -51,7 +51,7 @@ This is pattern matching. It cannot know every shape a secret may take. Read a s
 
 ### Files from versions 0.2.0 to 0.2.2
 
-**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the two reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. Version 0.2.3 takes it out of all four files. If you shared a file from an earlier version, see [how to look for a token](limitations.md#a-token-can-stay-in-a-saved-file).
+**Until version 0.2.2, this page was wrong on one point.** It said that a token in a name is taken out before text is stored. That was true of the two reports. It was not true of `snapshot.json`, nor of the names of expired applications in `results.json`. Version 0.2.3 takes the two shapes named above out of all four files. If you shared a file from an earlier version, see [how to look for a token](limitations.md#a-token-can-stay-in-a-saved-file).
 
 ### How names are shown
 

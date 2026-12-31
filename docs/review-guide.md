@@ -55,7 +55,7 @@ Not asked for: a test of Microsoft's modules or services, and a view on whether 
 
 ## Run the tests
 
-You need Windows, Pester 5 and PSScriptAnalyzer. No test signs in, reads a tenant or loads Microsoft's real modules.
+You need Windows, Pester 5 and PSScriptAnalyzer. None of these tests signs in, reads a tenant or loads Microsoft's real modules. A separate weekly run loads them, and signs in to nothing.
 
 ```powershell
 Get-ChildItem -Recurse | Unblock-File
@@ -125,7 +125,7 @@ Each was read in the code or tried by us. A finding that goes further than one o
 
 ## Faults that we found while we wrote this page
 
-These are not all the faults of 0.2.2. **Version 0.2.2 has each of them.** They are corrected in 0.2.3, except one part of number 4. Version 0.2.3 has faults of its own that we know: three next steps leave out a test, and a `Pass` can still be wrong. All that we know is in [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022) and under [Known gaps](limitations.md#known-gaps).
+These are not all the faults of 0.2.2. **Version 0.2.2 has each of them.** They are corrected in 0.2.3, except one part of number 4. Number 2 is corrected for two shapes of token only. Version 0.2.3 has faults of its own that we know: three next steps leave out a test, and a `Pass` can still be wrong. All that we know is in [Limitations](limitations.md#wrong-advice-and-wrong-results-in-versions-020-to-022) and under [Known gaps](limitations.md#known-gaps).
 
 1. The warning about a session that may do more than read missed some scopes, such as `Directory.AccessAsUser.All`.
 2. A token that stood in a name was kept in `snapshot.json`. Our privacy page said that it was not.

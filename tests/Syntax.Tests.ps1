@@ -233,7 +233,7 @@ Describe 'The documents link to each other' {
     It 'does not claim that the report names everything that was not read' {
         # Known gaps says where it does not. The other pages must not say the opposite.
         foreach ($file in $texts.Keys) {
-            foreach ($claim in @('The report says what was not read', 'the report says what it could not read', 'and left open are', 'left them open in 0.2.3', 'A step that could not read everything says why', 'complete live read', 'complete read of the live tenant')) {
+            foreach ($claim in @('The report says what was not read', 'the report says what it could not read', 'and left open are', 'left them open in 0.2.3', 'A step that could not read everything says why', 'complete live read', 'complete read of the live tenant', 'every known limit', 'The full list', 'never sees, asks for or stores your password')) {
                 $texts[$file].Contains($claim) | Should -BeFalse -Because "$file must not say: $claim"
             }
         }

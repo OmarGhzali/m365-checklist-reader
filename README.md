@@ -93,7 +93,7 @@ The start screen is one column. Its first group has two rows, "Read a tenant" an
 3. Check "Save the report in". See [Where the report is saved](#where-the-report-is-saved).
 4. Open **Options** if you need to. You can skip Exchange Online or the DNS lookups, ask for the older sign-in window for Exchange Online, leave out the HTML report, give a tenant ID, ask the app to remember the tenant, change how many days of sign-in logs and how many sign-in entries are read, and name a DNS server. The words at the end of the "Options" row say which settings differ from the standard ones.
 5. Choose **Read**. If a box holds something that cannot be used, the app says so under that box and reads nothing.
-6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. The app never sees, asks for or stores your password. There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. Both come before anything is read, so a sign-in that does not finish is known in the first minute.
+6. A sign-in window from Microsoft opens. It can open behind the app. Sign in there. You sign in to Microsoft, not to this app. You type your password in Microsoft's window. The app's own code does not ask for it, read it or store it. There are two sign-ins, one straight after the other: first Microsoft Graph, then Exchange Online. Both come before anything is read, so a sign-in that does not finish is known in the first minute.
 7. The app lists the steps and marks each one as it finishes. A step that could not be read says why in a few words. A step that was read only in part can look finished: see [Known gaps](docs/limitations.md#known-gaps). If the sign-in to Exchange Online does not finish, a notice above the steps says so at once. You can let the read finish without the mail checks, or cancel and read again. **Cancel** stops the read. Once a sign-in has finished, the app asks first, so that a sign-in is not thrown away by one key. The question offers **Keep Reading** and **Stop Read**, and Enter keeps reading. If a sign-in window is open, you must close that window yourself.
 8. If you close the app during a read, it asks first. If you choose to stop, it stops the read, signs out and closes.
 
@@ -305,7 +305,7 @@ This tool is for a smaller need: one look at a small business, with a report in 
 - The first read of a tenant needs an administrator once. That part is written from Microsoft's documentation and has not been tried by us.
 - The sign-in to Exchange Online has failed on one PC for a reason that is not known.
 
-The full list, check by check, is in [Limitations](docs/limitations.md#limitations).
+Our list, check by check, is in [Limitations](docs/limitations.md#limitations).
 
 ## More to read
 
@@ -313,7 +313,7 @@ The full list, check by check, is in [Limitations](docs/limitations.md#limitatio
 - [Output and privacy](docs/output-and-privacy.md): what the reports hold, what the snapshot keeps and does not keep, how text from the tenant is cleaned, and remembering the tenant.
 - [How read-only is kept](docs/read-only.md): the rules that the source is held to, and the scan that checks them.
 - [Check your download](docs/check-your-download.md): the SHA-256 of the ZIP and the signature of the release.
-- [Limitations](docs/limitations.md): every known limit, what a check needs before it can pass, licences, and the relation to CIS.
+- [Limitations](docs/limitations.md): the limits that we know, what a check needs before it can pass, licences, and the relation to CIS.
 - [If the sign-in to Exchange Online does not finish](docs/exchange-sign-in.md).
 - [Architecture](docs/architecture.md): the four stages of a run, the snapshot, the folders and the tests.
 - [Threat model](docs/threat-model.md): what could go wrong with the tool, what it does about it, and what is left to you. The [review guide](docs/review-guide.md) is for someone who checks the code.
