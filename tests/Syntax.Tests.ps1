@@ -134,7 +134,7 @@ Describe 'The documents link to each other' {
                     (($_.Groups[1].Value.ToLowerInvariant() -replace '[^a-z0-9 -]', '') -replace ' ', '-')
                 })
             # An anchor that the page sets itself, so that a link holds when the heading changes.
-            $anchors[$file] += @([regex]::Matches(($text -replace '(?s)```.*?```', ''), '(?m)^<a id="([a-z0-9-]+)"></a>$') | ForEach-Object { $_.Groups[1].Value })
+            $anchors[$file] += @([regex]::Matches(($text -replace '(?s)```.*?```', ''), '(?m)^(?:- )?<a id="([a-z0-9-]+)"></a>') | ForEach-Object { $_.Groups[1].Value })
         }
     }
     It 'has the product name as the title of the README' {
@@ -228,7 +228,24 @@ Describe 'The documents link to each other' {
         for ($index = [array]::IndexOf($lines, $Heading) + 1; $index -lt $lines.Count -and $lines[$index] -notmatch "^#{1,$level} "; $index++) { $under += $lines[$index] }
         foreach ($name in $Holds.Split('|')) { ($under -join "`n") | Should -Match $name }
         # Each fault says whether this version corrects it.
-        foreach ($point in @($under | Where-Object { $_ -match '^- \*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
+        foreach ($point in @($under | Where-Object { $_ -match '^- (<a id="[a-z-]+"></a>)?\*\*Check' })) { $point | Should -Match '\*\*In 0\.2\.3:\*\*' }
+    }
+    It 'names the two results that can leave out what matters most, and leads to three commands that only read' {
+        $lines = @(Get-Content -LiteralPath (Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'docs\limitations.md') -Encoding UTF8)
+        $gaps = @($lines[([array]::IndexOf($lines, '## Known gaps'))..($lines.Count - 1)])
+        @($gaps | Where-Object { $_ -match '^- \*\*Check 16 \(forwarding\): "inside the business only" can be wrong\.\*\*.*\[the three commands under check 16\]\(#look-at-forwarding\)' }) | Should -HaveCount 1
+        @($gaps | Where-Object { $_ -match '^- \*\*Check 8 \(sign-in logs\): rare countries can be missing\.\*\*.*at most 15 countries' }) | Should -HaveCount 1
+        $place = @($lines | Where-Object { $_ -match '<a id="look-at-forwarding"></a>' })
+        $place | Should -HaveCount 1
+        $commands = @([regex]::Matches($place[0], '`([A-Za-z]+-[A-Za-z]+ [^`]*)`') | ForEach-Object { $_.Groups[1].Value })
+        $commands | Should -HaveCount 3
+        (@($commands | ForEach-Object { $_.Split(' ')[0] }) -join ',') | Should -BeExactly 'Get-InboxRule,Get-Mailbox,Get-TransportRule'
+        foreach ($command in $commands) {
+            $parts = @($command.Split('|') | ForEach-Object { $_.Trim() })
+            $parts | Should -HaveCount 2
+            $parts[1] | Should -Match '^Format-List '
+            $command | Should -Not -Match '[;&{}$]'
+        }
     }
     It 'keeps the old address of the renamed heading on the unsafe next steps' {
         $texts['docs/limitations.md'] | Should -Match '<a id="do-not-follow-four-next-steps-word-for-word"></a>\s+### Do not follow these next steps word for word'
