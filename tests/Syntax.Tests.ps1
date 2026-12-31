@@ -180,6 +180,9 @@ Describe 'The documents link to each other' {
         $first = @($lines | Where-Object { $_ -match '^1\. \*\*Administrators and the emergency account ' })
         $first | Should -HaveCount 1
         $first[0] | Should -Match 'from your emergency account, give it back now\. If you deleted that account, bring it back first: .* Then test that it can sign in and that it holds the role\.'
+        # Microsoft lets nobody switch security defaults on while a policy exists, so whoever
+        # has them on may have deleted the policies. That point stands before the one on going back.
+        ($lines -join "`n") | Should -Match '\n   - If you deleted your Conditional Access policies [^\n]*leave security defaults on for now\. [^\n]*only 30 days[^\n]*\n   - If you switched your Conditional Access policies off '
         # The other places that bring something back.
         $text = $lines -join "`n"
         $text | Should -Match 'a service that you know stopped, put back that one exception only\. Move the service to a newer sign-in method before you close the gap again\. If nobody can explain the exception, keep the gap closed and \[find out today\]\(#nobody-knows-it\)'
